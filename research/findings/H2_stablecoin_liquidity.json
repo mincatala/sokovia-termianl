@@ -1,0 +1,97 @@
+{
+ "hid": "H2_stablecoin_liquidity",
+ "title": "Stablecoin net issuance leads BTC",
+ "run": "2026-12-23T16:35:33+00:00",
+ "configs": 18,
+ "trials_total": 18,
+ "research_end": "2025-12-23 02:00:00",
+ "chosen": [
+  [
+   "2016-09-21 02:00:00",
+   "n7_thr-0.5_long_flat",
+   0.0
+  ],
+  [
+   "2018-07-29 02:00:00",
+   "n7_thr+0.0_long_short",
+   0.016383
+  ],
+  [
+   "2020-06-04 02:00:00",
+   "n7_thr+0.5_long_flat",
+   0.04247
+  ],
+  [
+   "2022-04-11 02:00:00",
+   "n7_thr-0.5_long_flat",
+   0.033864
+  ],
+  [
+   "2024-02-16 02:00:00",
+   "n7_thr-0.5_long_flat",
+   0.035318
+  ]
+ ],
+ "best_cfg": "n7_thr+0.5_long_flat",
+ "oos": {
+  "sharpe_ann": 0.54849,
+  "ret_ann": 0.24629,
+  "vol_ann": 0.449033,
+  "sortino_ann": 0.626741,
+  "max_dd": -0.706315,
+  "turnover_ann": 17.704821,
+  "hit": 0.546392,
+  "exposure": 0.143449,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 1.634838,
+  "T": 3381
+ },
+ "dsr": {
+  "dsr": 0.36248,
+  "sr": 0.028709,
+  "sr0": 0.034646,
+  "n_trials": 18,
+  "T": 3381,
+  "skew": 1.681914,
+  "kurt": 51.765517
+ },
+ "pbo": {
+  "pbo": 0.525,
+  "n_comb": 2000,
+  "logit_median": -0.105361
+ },
+ "subperiods_sharpe": [
+  0.197629,
+  0.549985,
+  1.220093
+ ],
+ "boot_p": 0.055944,
+ "placebo": {
+  "obs": 0.035015,
+  "p": 0.026578,
+  "null_mean": 0.000119,
+  "null_p95": 0.026896
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.668968,
+  "ret_ann": 0.110802,
+  "vol_ann": 0.165631,
+  "sortino_ann": 0.633004,
+  "max_dd": -0.368764,
+  "turnover_ann": 10.95,
+  "hit": 0.538168,
+  "exposure": 0.087333,
+  "cost_ann": 0.007117,
+  "carry_ann": 0.0,
+  "nw_t": 2.455256,
+  "T": 6000
+ },
+ "notes": "Rank IC of the 14-day issuance z with forward BTC log returns (h: ic, t, n): 1d: 0.034, 1.90, 3118; 5d: 0.054, 1.35, 623; 10d: 0.033, 0.57, 311; 20d: 0.009, 0.11, 155",
+ "status": "rejected",
+ "why": [
+  "DSR 0.36 < 0.95",
+  "PBO 0.53 > 0.3",
+  "bootstrap p 0.056 > 0.05"
+ ]
+}
