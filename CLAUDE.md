@@ -17,6 +17,7 @@ A Bloomberg-style macro terminal published as a Claude artifact. This repo holds
 - `data.json`: an old seed (16 Dec). `snapshot.json` is the public copy of `live/*` for visitors who are not signed in.
 - `world.json`, `d3.min.js`, `topojson.min.js`, `logo-*.png`.
 - `tools/stamp.py`: run it after every change to `collector.mjs`. It writes the engine's SHA into `index.html` (`COLLECTOR_SHA`) so the app downloads the new engine.
+- `tools/charts_smoke.js`: smoke test for the Charts canvas with synthetic candles (no engine needed).
 - `tools/build_snap.py`: rebuilds `snapshot.json` from a `db_list` dump of collection `live`. `--max-age-h N` refuses a stale dump (engine off), `--prev FILE` refuses one that is not newer than the published copy.
 
 ## Checks before every update
@@ -45,6 +46,8 @@ A Bloomberg-style macro terminal published as a Claude artifact. This repo holds
   - Result in `macro.fcst`. A live record against consensus is kept in localStorage `trifc`.
   - Not yet seen with real data: it appears once the engine restarts on v37.
 - **v38: public copy (`snapshot.json`)** for visitors without a Claude account. It loads when the database does not answer. It has to be rebuilt to stay current.
+- **v39 (in the repo, artifact not yet updated): Charts canvas in the TradingView style.** Bar-index x axis, cached base layer and cheap overlay, grouped candles under 1.5 px, Candles · Hollow · Bars · Line · Area · Heikin Ashi, Linear · Log · % scales with Auto and free scale, hierarchical time axis, last price with countdown, out-of-session shading, and a watchlist where symbols are added, reordered and walked with ↑/↓. Data is still Hyperliquid only.
+  - For any Charts work use the `charts-specialist` agent (`.claude/agents/charts-specialist.md`) and test with `node tools/charts_smoke.js`.
 - **SOKO:** the analyst drawer (◆ SOKO, Ctrl+J). It uses Groq only, model `openai/gpt-oss-120b`.
 - **Engine health (18 Dec):** FRED 181 series OK. Errors: ForexFactory 429, Google News 429, GDELT, and Cboe NDX 403.
 - **Shared copy of `mkt`, `gex`, `surp`:** a database document holds at most 256 KiB. `mkt` (63 series × 520 days, ~800 KB raw) is packed as [first date, day gaps, closes] and split over `live/mkt` (with `n` = parts) and `live/mkt_1…mkt_3`; `gex` numbers are rounded; `surp` is sent every minute (throttled) when it changed, not only on a new print. `gex` still needs Cboe to answer (403).
