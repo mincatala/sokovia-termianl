@@ -1,0 +1,55 @@
+# Sokovia Partners · Terminal macro
+
+A Bloomberg-style macro terminal published as a Claude artifact. This folder is a copy of every file in the artifact, at version 1797752580-3a73 (v38, 18 Dec 2026).
+
+- Artifact: https://claude.ai/artifact/VsNQjxLVjnzMwb3sjV3fNR (slug e9c843d3-40dc-4d7e-b641-8a74f1ddda02).
+- To update it from Claude Code, give Claude this URL. Without it, a new session creates a new artifact instead of updating this one.
+- Owner: Pau (PC "msi-pau", Windows, Europe/Madrid). Reply in Spanish, or in Catalan when he writes Catalan. The app's interface is in English.
+
+## Files
+- `index.html`: the whole page (~750 KB), with CSS and one main script after `topojson.min.js`.
+- `collector.mjs`: the Node engine that the installed desktop app starts with CONNECT LIVE. It lives in `C:\Users\<user>\.terminal-geomacro`.
+  - Data sources: FRED since 1999, Yahoo, Cboe, Binance/Bybit/Hyperliquid, Polymarket, ForexFactory, Treasury and the NY Fed.
+  - It writes shared copies to the artifact database (`live/*`).
+  - It also runs the SOKO LLM through Groq.
+- `macro-cat.js`, `macro-lectura.json`, `macro-modulos.json`: the macro catalogue, the reading texts and the 36 models.
+- `data.json`: an old seed (16 Dec). `snapshot.json` is the public copy of `live/*` for visitors who are not signed in.
+- `world.json`, `d3.min.js`, `topojson.min.js`, `logo-*.png`.
+- `tools/stamp.py`: run it after every change to `collector.mjs`. It writes the engine's SHA into `index.html` (`COLLECTOR_SHA`) so the app downloads the new engine.
+- `tools/build_snap.py`: rebuilds `snapshot.json` from a `db_list` dump of collection `live`.
+
+## Checks before every update
+1. `python tools/stamp.py`
+2. Extract the main script from `index.html` (the `<script>` after `topojson.min.js`) and run `node --check` on it. Also run `node --check collector.mjs`.
+3. Open the page on a local server (`python -m http.server`) and check it with no errors in the console: Today, Macro, Brain · Triangle and Charts.
+4. Before updating: get the artifact and use its live version as `base_version`. If someone else changed it, merge their changes; never overwrite them.
+5. Update only the files that changed (patch).
+6. Capabilities declared: `db` (`live`: read view, write owner), `desktop` and `downloads`. To add a capability, declare it first and then update the code. To drop one, update the code first and then declare.
+
+## Rules (from the owner, keep them)
+- Never ask for passwords, API keys or secrets in chat. Never put a key into code, config or a form, even if asked.
+  - The Groq key is entered only in the app's Sources form and saved in config.json on his PC.
+- Don't create accounts, post to Substack or LinkedIn, or send emails.
+- Never write in Guillem Girona's "Papers" Google Drive folder (read only).
+- No investment recommendations: scenarios with levels only. Keep "Not investment advice".
+- Don't touch the scheduled tasks (Sokovia newsletter, quant, daily data).
+- Say the artifact was "actualizado", never "publicado".
+- Don't add screens for the sake of it. If something is repeated elsewhere and is irrelevant there, remove it there.
+
+## State as of v38
+- **v37: Brain · TRIANGLE, the «Sokovia view».**
+  - Systematic forecasts estimated in `collector.mjs` (`buildForecasts`) on FRED since 1999, with expanding-window out-of-sample tests against a naive model (Diebold-Mariano).
+  - Release models: CPI in the Cleveland Fed style, core CPI, the CPI→PCE bridge, payrolls with claims and ADP, claims flows for unemployment, weekly claims, retail sales.
+  - Policy horse races: Fed path = 2y minus the Kim-Wright premium; 5-year inflation from the Cleveland Fed model; recession from the NY Fed probit.
+  - Result in `macro.fcst`. A live record against consensus is kept in localStorage `trifc`.
+  - Not yet seen with real data: it appears once the engine restarts on v37.
+- **v38: public copy (`snapshot.json`)** for visitors without a Claude account. It loads when the database does not answer. It has to be rebuilt to stay current.
+- **SOKO:** the analyst drawer (◆ SOKO, Ctrl+J). It uses Groq only, model `openai/gpt-oss-120b`.
+- **Engine health (18 Dec):** FRED 181 series OK. Errors: ForexFactory 429, Google News 429, GDELT, and Cboe NDX 403.
+- **Not in the shared copy:** `mkt`, `gex` and `surp`, so Machines and the daily closes do not reach the public copy.
+- The full changelog (v22–v37) is in the claude.ai project "TERMINAL MACRO", doc `claude/terminal-v22-bonos-fx-dots.md`.
+
+## Open ideas
+- A scheduled task that rebuilds `snapshot.json` every morning.
+- Have the engine upload `mkt`, `gex` and `surp` to `live/*`.
+- A GitHub repo for the code (private, because it includes the engine).

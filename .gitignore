@@ -1,0 +1,6 @@
+config.json
+.env
+*.log
+node_modules/
+__pycache__/
+.terminal-geomacro/

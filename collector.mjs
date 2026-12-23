@@ -1,0 +1,1923 @@
+// Terminal geomacro · motor en directo v3 (se ejecuta en tu ordenador con Node 22+)
+// Emite una línea JSON por evento en stdout. La app de escritorio la pinta al momento.
+// v4: + manual macro (FRED), históricos de Polymarket, resultados (Nasdaq + Polymarket), SEC EDGAR.
+// Fuentes: Hyperliquid (precios 24/7, bloques, flujo), Polymarket (ballenas en cadena, probabilidades),
+// bancos centrales y oficiales (RSS), Telegram público, Google News, GDELT, NASA FIRMS, aisstream.io, USGS, Ollama.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+process.stdout.on('error', () => process.exit(0));
+const DIR = path.join(os.homedir(), '.terminal-geomacro');
+fs.mkdirSync(DIR, { recursive: true });
+let CFG = {};
+try { CFG = JSON.parse(fs.readFileSync(path.join(DIR, 'config.json'), 'utf8')); } catch {}
+const DEMO = process.argv.includes('--demo');
+const LOG = path.join(DIR, 'wire.ndjson');
+const STATE = path.join(DIR, 'state.json');
+
+const out = (o) => { try { process.stdout.write(JSON.stringify({ ts: Date.now(), ...o }) + '\n'); } catch {} };
+const status = (src, state, msg = '') => out({ t: 'status', src, state, msg: String(msg).slice(0, 180) });
+const logLine = (o) => { try { if (fs.existsSync(LOG) && fs.statSync(LOG).size > 8e6) fs.renameSync(LOG, LOG + '.old'); fs.appendFileSync(LOG, JSON.stringify(o) + '\n'); } catch {} };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36' };
+async function req(url, opt = {}) {
+  const r = await fetch(url, { ...opt, headers: { ...UA, ...(opt.headers || {}) }, signal: AbortSignal.timeout(opt.timeout || 15000) });
+  if (!r.ok && r.status !== 304) throw new Error('HTTP ' + r.status);
+  return r;
+}
+const getText = async (u, o) => (await req(u, o)).text();
+const getJSON = async (u, o) => (await req(u, o)).json();
+function every(ms, fn, jitter = 0) {
+  const run = async () => { try { await fn(); } catch {} setTimeout(run, ms + Math.random() * jitter); };
+  setTimeout(run, Math.random() * Math.min(ms, 4000));
+}
+const fn = (x, d = 1) => Number(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+const mean = (a) => a.reduce((x, y) => x + y, 0) / (a.length || 1);
+const sd = (a) => { const m = mean(a); return Math.sqrt(mean(a.map((x) => (x - m) ** 2))) || 1e-9; };
+
+// estado persistente (OI, monederos vistos) para sobrevivir a reinicios
+let ST = { oi: {}, hlWhales: {}, pmWallets: {} };
+try { ST = { ...ST, ...JSON.parse(fs.readFileSync(STATE, 'utf8')) }; } catch {}
+setInterval(() => { try { fs.writeFileSync(STATE, JSON.stringify(ST)); } catch {} }, 60000);
+
+/* =====================================================================
+   1. TITULARES: clasificación, filtro de ruido y agrupación por historia
+   ===================================================================== */
+const PLACES = [
+  ['strait of hormuz|hormuz|ormuz', 26.6, 56.3], ['bab el-mandeb|bab al-mandab', 12.6, 43.4], ['red sea|mar rojo', 20, 38.5], ['suez', 30.0, 32.55],
+  ['houthi|hutí|yemen|sanaa|taiz', 15.4, 44.2], ['tehran|teherán', 35.7, 51.4], ['iran|irán|irgc', 32.4, 53.7], ['gaza|hamas', 31.45, 34.4],
+  ['west bank|cisjordania', 31.9, 35.2], ['israel|idf|eisenkot|netanyahu', 31.8, 35.0], ['lebanon|líbano|hezbollah|beirut', 33.9, 35.6],
+  ['syria|siria|damascus', 33.5, 36.3], ['iraq|irak|baghdad|basra', 33.3, 44.4], ['kuwait', 29.3, 47.9], ['qatar|catar|ras laffan', 25.3, 51.2],
+  ['saudi|riyadh|riad|aramco|abqaiq', 24.7, 46.7], ['\\buae\\b|emirates|emiratos|dubai|abu dhabi|fujairah', 24.4, 54.4], ['oman|omán', 21.5, 56],
+  ['egypt|egipto|cairo', 30.0, 31.2], ['turkey|türkiye|turquía|ankara|istanbul|erdogan', 39.9, 32.9], ['crimea', 45.0, 34.1], ['black sea|mar negro', 43.4, 34.0],
+  ['kyiv|kiev|zelensk', 50.45, 30.5], ['ukrain|ucrania|kharkiv|odesa|zaporizh|donetsk', 49.0, 32.5], ['moscow|moscú|kremlin|putin|russia|rusia|novorossiysk', 55.75, 37.6],
+  ['belarus|bielorrusia', 53.9, 27.6], ['poland|polonia', 52.2, 21.0], ['baltic|báltico|estonia|latvia|lithuania', 57, 22], ['germany|alemania|berlin|merz|bundesbank', 52.5, 13.4],
+  ['\\becb\\b|\\bbce\\b|frankfurt|lagarde', 50.1, 8.7], ['france|francia|paris|macron', 48.9, 2.35], ['bank of england|\\bboe\\b|britain|\\buk\\b|london|starmer', 51.5, -0.1],
+  ['spain|españa|madrid|feijóo|feijoo', 40.4, -3.7], ['italy|italia|rome|meloni', 41.9, 12.5], ['brussels|bruselas|european union|\\beu\\b|nato|otan', 50.85, 4.35],
+  ['switzerland|suiza|\\bsnb\\b', 46.9, 7.4], ['norway|noruega', 59.9, 10.7], ['greenland|groenlandia', 64.2, -51.7], ['taiwan|taiwán|taipei|\\bpla\\b', 23.7, 121.0],
+  ['beijing|pekín|china|chinese|xi jinping|pboc|yuan', 39.9, 116.4], ['hong kong', 22.3, 114.2], ['japan|japón|tokyo|tokio|\\bboj\\b|ueda|takaichi', 35.7, 139.7],
+  ['north korea|corea del norte|pyongyang', 39.0, 125.7], ['south korea|corea del sur|seoul', 37.5, 127.0], ['india|new delhi|\\brbi\\b|modi', 28.6, 77.2],
+  ['pakistan|pakistán', 33.7, 73.0], ['afghanistan|afganistán', 34.5, 69.2], ['philippines|filipinas|south china sea|mar de china', 14.6, 121.0],
+  ['vietnam', 21.0, 105.8], ['indonesia|jakarta', -6.2, 106.8], ['malacca|singapore|singapur', 1.3, 103.8], ['australia|\\brba\\b', -35.3, 149.1],
+  ['white house|casa blanca|washington|pentagon|pentágono|treasury|federal reserve|reserva federal|\\bfed\\b|fomc|powell|warsh|trump|congress|senate|hegseth|rubio|bessent', 38.9, -77.0],
+  ['new york|wall street|nyse', 40.7, -74.0], ['canada|canadá|ottawa|carney', 45.4, -75.7], ['mexico|méxico|sheinbaum|cartel', 19.4, -99.1],
+  ['cuba|havana', 23.1, -82.4], ['panama|panamá', 9.0, -79.5], ['venezuela|caracas|pdvsa', 10.5, -66.9], ['colombia', 4.7, -74.1],
+  ['brazil|brasil|lula', -15.8, -47.9], ['argentina|buenos aires|milei', -34.6, -58.4], ['chile', -33.4, -70.6], ['peru|perú', -12.0, -77.0],
+  ['sudan|sudán|khartoum|\\brsf\\b', 15.6, 32.5], ['libya|libia|tripoli', 32.9, 13.2], ['nigeria', 9.1, 7.5], ['congo|\\bdrc\\b', -4.3, 15.3],
+  ['ethiopia|etiopía', 9.0, 38.7], ['somalia', 2.0, 45.3], ['south africa|sudáfrica', -25.7, 28.2], ['sahel|mali|niger\\b|burkina', 14, 0],
+  ['kazakhstan|kazajistán', 51.2, 71.4], ['opec|opep', 48.2, 16.4],
+].map(([k, lat, lon]) => [new RegExp('(' + k + ')', 'i'), lat, lon]);
+const geo = (t) => { for (const [re, lat, lon] of PLACES) if (re.test(t)) return { lat, lon }; return null; };
+
+const HOT = /(attack(ed|s)? on|strikes? (on|hit)|struck|missile|ballistic|drone (attack|strike)|explosion|blast|blockade|clos(e|es|ed|ure) (of )?(the )?strait|seiz(e|ed|es|ure)|invad|invasion|declares? war|coup|martial law|assassinat|nuclear test|emergency (meeting|rate|cut)|surprise (cut|hike|move)|unscheduled|intermeeting|default(s|ed)?\b|halts? (exports|production|output)|force majeure|ceasefire (agreed|collapses|deal|broken)|mine[sd]? (in|hit)|sank|sinks|shot down|derriba|ataque|misil|explosión|bloqueo|incauta|invasión|golpe de estado|alto el fuego|bombardeo|breaking|urgent|⚠|🚨|❗)/i;
+const WARM = /(hormuz|ormuz|tanker|petrolero|opec|opep|\bfed\b|fomc|powell|warsh|\becb\b|\bbce\b|lagarde|\bboj\b|ueda|bank of england|\bboe\b|rate (cut|hike|decision)|tipos|interest rate|\bcpi\b|\bpce\b|inflation|inflación|payrolls|nóminas|\bgdp\b|\bpib\b|sanction|sanción|tariff|arancel|houthi|hutí|red sea|mar rojo|refiner|pipeline|oleoducto|\blng\b|ceasefire|troops|tropas|military|militar|taiwan|truce|tregua|embargo|export (ban|control)|crude|brent|\bwti\b|\bgold\b|\boro\b|treasury|yields|bond|bonos|yuan|\byen\b|devaluat|warship|navy|carrier|aircraft carrier|nuclear|uranium|enrich|election|resign|dimite|impeach|shutdown|debt ceiling|airspace|evacuat|naval|escalat)/i;
+const NOISE = /(premier league|champions league|\bnba\b|\bnfl\b|\bmlb\b|nhl|tennis|golf\b|formula 1|\bf1\b|world cup|football|soccer|cricket|boxing|\bufc\b|celebrity|kardashian|oscar|grammy|movie|film review|box office|horoscope|recipe|weather forecast|lottery|giveaway|airdrop|subscribe|join our|promo code|vip signal)/i;
+const CATS = [
+  ['golfo', /(hormuz|ormuz|iran|irán|irgc|houthi|hutí|yemen|red sea|mar rojo|bab el|saudi|aramco|gulf|golfo|kuwait|qatar|emirat|oman)/i],
+  ['oriente', /(israel|idf|gaza|hamas|hezbollah|lebanon|líbano|syria|siria|west bank)/i],
+  ['banco', /(\bfed\b|fomc|powell|warsh|\becb\b|\bbce\b|lagarde|\bboj\b|ueda|bank of england|\bboe\b|central bank|banco central|rate (cut|hike|decision)|interest rate|\bsnb\b|pboc|\brba\b|bank of canada)/i],
+  ['energia', /(opec|opep|crude|\boil\b|petróleo|brent|\bwti\b|refiner|\blng\b|natural gas|pipeline|oleoducto|barrel|barril)/i],
+  ['comercio', /(tariff|arancel|trade (war|deal|truce)|export control|chips?\b|semiconductor|rare earth|tierras raras|\bwto\b|soybean)/i],
+  ['sanciones', /(sanction|sanción|ofac|embargo|blacklist|asset freeze|shadow fleet|flota fantasma)/i],
+  ['guerra', /(ukrain|ucrania|russia|rusia|taiwan|taiwán|\bpla\b|military|troops|\bwar\b|guerra|sudan|sudán|north korea|missile|misil|drone|nato|otan)/i],
+  ['elecciones', /(election|elección|\bvote\b|votación|referendum|parliament|parlamento|coalition|prime minister|primer ministro)/i],
+  ['empresa', /(earnings|quarterly results|resultados|guidance|beats? estimates|misses? estimates|revenue|ingresos|profit warning|contract (award|worth)|wins? .*contract|pentagon awards|acquisition|acquire[sd]?|merger|takeover|buyback|layoffs|despidos|ipo\b|chapter 11|bankruptcy|\b(nvidia|amd|micron|intel|tsmc|asml|broadcom|qualcomm|arm holdings|applied materials|lam research|exxon|chevron|conocophillips|occidental|schlumberger|slb|halliburton|lockheed|raytheon|rtx|northrop|general dynamics|l3harris|boeing|palantir)\b)/i],
+  ['macro', /(\bcpi\b|\bpce\b|inflation|inflación|payrolls|\bgdp\b|\bpib\b|unemployment|jobless|\bpmi\b|retail sales|yields|treasury|bond|deficit|debt|deuda|recession|recesión)/i],
+];
+const cat = (t) => (CATS.find(([, re]) => re.test(t)) || ['macro'])[0];
+const decode = (s) => String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '')
+  .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&nbsp;/g, ' ')
+  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).replace(/\s+/g, ' ').trim();
+const STOP = new Set('the a an of to in on for and or is are was were be by with at from as that this it its after over says said will would could amid new us u.s. vs el la los las de del en y que por para con un una al se su sus'.split(' '));
+const tokens = (s) => new Set(s.toLowerCase().replace(/\s+-\s+[^-]{2,40}$/, '').replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w)));
+const jacc = (a, b) => { let i = 0; for (const x of a) if (b.has(x)) i++; return i / (a.size + b.size - i || 1); };
+
+const recent = []; // historias de las últimas 6 h
+let warm = true;
+setTimeout(() => (warm = false), 75000);
+function emitNews({ title, url, src, tier, time, backfill, unverified }) {
+  title = decode(title);
+  if (!title || title.length < 14 || NOISE.test(title)) return;
+  if (title.length > 260) title = title.slice(0, 257) + '…';
+  const tk = tokens(title);
+  if (tk.size < 3) return;
+  const now = Date.now();
+  while (recent.length && now - recent[0].seenAt > 6 * 3600e3) recent.shift();
+  // ¿es la misma historia que otra reciente?
+  let best = null, bs = 0;
+  for (const r of recent) { const s = jacc(tk, r.tk); if (s > bs) { bs = s; best = r; } }
+  if (best && bs >= 0.5) {
+    if (!best.srcs.includes(src)) {
+      best.srcs.push(src);
+      const verified = best.unverified && !unverified;
+      if (verified) best.unverified = false;
+      const p = best.p < 3 && best.srcs.length >= 3 && HOT.test(best.title) ? 3 : best.p;
+      const up = p !== best.p; best.p = p;
+      out({ t: 'confirm', id: best.id, src, n: best.srcs.length, verified, p });
+      if ((up || verified) && !best.old) ai(best);
+    }
+    return;
+  }
+  let p = HOT.test(title) ? 3 : WARM.test(title) ? 2 : 1;
+  if (tier === 1 && p < 2) p = 2; // lo oficial nunca es ruido
+  if (unverified && p === 3) p = 2; // Telegram sin confirmar no salta como urgente
+  const g = geo(title);
+  const item = {
+    t: 'news', id: now.toString(36) + Math.random().toString(36).slice(2, 7), title, url: /^https?:\/\//.test(url || '') ? url : '', src, tier,
+    cat: cat(title), p, time: time || now, seenAt: now, lat: g?.lat, lon: g?.lon, unverified: !!unverified,
+    old: !!backfill || warm || (time && now - time > 3 * 3600e3), srcs: [src],
+  };
+  recent.push({ ...item, tk });
+  out(item);
+  logLine(item);
+  if (item.p >= 2 && !item.old) ai(item);
+}
+
+/* ---- RSS / Atom (bancos centrales, oficiales, medios) ---- */
+const FEEDS = [
+  // bancos centrales y fuentes oficiales: nivel 1
+  ['Fed · comunicados', 'https://www.federalreserve.gov/feeds/press_all.xml', 1], ['Fed · discursos', 'https://www.federalreserve.gov/feeds/speeches.xml', 1],
+  ['BCE', 'https://www.ecb.europa.eu/rss/press.html', 1], ['Banco de Inglaterra', 'https://www.bankofengland.co.uk/rss/news', 1],
+  ['Banco de Japón', 'https://www.boj.or.jp/en/rss/whatsnew.xml', 1], ['Banco de Canadá', 'https://www.bankofcanada.ca/content_type/press-releases/feed/', 1],
+  ['RBA', 'https://www.rba.gov.au/rss/rss-cb-media-releases.xml', 1], ['BLS', 'https://www.bls.gov/feed/bls_latest.rss', 1],
+  ['ONU', 'https://news.un.org/feed/subscribe/en/news/all/rss.xml', 1],
+  // medios
+  ['Al Jazeera', 'https://www.aljazeera.com/xml/rss/all.xml', 2], ['BBC', 'https://feeds.bbci.co.uk/news/world/rss.xml', 2],
+  ['OilPrice', 'https://oilprice.com/rss/main', 2], ['gCaptain', 'https://gcaptain.com/feed/', 2],
+  ['Defense News', 'https://www.defensenews.com/arc/outboundfeeds/rss/?outputType=xml', 2], ['CNBC', 'https://www.cnbc.com/id/100003114/device/rss/rss.html', 2],
+];
+const GNEWS = ['Strait of Hormuz', 'tanker attack', 'OPEC', 'Iran', 'Houthi', 'Ukraine refinery strike', 'Taiwan PLA', 'tariffs China', 'Federal Reserve Warsh',
+  'ECB Lagarde', 'Bank of Japan', 'oil prices', 'gold price', 'Venezuela oil', 'Israel Lebanon', 'Sudan RSF', 'sanctions', 'Treasury yields',
+  // empresas: energía, defensa y semiconductores
+  'Lockheed Martin OR Northrop Grumman OR RTX OR General Dynamics OR L3Harris', 'Pentagon contract award billion', 'Exxon OR Chevron OR ConocoPhillips OR Occidental',
+  'Nvidia OR TSMC OR ASML OR Micron OR Broadcom', 'chip export controls Nvidia China', 'semiconductor earnings guidance', 'oil major earnings', 'defense stocks Europe Rheinmetall'];
+function parseFeed(xml) {
+  const items = [];
+  const blocks = xml.match(/<item[\s>][\s\S]*?<\/item>/gi) || xml.match(/<entry[\s>][\s\S]*?<\/entry>/gi) || [];
+  for (const b of blocks.slice(0, 40)) {
+    const title = (b.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1];
+    let link = (b.match(/<link[^>]*>([\s\S]*?)<\/link>/i) || [])[1];
+    if (!link || !link.trim()) link = (b.match(/<link[^>]*href="([^"]+)"/i) || [])[1];
+    const d = (b.match(/<(pubDate|updated|published|dc:date)[^>]*>([\s\S]*?)<\/\1>/i) || [])[2];
+    const t = d ? Date.parse(decode(d)) : NaN;
+    items.push({ title, url: decode(link), time: isNaN(t) ? null : t });
+  }
+  return items;
+}
+const etags = new Map();
+async function pollFeed(name, url, tier, first) {
+  const e = etags.get(url) || {};
+  const h = {};
+  if (e.etag) h['If-None-Match'] = e.etag;
+  if (e.lm) h['If-Modified-Since'] = e.lm;
+  const r = await req(url, { headers: h });
+  if (r.status === 304) return status(name, 'ok', 'no changes');
+  etags.set(url, { etag: r.headers.get('etag'), lm: r.headers.get('last-modified') });
+  const items = parseFeed(await r.text());
+  for (const it of items.reverse()) emitNews({ ...it, src: name, tier, backfill: first });
+  status(name, 'ok', items.length + ' entries');
+}
+function startFeeds() {
+  const feeds = [...FEEDS, ...((CFG.feeds || []).map((f) => [f.name, f.url, f.tier || 2]))];
+  for (const [name, url, tier] of feeds) {
+    let first = true;
+    every(tier === 1 ? 20000 : 45000, async () => { try { await pollFeed(name, url, tier, first); first = false; } catch (e) { status(name, 'error', e.message); } }, 4000);
+  }
+  const qs = [...GNEWS, ...(CFG.googleNews || [])];
+  qs.forEach((q, i) => {
+    let first = true;
+    every(75000 + i * 1000, async () => {
+      try {
+        const items = parseFeed(await getText(`https://news.google.com/rss/search?q=${encodeURIComponent(q + ' when:1h')}&hl=en-US&gl=US&ceid=US:en`));
+        for (const it of items.reverse()) {
+          const m = String(decode(it.title)).match(/\s-\s([^-]+)$/);
+          emitNews({ ...it, title: decode(it.title).replace(/\s-\s[^-]+$/, ''), src: 'G.News · ' + (m ? m[1].slice(0, 26) : '?'), tier: 2, backfill: first });
+        }
+        first = false;
+        status('Google News', 'ok', qs.length + ' searches');
+      } catch (e) { status('Google News', 'error', e.message); }
+    }, 6000);
+  });
+}
+
+/* ---- Telegram: canales públicos (lectura sin cuenta en t.me/s/) ---- */
+const TG_DEFAULT = [
+  ['FinancialJuice', 2, false], ['TreeNewsFeed', 2, false], ['bloomberg', 2, false], ['AJENews_Official', 2, false], ['kyivindependent_official', 2, false],
+  ['idfofficial', 1, false], ['manniefabian', 2, false], ['clashreport', 3, true], ['warmonitors', 3, true], ['OSINTLive', 3, true],
+  ['Middle_East_Spectator', 3, true], ['WatcherGuru', 3, true],
+];
+function startTelegram() {
+  const extra = (CFG.telegram || []).filter((c) => !TG_DEFAULT.some(([n]) => n.toLowerCase() === c.toLowerCase())).map((c) => [c, 3, true]);
+  const chans = CFG.telegramDefaults === false ? extra : [...TG_DEFAULT, ...extra];
+  chans.forEach(([ch, tier, unv], i) => {
+    let first = true, lastPost = 0;
+    every(25000 + i * 700, async () => {
+      try {
+        const html = await getText(`https://t.me/s/${encodeURIComponent(ch)}`);
+        const msgs = html.split('tgme_widget_message_wrap').slice(1);
+        let n = 0;
+        for (const m of msgs) {
+          const post = (m.match(/data-post="[^/]+\/(\d+)"/) || [])[1];
+          if (!post || +post <= lastPost) continue;
+          lastPost = Math.max(lastPost, +post);
+          const text = (m.match(/tgme_widget_message_text[^>]*>([\s\S]*?)<\/div>/) || [])[1];
+          const dt = (m.match(/datetime="([^"]+)"/) || [])[1];
+          if (!text) continue;
+          const clean = decode(text).replace(/(https?:\/\/\S+)/g, '').replace(/@\w+/g, '').trim();
+          emitNews({ title: clean.split(/(?<=[.!?])\s/)[0].slice(0, 240) || clean.slice(0, 240), url: `https://t.me/${ch}/${post}`, src: 'TG · ' + ch, tier, time: dt ? Date.parse(dt) : null, backfill: first, unverified: unv });
+          n++;
+        }
+        first = false;
+        status('Telegram', 'ok', chans.length + ' channels');
+      } catch (e) { status('Telegram', 'error', ch + ': ' + e.message); }
+    }, 3000);
+  });
+}
+
+/* ---- GDELT: artículos y picos de atención ---- */
+const GD_TOPICS = { Ormuz: '"strait of hormuz" OR hormuz', 'Mar Rojo': 'houthi OR "red sea" shipping', OPEP: 'opec', Taiwán: 'taiwan (pla OR blockade OR drills)',
+  Ucrania: 'ukraine (strike OR refinery OR offensive)', Aranceles: 'tariffs (china OR trump)', 'Bancos centrales': '"rate hike" OR "rate cut"', Golpe: 'coup OR "martial law"', Venezuela: 'venezuela (oil OR military)' };
+function startGdelt() {
+  let first = true;
+  every(15 * 60000, async () => {
+    try {
+      const q = encodeURIComponent('(hormuz OR tanker OR missile OR airstrike OR sanctions OR blockade OR coup OR "martial law" OR opec OR "rate decision") sourcelang:english');
+      const j = await getJSON(`https://api.gdeltproject.org/api/v2/doc/doc?query=${q}&mode=artlist&format=json&timespan=20min&maxrecords=60&sort=datedesc`, { timeout: 25000 });
+      for (const a of (j.articles || []).reverse()) {
+        const d = a.seendate ? Date.parse(a.seendate.replace(/(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/, '$1-$2-$3T$4:$5:$6Z')) : null;
+        emitNews({ title: a.title, url: a.url, src: 'GDELT · ' + (a.domain || ''), tier: 3, time: d, backfill: first });
+      }
+      first = false;
+      status('GDELT', 'ok', (j.articles || []).length + ' articles');
+    } catch (e) { status('GDELT', 'error', e.message); }
+    for (const [name, q] of Object.entries(GD_TOPICS)) {
+      try {
+        const j = await getJSON(`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(q)}&mode=timelinevolraw&format=json&timespan=48h`, { timeout: 25000 });
+        const pts = (j.timeline?.[0]?.data || []).map((d) => +d.value).filter((v) => !isNaN(v));
+        if (pts.length > 24) {
+          const last = mean(pts.slice(-2)), base = pts.slice(0, -2);
+          const z = (last - mean(base)) / sd(base);
+          out({ t: 'attn', topic: name, z: +z.toFixed(2), ratio: +(last / (mean(base) || 1)).toFixed(2), series: pts.slice(-96) });
+        }
+        await sleep(1500);
+      } catch (e) { status('GDELT', 'error', name + ': ' + e.message); }
+    }
+  });
+}
+
+/* =====================================================================
+   2. HYPERLIQUID: precios 24/7, bloques grandes, flujo y escáner swing
+   ===================================================================== */
+const HL = 'https://api.hyperliquid.xyz/info';
+const hl = (body) => getJSON(HL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+// Solo el despliegue xyz (trade.xyz), que es el líquido.
+const WATCH = { 'xyz:CL': 'WTI', 'xyz:BRENTOIL': 'Brent', 'xyz:GOLD': 'Oro', 'xyz:SILVER': 'Plata', 'xyz:NATGAS': 'Gas natural', 'xyz:COPPER': 'Cobre',
+  'xyz:SP500': 'S&P 500', 'xyz:XYZ100': 'Nasdaq 100', 'xyz:DXY': 'DXY', 'xyz:EUR': 'EURUSD', 'xyz:JPY': 'USDJPY', BTC: 'Bitcoin', ETH: 'Ether',
+  // valores de energía, defensa y semiconductores que cotizan 24/7 en trade.xyz
+  'xyz:NVDA': 'NVDA', 'xyz:AMD': 'AMD', 'xyz:MU': 'MU', 'xyz:INTC': 'INTC', 'xyz:TSM': 'TSM', 'xyz:ASML': 'ASML', 'xyz:AVGO': 'AVGO', 'xyz:QCOM': 'QCOM',
+  'xyz:ARM': 'ARM', 'xyz:AMAT': 'AMAT', 'xyz:LRCX': 'LRCX', 'xyz:SMH': 'SMH', 'xyz:CVX': 'CVX', 'xyz:XLE': 'XLE', 'xyz:PLTR': 'PLTR' };
+const EQUITY = new Set(['NVDA', 'AMD', 'MU', 'INTC', 'TSM', 'ASML', 'AVGO', 'QCOM', 'ARM', 'AMAT', 'LRCX', 'SMH', 'CVX', 'XLE', 'PLTR']);
+const BLOCK = { WTI: 150e3, Brent: 150e3, Oro: 250e3, Plata: 100e3, 'Gas natural': 75e3, Cobre: 75e3, 'S&P 500': 400e3, 'Nasdaq 100': 400e3, DXY: 150e3, EURUSD: 200e3, USDJPY: 200e3, Bitcoin: 2e6, Ether: 1e6, NVDA: 500e3, MU: 300e3, AMD: 200e3, TSM: 150e3, INTC: 150e3, ASML: 100e3, AVGO: 100e3, QCOM: 75e3, ARM: 75e3, AMAT: 75e3, LRCX: 75e3, SMH: 75e3, CVX: 75e3, XLE: 75e3, PLTR: 100e3, ...(CFG.blocks || {}) };
+const PX = {}; // k -> {px, prev, funding, oi, vol, candles:[[t,o,h,l,c,v]], flow:[[t,signedNotional]]}
+const P = (k) => PX[k] || (PX[k] = { flow: [], candles: [] });
+function startHyperliquid() {
+  const map = new Map(Object.entries({ ...WATCH, ...(CFG.hlExtra || {}) }));
+  const byDex = {};
+  for (const coin of map.keys()) { const dex = coin.includes(':') ? coin.split(':')[0] : ''; (byDex[dex] ||= []).push(coin); }
+  // precios cada 1,5 s
+  every(1500, async () => {
+    for (const [dex, coins] of Object.entries(byDex)) {
+      try {
+        const mids = await hl(dex ? { type: 'allMids', dex } : { type: 'allMids' });
+        for (const c of coins) if (mids?.[c]) { const k = map.get(c); P(k).px = +mids[c]; out({ t: 'px', k, px: +mids[c], src: 'Hyperliquid ' + c }); }
+        status('Hyperliquid', 'ok', '24/7 · ' + map.size + ' markets');
+      } catch (e) { status('Hyperliquid', 'error', e.message); }
+    }
+  });
+  // contexto: 24 h, financiación, posición abierta
+  every(15000, async () => {
+    for (const dex of Object.keys(byDex)) {
+      try {
+        const [meta, ctxs] = await hl(dex ? { type: 'metaAndAssetCtxs', dex } : { type: 'metaAndAssetCtxs' });
+        meta.universe.forEach((u, i) => {
+          const k = map.get(u.name), c = ctxs[i];
+          if (!k || !c) return;
+          const p = P(k);
+          Object.assign(p, { prev: +c.prevDayPx, funding: +c.funding, oi: +c.openInterest * +c.markPx, vol: +c.dayNtlVlm });
+          const arr = (ST.oi[k] ||= []);
+          if (!arr.length || Date.now() - arr[arr.length - 1][0] > 10 * 60000) { arr.push([Date.now(), p.oi]); if (arr.length > 1100) arr.shift(); }
+          out({ t: 'ctx', k, prev: p.prev, funding: p.funding, oi: p.oi, vol: p.vol, mark: +c.markPx });
+        });
+      } catch (e) { status('Hyperliquid', 'error', 'ctx ' + e.message); }
+      await sleep(300);
+    }
+  });
+  // velas horarias de 30 días (base estadística del escáner) y de 5 min para los gráficos
+  const loadCandles = async () => {
+    for (const [coin, k] of map) {
+      try {
+        const now = Date.now();
+        const c = await hl({ type: 'candleSnapshot', req: { coin, interval: '1h', startTime: now - 30 * 864e5, endTime: now } });
+        if (Array.isArray(c) && c.length) {
+          P(k).candles = c.map((x) => [x.t, +x.o, +x.h, +x.l, +x.c, +x.v * +x.c]);
+          out({ t: 'hist', k, pts: c.filter((x) => x.t > now - 48 * 3600e3).map((x) => [x.t, +x.c]) });
+        }
+      } catch {}
+      await sleep(250);
+    }
+    status('Escáner', 'ok', '30-day candles loaded');
+  };
+  loadCandles();
+  setInterval(loadCandles, 3600e3);
+  // operaciones en directo: bloques grandes y flujo comprador/vendedor
+  if (typeof WebSocket === 'undefined') return status('Bloques HL', 'error', 'needs Node 22+');
+  const pend = new Map(); // agregación de barridos del mismo tomador
+  const connect = () => {
+    const ws = new WebSocket('wss://api.hyperliquid.xyz/ws');
+    let ping;
+    ws.onopen = () => {
+      for (const coin of map.keys()) ws.send(JSON.stringify({ method: 'subscribe', subscription: { type: 'trades', coin } }));
+      ping = setInterval(() => { try { ws.send(JSON.stringify({ method: 'ping' })); } catch {} }, 30000);
+      status('Bloques HL', 'ok', 'live trades');
+    };
+    ws.onmessage = (m) => {
+      let d; try { d = JSON.parse(m.data); } catch { return; }
+      if (d.channel !== 'trades') return;
+      for (const tr of d.data || []) {
+        const k = map.get(tr.coin); if (!k) continue;
+        const notional = +tr.px * +tr.sz, buy = tr.side === 'B';
+        const taker = buy ? tr.users?.[0] : tr.users?.[1];
+        P(k).flow.push([tr.time, buy ? notional : -notional]);
+        const key = k + '|' + taker + '|' + tr.side;
+        const g = pend.get(key) || { k, buy, taker, notional: 0, qty: 0, pxs: [], t0: tr.time, fills: 0 };
+        g.notional += notional; g.qty += +tr.sz; g.pxs.push(+tr.px); g.fills++; g.t1 = tr.time;
+        pend.set(key, g);
+      }
+    };
+    ws.onclose = () => { clearInterval(ping); status('Bloques HL', 'error', 'reconectando'); setTimeout(connect, 3000); };
+    ws.onerror = () => {};
+  };
+  connect();
+  setInterval(() => {
+    const now = Date.now();
+    for (const [key, g] of pend) {
+      if (now - g.t1 < 2500) continue; // espera a que termine el barrido
+      pend.delete(key);
+      if (g.notional < (BLOCK[g.k] || 250e3)) continue;
+      const w = (ST.hlWhales[g.taker] ||= { n: 0, vol: 0, first: now });
+      w.n++; w.vol += g.notional;
+      const avg = g.pxs.reduce((a, b) => a + b, 0) / g.pxs.length;
+      const slip = (Math.max(...g.pxs) / Math.min(...g.pxs) - 1) * 100;
+      const blk = { t: 'block', k: g.k, side: g.buy ? 'BUY' : 'SELL', notional: Math.round(g.notional), px: avg, fills: g.fills, slip: +slip.toFixed(3), addr: g.taker, repeat: w.n, whaleVol: Math.round(w.vol) };
+      out(blk);
+      logLine(blk);
+    }
+    for (const k in PX) { const f = PX[k].flow; while (f.length && now - f[0][0] > 4 * 3600e3) f.shift(); }
+  }, 1500);
+}
+
+// escáner estadístico de swing: z-scores de 4 h y 24 h frente a 30 días, rupturas, volumen, posición abierta, financiación, flujo
+const alerted = {};
+function scan() {
+  const rows = [];
+  const now = Date.now();
+  for (const [k, p] of Object.entries(PX)) {
+    const c = p.candles;
+    if (!p.px || c.length < 200) continue;
+    const closes = c.map((x) => x[4]);
+    const logr = (h) => { const r = []; for (let i = h; i < closes.length; i++) r.push(Math.log(closes[i] / closes[i - h])); return r; };
+    const r4s = logr(4), r24s = logr(24);
+    const r4 = Math.log(p.px / closes[closes.length - 4]), r24 = Math.log(p.px / closes[closes.length - 24]);
+    const z4 = (r4 - mean(r4s)) / sd(r4s), z24 = (r24 - mean(r24s)) / sd(r24s);
+    const last20d = c.slice(-480, -1);
+    const hi20 = Math.max(...last20d.map((x) => x[2])), lo20 = Math.min(...last20d.map((x) => x[3]));
+    const brk = p.px > hi20 ? 1 : p.px < lo20 ? -1 : 0;
+    const dayVol = []; for (let i = 24; i <= c.length; i += 24) dayVol.push(c.slice(i - 24, i).reduce((a, x) => a + x[5], 0));
+    const vol24 = c.slice(-24).reduce((a, x) => a + x[5], 0);
+    const volx = vol24 / (mean(dayVol.slice(0, -1)) || 1);
+    const atr = mean(c.slice(-24 * 14).map((x) => (x[2] - x[3]) / x[4])), atrNow = mean(c.slice(-6).map((x) => (x[2] - x[3]) / x[4]));
+    const oiArr = ST.oi[k] || [];
+    const oiPrev = oiArr.find((x) => x[0] >= now - 24 * 3600e3);
+    const oi24 = oiPrev && p.oi ? (p.oi / oiPrev[1] - 1) * 100 : null;
+    const fundAnn = p.funding != null ? p.funding * 24 * 365 * 100 : null;
+    const f1 = p.flow.filter((x) => now - x[0] < 3600e3);
+    const buy = f1.filter((x) => x[1] > 0).reduce((a, x) => a + x[1], 0), sell = -f1.filter((x) => x[1] < 0).reduce((a, x) => a + x[1], 0);
+    const imb = buy + sell > 0 ? (buy - sell) / (buy + sell) : null;
+    const score = Math.max(Math.abs(z4), Math.abs(z24)) + (brk ? 1 : 0) + (volx > 1.8 ? 0.7 : 0) + (oi24 != null && Math.abs(oi24) > 15 ? 0.7 : 0) + (fundAnn != null && Math.abs(fundAnn) > 40 ? 0.5 : 0);
+    const row = { k, px: p.px, r4: r4 * 100, z4, r24: r24 * 100, z24, brk, hi20, lo20, volx, atrx: atrNow / (atr || 1), oi24, fundAnn, imb, flow1h: buy - sell, score };
+    rows.push(row);
+    // alertas de swing (una por tipo y activo cada 4 h)
+    const fire = (type, p, title) => { const key = k + type; if (now - (alerted[key] || 0) < 4 * 3600e3) return; alerted[key] = now; out({ t: 'alert', kind: 'escáner', p, title, k, src: 'Escáner' }); };
+    if (Math.abs(z24) >= 2.5) fire('z24', Math.abs(z24) >= 3.2 ? 3 : 2, `${k} ${r24 >= 0 ? '+' : ''}${fn(r24 * 100, 2)}% en 24 h: ${fn(z24, 1)} standard deviations versus 30 days`);
+    if (Math.abs(z4) >= 3) fire('z4', 3, `${k} ${r4 >= 0 ? "+" : ""}${fn(r4 * 100, 2)}% in 4 h: move of ${fn(z4, 1)} sigmas`);
+    if (brk && volx >= 1.5) fire('brk' + brk, 2, `${k} breaks the ${brk > 0 ? 'high' : 'low'} 20-day (${fn(brk > 0 ? hi20 : lo20, 2)}) with volume ×${fn(volx, 1)}`);
+    if (oi24 != null && Math.abs(oi24) >= 20) fire('oi', 2, `${k}: open interest ${oi24 >= 0 ? '+' : ''}${fn(oi24, 0)}% en 24 h (${oi24 > 0 ? 'new money in' : 'sale'})`);
+    if (fundAnn != null && Math.abs(fundAnn) >= 60) fire('fund', 2, `${k}: extreme funding ${fn(fundAnn, 0)}% annualised (positioning ${fundAnn > 0 ? 'very long' : 'very short'})`);
+  }
+  rows.sort((a, b) => b.score - a.score);
+  out({ t: 'scan', rows });
+}
+
+/* =====================================================================
+   3. POLYMARKET: probabilidades, ballenas en cadena e indicios de información privilegiada
+   ===================================================================== */
+const PM_REL = /(iran|israel|gaza|hamas|hezbollah|leban|syria|yemen|houthi|hormuz|saudi|ukrain|russia|putin|zelensk|nato|china|taiwan|xi jinping|north korea|venezuela|maduro|cuba|military|strike|invade|invasion|war\b|ceasefire|troops|missile|nuclear|regime|coup|sanction|tariff|trade deal|trade war|fed\b|fomc|rate (cut|hike)|interest rate|ecb|boj|bank of japan|bank of england|recession|inflation|cpi|gdp|unemployment|jobs report|payroll|shutdown|debt ceiling|default|oil|crude|wti|brent|opec|gold|silver|natural gas|treasury|10-year|dollar|s&p|nasdaq|election|prime minister|president|parliament|blockade|airspace|embargo|greenland|panama|canal)/i;
+const PM_NOISE = /(\bvs\.?\b|\bbo[1357]\b|counter-strike|league of legends|dota|valorant|\bnba\b|\bnfl\b|\bnhl\b|\bmlb\b|premier league|champions league|ufc|tennis|grand slam|tweets?\b|# tweets|elon musk #|mrbeast|youtube|spotify|box office|oscars?|grammy|eurovision|temperature in|highest temperature|bitcoin (up|down)|ethereum (up|down)|solana|xrp|dogecoin|price of .* on|up or down)/i;
+const isRel = (t) => PM_REL.test(t || '') && !PM_NOISE.test(t || '');
+const PM = { markets: new Map(), byCond: new Map(), seenTx: new Set(), wallets: new Map(), clusters: new Map() };
+function startPolymarket() {
+  const tags = CFG.polyTags || ['geopolitics', 'middle-east', 'oil', 'fed-rates', 'economy', 'trade-war', 'world', 'politics'];
+  // mercados relevantes con su probabilidad y volumen
+  every(30000, async () => {
+    const items = [];
+    for (const tag of tags) {
+      try {
+        const j = await getJSON(`https://gamma-api.polymarket.com/events?active=true&closed=false&order=volume24hr&ascending=false&limit=30&tag_slug=${encodeURIComponent(tag)}`);
+        for (const ev of j || []) {
+          const ms = (ev.markets || []).map((m) => { let pr = m.outcomePrices; try { pr = JSON.parse(pr); } catch {} let tk = m.clobTokenIds; try { tk = JSON.parse(tk); } catch {} return { m, p: +((pr || [])[0]), tk: (tk || [])[0] }; })
+            .filter(({ m, p }) => !m.closed && p > 0.02 && p < 0.98 && isRel((m.question || '') + ' ' + ev.title))
+            .sort((a, b) => +(b.m.volume24hr || 0) - +(a.m.volume24hr || 0)).slice(0, 3);
+          for (const { m, p, tk } of ms) {
+            let outs = m.outcomes; try { outs = JSON.parse(outs); } catch {}
+            const it = { id: m.id, cond: m.conditionId, token: tk, q: m.question || ev.title, ev: ev.title, p, o: (outs || [])[0] || 'Yes', vol: +(m.volume24hr || 0), liq: +(m.liquidityNum || m.liquidity || 0), url: 'https://polymarket.com/event/' + ev.slug, tag, end: m.endDate };
+            items.push(it);
+            PM.markets.set(it.id, it);
+            if (it.cond) PM.byCond.set(it.cond, it);
+          }
+        }
+      } catch (e) { status('Polymarket', 'error', tag + ': ' + e.message); }
+      await sleep(300);
+    }
+    const uniq = [...new Map(items.map((i) => [i.id, i])).values()].sort((a, b) => b.vol - a.vol).slice(0, 80);
+    if (uniq.length) { out({ t: 'poly', items: uniq }); status('Polymarket', 'ok', uniq.length + ' relevant markets'); }
+  });
+  // las anomalías de probabilidad se calculan en startPmHistory (data-api v2)
+  // operaciones en cadena: WebSocket en directo (todas) + REST de respaldo (solo grandes)
+  const MIN = CFG.whaleMin || 5000;
+  const onTrade = (tr) => {
+    const tx = tr.transactionHash || tr.transaction_hash;
+    const asset = tr.asset || tr.token_id;
+    const key = tx + '|' + asset + '|' + (tr.proxyWallet || tr.proxy_wallet);
+    if (!tx || PM.seenTx.has(key)) return;
+    PM.seenTx.add(key); if (PM.seenTx.size > 50000) PM.seenTx.clear();
+    const size = +tr.size, price = +tr.price, notional = size * price;
+    const title = tr.title || '';
+    if (notional < MIN || !isRel(title + ' ' + (tr.eventSlug || tr.event_slug || ''))) return;
+    scoreWhale({
+      wallet: tr.proxyWallet || tr.proxy_wallet, name: tr.name || tr.pseudonym || '', side: tr.side, outcome: tr.outcome, price, size, notional, title,
+      slug: tr.eventSlug || tr.event_slug || tr.slug, cond: tr.conditionId || tr.condition_id, time: (+tr.timestamp || 0) * (String(tr.timestamp).length > 11 ? 1 : 1000), tx,
+    });
+  };
+  if (typeof WebSocket !== 'undefined') {
+    const connect = () => {
+      const ws = new WebSocket('wss://ws-live-data.polymarket.com');
+      let ping, lastMsg = Date.now();
+      ws.onopen = () => {
+        ws.send(JSON.stringify({ action: 'subscribe', subscriptions: [{ topic: 'activity', type: 'trades' }] }));
+        ping = setInterval(() => { if (Date.now() - lastMsg > 60000) { try { ws.close(); } catch {} } }, 15000);
+        status('Polymarket cadena', 'ok', 'live trade flow');
+      };
+      ws.onmessage = (m) => { lastMsg = Date.now(); if (!m.data || m.data === 'PONG') return; try { const d = JSON.parse(m.data); if (d.payload) onTrade(d.payload); } catch {} };
+      ws.onclose = () => { clearInterval(ping); status('Polymarket cadena', 'error', 'reconectando'); setTimeout(connect, 4000); };
+      ws.onerror = () => {};
+    };
+    connect();
+  }
+  every(20000, async () => {
+    try {
+      const j = await getJSON(`https://data-api.polymarket.com/v2/trades?limit=200&filter_type=CASH&filter_amount=${MIN}`);
+      for (const tr of (j.data || []).reverse()) onTrade(tr);
+    } catch (e) { status('Polymarket cadena', 'error', 'REST ' + e.message); }
+  });
+}
+async function walletProfile(addr) {
+  const c = PM.wallets.get(addr);
+  if (c && Date.now() - c.at < 6 * 3600e3) return c;
+  const prof = { at: Date.now(), n: null, firstTs: null, value: null };
+  try {
+    const j = await getJSON(`https://data-api.polymarket.com/v2/trades?user=${addr}&limit=100&taker_only=false`);
+    const rows = j.data || [];
+    prof.n = rows.length + (j.pagination?.has_more ? 100 : 0);
+    if (rows.length) prof.firstTs = Math.min(...rows.map((r) => +r.timestamp)) * 1000;
+    prof.markets = new Set(rows.map((r) => r.condition_id)).size;
+  } catch {}
+  try { const v = await getJSON(`https://data-api.polymarket.com/v2/value?user=${addr}`); prof.value = +v.data?.value || null; } catch {}
+  PM.wallets.set(addr, prof);
+  return prof;
+}
+async function scoreWhale(w) {
+  const prof = await walletProfile(w.wallet);
+  const mk = PM.byCond.get(w.cond);
+  const ageDays = prof.firstTs ? (Date.now() - prof.firstTs) / 864e5 : null;
+  const reasons = [];
+  let s = Math.min(35, Math.log10(w.notional / 5000) * 25 + 10);
+  if (w.side === 'BUY' && w.price <= 0.15) { s += 25; reasons.push(`bet against consensus at ${(w.price * 100).toFixed(0)}¢`); }
+  else if (w.side === 'BUY' && w.price <= 0.3) { s += 14; reasons.push(`cheap buy at ${(w.price * 100).toFixed(0)}¢`); }
+  else if (w.price >= 0.93) { s -= 20; }
+  if (prof.n != null && prof.n < 10) { s += 25; reasons.push(`almost new wallet (${prof.n} trades)`); }
+  else if (prof.n != null && prof.n < 30) { s += 10; reasons.push(`barely active wallet (${prof.n} trades)`); }
+  if (ageDays != null && ageDays < 3 && prof.n < 100) { s += 15; reasons.push(`first trade ${ageDays < 1 ? Math.round(ageDays * 24) + ' h' : ageDays.toFixed(1) + ' days ago'}`); }
+  if (prof.markets != null && prof.markets <= 2 && prof.n != null && prof.n < 100) { s += 8; reasons.push('concentrated in one or two markets'); }
+  if (prof.value && w.notional / prof.value > 0.5) { s += 8; reasons.push('stakes more than half of its portfolio'); }
+  if (mk && mk.vol && w.notional / mk.vol > 0.1) { s += 12; reasons.push(`${Math.round((w.notional / mk.vol) * 100)}% of the market's daily volume`); }
+  // agrupación: varios monederos frescos en el mismo mercado y lado en 2 h
+  const ck = w.cond + '|' + w.outcome + '|' + w.side;
+  const cl = (PM.clusters.get(ck) || []).filter((x) => Date.now() - x.t < 2 * 3600e3);
+  if (!cl.some((x) => x.wallet === w.wallet)) cl.push({ wallet: w.wallet, t: Date.now(), fresh: prof.n != null && prof.n < 30, notional: w.notional });
+  PM.clusters.set(ck, cl);
+  const freshN = cl.filter((x) => x.fresh).length;
+  if (freshN >= 3) { s += 20; reasons.push(`${freshN} new wallets betting the same way within 2 h`); }
+  s = Math.max(0, Math.min(100, Math.round(s)));
+  const item = { t: 'whale', ...w, score: s, reasons, n: prof.n, ageDays, value: prof.value, mkP: mk?.p, mkUrl: mk?.url || (w.slug ? 'https://polymarket.com/event/' + w.slug : '') };
+  out(item);
+  logLine(item);
+  const lim = CFG.insiderAlert || 60;
+  if (s >= lim) out({ t: 'alert', kind: 'ballena', p: s >= 75 ? 3 : 2, title: `${w.side === 'BUY' ? 'Buy' : 'Sell'} of $${Math.round(w.notional).toLocaleString('en-US')} on «${w.outcome}» · ${w.title} (score ${s}: ${reasons.slice(0, 2).join('; ')})`, src: 'Polymarket', url: item.mkUrl });
+  if (freshN === 3) out({ t: 'alert', kind: 'ballena', p: 3, title: `Coordinated flow: ${freshN} new wallets buy «${w.outcome}» in ${w.title}`, src: 'Polymarket', url: item.mkUrl });
+}
+
+/* =====================================================================
+   4. SATÉLITE, MAR Y SISMOS
+   ===================================================================== */
+const ASSETS = [['Abqaiq', 25.94, 49.68], ['Ras Tanura', 26.64, 50.16], ['Ras Laffan', 25.91, 51.55], ['Kharg (Iran)', 29.24, 50.31], ['Bandar Abbas', 27.18, 56.27],
+  ['Fujairah', 25.17, 56.36], ['Jebel Ali', 25.01, 55.06], ['Ruwais', 24.11, 52.73], ['Yanbu', 24.09, 38.06], ['Basra', 30.5, 47.8], ['Novorossiysk', 44.72, 37.79],
+  ['Tuapse', 44.1, 39.08], ['Ust-Luga', 59.68, 28.4], ['Primorsk', 60.35, 28.67], ['Ryazan', 54.6, 39.7], ['Volgograd', 48.64, 44.44], ['Kirishi', 59.45, 32.02],
+  ['Haifa', 32.8, 35.03], ['Ras Isa (Yemen)', 15.12, 42.6], ['Zueitina', 30.85, 20.12], ['Abadan', 30.34, 48.3], ['Asaluyeh', 27.48, 52.61]];
+const hav = (a, b, c, d) => { const r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
+function startFirms() {
+  if (!CFG.firmsKey) return status('NASA FIRMS', 'off', 'add your free MAP_KEY in Sources');
+  const boxes = { Golfo: '36,10,62,33', 'Rusia y mar Negro': '27,43,50,61', 'Levante y Libia': '18,28,37,36' };
+  const done = new Set();
+  every(20 * 60000, async () => {
+    const fires = [];
+    for (const bb of Object.values(boxes)) {
+      try {
+        const csv = await getText(`https://firms.modaps.eosdis.nasa.gov/api/area/csv/${CFG.firmsKey}/VIIRS_NOAA20_NRT/${bb}/1`, { timeout: 30000 });
+        const [head, ...rows] = csv.trim().split('\n');
+        const H = head.split(','), ix = (n) => H.indexOf(n);
+        for (const r of rows) {
+          const c = r.split(','); const lat = +c[ix('latitude')], lon = +c[ix('longitude')], frp = +c[ix('frp')];
+          if (isNaN(lat)) continue;
+          const near = ASSETS.map(([n, a, b]) => [n, hav(lat, lon, a, b)]).sort((x, y) => x[1] - y[1])[0];
+          const f = { lat, lon, frp, when: c[ix('acq_date')] + ' ' + c[ix('acq_time')], asset: near[1] < 8 ? near[0] : null, km: +near[1].toFixed(1) };
+          fires.push(f);
+          if (f.asset && frp > 15 && !done.has(f.asset + f.when)) { done.add(f.asset + f.when); out({ t: 'alert', kind: 'satélite', p: 3, title: `Thermal hotspot ${f.km} km from ${f.asset} (FRP ${frp} MW, ${f.when} UTC)`, lat, lon, src: 'NASA FIRMS' }); }
+        }
+        status('NASA FIRMS', 'ok', fires.length + ' hotspots');
+      } catch (e) { status('NASA FIRMS', 'error', e.message); }
+    }
+    out({ t: 'fires', items: fires.slice(0, 2500) });
+  });
+}
+function startAis() {
+  if (!CFG.aisKey) return status('AIS', 'off', 'add your free aisstream.io key in Sources');
+  if (typeof WebSocket === 'undefined') return status('AIS', 'error', 'needs Node 22+');
+  const zones = { Ormuz: [[25.3, 55.6], [27.2, 57.6]], 'Bab el-Mandeb': [[12.0, 42.6], [13.4, 44.0]], Suez: [[29.5, 32.2], [31.5, 32.8]], 'Estrechos daneses': [[54.8, 10.5], [56.2, 12.9]] };
+  const seenZ = Object.fromEntries(Object.keys(zones).map((z) => [z, new Map()]));
+  const hist = Object.fromEntries(Object.keys(zones).map((z) => [z, []]));
+  const tanker = new Set();
+  const zoneOf = (lat, lon) => Object.entries(zones).find(([, [[a, b], [c, d]]]) => lat >= a && lat <= c && lon >= b && lon <= d)?.[0];
+  const connect = () => {
+    const ws = new WebSocket('wss://stream.aisstream.io/v0/stream');
+    ws.onopen = () => { ws.send(JSON.stringify({ APIKey: CFG.aisKey, BoundingBoxes: Object.values(zones), FilterMessageTypes: ['PositionReport', 'ShipStaticData'] })); status('AIS', 'ok', 'connected'); };
+    ws.onmessage = async (m) => {
+      try {
+        const d = JSON.parse(typeof m.data === 'string' ? m.data : await m.data.text());
+        if (d.error) return status('AIS', 'error', d.error);
+        const md = d.MetaData || {};
+        if (d.MessageType === 'ShipStaticData') { const ty = d.Message?.ShipStaticData?.Type; if (ty >= 80 && ty <= 89) tanker.add(md.MMSI); return; }
+        const z = zoneOf(md.latitude, md.longitude);
+        if (z) seenZ[z].set(md.MMSI, { t: Date.now(), lat: md.latitude, lon: md.longitude, sog: d.Message?.PositionReport?.Sog });
+      } catch {}
+    };
+    ws.onclose = () => { status('AIS', 'error', 'reconectando'); setTimeout(connect, 8000); };
+    ws.onerror = () => {};
+  };
+  connect();
+  every(60000, async () => {
+    const now = Date.now();
+    for (const [z, m] of Object.entries(seenZ)) {
+      for (const [k, v] of m) if (now - v.t > 3600e3) m.delete(k);
+      const ships = [...m.entries()], tk = ships.filter(([k]) => tanker.has(k)).length;
+      const h = hist[z]; h.push(ships.length); if (h.length > 24 * 60) h.shift();
+      const base = h.length > 180 ? mean(h.slice(0, -60)) : null;
+      out({ t: 'ais', zone: z, ships: ships.length, tankers: tk, base, pts: ships.slice(0, 400).map(([k, v]) => [v.lat, v.lon, tanker.has(k) ? 1 : 0]) });
+      if (base && base > 15 && ships.length < base * 0.5) out({ t: 'alert', kind: 'mar', p: 3, title: `Traffic in ${z} at half of normal: ${ships.length} ships versus an average of ${Math.round(base)}`, src: 'AIS' });
+    }
+  });
+}
+function startUsgs() {
+  const done = new Set();
+  every(5 * 60000, async () => {
+    try {
+      const j = await getJSON('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson');
+      const items = (j.features || []).map((f) => ({ id: f.id, mag: f.properties.mag, place: f.properties.place, time: f.properties.time, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], url: f.properties.url }));
+      out({ t: 'quakes', items });
+      for (const q of items) if (q.mag >= 6.3 && !done.has(q.id) && Date.now() - q.time < 3 * 3600e3) { done.add(q.id); out({ t: 'alert', kind: 'sismo', p: 2, title: `Earthquake M${q.mag} · ${q.place}`, lat: q.lat, lon: q.lon, src: 'USGS', url: q.url }); }
+      status('USGS', 'ok', items.length + ' quakes 24 h');
+    } catch (e) { status('USGS', 'error', e.message); }
+  });
+}
+
+/* =====================================================================
+   5. IA LOCAL (Ollama, opcional): traducción y puntuación de impacto
+   ===================================================================== */
+let OLLAMA = null;
+const aiQ = [];
+async function detectOllama() {
+  if (CFG.ollama === false) return status('IA local', 'off', 'disabled');
+  try {
+    const j = await getJSON('http://127.0.0.1:11434/api/tags', { timeout: 3000 });
+    const models = (j.models || []).map((m) => m.name);
+    OLLAMA = CFG.ollamaModel && models.includes(CFG.ollamaModel) ? CFG.ollamaModel : models.find((m) => /qwen|llama|mistral|gemma|phi/i.test(m)) || models[0] || null;
+    status('IA local', OLLAMA ? 'ok' : 'off', OLLAMA ? 'Ollama · ' + OLLAMA : 'Ollama: no models');
+  } catch { status('IA local', 'off', 'open Ollama to translate and score (optional)'); setTimeout(detectOllama, 5 * 60000); }
+}
+function ai(item) { if (OLLAMA && aiQ.length < 40 && !aiQ.some((x) => x.id === item.id)) aiQ.push(item); }
+async function aiLoop() {
+  for (;;) {
+    const it = aiQ.shift();
+    if (!it || !OLLAMA) { await sleep(1200); continue; }
+    try {
+      const prompt = `You are a bank's macro strategist. Headline: "${it.title}"\nReply ONLY with JSON: {"es":"headline in English, max 140 characters","impacto":"affected assets and likely direction, max 90 characters","score":1-5 (5 = moves global markets today)}`;
+      const r = await getJSON('http://127.0.0.1:11434/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: OLLAMA, prompt, stream: false, format: 'json', options: { temperature: 0.1 } }), timeout: 60000 });
+      const j = JSON.parse(r.response);
+      out({ t: 'ai', id: it.id, es: String(j.es || '').slice(0, 180), impacto: String(j.impacto || '').slice(0, 140), score: +j.score || null });
+    } catch {}
+  }
+}
+
+
+/* =====================================================================
+   9. MANUAL MACRO: series de la Fed (FRED, sin clave) · termómetro
+   ===================================================================== */
+// Núcleo del manual macro: catálogo de series FRED y cálculo. Se usa igual en el motor (Node) y para la semilla.
+// s: área · t: transformación · k: escala · r: dirección de riesgo (+1 más alto = más riesgo, -1 más bajo = más riesgo, 0 neutro)
+const MACRO_SERIES = [
+  ['T10Y3M', '10y − 3m curve', 'regimen', 'lvl', 1, 'pp', -1],
+  ['T10Y2Y', '10y − 2y curve', 'regimen', 'lvl', 1, 'pp', -1],
+  ['SAHMREALTIME', 'Sahm rule', 'regimen', 'lvl', 1, 'pp', 1],
+  ['RECPROUSM156N', 'Chauvet-Piger recession prob.', 'regimen', 'lvl', 1, '%', 1],
+  ['GDPNOW', 'GDPNow (Atlanta Fed)', 'regimen', 'lvl', 1, '% annualised', -1],
+  ['CFNAIMA3', 'Chicago Fed activity (CFNAI-MA3)', 'regimen', 'lvl', 1, 'index', -1],
+  ['WEI', 'Weekly Economic Index', 'regimen', 'lvl', 1, '% YoY', -1],
+  ['CPIAUCSL', 'Headline CPI', 'inflacion', 'yoy', 1, '% YoY', 1],
+  ['CPILFESL', 'Core CPI', 'inflacion', 'yoy', 1, '% YoY', 1],
+  ['PCEPILFE', 'Core PCE', 'inflacion', 'yoy', 1, '% YoY', 1],
+  ['CORESTICKM159SFRBATL', 'Sticky CPI (Atlanta Fed)', 'inflacion', 'lvl', 1, '% YoY', 1],
+  ['T5YIE', '5-year breakeven', 'inflacion', 'lvl', 1, '%', 1],
+  ['T5YIFR', '5y5y forward breakeven', 'inflacion', 'lvl', 1, '%', 1],
+  ['EXPINF1YR', '1-year expectation (Cleveland Fed)', 'inflacion', 'lvl', 1, '%', 1],
+  ['MICH', '1-year expectation (Michigan)', 'inflacion', 'lvl', 1, '%', 1],
+  ['DFF', 'Effective fed funds rate', 'fed', 'lvl', 1, '%', 0],
+  ['DFEDTARU', 'Fed target (upper bound)', 'fed', 'lvl', 1, '%', 0],
+  ['DGS2', '2-year Treasury', 'fed', 'lvl', 1, '%', 0],
+  ['DGS10', '10-year Treasury', 'fed', 'lvl', 1, '%', 0],
+  ['DFII10', '10-year real yield (TIPS)', 'fed', 'lvl', 1, '%', 1],
+  ['THREEFYTP10', '10y term premium (Kim-Wright)', 'fed', 'lvl', 1, 'pp', 1],
+  ['NROU', 'Natural unemployment rate (CBO)', 'fed', 'lvl', 1, '%', 0],
+  ['WALCL', 'Fed balance sheet', 'liquidez', 'lvl', 1e-6, '$tn', -1],
+  ['WRESBAL', 'Bank reserves', 'liquidez', 'lvl', 1e-6, '$tn', -1],
+  ['RRPONTSYD', 'Reverse repo (ON RRP)', 'liquidez', 'lvl', 1, '$bn', 0],
+  ['WTREGEN', 'Treasury General Account (TGA)', 'liquidez', 'lvl', 1e-3, '$bn', 1],
+  ['TREAST', 'Treasuries held by the Fed', 'tesoro', 'lvl', 1e-6, '$tn', 0],
+  ['WSHOMCB', 'MBS held by the Fed', 'tesoro', 'lvl', 1e-6, '$tn', 0],
+  ['STLFSI4', 'St. Louis financial stress', 'estres', 'lvl', 1, 'index', 1],
+  ['NFCI', 'Chicago financial conditions (NFCI)', 'estres', 'lvl', 1, 'index', 1],
+  ['KCFSI', 'Kansas City financial stress', 'estres', 'lvl', 1, 'index', 1],
+  ['BAMLH0A0HYM2', 'High yield spread', 'estres', 'lvl', 1, 'pp', 1],
+  ['BAMLC0A0CM', 'Investment-grade spread', 'estres', 'lvl', 1, 'pp', 1],
+  ['VIXCLS', 'VIX', 'estres', 'lvl', 1, 'points', 1],
+  ['UNRATE', 'Unemployment rate', 'empleo', 'lvl', 1, '%', 1],
+  ['PAYEMS', 'Nonfarm payrolls (change)', 'empleo', 'diff', 1, 'thousands', -1],
+  ['ICSA', 'Initial jobless claims', 'empleo', 'lvl', 1e-3, 'thousands', 1],
+  ['CCSA', 'Continuing claims', 'empleo', 'lvl', 1e-3, 'thousands', 1],
+  ['JTSJOL', 'Job openings (JOLTS)', 'empleo', 'lvl', 1e-3, 'millions', -1],
+  ['INDPRO', 'Industrial production', 'empleo', 'yoy', 1, '% YoY', -1],
+  ['RSAFS', 'Retail sales', 'empleo', 'yoy', 1, '% YoY', -1],
+  ['UMCSENT', 'Consumer sentiment (Michigan)', 'empleo', 'lvl', 1, 'index', -1],
+  ['MTSDS133FMS', '12m federal deficit', 'fiscal', 'sum12', 1e-3, '$bn', -1],
+  ['FYFSGDA188S', 'Federal balance / GDP (fiscal year)', 'fiscal', 'lvl', 1, '% GDP', -1],
+  ['GFDEBTN', 'Total federal debt', 'fiscal', 'lvl', 1e-6, '$tn', 1],
+  ['GFDEGDQ188S', 'Federal debt / GDP', 'fiscal', 'lvl', 1, '% GDP', 1],
+  ['A091RC1Q027SBEA', 'Federal interest paid', 'fiscal', 'lvl', 1, '$bn ann.', 1],
+  ['W006RC1Q027SBEA', 'Federal tax receipts', 'fiscal', 'lvl', 1, '$bn ann.', 0],
+];
+
+function parseFred(text) {
+  const out = [];
+  for (const line of String(text).trim().split('\n').slice(1)) {
+    const [d, v] = line.split(',');
+    const x = parseFloat(v);
+    if (d && isFinite(x)) out.push([d, x]);
+  }
+  return out;
+}
+
+const r4m = (x) => (x == null || !isFinite(x) ? null : Math.abs(x) >= 1000 ? Math.round(x) : Math.abs(x) >= 100 ? Math.round(x * 10) / 10 : Math.abs(x) >= 10 ? Math.round(x * 100) / 100 : Math.round(x * 1000) / 1000);
+
+function transform(obs, t) {
+  if (t === 'lvl') return obs;
+  const out = [];
+  if (t === 'diff') { for (let i = 1; i < obs.length; i++) out.push([obs[i][0], obs[i][1] - obs[i - 1][1]]); return out; }
+  if (t === 'yoy') {
+    const map = new Map(obs.map(([d, v]) => [d, v]));
+    for (const [d, v] of obs) { const p = map.get(String(+d.slice(0, 4) - 1) + d.slice(4)); if (p) out.push([d, (v / p - 1) * 100]); }
+    return out;
+  }
+  if (t === 'sum12') { for (let i = 11; i < obs.length; i++) { let s = 0; for (let j = i - 11; j <= i; j++) s += obs[j][1]; out.push([obs[i][0], s]); } return out; }
+  return obs;
+}
+
+function deciles(arr) { const a = arr.slice().sort((x, y) => x - y); if (!a.length) return null; return [0, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1].map((p) => r4m(a[Math.min(a.length - 1, Math.round(p * (a.length - 1)))])); }
+function monthly(obs) { // último dato de cada mes
+  const m = new Map();
+  for (const [d, v] of obs) m.set(d.slice(0, 7), v);
+  return [...m.entries()];
+}
+
+function valueAt(obs, date) { let v = null; for (const [d, x] of obs) { if (d <= date) v = x; else break; } return v; }
+function back(obs, days) {
+  if (!obs.length) return null;
+  const t = new Date(obs[obs.length - 1][0]); t.setDate(t.getDate() - days);
+  return valueAt(obs, t.toISOString().slice(0, 10));
+}
+
+function seriesStats(id, raw, def, opts = {}) {
+  const [, n, s, t, k, u, r] = def;
+  const today = new Date().toISOString().slice(0, 10);
+  let obs = transform(raw, t).map(([d, v]) => [d, v * k]);
+  if (id === 'NROU') obs = obs.filter(([d]) => d <= today);
+  if (!obs.length) return null;
+  const last = obs[obs.length - 1];
+  const vals = obs.filter(([d]) => d >= '2000-01-01').map((x) => x[1]).sort((a, b) => a - b);
+  let below = 0; for (const v of vals) if (v < last[1]) below++;
+  const pct = vals.length ? (below / vals.length) * 100 : null;
+  const mon = monthly(obs);
+  const nM = opts.months ?? 120;
+  const mm = mon.slice(-nM);
+  const rec = obs.slice(-(opts.recent ?? 0));
+  const ch = (days) => { const b = back(obs, days); return b == null ? null : r4m(last[1] - b); };
+  return {
+    id, n, s, u, r, t, d: last[0], v: r4m(last[1]),
+    c1m: ch(31), c3m: ch(92), c1a: ch(365), pct: pct == null ? null : Math.round(pct),
+    m0: mm.length ? mm[0][0] : null, m: mm.map((x) => r4m(x[1])), q: deciles(mon.filter(([k]) => k >= '2000-01').map((x) => x[1])),
+    rc: (opts.recent ?? 0) ? rec.map(([d, v]) => [d, r4m(v)]) : undefined,
+  };
+}
+
+// Probabilidad de recesión a 12 meses del modelo de la Fed de Nueva York (Estrella y Mishkin; spread 10a-3m mensual medio)
+const normCdf = (x) => { const t = 1 / (1 + 0.2316419 * Math.abs(x)); const d = 0.3989423 * Math.exp(-x * x / 2); const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x > 0 ? 1 - p : p; };
+
+function derived(rawById, opts = {}) {
+  const out = {};
+  const sp = rawById.T10Y3M;
+  if (sp && sp.length) {
+    const avg = new Map();
+    for (const [d, v] of sp) { const k = d.slice(0, 7); const a = avg.get(k) || [0, 0]; a[0] += v; a[1]++; avg.set(k, a); }
+    const ser = [...avg.entries()].map(([k, [s, n]]) => [k, 100 * normCdf(-0.5333 - 0.6330 * (s / n))]);
+    const mm = ser.slice(-(opts.months ?? 120));
+    const vals = ser.filter(([k]) => k >= '2000-01').map((x) => x[1]).sort((a, b) => a - b);
+    const last = ser[ser.length - 1];
+    out.RECNYF = { id: 'RECNYF', n: '12-month recession prob. (NY Fed model)', s: 'regimen', u: '%', r: 1, d: last[0], v: r4m(last[1]), c1m: r4m(last[1] - (ser[ser.length - 2]?.[1] ?? last[1])), c3m: r4m(last[1] - (ser[ser.length - 4]?.[1] ?? last[1])), c1a: r4m(last[1] - (ser[ser.length - 13]?.[1] ?? last[1])), pct: Math.round((vals.filter((v) => v < last[1]).length / vals.length) * 100), m0: mm[0][0], m: mm.map((x) => r4m(x[1])), q: deciles(ser.filter(([k]) => k >= '2000-01').map((x) => x[1])) };
+  }
+  const W = rawById.WALCL, T = rawById.WTREGEN, R = rawById.RRPONTSYD;
+  if (W && T && R && W.length) {
+    const ser = W.map(([d, w]) => { const tg = valueAt(T, d), rr = valueAt(R, d); return tg == null || rr == null ? null : [d, w / 1e6 - tg / 1e6 - rr / 1e3]; }).filter(Boolean);
+    const mon = monthly(ser), mm = mon.slice(-(opts.months ?? 120)), last = ser[ser.length - 1];
+    const vals = ser.filter(([d]) => d >= '2003-01-01').map((x) => x[1]).sort((a, b) => a - b);
+    const ch = (days) => { const b = back(ser, days); return b == null ? null : r4m(last[1] - b); };
+    out.NETLIQ = { id: 'NETLIQ', n: 'Net liquidity (balance sheet − TGA − reverse repo)', s: 'liquidez', u: '$tn', r: -1, d: last[0], v: r4m(last[1]), c1m: ch(31), c3m: ch(92), c1a: ch(365), pct: Math.round((vals.filter((v) => v < last[1]).length / vals.length) * 100), m0: mm[0][0], m: mm.map((x) => r4m(x[1])), q: deciles(monthly(ser).map((x) => x[1])) };
+  }
+  const I = rawById.A091RC1Q027SBEA, Rc = rawById.W006RC1Q027SBEA;
+  if (I && Rc && I.length) {
+    const ser = I.map(([d, v]) => { const x = valueAt(Rc, d); return x ? [d, (v / x) * 100] : null; }).filter(Boolean);
+    const last = ser[ser.length - 1], vals = ser.filter(([d]) => d >= '2000-01-01').map((x) => x[1]).sort((a, b) => a - b), mm = ser.slice(-40);
+    out.INTREC = { id: 'INTREC', n: 'Federal interest / receipts', s: 'fiscal', u: '%', r: 1, d: last[0], v: r4m(last[1]), c1m: null, c3m: r4m(last[1] - (ser[ser.length - 2]?.[1] ?? last[1])), c1a: r4m(last[1] - (ser[ser.length - 5]?.[1] ?? last[1])), pct: Math.round((vals.filter((v) => v < last[1]).length / vals.length) * 100), m0: mm[0][0], m: mm.map((x) => r4m(x[1])), q: deciles(ser.filter(([d]) => d >= '2000-01-01').map((x) => x[1])), qt: 1 };
+  }
+  const U = rawById.USREC;
+  if (U) { const rec = []; let st = null; for (const [d, v] of U) { if (d < '2000-01-01') continue; if (v && !st) st = d.slice(0, 7); if (!v && st) { rec.push([st, d.slice(0, 7)]); st = null; } } if (st) rec.push([st, 'abierta']); out.__rec = rec; }
+  return out;
+}
+
+async function buildMacro(fetchText, opts = {}) {
+  const raw = {}, series = {}, errors = [];
+  const ids = [...MACRO_SERIES.map((x) => x[0]), 'USREC', 'DFEDTARL'];
+  let i = 0;
+  const worker = async () => {
+    while (i < ids.length) {
+      const id = ids[i++];
+      try { raw[id] = parseFred(await fetchText(id)); if (!raw[id].length) throw new Error('empty'); }
+      catch (e) { errors.push(id + ': ' + (e.message || e)); }
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  for (const def of MACRO_SERIES) { const id = def[0]; if (raw[id]?.length) { const st = seriesStats(id, raw[id], def, opts); if (st) series[id] = st; } }
+  const dv = derived(raw, opts); const rec = dv.__rec; delete dv.__rec;
+  Object.assign(series, dv);
+  if (raw.DFEDTARL?.length) series.DFEDTARL = { id: 'DFEDTARL', d: raw.DFEDTARL.at(-1)[0], v: raw.DFEDTARL.at(-1)[1] };
+  return { at: Date.now(), series, errors, rec: rec || [['2001-04', '2001-12'], ['2008-01', '2009-07'], ['2020-03', '2020-05']] };
+}
+
+
+
+
+
+/* ---------- Gráficos de cualquier mercado de Hyperliquid (bajo demanda) ---------- */
+const IVMS = { '1m': 6e4, '5m': 3e5, '15m': 9e5, '1h': 3.6e6, '4h': 1.44e7, '1d': 8.64e7, '1w': 6.048e8 };
+async function hlUniverse() {
+  const list = [];
+  try {
+    const [meta, ctx] = await hl({ type: 'metaAndAssetCtxs' });
+    meta.universe.forEach((u, i) => { if (!u.isDelisted) list.push({ c: u.name, d: '', px: +ctx[i]?.markPx, v: Math.round(+ctx[i]?.dayNtlVlm || 0), p: +ctx[i]?.prevDayPx, f: +ctx[i]?.funding, oi: Math.round(+ctx[i]?.openInterest * +ctx[i]?.markPx || 0) }); });
+  } catch (e) { status('Hyperliquid catálogo', 'error', e.message); }
+  let dexes = [];
+  try { dexes = (await hl({ type: 'perpDexs' })).filter(Boolean).map((d) => d.name); } catch {}
+  for (const dex of dexes) {
+    try {
+      const [meta, ctx] = await hl({ type: 'metaAndAssetCtxs', dex });
+      meta.universe.forEach((u, i) => { const v = Math.round(+ctx[i]?.dayNtlVlm || 0); if (!u.isDelisted) list.push({ c: u.name, d: dex, px: +ctx[i]?.markPx, v, p: +ctx[i]?.prevDayPx }); });
+    } catch {}
+    await sleep(150);
+  }
+  list.sort((a, b) => b.v - a.v);
+  out({ t: 'hluniv', list });
+  status('Hyperliquid catálogo', 'ok', `${list.length} markets (${dexes.length + 1} deployments)`);
+}
+
+/* ---------- vela en directo para el gráfico (WebSocket candle de Hyperliquid) ---------- */
+const LIVEK = { ws: null, sub: null, last: 0, pend: null, ping: null };
+function hlLive(coin, interval) {
+  if (typeof WebSocket === 'undefined') return;
+  const want = coin && interval ? { type: 'candle', coin, interval } : null;
+  const send = (o) => { try { LIVEK.ws?.readyState === 1 && LIVEK.ws.send(JSON.stringify(o)); } catch {} };
+  if (LIVEK.sub) send({ method: 'unsubscribe', subscription: LIVEK.sub });
+  LIVEK.sub = want;
+  if (!want) return;
+  if (LIVEK.ws && LIVEK.ws.readyState <= 1) { if (LIVEK.ws.readyState === 1) send({ method: 'subscribe', subscription: want }); return; }
+  const ws = new WebSocket('wss://api.hyperliquid.xyz/ws'); LIVEK.ws = ws;
+  ws.onopen = () => { if (LIVEK.sub) send({ method: 'subscribe', subscription: LIVEK.sub }); clearInterval(LIVEK.ping); LIVEK.ping = setInterval(() => send({ method: 'ping' }), 30000); };
+  ws.onmessage = (m) => {
+    let d; try { d = JSON.parse(m.data); } catch { return; }
+    if (d.channel !== 'candle' || !d.data) return;
+    const k = d.data; if (!LIVEK.sub || k.s !== LIVEK.sub.coin || k.i !== LIVEK.sub.interval) return;
+    LIVEK.pend = { t: 'hlk', coin: k.s, interval: k.i, k: [k.t, +k.o, +k.h, +k.l, +k.c, Math.round(+k.v * +k.c)], n: k.n };
+    const now = Date.now();
+    if (now - LIVEK.last > 200) { LIVEK.last = now; out(LIVEK.pend); LIVEK.pend = null; }
+    else if (!LIVEK.tm) LIVEK.tm = setTimeout(() => { LIVEK.tm = null; if (LIVEK.pend) { LIVEK.last = Date.now(); out(LIVEK.pend); LIVEK.pend = null; } }, 220);
+  };
+  ws.onclose = () => { clearInterval(LIVEK.ping); LIVEK.ws = null; if (LIVEK.sub) setTimeout(() => LIVEK.sub && hlLive(LIVEK.sub.coin, LIVEK.sub.interval), 2000); };
+  ws.onerror = () => {};
+}
+async function hlCandles(c) {
+  const iv = IVMS[c.interval] ? c.interval : '1d';
+  const n = Math.min(5000, Math.max(50, +c.n || 500));
+  const end = Date.now(), start = end - n * IVMS[iv];
+  const r = await hl({ type: 'candleSnapshot', req: { coin: c.coin, interval: iv, startTime: start, endTime: end } });
+  out({ t: 'hlc', rid: c.rid, coin: c.coin, interval: iv, c: (r || []).map((k) => [k.t, +k.o, +k.h, +k.l, +k.c, Math.round(+k.v * +k.c)]) });
+}
+/* ---------- MACRO v2: catálogo de ~140 series con transformaciones, supercore y bajo demanda ---------- */
+// Catálogo MACRO v2 (verificado en FRED el 16-dic-2026). Campos: id, n nombre, a pantalla, p padre, lv nivel, t transformación titular, k escala, u unidad, r riesgo, w peso IPC aprox. (BLS, importancia relativa dic-2024), f frecuencia, h titular de la pantalla
+// t: yoy (índice de precios/volumen → % a/a) · mom_diff (variación mensual de un nivel) · sum12 · lvl
+const C = (id, n, a, o = {}) => ({ id, n, a, t: 'lvl', k: 1, u: '', r: 0, f: 'M', lv: 0, ...o });
+const MACRO_CAT = [
+  // ---------- INFL · IPC desglosado
+  C('CPIAUCSL', 'Headline CPI', 'infl', { t: 'yoy', u: '% YoY', r: 1, w: 100, h: 1, g: 'cpi' }),
+  C('CPIUFDSL', 'Food', 'infl', { t: 'yoy', u: '% YoY', r: 1, w: 13.6, p: 'CPIAUCSL', lv: 1, g: 'cpi', c: 'food' }),
+  C('CUSR0000SAF11', 'Food at home', 'infl', { t: 'yoy', u: '% YoY', r: 1, w: 8.0, p: 'CPIUFDSL', lv: 2, g: 'cpi' }),
+  C('CUSR0000SEFV', 'Food away from home', 'infl', { t: 'yoy', u: '% YoY', r: 1, w: 5.6, p: 'CPIUFDSL', lv: 2, g: 'cpi' }),
+  C('CPIENGSL', 'Energy', 'infl', { t: 'yoy', u: '% YoY', r: 1, w: 6.4, p: 'CPIAUCSL', lv: 1, g: 'cpi', c: 'energy' }),
+  C('CUSR0000SETB01', 'Gasoline', 'infl', { t: 'yoy', u: '% YoY', r: 1, w: 3.0, p: 'CPIENGSL', lv: 2, g: 'cpi' }),
+  C('CUSR0000SEHF01', 'Electricity', 'infl', { t: 'yoy', u: '% YoY', r: 1, w: 2.5, p: 'CPIENGSL', lv: 2, g: 'cpi' }),
+  C('CUSR0000SEHF02', 'Utility gas', 'infl', { t: 'yoy', u: '% YoY', r: 1, w: 0.7, p: 'CPIENGSL', lv: 2, g: 'cpi' }),
+  C('CPILFESL', 'Core CPI', 'infl', { t: 'yoy', u: '% YoY', r: 1, w: 80.0, p: 'CPIAUCSL', lv: 1, h: 1, g: 'cpi' }),
+  C('CUSR0000SACL1E', 'Core goods', 'infl', { t: 'yoy', u: '% YoY', r: 1, w: 19.0, p: 'CPILFESL', lv: 2, g: 'cpi', c: 'cgoods' }),
+  C('CUSR0000SETA01', 'New vehicles', 'infl', { t: 'yoy', u: '% YoY', r: 1, w: 4.3, p: 'CUSR0000SACL1E', lv: 3, g: 'cpi' }),
+  C('CUSR0000SETA02', 'Used cars', 'infl', { t: 'yoy', u: '% YoY', r: 1, w: 1.9, p: 'CUSR0000SACL1E', lv: 3, g: 'cpi' }),
+  C('CPIAPPSL', 'Apparel', 'infl', { t: 'yoy', u: '% YoY', r: 1, w: 2.5, p: 'CUSR0000SACL1E', lv: 3, g: 'cpi' }),
+  C('CUSR0000SAH3', 'Household furnishings', 'infl', { t: 'yoy', u: '% YoY', r: 1, w: 3.5, p: 'CUSR0000SACL1E', lv: 3, g: 'cpi' }),
+  C('CUSR0000SAM1', 'Medical care commodities', 'infl', { t: 'yoy', u: '% YoY', r: 1, w: 1.5, p: 'CUSR0000SACL1E', lv: 3, g: 'cpi' }),
+  C('CUSR0000SASLE', 'Core services', 'infl', { t: 'yoy', u: '% YoY', r: 1, w: 61.0, p: 'CPILFESL', lv: 2, g: 'cpi' }),
+  C('CUSR0000SAH1', 'Shelter', 'infl', { t: 'yoy', u: '% YoY', r: 1, w: 35.4, p: 'CUSR0000SASLE', lv: 3, g: 'cpi', c: 'shelter' }),
+  C('CUSR0000SEHA', 'Rent', 'infl', { t: 'yoy', u: '% YoY', r: 1, w: 7.5, p: 'CUSR0000SAH1', lv: 4, g: 'cpi' }),
+  C('CUSR0000SEHC', 'Owners\' equivalent rent (OER)', 'infl', { t: 'yoy', u: '% YoY', r: 1, w: 26.2, p: 'CUSR0000SAH1', lv: 4, g: 'cpi' }),
+  C('CUSR0000SEHB', 'Hotels', 'infl', { t: 'yoy', u: '% YoY', r: 1, w: 1.4, p: 'CUSR0000SAH1', lv: 4, g: 'cpi' }),
+  C('SUPERCORE', 'Supercore (services ex housing)', 'infl', { t: 'yoy', u: '% YoY', r: 1, w: 25.6, p: 'CUSR0000SASLE', lv: 3, g: 'cpi', c: 'supercore', h: 1, der: 1 }),
+  C('CUSR0000SAS4', 'Transportation services', 'infl', { t: 'yoy', u: '% YoY', r: 1, w: 6.3, p: 'SUPERCORE', lv: 4, g: 'cpi' }),
+  C('CUSR0000SETD', 'Vehicle maintenance', 'infl', { t: 'yoy', u: '% YoY', r: 1, w: 1.4, p: 'SUPERCORE', lv: 4, g: 'cpi' }),
+  C('CUSR0000SETG01', 'Airline fares', 'infl', { t: 'yoy', u: '% YoY', r: 1, w: 0.9, p: 'SUPERCORE', lv: 4, g: 'cpi' }),
+  C('CUSR0000SAM2', 'Medical services', 'infl', { t: 'yoy', u: '% YoY', r: 1, w: 6.8, p: 'SUPERCORE', lv: 4, g: 'cpi' }),
+  // PCE
+  C('PCEPI', 'Headline PCE', 'infl', { t: 'yoy', u: '% YoY', r: 1, g: 'pce' }),
+  C('PCEPILFE', 'Core PCE', 'infl', { t: 'yoy', u: '% YoY', r: 1, g: 'pce', h: 1 }),
+  C('IA001260M', 'PCE services ex energy & housing', 'infl', { t: 'yoy', u: '% YoY', r: 1, g: 'pce' }),
+  C('DGDSRG3M086SBEA', 'PCE goods', 'infl', { t: 'yoy', u: '% YoY', r: 1, g: 'pce' }),
+  C('DSERRG3M086SBEA', 'PCE services', 'infl', { t: 'yoy', u: '% YoY', r: 1, g: 'pce' }),
+  C('DFXARG3M086SBEA', 'PCE food', 'infl', { t: 'yoy', u: '% YoY', r: 1, g: 'pce' }),
+  C('DNRGRG3M086SBEA', 'PCE energy', 'infl', { t: 'yoy', u: '% YoY', r: 1, g: 'pce' }),
+  // medidas alternativas (ya vienen como tasa)
+  C('MEDCPIM158SFRBCLE', 'Median CPI (Cleveland Fed, monthly annualised)', 'infl', { u: '% ann.', r: 1, g: 'alt', h: 1 }),
+  C('TRMMEANCPIM158SFRBCLE', '16% trimmed-mean CPI (Cleveland Fed, monthly annualised)', 'infl', { u: '% ann.', r: 1, g: 'alt' }),
+  C('CORESTICKM159SFRBATL', 'Sticky core CPI (Atlanta Fed)', 'infl', { u: '% YoY', r: 1, g: 'alt' }),
+  C('STICKCPIM159SFRBATL', 'Sticky CPI (Atlanta Fed)', 'infl', { u: '% YoY', r: 1, g: 'alt' }),
+  C('FLEXCPIM159SFRBATL', 'Flexible CPI (Atlanta Fed)', 'infl', { u: '% YoY', r: 1, g: 'alt' }),
+  C('COREFLEXCPIM159SFRBATL', 'Flexible core CPI (Atlanta Fed)', 'infl', { u: '% YoY', r: 1, g: 'alt' }),
+  C('PCETRIM12M159SFRBDAL', 'Trimmed-mean PCE 12m (Dallas Fed)', 'infl', { u: '% YoY', r: 1, g: 'alt' }),
+  C('PCETRIM1M158SFRBDAL', 'Trimmed-mean PCE 1m annualised (Dallas Fed)', 'infl', { u: '% ann.', r: 1, g: 'alt' }),
+  // expectativas
+  C('EXPINF1YR', '1-year expectation (Cleveland Fed)', 'infl', { u: '%', r: 1, g: 'exp' }),
+  C('EXPINF2YR', '2-year expectation (Cleveland Fed)', 'infl', { u: '%', r: 1, g: 'exp' }),
+  C('EXPINF3YR', '3-year expectation (Cleveland Fed)', 'infl', { u: '%', r: 1, g: 'exp' }),
+  C('EXPINF5YR', '5-year expectation (Cleveland Fed)', 'infl', { u: '%', r: 1, g: 'exp' }),
+  C('EXPINF7YR', '7-year expectation (Cleveland Fed)', 'infl', { u: '%', r: 1, g: 'exp' }),
+  C('EXPINF10YR', '10-year expectation (Cleveland Fed)', 'infl', { u: '%', r: 1, g: 'exp' }),
+  C('EXPINF20YR', '20-year expectation (Cleveland Fed)', 'infl', { u: '%', r: 1, g: 'exp' }),
+  C('EXPINF30YR', '30-year expectation (Cleveland Fed)', 'infl', { u: '%', r: 1, g: 'exp' }),
+  C('MICH', '1-year expectation (Michigan)', 'infl', { u: '%', r: 1, g: 'exp' }),
+  C('T5YIE', '5-year breakeven', 'infl', { u: '%', r: 1, f: 'D', g: 'exp' }),
+  C('T5YIFR', '5y5y forward breakeven', 'infl', { u: '%', r: 1, f: 'D', g: 'exp', h: 1 }),
+  C('T10YIE', '10-year breakeven', 'infl', { u: '%', r: 1, f: 'D', g: 'exp' }),
+  // costes: productor, importación, salarios
+  C('PPIFIS', 'PPI final demand', 'infl', { t: 'yoy', u: '% YoY', r: 1, g: 'cost' }),
+  C('PPICOR', 'Core PPI', 'infl', { t: 'yoy', u: '% YoY', r: 1, g: 'cost' }),
+  C('IR', 'Import prices', 'infl', { t: 'yoy', u: '% YoY', r: 1, g: 'cost' }),
+  C('CES0500000003', 'Average hourly earnings', 'infl', { t: 'yoy', u: '% YoY', r: 1, g: 'cost' }),
+  C('FRBATLWGT3MMAUMHWGO', 'Atlanta Fed wage tracker (median, 3m)', 'infl', { u: '% YoY', r: 1, g: 'cost' }),
+  C('ECIALLCIV', 'Employment Cost Index (ECI)', 'infl', { t: 'yoy', u: '% YoY', r: 1, f: 'Q', g: 'cost' }),
+  C('ULCNFB', 'Unit labour costs', 'infl', { t: 'yoy', u: '% YoY', r: 1, f: 'Q', g: 'cost' }),
+  C('OPHNFB', 'Output per hour', 'infl', { t: 'yoy', u: '% YoY', r: -1, f: 'Q', g: 'cost' }),
+  // ---------- LABR
+  C('PAYEMS', 'Nonfarm payrolls', 'labr', { t: 'mom_diff', u: 'thousands', r: -1, h: 1 }),
+  C('USPRIV', 'Private payrolls', 'labr', { t: 'mom_diff', u: 'thousands', r: -1, p: 'PAYEMS', lv: 1 }),
+  C('MANEMP', 'Manufacturing', 'labr', { t: 'mom_diff', u: 'thousands', r: -1, p: 'USPRIV', lv: 2 }),
+  C('USCONS', 'Construction', 'labr', { t: 'mom_diff', u: 'thousands', r: -1, p: 'USPRIV', lv: 2 }),
+  C('CES6562000001', 'Health care', 'labr', { t: 'mom_diff', u: 'thousands', r: -1, p: 'USPRIV', lv: 2 }),
+  C('USLAH', 'Leisure and hospitality', 'labr', { t: 'mom_diff', u: 'thousands', r: -1, p: 'USPRIV', lv: 2 }),
+  C('USGOVT', 'Government', 'labr', { t: 'mom_diff', u: 'thousands', r: 0, p: 'PAYEMS', lv: 1 }),
+  C('UNRATE', 'Unemployment rate (U-3)', 'labr', { u: '%', r: 1, h: 1 }),
+  C('U6RATE', 'Broad unemployment (U-6)', 'labr', { u: '%', r: 1 }),
+  C('SAHMREALTIME', 'Sahm rule', 'labr', { u: 'pp', r: 1, h: 1 }),
+  C('CIVPART', 'Participation rate', 'labr', { u: '%', r: -1 }),
+  C('LNS12300060', 'Employment/population 25-54', 'labr', { u: '%', r: -1, h: 1 }),
+  C('UNEMPLOY', 'Unemployed', 'labr', { k: 1e-3, u: 'millions', r: 1 }),
+  C('JTSJOL', 'Job openings (JOLTS)', 'labr', { k: 1e-3, u: 'millions', r: -1 }),
+  C('JTSHIL', 'Hires (JOLTS)', 'labr', { k: 1e-3, u: 'millions', r: -1 }),
+  C('JTSQUR', 'Quits rate', 'labr', { u: '%', r: -1 }),
+  C('JTSLDL', 'Layoffs (JOLTS)', 'labr', { k: 1e-3, u: 'millions', r: 1 }),
+  C('ICSA', 'Initial jobless claims', 'labr', { k: 1e-3, u: 'thousands', r: 1, f: 'W', h: 1 }),
+  C('CCSA', 'Continuing claims', 'labr', { k: 1e-3, u: 'thousands', r: 1, f: 'W' }),
+  C('AWHAETP', 'Average weekly hours', 'labr', { u: 'hours', r: -1 }),
+  // ---------- GROW
+  C('GDPNOW', 'GDPNow (Atlanta Fed)', 'grow', { u: '% annualised', r: -1, f: 'Q', h: 1 }),
+  C('A191RL1Q225SBEA', 'Real GDP (QoQ annualised)', 'grow', { u: '% annualised', r: -1, f: 'Q', h: 1 }),
+  C('GDPC1', 'Real GDP', 'grow', { t: 'yoy', u: '% YoY', r: -1, f: 'Q' }),
+  C('CFNAIMA3', 'Chicago Fed activity (CFNAI-MA3)', 'grow', { u: 'index', r: -1, h: 1 }),
+  C('WEI', 'Weekly Economic Index (NY Fed)', 'grow', { u: '% YoY', r: -1, f: 'W' }),
+  C('INDPRO', 'Industrial production', 'grow', { t: 'yoy', u: '% YoY', r: -1 }),
+  C('IPMAN', 'Manufacturing output', 'grow', { t: 'yoy', u: '% YoY', r: -1, p: 'INDPRO', lv: 1 }),
+  C('TCU', 'Capacity utilisation', 'grow', { u: '%', r: -1 }),
+  C('RSAFS', 'Retail sales', 'grow', { t: 'yoy', u: '% YoY', r: -1, h: 1 }),
+  C('RSXFS', 'Retail sales ex autos', 'grow', { t: 'yoy', u: '% YoY', r: -1, p: 'RSAFS', lv: 1 }),
+  C('RSFSXMV', 'Retail sales ex motor vehicles & parts', 'grow', { t: 'yoy', u: '% YoY', r: -1, p: 'RSAFS', lv: 1 }),
+  C('PCEC96', 'Real consumption', 'grow', { t: 'yoy', u: '% YoY', r: -1 }),
+  C('DSPIC96', 'Real disposable income', 'grow', { t: 'yoy', u: '% YoY', r: -1 }),
+  C('W875RX1', 'Real income ex transfers', 'grow', { t: 'yoy', u: '% YoY', r: -1 }),
+  C('PSAVERT', 'Saving rate', 'grow', { u: '%', r: 0 }),
+  C('DGORDER', 'Durable goods orders', 'grow', { t: 'yoy', u: '% YoY', r: -1 }),
+  C('NEWORDER', 'Core capital goods (ex defence & aircraft)', 'grow', { t: 'yoy', u: '% YoY', r: -1, p: 'DGORDER', lv: 1 }),
+  C('GACDISA066MSFRBNY', 'Empire State (NY Fed)', 'grow', { u: 'index', r: -1 }),
+  C('GACDFSA066MSFRBPHI', 'Philly Fed manufacturing', 'grow', { u: 'index', r: -1 }),
+  C('UMCSENT', 'Consumer sentiment (Michigan)', 'grow', { u: 'index', r: -1 }),
+  C('TOTALSA', 'Vehicle sales', 'grow', { u: 'millions ann.', r: -1 }),
+  C('BOPGSTB', 'Trade balance', 'grow', { k: 1e-3, u: '$bn', r: 0 }),
+  C('RECPROUSM156N', 'Chauvet-Piger recession prob.', 'grow', { u: '%', r: 1 }),
+  // ---------- HOUS
+  C('HOUST', 'Housing starts', 'hous', { u: 'thousands ann.', r: -1, h: 1 }),
+  C('PERMIT', 'Building permits', 'hous', { u: 'thousands ann.', r: -1, h: 1 }),
+  C('HSN1F', 'New home sales', 'hous', { u: 'thousands ann.', r: -1 }),
+  C('EXHOSLUSM495S', 'Existing home sales', 'hous', { k: 1e-6, u: 'millions ann.', r: -1 }),
+  C('MSACSR', 'Months\' supply (new)', 'hous', { u: 'months', r: 1 }),
+  C('CSUSHPISA', 'Case-Shiller home prices', 'hous', { t: 'yoy', u: '% YoY', r: 0, h: 1 }),
+  C('MSPUS', 'Median sales price', 'hous', { t: 'yoy', u: '% YoY', r: 0, f: 'Q' }),
+  C('MORTGAGE30US', '30-year fixed mortgage', 'hous', { u: '%', r: 1, f: 'W', h: 1 }),
+  // ---------- FED
+  C('DFF', 'Effective fed funds', 'fed', { u: '%', f: 'D', h: 1 }),
+  C('DFEDTARU', 'Fed target (upper bound)', 'fed', { u: '%', f: 'D' }),
+  C('DFEDTARL', 'Fed target (lower bound)', 'fed', { u: '%', f: 'D' }),
+  C('IORB', 'Interest on reserves (IORB)', 'fed', { u: '%', f: 'D' }),
+  C('SOFR', 'SOFR', 'fed', { u: '%', f: 'D' }),
+  C('DTB3', '3-month bill', 'fed', { u: '%', f: 'D', g: 'curve', m_: 0.25 }),
+  C('DGS1', '1-year Treasury', 'fed', { u: '%', f: 'D', g: 'curve', m_: 1 }),
+  C('DGS2', '2-year Treasury', 'fed', { u: '%', f: 'D', g: 'curve', m_: 2, h: 1 }),
+  C('DGS3', '3-year Treasury', 'fed', { u: '%', f: 'D', g: 'curve', m_: 3 }),
+  C('DGS5', '5-year Treasury', 'fed', { u: '%', f: 'D', g: 'curve', m_: 5 }),
+  C('DGS7', '7-year Treasury', 'fed', { u: '%', f: 'D', g: 'curve', m_: 7 }),
+  C('DGS10', '10-year Treasury', 'fed', { u: '%', f: 'D', g: 'curve', m_: 10, h: 1 }),
+  C('DGS20', '20-year Treasury', 'fed', { u: '%', f: 'D', g: 'curve', m_: 20 }),
+  C('DGS30', '30-year Treasury', 'fed', { u: '%', f: 'D', g: 'curve', m_: 30 }),
+  C('T10Y2Y', '10y − 2y curve', 'fed', { u: 'pp', r: -1, f: 'D' }),
+  C('T10Y3M', '10y − 3m curve', 'fed', { u: 'pp', r: -1, f: 'D', h: 1 }),
+  C('DFII5', '5-year real yield (TIPS)', 'fed', { u: '%', r: 1, f: 'D' }),
+  C('DFII7', '7-year real yield (TIPS)', 'fed', { u: '%', r: 1, f: 'D' }),
+  C('DFII10', '10-year real yield (TIPS)', 'fed', { u: '%', r: 1, f: 'D' }),
+  C('DFII20', '20-year real yield (TIPS)', 'fed', { u: '%', r: 1, f: 'D' }),
+  C('DFII30', '30-year real yield (TIPS)', 'fed', { u: '%', r: 1, f: 'D' }),
+  C('THREEFYTP10', '10y term premium (Kim-Wright)', 'fed', { u: 'pp', r: 1, f: 'D' }),
+  C('THREEFYTP2', '2y term premium (Kim-Wright)', 'fed', { u: 'pp', r: 1, f: 'D' }),
+  C('GASREGW', 'Retail gasoline, regular ($/gal)', 'infl', { u: '$/gal', r: 1, f: 'W' }),
+  C('ADPMNUSNERSA', 'ADP private payrolls', 'labr', { t: 'mom_diff', k: 1e-3, u: 'thousands', r: -1, p: 'PAYEMS', lv: 1 }),
+  C('NROU', 'Natural unemployment rate (CBO)', 'fed', { u: '%', f: 'Q' }),
+  // ---------- LIQ
+  C('WALCL', 'Fed balance sheet', 'liq', { k: 1e-6, u: '$tn', r: -1, f: 'W', h: 1 }),
+  C('TREAST', 'Treasuries held by the Fed', 'liq', { k: 1e-6, u: '$tn', f: 'W', p: 'WALCL', lv: 1 }),
+  C('WSHOMCB', 'MBS held by the Fed', 'liq', { k: 1e-6, u: '$tn', f: 'W', p: 'WALCL', lv: 1 }),
+  C('WRESBAL', 'Bank reserves', 'liq', { k: 1e-6, u: '$tn', r: -1, f: 'W' }),
+  C('RRPONTSYD', 'Reverse repo (ON RRP)', 'liq', { u: '$bn', f: 'D' }),
+  C('WTREGEN', 'Treasury General Account (TGA)', 'liq', { k: 1e-3, u: '$bn', r: 1, f: 'W' }),
+  C('M2SL', 'M2 money supply', 'liq', { t: 'yoy', u: '% YoY', r: -1 }),
+  C('BUSLOANS', 'Business loans (C&I)', 'liq', { t: 'yoy', u: '% YoY', r: -1 }),
+  C('DRTSCILM', 'Credit tightening (SLOOS)', 'liq', { u: '% net', r: 1, f: 'Q' }),
+  C('STLFSI4', 'St. Louis financial stress', 'liq', { u: 'index', r: 1, f: 'W', h: 1 }),
+  C('NFCI', 'Chicago financial conditions (NFCI)', 'liq', { u: 'index', r: 1, f: 'W', h: 1 }),
+  C('KCFSI', 'Kansas City financial stress', 'liq', { u: 'index', r: 1 }),
+  C('BAMLH0A0HYM2', 'High yield spread', 'liq', { u: 'pp', r: 1, f: 'D', h: 1 }),
+  C('BAMLC0A4CBBB', 'BBB spread', 'liq', { u: 'pp', r: 1, f: 'D' }),
+  C('BAMLC0A0CM', 'Investment-grade spread', 'liq', { u: 'pp', r: 1, f: 'D' }),
+  C('VIXCLS', 'VIX', 'liq', { u: 'points', r: 1, f: 'D' }),
+  C('DTWEXBGS', 'Broad dollar (Fed)', 'liq', { u: 'index', r: 1, f: 'D' }),
+  C('GDP', 'Nominal GDP', 'grow', { u: '$bn ann.', r: 0, f: 'Q' }),
+  C('M2V', 'M2 velocity', 'liq', { u: 'ratio', r: 0, f: 'Q' }),
+  C('IR3TIB01USM156N', '3-month interbank rate · United States', 'fx', { u: '%' }),
+  C('IRLTLT01USM156N', '10-year government yield · United States', 'fx', { u: '%' }),
+  C('IR3TIB01EZM156N', '3-month interbank rate · Euro area', 'fx', { u: '%' }),
+  C('IRLTLT01DEM156N', '10-year government yield · Germany', 'fx', { u: '%' }),
+  C('IR3TIB01JPM156N', '3-month interbank rate · Japan', 'fx', { u: '%' }),
+  C('IRLTLT01JPM156N', '10-year government yield · Japan', 'fx', { u: '%' }),
+  C('IR3TIB01GBM156N', '3-month interbank rate · United Kingdom', 'fx', { u: '%' }),
+  C('IRLTLT01GBM156N', '10-year government yield · United Kingdom', 'fx', { u: '%' }),
+  C('IR3TIB01AUM156N', '3-month interbank rate · Australia', 'fx', { u: '%' }),
+  C('IRLTLT01AUM156N', '10-year government yield · Australia', 'fx', { u: '%' }),
+  C('IR3TIB01CAM156N', '3-month interbank rate · Canada', 'fx', { u: '%' }),
+  C('IRLTLT01CAM156N', '10-year government yield · Canada', 'fx', { u: '%' }),
+  C('IR3TIB01CHM156N', '3-month interbank rate · Switzerland', 'fx', { u: '%' }),
+  C('IRLTLT01CHM156N', '10-year government yield · Switzerland', 'fx', { u: '%' }),
+  C('IR3TIB01NZM156N', '3-month interbank rate · New Zealand', 'fx', { u: '%' }),
+  C('IRLTLT01NZM156N', '10-year government yield · New Zealand', 'fx', { u: '%' }),
+  C('IR3TIB01MXM156N', '3-month interbank rate · Mexico', 'fx', { u: '%' }),
+  C('IRLTLT01MXM156N', '10-year government yield · Mexico', 'fx', { u: '%' }),
+  C('DCOILWTICO', 'WTI crude', 'liq', { u: '$', f: 'D' }),
+  // ---------- FISC
+  C('MTSDS133FMS', '12m federal deficit', 'fisc', { t: 'sum12', k: 1e-3, u: '$bn', r: -1, h: 1 }),
+  C('FYFSGDA188S', 'Federal balance / GDP (fiscal year)', 'fisc', { u: '% GDP', r: -1, f: 'A' }),
+  C('GFDEBTN', 'Total federal debt', 'fisc', { k: 1e-6, u: '$tn', r: 1, f: 'Q' }),
+  C('GFDEGDQ188S', 'Federal debt / GDP', 'fisc', { u: '% GDP', r: 1, f: 'Q', h: 1 }),
+  C('A091RC1Q027SBEA', 'Federal interest paid', 'fisc', { u: '$bn ann.', r: 1, f: 'Q' }),
+  C('W006RC1Q027SBEA', 'Federal tax receipts', 'fisc', { u: '$bn ann.', f: 'Q' }),
+];
+
+// Núcleo macro v2: estadísticas completas por serie (estilo Bloomberg ECST) a partir de un catálogo.
+// Catálogo: {id, n, a (pantalla), s (subgrupo), u, f (D|W|M|Q|A), t (transformación de lectura), k (escala), r (dirección de riesgo), h (titular), w (peso aprox. en el índice padre), p (padre), lv (nivel jerárquico)}
+// t: lvl | yoy (índice → % a/a) | mom_diff (cambio mensual de un nivel, p. ej. nóminas) | sum12 | ann (ya anualizado) | pct (ya en %)
+const r42 = (x) => (x == null || !isFinite(x) ? null : Math.abs(x) >= 1000 ? Math.round(x) : Math.abs(x) >= 100 ? Math.round(x * 10) / 10 : Math.abs(x) >= 10 ? Math.round(x * 100) / 100 : Math.round(x * 1000) / 1000);
+function parseFred2(text) { const out = []; for (const line of String(text).trim().split('\n').slice(1)) { const [d, v] = line.split(','); const x = parseFloat(v); if (d && isFinite(x)) out.push([d, x]); } return out; }
+function dense2(a) { if (a.length < 2) return a; const out = [a[0]]; for (let i = 1; i < a.length; i++) { let k = out[out.length - 1][0]; for (;;) { const [y, m] = k.split('-').map(Number); k = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`; if (k >= a[i][0]) break; out.push([k, out[out.length - 1][1]]); } out.push(a[i]); } return out; }
+function monthly2(obs, how = 'last') { const m = new Map(); for (const [d, v] of obs) { const k = d.slice(0, 7); if (how === 'avg') { const a = m.get(k) || [0, 0]; a[0] += v; a[1]++; m.set(k, a); } else m.set(k, v); } return [...m.entries()].map(([k, v]) => [k, how === 'avg' ? v[0] / v[1] : v]); }
+function deciles2(arr) { const a = arr.filter((x) => x != null && isFinite(x)).sort((x, y) => x - y); if (!a.length) return null; return [0, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1].map((p) => r42(a[Math.min(a.length - 1, Math.round(p * (a.length - 1)))])); }
+const mk2 = (k, n) => { const [y, m] = k.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); return d.toISOString().slice(0, 7); };
+// transforma una serie mensual de niveles en la serie de lectura
+function readT(mon, t, step) {
+  const map = new Map(mon), out = [];
+  const lag = (k, n) => map.get(mk2(k, -n));
+  for (const [k, v] of mon) {
+    let x = null;
+    if (t === 'yoy') { const p = lag(k, 12); x = p ? (v / p - 1) * 100 : null; }
+    else if (t === 'mom_diff') { const p = lag(k, step); x = p != null ? v - p : null; }
+    else if (t === 'sum12') { let s = 0, ok = true; for (let i = 0; i < 12; i++) { const y = lag(k, i); if (y == null) { ok = false; break; } s += y; } x = ok ? s : null; }
+    else x = v;
+    if (x != null && isFinite(x)) out.push([k, x]);
+  }
+  return out;
+}
+function stats(def, raw) {
+  const { id, t = 'lvl', k = 1, f = 'M' } = def;
+  if (!raw?.length) return null;
+  const today = new Date().toISOString().slice(0, 10);
+  const obs = raw.filter(([d]) => d <= today).map(([d, v]) => [d, v * k]);
+  if (!obs.length) return null;
+  const step = f === 'Q' ? 3 : f === 'A' ? 12 : 1;
+  const lvl0 = monthly2(obs, f === 'D' ? 'avg' : 'last'); const lvl = step === 1 ? dense2(lvl0) : lvl0; // monthly level, no gaps (keeps month index aligned)
+  const rd = readT(lvl, t, step);
+  if (!rd.length) return null;
+  const isIdx = t === 'yoy';
+  const L = lvl[lvl.length - 1], map = new Map(lvl);
+  const ann = (n) => { const p = map.get(mk2(L[0], -n)); return isIdx && p ? (Math.pow(L[1] / p, 12 / n) - 1) * 100 : null; };
+  const last = rd[rd.length - 1];
+  const rmap = new Map(rd);
+  const back = (n) => { const p = rmap.get(mk2(last[0], -n)); return p == null ? null : last[1] - p; };
+  const hist = rd.filter(([kk]) => kk >= '2000-01').map((x) => x[1]);
+  const q = deciles2(hist);
+  const sorted = hist.slice().sort((a, b) => a - b);
+  const pct = sorted.length ? Math.round(sorted.filter((v) => v < last[1]).length / sorted.length * 100) : null;
+  const ten = rd.filter(([kk]) => kk >= mk2(last[0], -120)).map((x) => x[1]);
+  const mu = ten.reduce((a, b) => a + b, 0) / (ten.length || 1), sdv = Math.sqrt(ten.reduce((a, b) => a + (b - mu) ** 2, 0) / (ten.length || 1)) || null;
+  const m = rd.slice(-120);
+  // para diarias/semanales: último dato nativo además del mensual
+  const nat = obs[obs.length - 1];
+  const o = {
+    id, d: f === 'D' || f === 'W' ? nat[0] : (rd === lvl ? obs[obs.length - 1][0] : last[0] + '-01'),
+    v: r42(f === 'D' || f === 'W' ? (t === 'lvl' ? nat[1] : last[1]) : last[1]),
+    lvl: r42(L[1]),
+    mom: isIdx ? r42((L[1] / (map.get(mk2(L[0], -step)) || NaN) - 1) * 100) : r42(back(step)),
+    a3: r42(ann(3)), a6: r42(ann(6)),
+    yoy1a: isIdx ? r42(rmap.get(mk2(last[0], -12))) : null,
+    c1m: r42(back(1)), c3m: r42(back(3)), c1a: r42(back(12)),
+    pct, z: sdv ? r42((last[1] - mu) / sdv) : null, q,
+    m0: m[0][0], m: m.map((x) => r42(x[1])),
+  };
+  if (f === 'D' || f === 'W') o.rc = obs.slice(f === 'D' ? -780 : -260).map(([d, v]) => [d, r42(v)]);
+  if (isIdx) { const mm = []; for (let i = Math.max(1, lvl.length - 37); i < lvl.length; i++) mm.push(r42((lvl[i][1] / lvl[i - 1][1] - 1) * 100)); o.mm = mm; } // últimos 36 MoM para el mapa de calor
+  return o;
+}
+async function buildMacro2(CAT, fetchText, conc = 4) {
+  const raw = {}, series = {}, errors = [];
+  let i = 0;
+  const ids = CAT.map((c) => c.id);
+  const worker = async () => { while (i < ids.length) { const id = ids[i++]; try { raw[id] = parseFred2(await fetchText(id)); if (!raw[id].length) throw new Error('empty'); } catch (e) { errors.push(id + ': ' + (e.message || e)); } } };
+  await Promise.all(Array.from({ length: conc }, worker));
+  for (const c of CAT) { if (!raw[c.id]) continue; try { const s = stats(c, raw[c.id]); if (s) series[c.id] = s; } catch (e) { errors.push(c.id + ': ' + e.message); } }
+  return { raw, series, errors };
+}
+
+
+const MRAW = {}; // niveles mensuales completos por serie (para el detalle bajo demanda)
+function levels(def, raw) { const today = new Date().toISOString().slice(0, 10); const obs = raw.filter(([d]) => d <= today).map(([d, v]) => [d, v * (def.k || 1)]); const L = monthly2(obs, def.f === 'D' ? 'avg' : 'last'); return def.f === 'Q' || def.f === 'A' ? L : dense2(L); }
+function deriveSupercore(rawS, rawH) {
+  // supercore ≈ (61·Δservicios subyacentes − 35,4·Δvivienda) / 25,6 en tasas mensuales, encadenado como índice
+  const S = new Map(monthly2(rawS)), H = new Map(monthly2(rawH)); const keys = [...S.keys()].filter((k) => H.has(k)).sort();
+  const out = []; let idx = 100;
+  for (let i = 0; i < keys.length; i++) { if (i) { const a = keys[i - 1], b = keys[i]; const ms = S.get(b) / S.get(a) - 1, mh = H.get(b) / H.get(a) - 1; idx *= 1 + (61 * ms - 35.4 * mh) / 25.6; } out.push([keys[i] + '-01', idx]); }
+  return out;
+}
+async function fetchFredThrottled(ids) {
+  const raw = {}, errors = [];
+  let i = 0;
+  const one = async (id) => {
+    for (let t = 0; t < 3; t++) {
+      try { return parseFred2(await getText(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}&cosd=1999-01-01`, { timeout: 30000 })); }
+      catch (e) { if (/403|429/.test(e.message)) await sleep(45000 * (t + 1)); else if (t === 2) throw e; else await sleep(3000); }
+    }
+    throw new Error('FRED is rate-limiting requests (403)');
+  };
+  const worker = async () => { while (i < ids.length) { const id = ids[i++]; try { raw[id] = await one(id); if (!raw[id].length) throw new Error('empty'); } catch (e) { errors.push(id + ': ' + e.message); } await sleep(350); } };
+  await Promise.all([worker(), worker()]);
+  return { raw, errors };
+}
+/* =====================================================================
+   SOKOVIA VIEW (v37): systematic forecasts, estimated on FRED history since 1999 and
+   tested out of sample (expanding window; Diebold-Mariano against a naive benchmark).
+   Methods follow published practice:
+   - Inflation: Cleveland Fed-style nowcast (Knotek & Zaman): recent core + food + this month's retail gasoline.
+   - PCE: bridge from the same month's CPI, which is published first.
+   - Payrolls: bridge with trend, initial claims and ADP (Cajner et al., Fed).
+   - Unemployment rate: flows through continuing and initial claims (Chicago Fed approach, simplified).
+   - Fed path: 2-year yield minus the Kim-Wright term premium (risk-adjusted market path; Piazzesi-Swanson).
+   - 5-year inflation: Cleveland Fed model vs breakeven, tested against realised CPI.
+   - Recession: NY Fed term-spread probit, Brier score against the base rate.
+   Caveat: tests use today's revised data, not the data as first published (real-time vintages).
+   ===================================================================== */
+const FX = {
+  mk(k, n) { const [y, m] = k.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0'); },
+  mon(obs, how = 'last') { const m = new Map(); for (const [d, v] of obs || []) { const k = d.slice(0, 7); if (how === 'avg') { const a = m.get(k) || [0, 0]; a[0] += v; a[1]++; m.set(k, a); } else m.set(k, v); } if (how === 'avg') for (const [k, a] of m) m.set(k, a[0] / a[1]); return m; },
+  pct(m) { const o = new Map(); for (const [k, v] of m) { const p = m.get(FX.mk(k, -1)); if (p) o.set(k, (v / p - 1) * 100); } return o; },
+  dif(m) { const o = new Map(); for (const [k, v] of m) { const p = m.get(FX.mk(k, -1)); if (p != null) o.set(k, v - p); } return o; },
+  avgPrev(m, k, n) { let s = 0; for (let i = 1; i <= n; i++) { const x = m.get(FX.mk(k, -i)); if (x == null) return null; s += x; } return s / n; },
+  mean: (a) => a.reduce((x, y) => x + y, 0) / a.length,
+  sd(a) { const m = FX.mean(a); return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / Math.max(1, a.length - 1)); },
+  ncdf(x) { const t = 1 / (1 + .2316419 * Math.abs(x)), d = .3989423 * Math.exp(-x * x / 2), p = d * t * (.3193815 + t * (-.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x > 0 ? 1 - p : p; },
+  ols(X, y) {
+    const k = X[0].length + 1, A = Array.from({ length: k }, () => Array(k + 1).fill(0));
+    for (let i = 0; i < y.length; i++) { const r = [1, ...X[i]]; for (let a = 0; a < k; a++) { for (let b = 0; b < k; b++) A[a][b] += r[a] * r[b]; A[a][k] += r[a] * y[i]; } }
+    for (let c = 0; c < k; c++) { let p = c; for (let r = c + 1; r < k; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r; [A[c], A[p]] = [A[p], A[c]]; if (Math.abs(A[c][c]) < 1e-12) return null; for (let r = 0; r < k; r++) { if (r === c) continue; const f = A[r][c] / A[c][c]; for (let j = c; j <= k; j++) A[r][j] -= f * A[c][j]; } }
+    return A.map((r, i) => r[k] / r[i]);
+  },
+  pred: (b, x) => b[0] + x.reduce((a, v, i) => a + v * b[i + 1], 0),
+  // Diebold-Mariano on squared errors with a Newey-West variance (lag h-1, at least 0)
+  dm(e1, e2, h = 1) {
+    const d = e1.map((e, i) => e * e - e2[i] * e2[i]), n = d.length, md = FX.mean(d);
+    let v = d.reduce((a, x) => a + (x - md) ** 2, 0) / n;
+    for (let l = 1; l < h; l++) { let c = 0; for (let i = l; i < n; i++) c += (d[i] - md) * (d[i - l] - md); v += 2 * (1 - l / h) * c / n; }
+    const s = md / Math.sqrt(Math.max(v, 1e-18) / n); return { stat: s, p: 2 * (1 - FX.ncdf(Math.abs(s))) };
+  },
+  // value for the target month; if that month has no data yet, the latest month available (flagged)
+  now(m, T) { if (m.has(T)) return m.get(T); const k = [...m.keys()].sort().at(-1); return k && k >= FX.mk(T, -2) ? m.get(k) : null; },
+  r: (x, d = 3) => x == null || !isFinite(x) ? null : Math.round(x * 10 ** d) / 10 ** d,
+};
+const FC_SKIP = (k) => k >= '2020-03' && k <= '2021-06'; // pandemic months: excluded from estimation and tests (standard practice)
+function fcRun(rows, xNow, o) {
+  rows = rows.filter((r) => !FC_SKIP(r.k) && r.x.every(Number.isFinite) && Number.isFinite(r.y) && Number.isFinite(r.nv));
+  const minT = o.minTrain || 60; if (rows.length < minT + 24 || !xNow || !xNow.every(Number.isFinite)) return null;
+  const em = [], en = [];
+  for (let i = minT; i < rows.length; i++) { const tr = rows.slice(0, i); const b = FX.ols(tr.map((r) => r.x), tr.map((r) => r.y)); if (!b) continue; em.push(rows[i].y - FX.pred(b, rows[i].x)); en.push(rows[i].y - rows[i].nv); }
+  const b = FX.ols(rows.map((r) => r.x), rows.map((r) => r.y)); if (!b || em.length < 24) return null;
+  const rm = Math.sqrt(FX.mean(em.map((e) => e * e))), rn = Math.sqrt(FX.mean(en.map((e) => e * e))), t = FX.dm(em, en, 1);
+  const hit = em.filter((e, i) => Math.abs(e) < Math.abs(en[i])).length / em.length;
+  return { f: FX.r(FX.pred(b, xNow) + (o.add || 0), 3), se: FX.r(rm, 3), n: em.length, from: rows[minT].k, rmse: FX.r(rm, 3), rmseN: FX.r(rn, 3), skill: FX.r(1 - rm / rn, 3), dm: FX.r(t.stat, 2), p: FX.r(t.p, 3), hit: FX.r(hit, 2), coef: b.map((x) => FX.r(x, 4)), target: o.target, unit: o.unit, method: o.method, naive: o.naive, src: o.src };
+}
+function buildForecasts(raw) {
+  const M = (id, how) => FX.mon(raw[id], how), out = {}, errs = [];
+  const safe = (k, f) => { try { const r = f(); if (r) out[k] = r; } catch (e) { errs.push(k + ': ' + e.message); } };
+  const cpi = FX.pct(M('CPIAUCSL')), core = FX.pct(M('CPILFESL')), food = FX.pct(M('CPIUFDSL')), gasL = M('GASREGW', 'avg'), gas = FX.pct(gasL);
+  const gW = raw.GASREGW || [];
+  const gasNow = (T) => { if (gas.has(T)) return gas.get(T); const p = gasL.get(FX.mk(T, -1)), w = gW.at(-1); return p && w ? (w[1] / p - 1) * 100 : null; };
+  const pce = FX.pct(M('PCEPI')), pcec = FX.pct(M('PCEPILFE'));
+  const lastK = (m) => [...m.keys()].sort().at(-1);
+  // headline CPI: Cleveland-style
+  safe('cpi', () => { const rows = []; for (const [k, y] of cpi) { const x = [FX.avgPrev(core, k, 12), FX.avgPrev(food, k, 12), gas.get(k)]; if (x.every((v) => v != null)) rows.push({ k, x, y, nv: cpi.get(FX.mk(k, -1)) }); }
+    rows.sort((a, b) => a.k < b.k ? -1 : 1); const T = FX.mk(lastK(cpi), 1); const xN = [FX.avgPrev(core, T, 12), FX.avgPrev(food, T, 12), gasNow(T)];
+    return fcRun(rows, xN, { target: T, unit: '%', method: 'Core and food trend (12 m) + this month’s retail gasoline (weekly, month to date)', naive: 'last print', src: 'Knotek & Zaman, Cleveland Fed' }); });
+  safe('corecpi', () => { const rows = []; for (const [k, y] of core) { const x = [FX.avgPrev(core, k, 12), FX.avgPrev(core, k, 3)]; if (x.every((v) => v != null)) rows.push({ k, x, y, nv: core.get(FX.mk(k, -1)) }); }
+    rows.sort((a, b) => a.k < b.k ? -1 : 1); const T = FX.mk(lastK(core), 1);
+    return fcRun(rows, [FX.avgPrev(core, T, 12), FX.avgPrev(core, T, 3)], { target: T, unit: '%', method: 'Core trend: 12-month and 3-month averages', naive: 'last print', src: 'Knotek & Zaman: core is hard to beat; consensus is competitive' }); });
+  for (const [key, Y, X, nm] of [['corepce', pcec, core, 'core '], ['pce', pce, cpi, '']]) safe(key, () => { const rows = []; for (const [k, y] of Y) { const x = [X.get(k), FX.avgPrev(Y, k, 12)]; if (x.every((v) => v != null)) rows.push({ k, x, y, nv: Y.get(FX.mk(k, -1)) }); }
+    rows.sort((a, b) => a.k < b.k ? -1 : 1); const T = FX.mk(lastK(Y), 1);
+    return fcRun(rows, [X.get(T), FX.avgPrev(Y, T, 12)], { target: T, unit: '%', method: `Same month’s ${nm}CPI (published first) + PCE 12-month trend`, naive: 'last print', src: 'CPI→PCE bridge (standard sell-side practice)' }); });
+  // payrolls (thousands)
+  const nfp = FX.dif(M('PAYEMS')), ic = M('ICSA', 'avg'), icK = new Map([...ic].map(([k, v]) => [k, v / 1000])), adp = FX.dif(new Map([...M('ADPMNUSNERSA')].map(([k, v]) => [k, v / 1000])));
+  safe('nfp', () => { const T = FX.mk(lastK(nfp), 1), useA = adp.has(T); const rows = [];
+    for (const [k, y] of nfp) { const x = [FX.avgPrev(nfp, k, 3), (icK.get(k) ?? NaN) - (icK.get(FX.mk(k, -1)) ?? NaN)]; if (useA) x.push(adp.get(k) ?? NaN); rows.push({ k, x, y, nv: FX.avgPrev(nfp, k, 3) ?? NaN }); }
+    rows.sort((a, b) => a.k < b.k ? -1 : 1); const icT = FX.now(icK, T), icT1 = icK.get(FX.mk(T, -1)); const xN = [FX.avgPrev(nfp, T, 3), icT != null && icT1 != null ? icT - icT1 : NaN]; if (useA) xN.push(adp.get(T));
+    return fcRun(rows, xN, { target: T, unit: 'K', method: useA ? 'Bridge: 3-month trend + Δ initial claims + ADP private payrolls' : 'Bridge: 3-month trend + Δ initial claims (ADP for this month not out yet)', naive: '3-month average', src: 'Cajner et al. (Fed): ADP improves current-month accuracy', minTrain: 60 }); });
+  // unemployment rate (change, then level)
+  const ur = M('UNRATE'), cc = M('CCSA', 'avg'), dur = FX.dif(ur), ccp = FX.pct(cc), icp = FX.pct(ic);
+  safe('ur', () => { const rows = []; for (const [k, y] of dur) rows.push({ k, x: [ccp.get(k) ?? NaN, icp.get(k) ?? NaN], y, nv: 0 }); rows.sort((a, b) => a.k < b.k ? -1 : 1);
+    const L = lastK(ur), T = FX.mk(L, 1); return fcRun(rows, [FX.now(ccp, T), FX.now(icp, T)], { target: T, unit: '%', add: ur.get(L), method: 'Flows: change in the rate on the change in continuing and initial claims', naive: 'no change', src: 'Chicago Fed flow approach (simplified)' }); });
+  // weekly initial claims (thousands)
+  safe('claims', () => { const r = (raw.ICSA || []).map((x) => [x[0], x[1] / 1000]); const rows = []; for (let i = 5; i < r.length; i++) rows.push({ k: r[i][0].slice(0, 7), x: [FX.mean(r.slice(i - 4, i).map((q) => q[1])), r[i - 1][1]], y: r[i][1], nv: r[i - 1][1] });
+    const d = new Date(r.at(-1)[0]); d.setUTCDate(d.getUTCDate() + 7); return fcRun(rows, [FX.mean(r.slice(-4).map((q) => q[1])), r.at(-1)[1]], { target: d.toISOString().slice(0, 10), unit: 'K', method: 'Blend of the 4-week average and last week', naive: 'last week', src: 'time-series benchmark', minTrain: 260 }); });
+  // retail sales
+  for (const [key, id] of [['retail', 'RSAFS'], ['coreretail', 'RSXFS']]) safe(key, () => { const Y = FX.pct(M(id)); const rows = []; for (const [k, y] of Y) { const x = [FX.avgPrev(Y, k, 3), gas.get(k)]; if (x.every((v) => v != null)) rows.push({ k, x, y, nv: Y.get(FX.mk(k, -1)) }); }
+    rows.sort((a, b) => a.k < b.k ? -1 : 1); const T = FX.mk(lastK(Y), 1); return fcRun(rows, [FX.avgPrev(Y, T, 3), gasNow(T)], { target: T, unit: '%', method: '3-month trend + gasoline price change (gas stations ≈ 8% of sales)', naive: 'last print', src: 'bridge equation' }); });
+
+  // ---------- policy: horse races on realised outcomes ----------
+  const ff = M('DFF', 'avg'), y2 = M('DGS2', 'avg'), tp2 = M('THREEFYTP2', 'avg'), be5 = M('T5YIE', 'avg'), e5 = M('EXPINF5YR'), cpiL = M('CPIAUCSL');
+  safe('fed', () => { // average funds rate over the next 24 months
+    const keys = [...ff.keys()].sort(); const eM = [], eA = [], eN = []; let from = null;
+    for (const k of keys) { if (k < '1999-06') continue; const fut = []; for (let i = 1; i <= 24; i++) { const v = ff.get(FX.mk(k, i)); if (v == null) break; fut.push(v); } if (fut.length < 24) continue;
+      const a = FX.mean(fut), y = y2.get(k), t = tp2.get(k), f0 = ff.get(k); if ([y, t, f0].some((v) => v == null)) continue; from ||= k; eM.push(a - y); eA.push(a - (y - t)); eN.push(a - f0); }
+    if (eA.length < 60) return null; const rm = (e) => Math.sqrt(FX.mean(e.map((x) => x * x)));
+    const tA = FX.dm(eA, eM, 24), tN = FX.dm(eA, eN, 24); const L = lastK(y2);
+    return { kind: 'path', from, n: eA.length, h: '24 m', rmseAdj: FX.r(rm(eA), 3), rmseRaw: FX.r(rm(eM), 3), rmseNo: FX.r(rm(eN), 3), biasRaw: FX.r(-FX.mean(eM), 3), biasAdj: FX.r(-FX.mean(eA), 3), pRaw: FX.r(tA.p, 3), pNo: FX.r(tN.p, 3), dmRaw: FX.r(tA.stat, 2), y2: FX.r(y2.get(L), 3), tp2: FX.r(tp2.get(lastK(tp2)), 3), tpAt: lastK(tp2), src: 'Kim-Wright term premium (Fed Board, FRED THREEFYTP2); Piazzesi-Swanson (2008)' }; });
+  safe('infl5', () => { // realised CPI inflation over the next 5 years (annualised)
+    const eB = [], eE = [], eT = []; let from = null;
+    for (const [k, c0] of cpiL) { const c5 = cpiL.get(FX.mk(k, 60)); if (c5 == null) continue; const real = ((c5 / c0) ** (1 / 5) - 1) * 100; const b = be5.get(k), e = e5.get(k); if (b == null || e == null) continue; from ||= k; eB.push(real - b); eE.push(real - e); eT.push(real - 2.3); }
+    if (eB.length < 36) return null; const rm = (e) => Math.sqrt(FX.mean(e.map((x) => x * x))); const t = FX.dm(eE, eB, 60);
+    return { kind: 'infl5', from, n: eB.length, rmseModel: FX.r(rm(eE), 3), rmseBE: FX.r(rm(eB), 3), rmseTarget: FX.r(rm(eT), 3), p: FX.r(t.p, 3), note: 'Overlapping 5-year windows: few independent observations, so read the p-value with care.', src: 'Cleveland Fed inflation expectations model (FRED EXPINF5YR)' }; });
+  safe('rec', () => { // NY Fed probit (10y−3m) vs NBER recession within 12 months
+    const sp = M('T10Y3M', 'avg'), rec = M('USREC'); const P = [], Y = []; let from = null;
+    for (const [k, s] of sp) { if (k < '1999-01') continue; let any = 0, ok = 1; for (let i = 1; i <= 12; i++) { const r = rec.get(FX.mk(k, i)); if (r == null) { ok = 0; break; } if (r > 0) any = 1; } if (!ok) continue; from ||= k; P.push(FX.ncdf(-0.5333 - 0.6330 * s)); Y.push(any); }
+    if (P.length < 60) return null; const base = FX.mean(Y); const br = FX.mean(P.map((p, i) => (p - Y[i]) ** 2)), bb = FX.mean(Y.map((y) => (base - y) ** 2));
+    // hit table at 30%
+    let tp = 0, fp = 0, fn = 0; P.forEach((p, i) => { if (p >= .3 && Y[i]) tp++; else if (p >= .3) fp++; else if (Y[i]) fn++; });
+    return { kind: 'rec', from, n: P.length, brier: FX.r(br, 4), brierBase: FX.r(bb, 4), bss: FX.r(1 - br / bb, 3), base: FX.r(base, 3), tp, fp, fn, note: 'Few recessions in the sample (2001, 2008, 2020): a skill score, not a guarantee.', src: 'Estrella & Mishkin; NY Fed yield-curve model' }; });
+  return { at: Date.now(), m: out, errs };
+}
+async function buildMacroV2(prev) {
+  const ids = [...new Set([...MACRO_CAT.filter((c) => !c.der).map((c) => c.id), 'USREC', 'A091RC1Q027SBEA', 'W006RC1Q027SBEA'])];
+  const { raw, errors } = await fetchFredThrottled(ids);
+  const series = {};
+  if (raw.CUSR0000SASLE && raw.CUSR0000SAH1) raw.SUPERCORE = deriveSupercore(raw.CUSR0000SASLE, raw.CUSR0000SAH1);
+  for (const def of MACRO_CAT) {
+    const r = raw[def.id];
+    if (!r?.length) { if (prev?.series?.[def.id]) series[def.id] = { ...prev.series[def.id], stale: 1 }; continue; }
+    const st = stats(def, r); if (!st) continue;
+    const L = levels(def, r); MRAW[def.id] = L;
+    const { id, n, a, p, lv, u, r: rr, w, f, t, g, c, h, m_ } = def;
+    series[def.id] = { ...st, n, a, p, lv, u, r: rr, w, f, t, g, c, h, m_, L0: L.length > 132 ? L[L.length - 132][0] : L[0][0], L: L.slice(-132).map((x) => r42(x[1])) };
+  }
+  // derivadas del termómetro (prob. recesión NY Fed, liquidez neta, intereses/ingresos) y recesiones NBER
+  const dv = derived(raw, { months: 120 }); const rec = dv.__rec; delete dv.__rec;
+  const meta = { RECNYF: { n: '12-month recession prob. (NY Fed model)', a: 'grow', u: '%', r: 1, f: 'M', h: 1 }, NETLIQ: { n: 'Net liquidity (balance sheet − TGA − reverse repo)', a: 'liq', u: '$tn', r: -1, f: 'W', h: 1 }, INTREC: { n: 'Federal interest / receipts', a: 'fisc', u: '%', r: 1, f: 'Q', h: 1 } };
+  for (const k in dv) series[k] = { ...dv[k], ...meta[k] };
+  let fcst = null; try { fcst = buildForecasts(raw); } catch (e) { fcst = { errs: [e.message] }; }
+  return { v: 2, at: Date.now(), series, errors, fcst, rec: rec || prev?.rec || [['2001-04', '2001-12'], ['2008-01', '2009-07'], ['2020-03', '2020-05']] };
+}
+const MACRO_FILE = path.join(DIR, 'macro.json');
+function startMacro() {
+  let prev = null;
+  try { prev = JSON.parse(fs.readFileSync(MACRO_FILE, 'utf8')); if (prev?.v === 2) out({ t: 'macro', data: prev, cached: true }); } catch {}
+  every(2 * 3600e3, async () => {
+    const data = await buildMacroV2(prev);
+    const n = Object.keys(data.series).length;
+    if (n < 60) { status('FRED (Reserva Federal)', 'error', `only ${n} series · ${data.errors.slice(0, 3).join(' · ')}`); return; }
+    prev = data;
+    try { fs.writeFileSync(MACRO_FILE, JSON.stringify(data)); } catch {}
+    out({ t: 'macro', data });
+    status('FRED (Reserva Federal)', data.errors.length ? 'error' : 'ok', `${n} series${data.errors.length ? ' · failing ' + data.errors.slice(0, 4).join(', ') : ''}`);
+  });
+}
+
+/* =====================================================================
+   10. POLYMARKET: históricos para gráficos y anomalías (data-api v2)
+   ===================================================================== */
+const PMH = 'https://data-api.polymarket.com/v2/prices-history';
+async function pmHistory(token, h) {
+  const q = h === 'max' ? 'interval=max&bucket_seconds=86400' : h === '1m' ? 'interval=1m&bucket_seconds=21600' : 'interval=1w&bucket_seconds=3600';
+  const j = await getJSON(`${PMH}?token_id=${token}&${q}`);
+  return (j.data || []).map((x) => [x.timestamp * 1000, Math.round(+x.price * 1000) / 1000]).filter((x) => isFinite(x[1]));
+}
+function startPmHistory() {
+  let round = 0;
+  every(30 * 60000, async () => {
+    round++;
+    const top = [...PM.markets.values()].filter((m) => m.token).sort((a, b) => b.vol - a.vol).slice(0, 40);
+    const rows = [];
+    let ok = 0;
+    for (const [i, m] of top.entries()) {
+      try {
+        const w = await pmHistory(m.token, '1w');
+        if (w.length) { ok++; out({ t: 'pmhist', id: m.id, h: '1w', pts: w }); }
+        if (w.length >= 48) {
+          const h = w.map((x) => x[1]);
+          const d4 = []; for (let k = 4; k < h.length; k++) d4.push(h[k] - h[k - 4]);
+          const now4 = h[h.length - 1] - h[h.length - 5];
+          const z = (now4 - mean(d4)) / sd(d4);
+          rows.push({ id: m.id, q: m.q, p: h[h.length - 1], d4: now4, z, url: m.url });
+          if (Math.abs(z) >= 3 && Math.abs(now4) >= 0.04) out({ t: 'alert', kind: 'probabilidad', p: Math.abs(z) >= 4 ? 3 : 2, title: `${m.q}: ${now4 >= 0 ? '+' : ''}${fn(now4 * 100, 1)} pp en 4 h (${fn(z, 1)} sigma versus its week)`, src: 'Polymarket', url: m.url });
+        }
+        if (i < 15 && (round === 1 || round % 2 === 0)) {
+          for (const h of ['1m', 'max']) { const pts = await pmHistory(m.token, h); if (pts.length) out({ t: 'pmhist', id: m.id, h, pts }); await sleep(250); }
+        }
+      } catch (e) { status('Polymarket históricos', 'error', e.message); }
+      await sleep(300);
+    }
+    if (rows.length) out({ t: 'pmscan', rows: rows.sort((a, b) => Math.abs(b.z) - Math.abs(a.z)) });
+    if (ok) status('Polymarket históricos', 'ok', ok + ' markets with chart');
+  });
+}
+// petición bajo demanda desde la app (stdin): {"cmd":"pmhist","id":"…","h":"max"}
+let stdinBuf = '';
+process.stdin.on('data', async (ch) => {
+  stdinBuf += ch;
+  let i;
+  while ((i = stdinBuf.indexOf('\n')) >= 0) {
+    const line = stdinBuf.slice(0, i); stdinBuf = stdinBuf.slice(i + 1);
+    try {
+      const c = JSON.parse(line);
+      if (c.cmd === 'hlc') { try { await hlCandles(c); } catch (e) { out({ t: 'hlc', rid: c.rid, coin: c.coin, error: e.message }); } }
+      if (c.cmd === 'hluniv') await hlUniverse();
+      if (c.cmd === 'llm') llmChat(c);
+      if (c.cmd === 'llmStop') LLMC.get(c.id)?.abort();
+      if (c.cmd === 'hlsub') { hlLive(c.coin, c.interval); if (CF_COINS.includes(c.coin) && CF.sel !== c.coin) { CF.sel = c.coin; cfWalls(c.coin).then(cfEmit); } }
+      if (c.cmd === 'wadd' && /^0x[0-9a-fA-F]{40}$/.test(c.addr || '')) { WAL.custom.add(c.addr.toLowerCase()); walletsPoll().catch(() => {}); out({ t: 'wallets', list: WAL.list, custom: [...WAL.custom] }); }
+      if (c.cmd === 'wdel') { WAL.custom.delete((c.addr || '').toLowerCase()); out({ t: 'wallets', list: WAL.list, custom: [...WAL.custom] }); }
+      if (c.cmd === 'mkt' && MKT.at) out({ t: 'mkt', at: MKT.at, d: MKT.d });
+      if (c.cmd === 'mhist') { const L = MRAW[c.id]; if (L) out({ t: 'mhist', id: c.id, L0: L[0][0], L: L.map((x) => r42(x[1])) }); }
+      if (c.cmd === 'pmhist') { const m = PM.markets.get(c.id) || [...PM.earn.values()].find((x) => x.id === c.id); if (m?.token) out({ t: 'pmhist', id: c.id, h: c.h, pts: await pmHistory(m.token, c.h) }); }
+    } catch {}
+  }
+});
+
+/* =====================================================================
+   11. EMPRESAS: resultados (Nasdaq) + «¿batirá?» de Polymarket + SEC EDGAR
+   ===================================================================== */
+const FOCUS = { energia: ['XOM', 'CVX', 'COP', 'OXY', 'SLB'], defensa: ['LMT', 'RTX', 'NOC', 'GD', 'LHX', 'BA'], semis: ['NVDA', 'AMD', 'AVGO', 'TSM', 'ASML', 'INTC', 'MU', 'QCOM', 'ARM', 'AMAT', 'LRCX'] };
+const FOCUS_ALL = new Set(Object.values(FOCUS).flat());
+PM.earn = new Map();
+const NASDAQ_H = { Accept: 'application/json, text/plain, */*', 'Accept-Language': 'en-US,en;q=0.9', Origin: 'https://www.nasdaq.com', Referer: 'https://www.nasdaq.com/' };
+const bizDays = (from, n) => { const out = []; const d = new Date(); d.setUTCHours(12, 0, 0, 0); d.setUTCDate(d.getUTCDate() + from); while (out.length < n) { const w = d.getUTCDay(); if (w > 0 && w < 6) out.push(d.toISOString().slice(0, 10)); d.setUTCDate(d.getUTCDate() + 1); } return out; };
+const seenEps = new Set();
+let earnInit = true;
+
+/* ---------- MERCADO (Yahoo, diario): sectores, volatilidad y activos para flujos sistemáticos ---------- */
+const MKT_SYMS = ['^TNX', 'SPY', 'RSP', 'QQQ', 'IWM', 'XLK', 'XLF', 'XLV', 'XLY', 'XLP', 'XLE', 'XLI', 'XLB', 'XLU', 'XLRE', 'XLC', 'SMH', 'KRE', 'XHB',
+  '^GSPC', '^VIX9D', '^VIX', '^VIX3M', '^VIX6M', '^VVIX', '^SKEW', '^MOVE', 'TLT', 'IEF', 'GLD', 'USO', 'UUP', 'HYG', 'LQD', 'CPER', 'EEM',
+  '^NDX', '^VXN', '^RUT', '^DJI', 'ZN=F', 'GC=F', 'CL=F', 'SI=F', 'HG=F', 'JPY=X', 'EURUSD=X', '^N225', '^STOXX50E', 'BTC-USD', 'MTUM',
+  '^VIX1D', '^IRX', '^FVX', '^TYX', 'DX-Y.NYB', 'GBPUSD=X', 'AUDUSD=X', 'NZDUSD=X', 'CAD=X', 'CHF=X', 'CNH=X', 'MXN=X'];
+const MKT = { d: {}, at: 0 };
+async function yahooDaily(sym, range = '5y') {
+  const u = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=1d&includePrePost=false`;
+  const j = await getJSON(u, { headers: UA });
+  const r = j?.chart?.result?.[0]; if (!r?.timestamp) throw new Error(j?.chart?.error?.description || 'no data');
+  const q = r.indicators?.adjclose?.[0]?.adjclose || r.indicators?.quote?.[0]?.close || [];
+  const out = []; r.timestamp.forEach((t, i) => { const v = q[i]; if (v != null && isFinite(v)) out.push([new Date(t * 1000).toISOString().slice(0, 10), Math.round(v * 1e4) / 1e4]); });
+  const live = r.meta?.regularMarketPrice, lt = r.meta?.regularMarketTime;
+  if (live && lt) { const d = new Date(lt * 1000).toISOString().slice(0, 10); if (out.length && out[out.length - 1][0] === d) out[out.length - 1][1] = live; else if (!out.length || d > out[out.length - 1][0]) out.push([d, live]); }
+  return out;
+}
+async function mktLoad() {
+  let ok = 0, bad = [];
+  for (const s of MKT_SYMS) {
+    try { MKT.d[s] = await yahooDaily(s, MKT.at && MKT.d[s]?.length > 200 ? '1mo' : '5y').then((n) => { if (!MKT.at || !MKT.d[s]) return n; const m = new Map(MKT.d[s]); n.forEach(([d, v]) => m.set(d, v)); return [...m.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1); }); ok++; }
+    catch (e) { bad.push(s); }
+    await sleep(250);
+  }
+  MKT.at = Date.now();
+  out({ t: 'mkt', at: MKT.at, d: MKT.d });
+  status('Mercado (Yahoo)', bad.length > MKT_SYMS.length / 2 ? 'error' : 'ok', `${ok}/${MKT_SYMS.length} daily series` + (bad.length ? ' · failing ' + bad.slice(0, 5).join(', ') : ''));
+}
+
+/* ---------- SECTORES: histórico mensual largo (desde 1998) con dividendos, y valoración (P/E) ---------- */
+const FX_M = ['EURUSD=X', 'JPY=X', 'GBPUSD=X', 'AUDUSD=X', 'NZDUSD=X', 'CAD=X', 'CHF=X', 'CNH=X', 'MXN=X', 'DX-Y.NYB', 'GC=F'];
+const SECT_SYMS = ['SPY', 'XLK', 'XLF', 'XLV', 'XLY', 'XLP', 'XLE', 'XLI', 'XLB', 'XLU', 'XLRE', 'XLC', '^TNX'];
+async function yahooMonthly(sym) {
+  const u = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=max&interval=1mo&events=div`;
+  const j = await getJSON(u, { headers: UA });
+  const r = j?.chart?.result?.[0]; if (!r?.timestamp) throw new Error('no data');
+  const ad = r.indicators?.adjclose?.[0]?.adjclose || [], cl = r.indicators?.quote?.[0]?.close || [];
+  const m = []; r.timestamp.forEach((t, i) => { const a = ad[i] ?? cl[i], c = cl[i]; if (a != null && c != null) m.push([new Date(t * 1000).toISOString().slice(0, 7), Math.round(a * 1e4) / 1e4, Math.round(c * 1e4) / 1e4]); });
+  const dv = Object.values(r.events?.dividends || {}).map((d) => [new Date(d.date * 1000).toISOString().slice(0, 10), d.amount]).sort();
+  return { m, dv };
+}
+const YC = { cookie: '', crumb: '', at: 0 };
+async function yahooCrumb() {
+  if (YC.crumb && Date.now() - YC.at < 6 * 3600e3) return YC;
+  const r = await fetch('https://fc.yahoo.com', { headers: UA, redirect: 'manual', signal: AbortSignal.timeout(15000) }).catch(() => null);
+  const sc = r?.headers?.getSetCookie ? r.headers.getSetCookie() : [r?.headers?.get('set-cookie')].filter(Boolean);
+  YC.cookie = sc.map((c) => c.split(';')[0]).join('; ');
+  YC.crumb = (await getText('https://query1.finance.yahoo.com/v1/test/getcrumb', { headers: { ...UA, Cookie: YC.cookie } })).trim();
+  YC.at = Date.now(); return YC;
+}
+const PEFILE = path.join(DIR, 'pe-hist.json');
+let PEH = {}; try { PEH = JSON.parse(fs.readFileSync(PEFILE, 'utf8')); } catch {}
+async function sectLoad() {
+  const prevS = sectLoad.last || { m: {}, dv: {}, pe: {} }; const out2 = { m: { ...prevS.m }, dv: { ...prevS.dv }, pe: { ...prevS.pe }, peh: PEH }; let bad = [];
+  for (const s of SECT_SYMS) { try { const x = await yahooMonthly(s); out2.m[s] = x.m; out2.dv[s] = x.dv; } catch { bad.push(s); } await sleep(300); }
+  for (const s of FX_M) { try { const x = await yahooMonthly(s); out2.m[s] = x.m; } catch {} await sleep(300); }
+  try {
+    const c = await yahooCrumb(); const day = new Date().toISOString().slice(0, 10);
+    for (const s of SECT_SYMS.filter((x) => !x.startsWith('^'))) {
+      try {
+        const j = await getJSON(`https://query1.finance.yahoo.com/v10/finance/quoteSummary/${s}?modules=summaryDetail&crumb=${encodeURIComponent(c.crumb)}`, { headers: { ...UA, Cookie: c.cookie } });
+        const sd = j?.quoteSummary?.result?.[0]?.summaryDetail; const pe = sd?.trailingPE?.raw, y = sd?.yield?.raw ?? sd?.trailingAnnualDividendYield?.raw;
+        out2.pe[s] = { pe, y: y != null ? y * 100 : null };
+        if (pe) { const h = (PEH[s] ||= []); if (!h.length || h[h.length - 1][0] !== day) h.push([day, Math.round(pe * 100) / 100]); else h[h.length - 1][1] = Math.round(pe * 100) / 100; }
+      } catch {}
+      await sleep(250);
+    }
+    try { fs.writeFileSync(PEFILE, JSON.stringify(PEH)); } catch {}
+  } catch (e) { bad.push('P/E (' + e.message + ')'); }
+  sectLoad.last = out2; out({ t: 'sect', at: Date.now(), ...out2 });
+  status('Sectores (Yahoo)', bad.length > 4 ? 'error' : 'ok', `${SECT_SYMS.length - bad.length}/${SECT_SYMS.length} monthly histories` + (Object.keys(out2.pe).length ? ` · P/E de ${Object.keys(out2.pe).length} ETF` : '') + (bad.length ? ' · failing ' + bad.slice(0, 4).join(', ') : ''));
+}
+
+
+
+/* ---------- CHAT: free models for the terminal's ASK panel (local Ollama or OpenAI-compatible APIs: Groq, Gemini, custom). Keys stay in config.json on this PC ---------- */
+const LLMC = new Map();
+const LLMP = { groq: ['https://api.groq.com/openai/v1', 'groqKey', 'groqModel', 'openai/gpt-oss-120b'], gemini: ['https://generativelanguage.googleapis.com/v1beta/openai', 'geminiKey', 'geminiModel', 'gemini-3.8-flash'], custom: [null, 'llmKey', 'llmModel', ''] };
+async function llmChat(c) {
+  const send = (o) => out({ t: 'llm', id: c.id, ...o });
+  try {
+    let url, body, kind; const headers = { 'Content-Type': 'application/json' };
+    if (c.prov === 'local') {
+      let model = CFG.chatModel || OLLAMA;
+      if (!model) { try { const j = await getJSON('http://127.0.0.1:11434/api/tags', { timeout: 4000 }); const ms = (j.models || []).map((m) => m.name); model = ms.find((m) => /qwen|llama|gemma|mistral|phi|deepseek/i.test(m)) || ms[0]; } catch {} }
+      if (!model) throw new Error('Ollama is not running or has no model. Install Ollama and run, for example: ollama pull qwen2.5:7b');
+      url = 'http://127.0.0.1:11434/api/chat'; body = { model, messages: c.messages, stream: true, options: { num_ctx: 16384, temperature: 0.3 } }; kind = 'ollama';
+    } else {
+      const P = LLMP[c.prov]; if (!P) throw new Error('Unknown provider ' + c.prov);
+      const base = (P[0] || CFG.llmBase || '').replace(/\/$/, ''), key = CFG[P[1]], model = CFG[P[2]] || P[3];
+      if (!base || !key || !model) throw new Error('Missing ' + (!key ? 'API key' : !model ? 'model' : 'base URL') + ' for ' + c.prov + ': add it in Sources and keys, then save.');
+      url = base + '/chat/completions'; headers.Authorization = 'Bearer ' + key; body = { model, messages: c.messages, stream: true, temperature: 0.3, max_tokens: c.maxTokens || 1400 }; if (/gpt-oss/.test(model)) body.reasoning_effort = 'low'; kind = 'oai';
+    }
+    const ctl = new AbortController(); LLMC.set(c.id, ctl); const to = setTimeout(() => ctl.abort(), 180000);
+    let r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: ctl.signal });
+    if (!r.ok && kind === 'oai' && (r.status === 404 || r.status === 400)) {
+      // the configured model is gone or not enabled for this key: ask the provider which models this key can use and retry with the best one
+      const t0 = await r.text().catch(() => '');
+      if (/model/i.test(t0)) {
+        let ids = [];
+        try { const lr = await fetch(url.replace(/\/chat\/completions$/, '/models'), { headers }); const lj = await lr.json(); ids = (lj.data || lj.models || []).map((m) => String(m.id || m.name || '').replace(/^models\//, '')).filter(Boolean); } catch {}
+        const chat = ids.filter((m) => !/whisper|tts|guard|embed|vision-preview|audio|image|moderation|distil/i.test(m));
+        const pref = [/gpt-oss-120b/, /llama-4-maverick/, /llama-3\.3-70b/, /qwen3-32b|qwen-?3/, /kimi|deepseek/, /llama-4-scout/, /gemini-.*flash(?!-lite)/, /gemini/, /gpt-oss-20b/, /70b/, /.*/];
+        const pick = pref.map((rx) => chat.find((m) => rx.test(m))).find(Boolean);
+        if (!pick) throw new Error('HTTP ' + r.status + ' · model not available and the model list could not be read · ' + t0.replace(/\s+/g, ' ').slice(0, 200));
+        body.model = pick; r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: ctl.signal });
+        if (r.ok) send({ note: 'Model changed to ' + pick + ' (the configured one is not available for this key). Available: ' + chat.slice(0, 12).join(', ') });
+      } else { throw new Error('HTTP ' + r.status + ' · ' + t0.replace(/\s+/g, ' ').slice(0, 300)); }
+    }
+    if (r.status === 429) { const t = await r.text().catch(() => ''); const w = Math.min(40, Math.ceil(+((/try again in ([\d.]+)s/i.exec(t) || [])[1] || 12)) + 1); send({ note: 'Free-tier rate limit: retrying in ' + w + ' s' }); send({ text: '⏳ Free-tier limit reached: retrying in ' + w + ' s…' }); await sleep(w * 1000); r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: ctl.signal }); }
+    if (!r.ok) { const t = await r.text().catch(() => ''); throw new Error('HTTP ' + r.status + ' · ' + t.replace(/\s+/g, ' ').slice(0, 300)); }
+    const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', text = '', last = 0;
+    for (;;) {
+      const { done, value } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true }); let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        let line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!line) continue;
+        if (kind === 'oai') { if (!line.startsWith('data:')) continue; line = line.slice(5).trim(); if (line === '[DONE]') continue; }
+        let j; try { j = JSON.parse(line); } catch { continue; }
+        if (j.error) throw new Error(j.error.message || String(j.error));
+        const d = kind === 'ollama' ? j.message?.content : j.choices?.[0]?.delta?.content; if (d) text += d;
+      }
+      if (Date.now() - last > 120) { last = Date.now(); send({ text }); }
+    }
+    clearTimeout(to); send({ text, done: true, model: body.model });
+  } catch (e) { send({ err: e.name === 'AbortError' ? 'stopped' : String(e.message || e), done: true }); } finally { LLMC.delete(c.id); }
+}
+
+/* ---------- CRIPTO: flujo por exchange (CVD), liquidaciones agregadas, muros del libro y carteras buenas de Hyperliquid ---------- */
+const CF_COINS = ['BTC', 'ETH', 'SOL'];
+const CF = { m: {}, liq: {}, walls: {}, hm: {}, big: {}, sel: 'BTC' };   // hm[coin] = [[minute, mid, [[px, bidUSD, askUSD]...]]] book heatmap, 24 h; big[coin] = large liquidations with price   // m[coin][venue] = Map(minuto -> [compraUSD, ventaUSD]); liq[coin] = Map(minuto -> [largosUSD, cortosUSD])
+const cfMin = (t) => Math.floor(t / 60000) * 60000;
+function cfAdd(coin, venue, t, usd, buy) {
+  if (!CF_COINS.includes(coin)) return;
+  const v = ((CF.m[coin] ||= {})[venue] ||= new Map()); const k = cfMin(t); const a = v.get(k) || [0, 0]; a[buy ? 0 : 1] += usd; v.set(k, a);
+}
+function cfLiq(coin, t, usd, longLiq, px, venue) { if (!CF_COINS.includes(coin) || !(usd > 0)) return; const v = (CF.liq[coin] ||= new Map()); const k = cfMin(t); const a = v.get(k) || [0, 0, 0, 0]; a[longLiq ? 0 : 1] += usd; if (px > 0) a[longLiq ? 2 : 3] += usd * px; v.set(k, a);
+  if (usd >= 50000 && px > 0) { const b = (CF.big[coin] ||= []); b.push([t, Math.round(usd), +px, longLiq ? 1 : 0, venue || '']); if (b.length > 400) b.splice(0, b.length - 400); } }
+function cfPrune() { const lim = Date.now() - 3 * 864e5; for (const c in CF.m) for (const v in CF.m[c]) for (const k of CF.m[c][v].keys()) if (k < lim) CF.m[c][v].delete(k); for (const c in CF.liq) for (const k of CF.liq[c].keys()) if (k < lim) CF.liq[c].delete(k); const lh = Date.now() - 864e5; for (const c in CF.hm) { const h = CF.hm[c]; while (h.length && h[0][0] < lh) h.shift(); } }
+function wsKeep(name, url, onopen, onmsg, ping) {
+  if (typeof WebSocket === 'undefined') return;
+  let ws, alive = 0, pt = null, wait = 5000;
+  const go = () => {
+    try { ws = new WebSocket(url); } catch { setTimeout(go, 15000); return; }
+    ws.onopen = () => { alive = Date.now(); wait = 5000; try { onopen && onopen(ws); } catch {} if (ping) { clearInterval(pt); pt = setInterval(() => { try { ws.send(ping); } catch {} }, 20000); } };
+    ws.onmessage = (m) => { alive = Date.now(); try { onmsg(JSON.parse(m.data), ws); } catch {} };
+    ws.onclose = () => { clearInterval(pt); pt = null; setTimeout(go, wait); wait = Math.min(wait * 2, 120000); }; ws.onerror = () => {};
+  };
+  go(); setInterval(() => { if (alive && Date.now() - alive > 90000) { try { ws.close(); } catch {} } }, 30000);
+}
+const symCoin = (s) => (s || '').replace(/USDT$|USD$|-USD$|PERP$/, '').replace(/-$/, '');
+function startCryptoFlow() {
+  // Binance spot y futuros (operaciones agregadas): m = el comprador es creador -> agresor vendedor
+  const bs = CF_COINS.map((c) => c.toLowerCase() + 'usdt@aggTrade').join('/');
+  wsKeep('binance-spot', 'wss://stream.binance.com:9443/stream?streams=' + bs, null, (d) => { const x = d.data; if (!x) return; cfAdd(symCoin(x.s), 'Binance spot', x.T, +x.p * +x.q, !x.m); });
+  wsKeep('binance-perp', 'wss://fstream.binance.com/market/stream?streams=' + bs, null, (d) => { const x = d.data; if (!x) return; cfAdd(symCoin(x.s), 'Binance futures', x.T, +x.p * +x.q, !x.m); });
+  // Liquidaciones de Binance futuros (todas): S = SELL -> se liquida un largo
+  wsKeep('binance-liq', 'wss://fstream.binance.com/market/ws/!forceOrder@arr', null, (d) => { const o = d.o; if (!o) return; cfLiq(symCoin(o.s), o.T, +o.ap * +o.z, o.S === 'SELL', +o.ap, 'Binance'); });
+  // Coinbase spot: side = lado del creador -> el agresor es el contrario
+  wsKeep('coinbase', 'wss://ws-feed.exchange.coinbase.com', (ws) => ws.send(JSON.stringify({ type: 'subscribe', product_ids: CF_COINS.map((c) => c + '-USD'), channels: ['matches'] })),
+    (x) => { if (x.type !== 'match') return; cfAdd(symCoin(x.product_id), 'Coinbase spot', Date.parse(x.time), +x.price * +x.size, x.side === 'sell'); });
+  // Bybit futuros: operaciones y liquidaciones
+  wsKeep('bybit', 'wss://stream.bybit.com/v5/public/linear', (ws) => { ws.send(JSON.stringify({ op: 'subscribe', args: CF_COINS.flatMap((c) => ['publicTrade.' + c + 'USDT', 'allLiquidation.' + c + 'USDT']) })); },
+    (x) => { if (!x.topic || !x.data) return; const c = symCoin(x.topic.split('.')[1]);
+      if (x.topic.startsWith('publicTrade')) for (const t of x.data) cfAdd(c, 'Bybit futures', t.T, +t.p * +t.v, t.S === 'Buy');
+      else for (const l of x.data) cfLiq(c, l.T, +l.p * +l.v, l.S === 'Sell', +l.p, 'Bybit'); }, '{"op":"ping"}');
+  // Hyperliquid: operaciones (side = agresor)
+  wsKeep('hl-trades', 'wss://api.hyperliquid.xyz/ws', (ws) => { CF_COINS.forEach((c) => ws.send(JSON.stringify({ method: 'subscribe', subscription: { type: 'trades', coin: c } }))); },
+    (x) => { if (x.channel !== 'trades') return; for (const t of x.data) cfAdd(t.coin, 'Hyperliquid', t.time, +t.px * +t.sz, t.side === 'B'); }, '{"method":"ping"}');
+  setInterval(cfEmit, 5000); setInterval(cfPrune, 600000); setInterval(cfWallsAll, 20000); setTimeout(cfWallsAll, 4000);
+}
+function cfEmit() {
+  const c = CF.sel; if (!CF_COINS.includes(c)) return; const chg = cfEmit.coin !== c; const full = chg || Date.now() - (cfEmit.at || 0) > 60000; if (full) { cfEmit.coin = c; cfEmit.at = Date.now(); } const since = full ? Date.now() - 3 * 864e5 : Date.now() - 180000;
+  const venues = Object.fromEntries(Object.entries(CF.m[c] || {}).map(([v, mp]) => [v, [...mp.entries()].filter(([k]) => k >= since).sort((a, b) => a[0] - b[0]).map(([k, a]) => [k, Math.round(a[0]), Math.round(a[1])])]));
+  const liq = [...(CF.liq[c] || new Map()).entries()].sort((a, b) => a[0] - b[0]).map(([k, a]) => [k, Math.round(a[0]), Math.round(a[1]), a[0] ? Math.round(a[2] / a[0] * 100) / 100 : 0, a[1] ? Math.round(a[3] / a[1] * 100) / 100 : 0]);
+  const liq2 = full ? liq : liq.filter(([k]) => k >= since);
+  // book heatmap: the whole day when the coin changes, then only the new minutes
+  const H = CF.hm[c] || []; const sent = chg ? 0 : (cfEmit.hs?.[c] || 0); const hm = H.filter((x) => x[0] > sent); (cfEmit.hs ||= {})[c] = H.length ? H[H.length - 1][0] : sent;
+  out({ t: 'cflow', coin: c, inc: !full, venues, liq: liq2, walls: CF.walls[c] || null, hm, hmAll: !sent, big: (CF.big[c] || []).slice(full ? -400 : -40) });
+}
+async function cfWallsAll() { for (const c of [CF.sel, ...CF_COINS.filter((x) => x !== CF.sel)]) { await cfWalls(c); await sleep(400); } }
+async function cfWalls(coin) {
+  const c = coin || CF.sel; if (!CF_COINS.includes(c)) return;
+  try {
+    const bin = await getJSON(`https://fapi.binance.com/fapi/v1/depth?symbol=${c}USDT&limit=1000`);
+    let hlb = null; try { hlb = await hl({ type: 'l2Book', coin: c, nSigFigs: 4 }); } catch {}
+    const mid = (+bin.bids[0][0] + +bin.asks[0][0]) / 2, bin_ = mid * 0.001; const lv = new Map();
+    const addL = (p, q, side) => { const k = Math.round(+p / bin_) * bin_; const a = lv.get(k) || [0, 0]; a[side] += +p * +q; lv.set(k, a); };
+    bin.bids.forEach(([p, q]) => addL(p, q, 0)); bin.asks.forEach(([p, q]) => addL(p, q, 1));
+    if (hlb?.levels) { hlb.levels[0].forEach((l) => addL(l.px, l.sz, 0)); hlb.levels[1].forEach((l) => addL(l.px, l.sz, 1)); }
+    const arr = [...lv.entries()].filter(([p]) => Math.abs(p / mid - 1) < 0.05).map(([p, a]) => [Math.round(p * 100) / 100, Math.round(a[0]), Math.round(a[1])]);
+    CF.walls[c] = { at: Date.now(), mid, lv: arr };
+    const h = (CF.hm[c] ||= []); const mk = cfMin(Date.now()); const snap = [mk, Math.round(mid * 100) / 100, arr.filter((x) => Math.abs(x[0] / mid - 1) < 0.03)]; if (h.length && h[h.length - 1][0] === mk) h[h.length - 1] = snap; else h.push(snap);
+  } catch {}
+}
+/* Carteras buenas de Hyperliquid: ranking público -> filtro de traders direccionales rentables -> seguimiento de sus operaciones */
+const WAL = { list: [], fills: {}, last: {}, custom: new Set() };
+async function walletsLoad() {
+  const j = await getJSON('https://stats-data.hyperliquid.xyz/Mainnet/leaderboard', { timeout: 60000 });
+  const W = (r, w) => { const x = (r.windowPerformances || []).find((p) => p[0] === w)?.[1] || {}; return { pnl: +x.pnl || 0, roi: +x.roi || 0, vlm: +x.vlm || 0 }; };
+  const rows = (j.leaderboardRows || []).map((r) => ({ a: r.ethAddress, n: r.displayName, av: +r.accountValue, m: W(r, 'month'), w: W(r, 'week'), all: W(r, 'allTime') }))
+    .filter((r) => r.av >= 300000 && r.all.roi >= 0.3 && r.m.pnl > 0 && r.m.roi > 0.03 && r.m.vlm / Math.max(r.av, 1) < 40 && r.all.pnl > 250000)
+    .map((r) => ({ ...r, sc: Math.min(r.m.roi, 2) * 0.45 + Math.min(r.all.roi, 10) * 0.08 + Math.min(r.w.roi, 1) * 0.2 + Math.log10(r.all.pnl) * 0.05 }))
+    .sort((a, b) => b.sc - a.sc).slice(0, 25);
+  WAL.list = rows.map((r) => ({ a: r.a, n: r.n, av: Math.round(r.av), pm: Math.round(r.m.pnl), rm: r.m.roi, ra: r.all.roi, pa: Math.round(r.all.pnl), pw: Math.round(r.w.pnl) }));
+  out({ t: 'wallets', list: WAL.list, custom: [...WAL.custom] });
+  status('Carteras Hyperliquid', 'ok', `${WAL.list.length} selected wallets from ${(j.leaderboardRows || []).length}`);
+}
+async function walletsPoll() {
+  if (walletsPoll.busy) return; walletsPoll.busy = true; try {
+  const addrs = [...new Set([...WAL.list.map((w) => w.a), ...WAL.custom])];
+  for (const a of addrs) {
+    try {
+      const st = WAL.last[a] ? WAL.last[a] + 1 : Date.now() - 7 * 864e5;
+      const f = await hl({ type: 'userFillsByTime', user: a, startTime: st, aggregateByTime: true });
+      const L = (f || []).map((x) => ({ t: x.time, c: x.coin, px: +x.px, sz: +x.sz, s: x.side, d: x.dir, pnl: +x.closedPnl || 0, usd: Math.round(+x.px * +x.sz) })).filter((x) => x.usd >= 5000);
+      const prev = WAL.last[a] || 0; const nw = L.filter((x) => x.t > prev);
+      WAL.fills[a] = [...(WAL.fills[a] || []), ...nw].slice(-400); WAL.last[a] = Math.max(prev, ...L.map((x) => x.t), 0);
+      if (prev && nw.length) out({ t: 'wfill', a, fills: nw });
+    } catch {}
+    await sleep(1500);
+  }
+  out({ t: 'wfills', fills: WAL.fills });
+  } finally { walletsPoll.busy = false; }
+}
+function startWallets() {
+  walletsLoad().then(walletsPoll).catch((e) => status('Carteras Hyperliquid', 'error', e.message));
+  setInterval(() => walletsLoad().catch(() => {}), 6 * 3600e3); setInterval(() => walletsPoll().catch(() => {}), 180000);
+}
+
+
+/* ---------- FONTANERÍA DEL TESORO Y LA FED (fuentes oficiales gratuitas, sin clave) ---------- */
+const FD = 'https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/dts/';
+const isoAgo = (d) => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
+async function fdAll(path, filter, fields) {
+  const rows = []; let pg = 1;
+  while (pg < 8) {
+    const u = FD + path + '?filter=' + encodeURIComponent(filter) + '&fields=' + fields + '&sort=record_date&page%5Bsize%5D=1000&page%5Bnumber%5D=' + pg;
+    const j = await getJSON(u, { timeout: 25000 }); rows.push(...(j.data || []));
+    if (!j.meta || pg >= (j.meta['total-pages'] || 1)) break; pg++;
+  }
+  return rows;
+}
+const COT = { ES: ['13874A', 'S&P 500 (E-mini)'], NQ: ['209742', 'Nasdaq 100 (E-mini)'], TU: ['042601', '2-year Treasury'], TY: ['043602', '10-year Treasury'], US: ['020601', 'Long bond (UST)'], EC: ['099741', 'Euro'], JY: ['097741', 'Yen'], BP: ['096742', 'British pound'], AD: ['232741', 'Australian dollar'], CD: ['090741', 'Canadian dollar'], SF: ['092741', 'Swiss franc'], NE: ['112741', 'New Zealand dollar'], MP: ['095741', 'Mexican peso'], DX: ['098662', 'US dollar index'] };
+const TREAS = { at: 0 };
+async function treasLoad() {
+  const tasks = {
+    wt: () => fdAll('deposits_withdrawals_operating_cash', 'record_date:gte:' + isoAgo(800) + ',transaction_catg:eq:Taxes - Withheld Individual/FICA,transaction_type:eq:Deposits', 'record_date,transaction_today_amt')
+      .then((r) => r.map((x) => [x.record_date, +x.transaction_today_amt]).filter((x) => isFinite(x[1]))),
+    tga: () => fdAll('operating_cash_balance', 'record_date:gte:' + isoAgo(800) + ',account_type:eq:Treasury General Account (TGA) Closing Balance', 'record_date,open_today_bal')
+      .then((r) => r.map((x) => [x.record_date, +x.open_today_bal / 1000]).filter((x) => isFinite(x[1]))),
+    sofr: () => getJSON('https://markets.newyorkfed.org/api/rates/secured/sofr/last/500.json').then((j) => (j.refRates || []).map((x) => [x.effectiveDate, x.percentRate, x.percentPercentile1, x.percentPercentile99, x.volumeInBillions]).reverse()),
+    effr: () => getJSON('https://markets.newyorkfed.org/api/rates/unsecured/effr/last/500.json').then((j) => (j.refRates || []).map((x) => [x.effectiveDate, x.percentRate, x.targetRateFrom, x.targetRateTo]).reverse()),
+    rrp: () => getJSON('https://markets.newyorkfed.org/api/rp/reverserepo/propositions/search.json?startDate=' + isoAgo(730)).then((j) => (j.repo?.operations || []).map((x) => [x.operationDate, (x.totalAmtAccepted || 0) / 1e9]).sort((a, b) => a[0] < b[0] ? -1 : 1)),
+    srf: () => getJSON('https://markets.newyorkfed.org/api/rp/repo/all/results/search.json?startDate=' + isoAgo(400)).catch(() => getJSON('https://markets.newyorkfed.org/api/rp/repo/all/results/lastTwoWeeks.json'))
+      .then((j) => { const m = {}; for (const x of j.repo?.operations || []) if (x.operationType === 'Repo') m[x.operationDate] = (m[x.operationDate] || 0) + (x.totalAmtAccepted || 0) / 1e9; ST.srf = { ...(ST.srf || {}), ...m }; return Object.entries(ST.srf).sort((a, b) => a[0] < b[0] ? -1 : 1).slice(-400); }),
+    auc: async () => { const out2 = [];
+      for (const ty of ['Note', 'Bond']) { const j = await getJSON('https://www.treasurydirect.gov/TA_WS/securities/auctioned?format=json&type=' + ty + '&pagesize=120', { timeout: 25000 });
+        for (const x of j || []) { const comp = +x.subtotalCompetitiveParAwardedInsideOfOfferingAmount || +x.offeringAmount; if (!+x.bidToCoverRatio || !comp) continue;
+          out2.push({ d: (x.competitiveAuctionCloseDate || x.auctionDate || '').slice(0, 10), term: x.originalSecurityTerm || x.securityTerm, ty, tips: x.inflationProtected === 'Yes', frn: x.floatingRate === 'Yes', y: +x.highYield || null, btc: +x.bidToCoverRatio,
+            ind: +x.indirectBiddersCompetitiveParAwarded / comp * 100, dir: +x.directBiddersCompetitiveParAwarded / comp * 100, pd: +x.primaryDealersCompetitiveParAwarded / comp * 100, amt: +x.offeringAmount / 1e9, ah: +x.allottedAtHighYieldPercentage || null, med: +x.medianYield || null }); } }
+      return out2.sort((a, b) => a.d < b.d ? -1 : 1); },
+    walcl: () => getText('https://fred.stlouisfed.org/graph/fredgraph.csv?id=WALCL&cosd=' + isoAgo(900), { timeout: 30000 }).then((t) => t.trim().split('\n').slice(1).map((l) => l.split(',')).filter((x) => isFinite(+x[1]) && x[1] !== '').map((x) => [x[0], +x[1] / 1000])),
+    cot: async () => { const codes = Object.values(COT).map((c) => "'" + c[0] + "'").join(',');
+      const u = 'https://publicreporting.cftc.gov/resource/gpe5-46if.json?$limit=8000&$order=report_date_as_yyyy_mm_dd&$select=report_date_as_yyyy_mm_dd,cftc_contract_market_code,open_interest_all,asset_mgr_positions_long,asset_mgr_positions_short,lev_money_positions_long,lev_money_positions_short,dealer_positions_long_all,dealer_positions_short_all&$where=' + encodeURIComponent('cftc_contract_market_code in(' + codes + ") AND report_date_as_yyyy_mm_dd > '" + isoAgo(5 * 365) + "'");
+      const j = await getJSON(u, { timeout: 30000 }); const o = {};
+      for (const [k, [code]] of Object.entries(COT)) o[k] = j.filter((x) => x.cftc_contract_market_code === code).map((x) => { const oi = +x.open_interest_all || 1; return [x.report_date_as_yyyy_mm_dd.slice(0, 10), (+x.asset_mgr_positions_long - +x.asset_mgr_positions_short) / oi * 100, (+x.lev_money_positions_long - +x.lev_money_positions_short) / oi * 100, (+x.dealer_positions_long_all - +x.dealer_positions_short_all) / oi * 100]; });
+      return o; },
+  };
+  const res = {}, err = [];
+  for (const [k, f] of Object.entries(tasks)) { try { res[k] = await f(); } catch (e) { err.push(k + ': ' + e.message); res[k] = TREAS[k]; } await sleep(400); }
+  Object.assign(TREAS, res, { at: Date.now(), names: Object.fromEntries(Object.entries(COT).map(([k, v]) => [k, v[1]])) });
+  out({ t: 'treas', ...TREAS });
+  status('Tesoro y Fed (oficial)', err.length > 4 ? 'error' : 'ok', err.length ? 'partial · ' + err.join(' · ') : 'daily receipts, TGA, SOFR, repo, auctions and CFTC');
+}
+function startTreas() { setTimeout(() => treasLoad().catch((e) => status('Tesoro y Fed (oficial)', 'error', e.message)), 6000); setInterval(() => treasLoad().catch(() => {}), 3 * 3600e3); }
+
+
+/* ---------- FLUJOS MECÁNICOS (ingeniería inversa de las notas de Nomura Cross-Asset) ----------
+   1) ETF apalancados: reequilibrio al cierre = AUM · (L−1) · rentabilidad del ETF en el día  (≡ AUM · L(L−1) · r subyacente)
+   2) Gamma de los dealers en opciones del S&P 500 con la cadena retrasada 15 min de Cboe (gratuita) */
+const LEV = [
+  ['SOXL', 3, 'Semis'], ['SOXS', -3, 'Semis'], ['USD', 2, 'Semis'],
+  ['TQQQ', 3, 'Technology'], ['SQQQ', -3, 'Technology'], ['QLD', 2, 'Technology'], ['TECL', 3, 'Technology'],
+  ['SPXL', 3, 'S&P 500'], ['UPRO', 3, 'S&P 500'], ['SSO', 2, 'S&P 500'], ['SPXU', -3, 'S&P 500'], ['SPXS', -3, 'S&P 500'], ['SDS', -2, 'S&P 500'],
+  ['NVDL', 2, 'Mag7'], ['TSLL', 2, 'Mag7'], ['AAPU', 2, 'Mag7'], ['AMZU', 2, 'Mag7'], ['GGLL', 2, 'Mag7'], ['METU', 2, 'Mag7'], ['MSFU', 2, 'Mag7'],
+  ['TNA', 3, 'Russell 2000'], ['TZA', -3, 'Russell 2000'], ['UWM', 2, 'Russell 2000'],
+  ['UDOW', 3, 'Dow Jones'], ['SDOW', -3, 'Dow Jones'], ['FAS', 3, 'Financials'], ['FAZ', -3, 'Financials'],
+  ['BITX', 2, 'Bitcoin'], ['BITU', 2, 'Bitcoin'], ['MSTU', 2, 'Bitcoin'], ['UGL', 2, 'Oro'], ['NUGT', 2, 'Oro'], ['AGQ', 2, 'Plata'],
+];
+const LV = { d: {}, aum: {}, aumAt: 0 };
+async function levLoad() {
+  let bad = 0;
+  for (const [t] of LEV) {
+    try { const n = await yahooDaily(t, LV.d[t]?.length > 200 ? '5d' : '2y'); const m = new Map(LV.d[t] || []); n.forEach(([d, v]) => m.set(d, v)); LV.d[t] = [...m.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1).slice(-520); } catch { bad++; }
+    await sleep(200);
+  }
+  if (Date.now() - LV.aumAt > 20 * 3600e3) {
+    try { const c = await yahooCrumb();
+      for (const [t] of LEV) { try { const j = await getJSON(`https://query1.finance.yahoo.com/v10/finance/quoteSummary/${t}?modules=summaryDetail,defaultKeyStatistics&crumb=${encodeURIComponent(c.crumb)}`, { headers: { ...UA, Cookie: c.cookie } });
+        const r = j?.quoteSummary?.result?.[0]; const a = r?.summaryDetail?.totalAssets?.raw ?? r?.defaultKeyStatistics?.totalAssets?.raw; if (a) LV.aum[t] = a; } catch {} await sleep(250); }
+      LV.aumAt = Date.now(); } catch {}
+  }
+  out({ t: 'lev', at: Date.now(), d: LV.d, aum: LV.aum, def: LEV });
+  status('ETF apalancados', bad > LEV.length / 2 ? 'error' : 'ok', `${LEV.length - bad}/${LEV.length} ETF · AUM de ${Object.keys(LV.aum).length}`);
+}
+const ncdf = (x) => 0.5 * (1 + Math.tanh(0.7978845608 * (x + 0.044715 * x ** 3)));
+const bsD = (S, K, T, v) => { const sq = v * Math.sqrt(T); const d1 = (Math.log(S / K) + 0.5 * v * v * T) / sq; return { d1, d2: d1 - sq, phi: Math.exp(-0.5 * d1 * d1) / Math.sqrt(2 * Math.PI) }; };
+const bsGamma = (S, K, T, v) => { if (T <= 0 || v <= 0) return 0; const d1 = (Math.log(S / K) + 0.5 * v * v * T) / (v * Math.sqrt(T)); return Math.exp(-0.5 * d1 * d1) / Math.sqrt(2 * Math.PI) / (S * v * Math.sqrt(T)); };
+async function gexLoad(und = 'SPX') {
+  const j = await getJSON(`https://cdn.cboe.com/api/global/delayed_quotes/options/_${und}.json`, { timeout: 45000 });
+  const D = j.data || j; const S0 = +(D.current_price ?? D.close ?? D.last); const opts = D.options || [];
+  if (!S0 || !opts.length) throw new Error('empty chain');
+  const now = Date.now(), rows = [];
+  for (const o of opts) {
+    const m = /(\d{6})([CP])(\d{8})$/.exec(o.option || o.symbol || ''); if (!m) continue;
+    const oi = +o.open_interest || 0; if (!oi) continue;
+    const exp = Date.UTC(2000 + +m[1].slice(0, 2), +m[1].slice(2, 4) - 1, +m[1].slice(4, 6), 21); const T = Math.max((exp - now) / (365 * 864e5), 0.5 / 365);
+    if (T > 1.1) continue;
+    const K = +m[3] / 1000, iv = +o.iv || 0, c = m[2] === 'C' ? 1 : -1; const g = +o.gamma || bsGamma(S0, K, T, iv);
+    rows.push({ K, T, iv, c, oi, g, dte: Math.round(T * 365) });
+  }
+  // convención habitual: los dealers están largos en calls y cortos en puts de los clientes
+  const per1 = (S, r) => r.c * (S === S0 ? r.g : bsGamma(S, r.K, r.T, r.iv)) * r.oi * 100 * S * S * 0.01;
+  let tot = 0, tot0 = 0, vex = 0, chx = 0; const byK = new Map(), byE = {};
+  // vanna: dealer futures flow if implied vol falls 1 pt; charm: flow from one day of time decay (dealers long calls, short puts)
+  for (const r of rows) { if (!(r.iv > 0) || r.dte < 1) continue; const { d2, phi } = bsD(S0, r.K, r.T, r.iv); const vanna = -phi * d2 / r.iv, charm = phi * d2 / (2 * r.T); vex += r.c * vanna * 0.01 * r.oi * 100 * S0; chx += -r.c * charm / 365 * r.oi * 100 * S0; }
+  for (const r of rows) { const v = per1(S0, r); tot += v; if (r.dte <= 1) tot0 += v; if (Math.abs(r.K / S0 - 1) < 0.12) { const a = byK.get(r.K) || [0, 0]; a[r.c > 0 ? 0 : 1] += v; byK.set(r.K, a); } const e = r.dte <= 1 ? '0-1d' : r.dte <= 7 ? '2-7d' : r.dte <= 35 ? '8-35d' : '>35d'; byE[e] = (byE[e] || 0) + v; }
+  const sub = rows.filter((r) => r.T < 0.5 && r.iv > 0);
+  const prof = []; for (let k = -40; k <= 40; k++) { const S = S0 * (1 + k / 400); let t = 0; for (const r of sub) t += per1(S, r); prof.push([Math.round(S * 100) / 100, t]); }
+  let flip = null; for (let i = 1; i < prof.length; i++) if (Math.sign(prof[i][1]) !== Math.sign(prof[i - 1][1])) { const [a, b] = [prof[i - 1], prof[i]]; const x = a[0] + (b[0] - a[0]) * (-a[1]) / (b[1] - a[1]); if (flip == null || Math.abs(x - S0) < Math.abs(flip - S0)) flip = x; }
+  const ks = [...byK.entries()].sort((a, b) => a[0] - b[0]);
+  const cw = ks.filter(([k]) => k >= S0).sort((a, b) => b[1][0] - a[1][0])[0]?.[0] ?? null, pw = ks.filter(([k]) => k <= S0).sort((a, b) => a[1][1] - b[1][1])[0]?.[0] ?? null;
+  const day = new Date().toISOString().slice(0, 10); const h = (ST.gexh ||= {})[und] ||= []; if (!h.length || h[h.length - 1][0] !== day) h.push([day, tot, S0]); else h[h.length - 1] = [day, tot, S0]; if (h.length > 400) h.shift();
+  return { und, at: now, S: S0, tot, tot0, vex, chx, flip, cw, pw, byK: ks.map(([k, [c, p]]) => [k, c, p]), byE, prof, n: rows.length, hist: h };
+}
+async function gexAll() { const res = {}; for (const u of ['SPX', 'NDX']) { try { res[u] = await gexLoad(u); } catch (e) { status('Gamma de dealers (Cboe)', 'error', u + ': ' + e.message); } await sleep(1500); }
+  if (Object.keys(res).length) { out({ t: 'gex', at: Date.now(), d: res }); status('Gamma de dealers (Cboe)', 'ok', Object.values(res).map((r) => `${r.und} ${(r.tot / 1e9).toFixed(1)} $bn per 1%`).join(' · ')); } }
+function startMech() {
+  const open = () => { const d = new Date(), h = d.getUTCHours() + d.getUTCMinutes() / 60, wd = d.getUTCDay(); return wd > 0 && wd < 6 && h >= 13.4 && h <= 21.3; };
+  setTimeout(() => levLoad().catch((e) => status('ETF apalancados', 'error', e.message)), 30000);
+  setTimeout(() => gexAll().catch(() => {}), 40000);
+  setInterval(() => { if (open()) levLoad().catch(() => {}); }, 10 * 60000);
+  setInterval(() => { if (open()) gexAll().catch(() => {}); }, 15 * 60000);
+  setInterval(() => { if (!open()) { levLoad().catch(() => {}); gexAll().catch(() => {}); } }, 4 * 3600e3);
+}
+
+/* ---------- CALENDARIO ECONÓMICO con impacto (ForexFactory, semana actual) ---------- */
+async function ecalLoad() {
+  const j = await getJSON('https://nfs.faireconomy.media/ff_calendar_thisweek.json', { headers: UA });
+  const items = (Array.isArray(j) ? j : []).map((x) => ({ t: x.title, c: x.country, d: x.date, i: x.impact, f: x.forecast || '', p: x.previous || '', a: x.actual || '' }));
+  out({ t: 'ecal', at: Date.now(), items });
+  status('Calendario económico', 'ok', `${items.length} data points this week · ${items.filter((x) => x.i === 'High').length} high impact`);
+}
+
+/* ---------- FOMC DOT PLOT: Figure 2 of the Summary of Economic Projections (accessible HTML) ---------- */
+const DOTS_ST = { list: [] };
+async function dotsLoad() {
+  const cal = await getText('https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm', { timeout: 30000 });
+  const dates = [...new Set([...cal.matchAll(/fomcprojtabl(\d{8})\.htm/g)].map((m) => m[1]))].sort().slice(-6);
+  const list = [];
+  for (const d of dates) {
+    try {
+      const h = await getText(`https://www.federalreserve.gov/monetarypolicy/fomcprojtabl${d}.htm`, { timeout: 30000 });
+      let yrs = [], rows = [];
+      const cells = (row) => [...row.matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/gi)].map((m) => m[1].replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim());
+      for (const mm of h.matchAll(/Figure 2\./gi)) {
+        const i = mm.index, j = h.indexOf('Figure 3', i + 10); const seg = h.slice(i, j > 0 ? j : i + 80000); const t0 = seg.indexOf('<table'); if (t0 < 0) continue;
+        const tb = seg.slice(t0, seg.indexOf('</table>', t0) + 8); const trs = [...tb.matchAll(/<tr[\s\S]*?<\/tr>/gi)].map((m) => cells(m[0]));
+        const head = trs.find((r) => r.some((c) => /^20\d\d$/.test(c))); if (!head) continue;
+        yrs = head.filter((c) => /^20\d\d$|longer/i.test(c)).map((c) => /longer/i.test(c) ? 'LR' : c);
+        rows = trs.filter((r) => /^\d+(\.\d+)?$/.test(r[0])).map((r) => [+r[0], yrs.map((_, k) => +(r[k + 1] || 0) || 0)]).filter((r) => r[1].some((x) => x > 0));
+        if (rows.length) break;
+      }
+      if (rows.length && yrs.length) list.push({ d: `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`, yrs, rows });
+    } catch {}
+    await sleep(800);
+  }
+  if (list.length) { DOTS_ST.list = list; out({ t: 'dots', at: Date.now(), list }); status('Fed dot plot', 'ok', list.length + ' projection rounds'); }
+  else status('Fed dot plot', 'error', 'could not read Figure 2');
+}
+function startMarket() {
+  startTreas(); startMech();
+  setTimeout(() => dotsLoad().catch((e) => status('Fed dot plot', 'error', e.message)), 45000); setInterval(() => dotsLoad().catch(() => {}), 12 * 3600e3);
+  ecalLoad().catch((e) => status('Calendario económico', 'error', e.message)); setInterval(() => ecalLoad().catch(() => {}), 2 * 3600e3);
+  setTimeout(() => sectLoad().catch((e) => status('Sectores (Yahoo)', 'error', e.message)), 20000); setInterval(() => sectLoad().catch(() => {}), 6 * 3600e3);
+  mktLoad().catch((e) => status('Mercado (Yahoo)', 'error', e.message));
+  setInterval(() => { const h = new Date().getUTCHours(); if (h >= 13 && h <= 22) mktLoad().catch(() => {}); }, 10 * 60000);
+  setInterval(() => { const h = new Date().getUTCHours(); if (h < 13 || h > 22) mktLoad().catch(() => {}); }, 3 * 3600e3);
+}
+function startEarnings() {
+  every(60 * 60000, async () => {
+    const rows = [];
+    let err = null;
+    for (const day of bizDays(-5, 17)) {
+      try {
+        const j = await getJSON(`https://api.nasdaq.com/api/calendar/earnings?date=${day}`, { headers: NASDAQ_H });
+        for (const r of j?.data?.rows || []) {
+          const mc = +String(r.marketCap || '').replace(/[$,]/g, '') || 0;
+          if (mc < 2e10 && !FOCUS_ALL.has(r.symbol)) continue;
+          rows.push({ d: day, tk: r.symbol, name: String(r.name || '').replace(/,? (Inc|Corporation|Corp|plc|Ltd|Limited|Company|Co)\.?$/, '').slice(0, 30), mc: Math.round(mc / 1e9), time: String(r.time || '').replace('time-', ''), est: r.epsForecast || '', n: +r.noOfEsts || 0, ly: r.lastYearEPS || '', eps: r.eps || '', sur: r.surprise || '', fq: r.fiscalQuarterEnding || '' });
+        }
+      } catch (e) { err = e.message; }
+      await sleep(400);
+    }
+    if (rows.length) {
+      out({ t: 'earn', rows });
+      status('Nasdaq resultados', err ? 'error' : 'ok', `${rows.length} companies${err ? ' · ' + err : ''}`);
+      for (const r of rows) {
+        const s = parseFloat(r.sur);
+        if (r.eps && r.eps !== 'N/A' && isFinite(s) && !seenEps.has(r.tk + r.fq)) {
+          seenEps.add(r.tk + r.fq);
+          if (!earnInit && (FOCUS_ALL.has(r.tk) || r.mc >= 200) && Math.abs(s) >= 10 && Date.now() - Date.parse(r.d) < 3 * 864e5) {
+            const pm = PM.earn.get(r.tk);
+            out({ t: 'alert', kind: 'resultados', p: 2, title: `${r.tk} reports EPS ${r.eps} versus ${r.est} consensus (surprise ${s > 0 ? '+' : ''}${fn(s, 1)}%)${pm ? ` · Polymarket gave ${fn(pm.p * 100, 0)}% that it would beat` : ''}`, src: 'Nasdaq' });
+          }
+        }
+      }
+      earnInit = false;
+    } else if (err) status('Nasdaq resultados', 'error', err);
+  });
+  // mercados de Polymarket «¿batirá resultados?»
+  every(10 * 60000, async () => {
+    try {
+      const evs = [];
+      for (const off of [0, 100]) { const j = await getJSON(`https://gamma-api.polymarket.com/events?active=true&closed=false&tag_slug=earnings&limit=100&offset=${off}`); evs.push(...(j || [])); if ((j || []).length < 100) break; await sleep(300); }
+      const pm = {};
+      for (const ev of evs) {
+        const m = (ev.markets || [])[0]; if (!m) continue;
+        const tk = ((ev.title || '').match(/\(([A-Z.]{1,6})\)/) || [])[1]; if (!tk) continue;
+        let pr = m.outcomePrices; try { pr = JSON.parse(pr); } catch {} let tok = m.clobTokenIds; try { tok = JSON.parse(tok); } catch {}
+        const it = { id: m.id, tk, p: +((pr || [])[0]), q: m.question || ev.title, end: m.endDate, vol: +(ev.volume24hr || 0), token: (tok || [])[0], url: 'https://polymarket.com/event/' + ev.slug };
+        if (!isFinite(it.p)) continue;
+        const prev = PM.earn.get(tk);
+        if (!prev || Date.parse(it.end) < Date.parse(prev.end) && Date.parse(it.end) > Date.now() - 3 * 864e5) PM.earn.set(tk, it);
+      }
+      for (const [tk, it] of PM.earn) pm[tk] = { p: it.p, q: it.q, end: it.end, vol: it.vol, url: it.url, id: it.id };
+      out({ t: 'pmearn', pm });
+      status('Polymarket resultados', 'ok', Object.keys(pm).length + ' companies with a «will it beat?» market');
+      // histórico de 1 semana para las de la lista foco y las grandes de esta semana
+      for (const [tk, it] of PM.earn) {
+        if (!FOCUS_ALL.has(tk) && Date.parse(it.end) - Date.now() > 10 * 864e5) continue;
+        try { const pts = await pmHistory(it.token, '1w'); if (pts.length) out({ t: 'pmhist', id: it.id, h: '1w', pts }); } catch {}
+        await sleep(300);
+      }
+    } catch (e) { status('Polymarket resultados', 'error', e.message); }
+  });
+}
+const ITEMS_8K = { '1.01': 'Material agreement', '1.02': 'Termination of material agreement', '1.03': 'Bankruptcy', '2.01': 'Acquisition or disposal of assets', '2.02': 'Results', '2.03': 'New debt', '2.05': 'Restructuring/layoffs', '2.06': 'Asset impairment', '3.01': 'Delisting notice', '4.01': 'Change of auditor', '5.02': 'Change of officers', '5.07': 'Shareholder vote', '7.01': 'Investor information', '8.01': 'Other events', '9.01': 'Exhibits' };
+const SEC_FORMS = /^(8-K|8-K\/A|4|6-K|10-Q|10-K|SC 13D|SC 13D\/A|SC 13G|SC 13G\/A|SCHEDULE 13D|SCHEDULE 13G)$/;
+ST.sec ||= {};
+function startSec() {
+  const UAs = { 'User-Agent': `TerminalGeomacro personal research ${CFG.secContact || 'terminal-geomacro@users.noreply.github.com'}`, Accept: 'application/json, text/xml, */*' };
+  let cik = null, first = !Object.keys(ST.sec).length;
+  const loadCik = async () => { const j = await getJSON('https://www.sec.gov/files/company_tickers.json', { headers: UAs }); cik = {}; for (const v of Object.values(j)) cik[v.ticker] = v.cik_str; };
+  const parse4 = async (c, acc, doc) => {
+    const url = `https://www.sec.gov/Archives/edgar/data/${c}/${acc.replace(/-/g, '')}/${doc.replace(/^xslF345X\d+\//, '')}`;
+    const x = await getText(url, { headers: UAs });
+    const tag = (b, t) => decode(((b.match(new RegExp(`<${t}>[\\s\\S]*?<value>([\\s\\S]*?)</value>`)) || b.match(new RegExp(`<${t}>([^<]*)</${t}>`)) || [])[1]) || '');
+    const owner = decode((x.match(/<rptOwnerName>([^<]*)</) || [])[1] || '');
+    const title = decode((x.match(/<officerTitle>([^<]*)</) || [])[1] || ((x.match(/<isDirector>(1|true)</) ? 'Director' : '')));
+    let shares = 0, value = 0, code = '', plan = /10b5-1/i.test(x);
+    for (const b of x.match(/<nonDerivativeTransaction>[\s\S]*?<\/nonDerivativeTransaction>/g) || []) {
+      const cd = tag(b, 'transactionCode'); const sh = +tag(b, 'transactionShares') || 0; const pxx = +tag(b, 'transactionPricePerShare') || 0; const ad = tag(b, 'transactionAcquiredDisposedCode');
+      if (!['P', 'S'].includes(cd)) { if (!code) code = cd; continue; }
+      code = code === 'P' || code === 'S' ? code : cd; const sgn = ad === 'D' ? -1 : 1; shares += sgn * sh; value += sgn * sh * pxx;
+    }
+    return { owner: owner.slice(0, 40), title: title.slice(0, 40), code, shares: Math.round(shares), value: Math.round(value), plan, url };
+  };
+  every(4 * 60000, async () => {
+    if (!cik) { try { await loadCik(); } catch (e) { status('SEC EDGAR', 'error', `${e.message}${/403/.test(e.message) ? ' · add a contact email in Settings' : ''}`); return; } }
+    const items = [];
+    let err = null;
+    for (const tk of FOCUS_ALL) {
+      const c = cik[tk]; if (!c) continue;
+      try {
+        const j = await getJSON(`https://data.sec.gov/submissions/CIK${String(c).padStart(10, '0')}.json`, { headers: UAs });
+        const r = j.filings?.recent; if (!r) continue;
+        for (let i = 0; i < Math.min(r.form.length, 60); i++) {
+          const form = r.form[i], acc = r.accessionNumber[i], date = r.filingDate[i];
+          if (!SEC_FORMS.test(form) || Date.now() - Date.parse(date) > 30 * 864e5) continue;
+          const key = tk + acc;
+          if (ST.sec[key]) { items.push(ST.sec[key]); continue; }
+          const it = { tk, form, date, at: Date.parse(r.acceptanceDateTime[i]) || Date.parse(date), acc, items: (r.items[i] || '').split(',').filter(Boolean), desc: r.primaryDocDescription[i] || '', url: `https://www.sec.gov/Archives/edgar/data/${c}/${acc.replace(/-/g, '')}/${r.primaryDocument[i]}` };
+          it.itemsEs = it.items.map((x) => ITEMS_8K[x] || x).filter((x) => x !== 'Exhibits');
+          if (form === '4') { try { it.ins = await parse4(c, acc, r.primaryDocument[i]); } catch {} await sleep(150); }
+          ST.sec[key] = it; items.push(it);
+          if (!first) {
+            if (form === '4' && it.ins?.code === 'P' && it.ins.value >= 1e6) out({ t: 'alert', kind: 'directivos', p: 2, title: `${tk}: ${it.ins.owner} (${it.ins.title || 'insider'}) buys ${usdTxt(it.ins.value)} in shares on the open market`, src: 'SEC Form 4', url: it.url });
+            else if (/^8-K/.test(form) && it.items.some((x) => ['1.01', '1.03', '2.01', '2.02', '2.05', '2.06', '3.01', '5.02'].includes(x))) out({ t: 'alert', kind: 'hecho relevante', p: 2, title: `${tk} · 8-K: ${it.itemsEs.join(', ')}`, src: 'SEC EDGAR', url: it.url });
+            else if (/13D/.test(form)) out({ t: 'alert', kind: 'participación', p: 2, title: `${tk}: new filing ${form} (activist stake ≥5%)`, src: 'SEC EDGAR', url: it.url });
+          }
+        }
+      } catch (e) { err = tk + ' ' + e.message; }
+      await sleep(180);
+    }
+    first = false;
+    for (const k in ST.sec) if (Date.now() - Date.parse(ST.sec[k].date) > 35 * 864e5) delete ST.sec[k];
+    out({ t: 'sec', items: items.sort((a, b) => b.at - a.at).slice(0, 300) });
+    status('SEC EDGAR', err ? 'error' : 'ok', `${items.length} filings in 30 days from ${FOCUS_ALL.size} companies${err ? ' · ' + err : ''}`);
+  });
+}
+const usdTxt = (x) => (Math.abs(x) >= 1e6 ? fn(x / 1e6, 1) + ' M$' : fn(x / 1e3, 0) + ' k$');
+
+/* =====================================================================
+   Demostración y arranque
+   ===================================================================== */
+function demo() {
+  const px = { WTI: 76.1, Brent: 82.4, Oro: 3672, Plata: 42.2, 'S&P 500': 6938, 'Nasdaq 100': 25990, DXY: 97.15, EURUSD: 1.0735, USDJPY: 162.1, Bitcoin: 86000 };
+  status('DEMO', 'ok', 'simulated data');
+  setInterval(() => { for (const k in px) { px[k] *= 1 + (Math.random() - 0.5) * 0.0014; out({ t: 'px', k, px: +px[k].toFixed(4), src: 'demo' }); } }, 1000);
+  const heads = [['Iran says tanker hit by mine near Strait of Hormuz', 'G.News · Reuters'], ['Iran says a tanker was hit by mine near the Strait of Hormuz', 'TG · FinancialJuice'], ['ECB raises rates by 25 basis points to 2.75%', 'BCE'],
+    ['Houthi missile intercepted near Riyadh', 'TG · clashreport'], ['China extends rare earth export controls', 'G.News · FT'], ['Fed Governor says more hikes possible', 'Fed · discursos']];
+  let i = 0;
+  setInterval(() => { const [h, s] = heads[i++ % heads.length]; emitNews({ title: h + (i > heads.length ? ' ' + i : ''), url: 'https://example.com', src: s, tier: s.startsWith('TG') ? 3 : 2, unverified: s.startsWith('TG') }); }, 3500);
+  setInterval(() => out({ t: 'whale', wallet: '0xabc' + i, name: 'demo', side: 'BUY', outcome: 'Yes', price: 0.12, size: 120000, notional: 14400, title: 'US strike on Iran by December 31?', score: 78, reasons: ['bet against consensus at 12¢', 'almost new wallet (3 trades)'], n: 3, ageDays: 0.4, mkUrl: 'https://polymarket.com', time: Date.now() }), 6000);
+  setInterval(() => out({ t: 'block', k: 'WTI', side: Math.random() > 0.5 ? 'BUY' : 'SELL', notional: 420000, px: px.WTI, fills: 7, slip: 0.04, addr: '0xdemo', repeat: 2 }), 5000);
+  setInterval(() => out({ t: 'scan', rows: Object.keys(px).map((k) => ({ k, px: px[k], r4: Math.random() - 0.5, z4: (Math.random() - 0.5) * 5, r24: Math.random() * 2 - 1, z24: (Math.random() - 0.5) * 5, brk: 0, volx: 1 + Math.random(), oi24: Math.random() * 30 - 15, fundAnn: Math.random() * 40 - 20, imb: Math.random() - 0.5, score: Math.random() * 4 })) }), 4000);
+}
+out({ t: 'hello', version: 12, node: process.version, ws: typeof WebSocket !== 'undefined', dir: DIR });
+if (DEMO) demo();
+else {
+  try {
+    const lines = fs.readFileSync(LOG, 'utf8').trim().split('\n').slice(-500);
+    for (const l of lines) { try { const o = JSON.parse(l); if (o.t === 'news') recent.push({ ...o, tk: tokens(o.title || '') }); out({ ...o, old: true, replay: true }); } catch {} }
+  } catch {}
+  startHyperliquid(); startPolymarket(); startFeeds(); startTelegram(); startGdelt(); startFirms(); startAis(); startUsgs();
+  startMacro(); startPmHistory(); startMarket(); startCryptoFlow(); setTimeout(startWallets, 15000);
+  setTimeout(hlUniverse, 8000); setInterval(hlUniverse, 5 * 60000);
+  setInterval(scan, 60000); setTimeout(scan, 25000);
+  detectOllama().then(aiLoop);
+  { const k = (x) => (x ? 'key ✓' : 'no key'); status('SOKO (Groq)', CFG.groqKey ? 'ok' : 'off', CFG.groqKey ? 'key ✓ · model ' + (CFG.groqModel || 'automatic') : 'add the free Groq key in Sources'); }
+}
+process.stdin.on('end', () => process.exit(0));
