@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sokovia terminal · style proposals</title>
+<style>
+body{margin:0;background:#0d0f13;color:#e6e9ef;font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{padding:24px 28px 8px}h1{font-size:22px;margin:0 0 4px}p{color:#9aa3b2;margin:0 0 12px;max-width:900px}
+nav{display:flex;gap:8px;flex-wrap:wrap;padding:0 28px 12px;position:sticky;top:0;background:#0d0f13;z-index:2}
+nav button{background:#181c23;color:#e6e9ef;border:1px solid #2a303b;border-radius:8px;padding:8px 14px;cursor:pointer;font:600 13px system-ui}
+nav button[aria-pressed=true]{background:#6b93ff;border-color:#6b93ff;color:#fff}
+.meta{padding:0 28px 10px;color:#c9cfda}.meta b{color:#fff}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:0 28px 40px}
+figure{margin:0;background:#14171d;border:1px solid #252a33;border-radius:10px;overflow:hidden}
+figure img{display:block;width:100%;height:auto;cursor:zoom-in}figcaption{padding:8px 12px;color:#9aa3b2;font-size:12px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>Sokovia terminal · style proposals</h1><p>Same data and screens, four different looks applied over the real page. Nothing is changed in the terminal until one is chosen. Not investment advice.</p></header>
+<nav id="nav"></nav><div class="meta" id="meta"></div><div class="grid" id="grid"></div>
+<script>
+const S=[['current','Current · Bloomberg','What the terminal looks like today.'],
+['graphite','A · Graphite','Institutional workspace: graphite, one cobalt accent, soft cards, sentence case. For buy-side PMs and analysts.'],
+['phosphor','B · Phosphor','Dense pro console: pure black, mono everywhere, one signal-teal, inverted selection. For keyboard traders.'],
+['ledger','C · Ledger','Research-house light: warm paper, navy ink, serif titles, rules instead of boxes, Sokovia red. For research clients and printing.'],
+['aurora','D · Aurora','Modern trading app: deep navy, glass cards, violet to cyan, pills and big numbers. For demos and the product page.']];
+const V=[['today','Today'],['macro','Macro'],['brain','Brain · Triangle'],['studio','Charts']];
+function show(k){const s=S.find(x=>x[0]===k);document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
+ document.getElementById('meta').innerHTML='<b>'+s[1]+'</b> · '+s[2];
+ document.getElementById('grid').innerHTML=V.map(([v,n])=>`<figure><a href="shots/${k}-${v}.jpg" target="_blank"><img src="shots/${k}-${v}.jpg" alt="${s[1]} · ${n}" loading="lazy"></a><figcaption>${n}</figcaption></figure>`).join('');location.hash=k}
+document.getElementById('nav').innerHTML=S.map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('');
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.k));
+show(S.some(s=>s[0]===location.hash.slice(1))?location.hash.slice(1):'graphite');
+</script></body></html>

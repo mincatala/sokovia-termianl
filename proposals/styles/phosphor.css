@@ -1,0 +1,43 @@
+/* STYLE B · PHOSPHOR — dense pro console. Pure black, mono everywhere, one signal-teal for labels, white figures.
+   Patterns borrowed (not branding): keyboard-first terminals, 18px rows, hairline grid, inverted selection. */
+body.sty-phosphor{--bg:#000;--pn:#000;--hd:#060807;--ln:#1d2320;--band:#0a0c0b;--band2:#101412;--gr:#121614;--mid:#3a443f;--sea:#000;--land:#121614;
+ --ink:#f2f5f3;--ink2:#b9c2bd;--mu:#6f7a74;--amb:#19e3b1;--yel:#f2f5f3;--sel:#0c3a2f;--up:#19e3b1;--dn:#ff5c5c;--bl:#5cc8ff;--lv:#c3a6ff;--hot:#2a0d0d;--brand:#b32d2f;
+ --fm:"IBM Plex Mono",ui-monospace,monospace;--fs:"IBM Plex Mono",ui-monospace,monospace;--fb2:"IBM Plex Mono",monospace;font:400 12px/1.3 var(--fm)!important;font-feature-settings:"tnum" 1,"zero" 1}
+body.sty-phosphor .top{background:#000!important;border-bottom:1px solid var(--amb)!important;height:36px!important}
+body.sty-phosphor .brand b{font:700 13px var(--fm)!important;letter-spacing:.3em!important;color:var(--amb)!important}
+body.sty-phosphor .brand i{color:var(--mu)!important}
+body.sty-phosphor .cmd{border:0!important;border-left:2px solid var(--amb)!important;background:#060807!important;border-radius:0!important}
+body.sty-phosphor .cmd input{color:var(--amb)!important;font:500 13px var(--fm)!important}
+body.sty-phosphor .cmd input::placeholder{color:#2f5c50!important}
+body.sty-phosphor .cmd span{background:transparent!important;color:var(--amb)!important;border-left:1px solid var(--ln)}
+body.sty-phosphor button,body.sty-phosphor select,body.sty-phosphor input{border-radius:0!important;font:500 11px var(--fm)!important;background:#000!important;border:1px solid var(--ln)!important;color:var(--ink2)!important;min-height:20px!important;text-transform:uppercase}
+body.sty-phosphor button:hover{color:var(--amb)!important;border-color:var(--amb)!important}
+body.sty-phosphor button[aria-pressed=true]{background:var(--amb)!important;color:#000!important;border-color:var(--amb)!important}
+body.sty-phosphor #side{background:#000!important;border-right:1px solid var(--ln)!important;width:190px!important}
+body.sty-phosphor .sd-s{background:#000!important}
+body.sty-phosphor #sd-q{border:1px solid var(--ln)!important;background:#000!important;color:var(--amb)!important;border-radius:0!important}
+body.sty-phosphor #sd-nav details.sdg>summary{color:var(--amb)!important;font:600 10px var(--fm)!important;letter-spacing:.2em!important}
+body.sty-phosphor #sd-nav a.sd1{color:var(--ink2)!important;font:400 11.5px var(--fm)!important;padding:2px 10px!important;border-left:0!important}
+body.sty-phosphor #sd-nav a.sd1 b{color:var(--mu)!important}
+body.sty-phosphor #sd-nav a.sd1.on,body.sty-phosphor #sd-nav .sd2 a.on{background:var(--amb)!important;color:#000!important}
+body.sty-phosphor #sd-nav a.sd1.on b{color:#000!important}
+body.sty-phosphor .page>h2,body.sty-phosphor .mxbar h2{font:600 13px var(--fm)!important;color:var(--amb)!important;letter-spacing:.18em!important}
+body.sty-phosphor .lead,body.sty-phosphor #mx-sub{color:var(--mu)!important;font:400 11px var(--fm)!important}
+body.sty-phosphor .page{padding:6px 8px 30px!important}
+body.sty-phosphor .card,body.sty-phosphor .pnl{background:#000!important;border:1px solid var(--ln)!important;border-radius:0!important}
+body.sty-phosphor .tdg{gap:4px!important}
+body.sty-phosphor .card .hdr,body.sty-phosphor .pnl>header,body.sty-phosphor .fig{background:#060807!important;color:var(--amb)!important;font:600 10.5px var(--fm)!important;text-transform:uppercase!important;letter-spacing:.12em!important;padding:3px 6px!important;border-bottom:1px solid var(--ln)!important}
+body.sty-phosphor .tdk{background:#000!important;border:1px solid var(--ln)!important;border-radius:0!important;padding:6px 10px!important}
+body.sty-phosphor .tdk>div>b{font:600 22px var(--fm)!important;color:#fff!important}
+body.sty-phosphor table.q th,body.sty-phosphor table.ec th{background:#000!important;color:var(--mu)!important;font:500 10px var(--fm)!important;letter-spacing:.08em;border-bottom:1px solid var(--ln)!important;text-transform:uppercase}
+body.sty-phosphor table.q td,body.sty-phosphor table.ec td{font:400 11.5px var(--fm)!important;color:var(--ink)!important;border-bottom:1px solid #0d100e!important;height:18px!important;padding:0 6px!important}
+body.sty-phosphor table.q tbody tr:hover td{background:var(--sel)!important}
+body.sty-phosphor .up,body.sty-phosphor td.up{color:var(--up)!important}body.sty-phosphor .dn,body.sty-phosphor td.dn{color:var(--dn)!important}
+body.sty-phosphor .rg{border-radius:0!important;background:#000!important;border:1px solid var(--ln)!important}
+body.sty-phosphor .sectabs,body.sty-phosphor .mxtabs{background:#000!important;border-bottom:1px solid var(--amb)!important}
+body.sty-phosphor .sectabs a,body.sty-phosphor .mxtabs button{background:#000!important;color:var(--ink2)!important;border:0!important;border-radius:0!important}
+body.sty-phosphor .sectabs a.on,body.sty-phosphor .mxtabs button[aria-pressed=true]{background:var(--amb)!important;color:#000!important}
+body.sty-phosphor #sbar{background:var(--amb)!important;color:#000!important;border:0!important}
+body.sty-phosphor #sbar span{border-color:#0a6e56!important}
+body.sty-phosphor .toast{border-radius:0!important;background:#000!important;border:1px solid var(--dn)!important;color:var(--dn)!important}
+body.sty-phosphor table.q td.up,body.sty-phosphor table.ec td.up,body.sty-phosphor table.q td .up,body.sty-phosphor table.ec td .up{color:var(--up)!important}body.sty-phosphor table.q td.dn,body.sty-phosphor table.ec td.dn,body.sty-phosphor table.q td .dn,body.sty-phosphor table.ec td .dn{color:var(--dn)!important}body.sty-phosphor table.q td.am,body.sty-phosphor table.ec td.am{color:var(--amb)!important}body.sty-phosphor table.q td.mu,body.sty-phosphor table.ec td.mu{color:var(--mu)!important}
