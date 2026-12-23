@@ -1099,6 +1099,16 @@ const MACRO_CAT = [
   C('IRLTLT01NZM156N', '10-year government yield · New Zealand', 'fx', { u: '%' }),
   C('IR3TIB01MXM156N', '3-month interbank rate · Mexico', 'fx', { u: '%' }),
   C('IRLTLT01MXM156N', '10-year government yield · Mexico', 'fx', { u: '%' }),
+  C('RBUSBIS', 'Real effective exchange rate (BIS) · United States', 'fx', { u: 'index' }),
+  C('RBXMBIS', 'Real effective exchange rate (BIS) · Euro area', 'fx', { u: 'index' }),
+  C('RBJPBIS', 'Real effective exchange rate (BIS) · Japan', 'fx', { u: 'index' }),
+  C('RBGBBIS', 'Real effective exchange rate (BIS) · United Kingdom', 'fx', { u: 'index' }),
+  C('RBAUBIS', 'Real effective exchange rate (BIS) · Australia', 'fx', { u: 'index' }),
+  C('RBCABIS', 'Real effective exchange rate (BIS) · Canada', 'fx', { u: 'index' }),
+  C('RBCHBIS', 'Real effective exchange rate (BIS) · Switzerland', 'fx', { u: 'index' }),
+  C('RBNZBIS', 'Real effective exchange rate (BIS) · New Zealand', 'fx', { u: 'index' }),
+  C('RBMXBIS', 'Real effective exchange rate (BIS) · Mexico', 'fx', { u: 'index' }),
+  C('RBCNBIS', 'Real effective exchange rate (BIS) · China', 'fx', { u: 'index' }),
   C('DCOILWTICO', 'WTI crude', 'liq', { u: '$', f: 'D' }),
   // ---------- FISC
   C('MTSDS133FMS', '12m federal deficit', 'fisc', { t: 'sum12', k: 1e-3, u: '$bn', r: -1, h: 1 }),
@@ -2077,6 +2087,7 @@ async function treasLoad() {
           out2.push({ d: (x.competitiveAuctionCloseDate || x.auctionDate || '').slice(0, 10), term: x.originalSecurityTerm || x.securityTerm, ty, tips: x.inflationProtected === 'Yes', frn: x.floatingRate === 'Yes', y: +x.highYield || null, btc: +x.bidToCoverRatio,
             ind: +x.indirectBiddersCompetitiveParAwarded / comp * 100, dir: +x.directBiddersCompetitiveParAwarded / comp * 100, pd: +x.primaryDealersCompetitiveParAwarded / comp * 100, amt: +x.offeringAmount / 1e9, ah: +x.allottedAtHighYieldPercentage || null, med: +x.medianYield || null }); } }
       return out2.sort((a, b) => a.d < b.d ? -1 : 1); },
+    cust: () => getText('https://fred.stlouisfed.org/graph/fredgraph.csv?id=WMTSECL1&cosd=' + isoAgo(3 * 365 + 40), { timeout: 30000 }).then((t) => t.trim().split('\n').slice(1).map((l) => l.split(',')).filter((x) => isFinite(+x[1]) && x[1] !== '').map((x) => [x[0], Math.round(+x[1] / 100) / 10])),
     walcl: () => getText('https://fred.stlouisfed.org/graph/fredgraph.csv?id=WALCL&cosd=' + isoAgo(900), { timeout: 30000 }).then((t) => t.trim().split('\n').slice(1).map((l) => l.split(',')).filter((x) => isFinite(+x[1]) && x[1] !== '').map((x) => [x[0], +x[1] / 1000])),
     cot: async () => { const codes = Object.values(COT).map((c) => "'" + c[0] + "'").join(',');
       const u = 'https://publicreporting.cftc.gov/resource/gpe5-46if.json?$limit=8000&$order=report_date_as_yyyy_mm_dd&$select=report_date_as_yyyy_mm_dd,cftc_contract_market_code,open_interest_all,asset_mgr_positions_long,asset_mgr_positions_short,lev_money_positions_long,lev_money_positions_short,dealer_positions_long_all,dealer_positions_short_all&$where=' + encodeURIComponent('cftc_contract_market_code in(' + codes + ") AND report_date_as_yyyy_mm_dd > '" + isoAgo(5 * 365) + "'");
@@ -2184,6 +2195,89 @@ function startChain() {
   job('llama', 3 * 3600e3, 'DefiLlama (stablecoins, TVL, Aave)', llamaLoad);
   job('cm', 12 * 3600e3, 'Coin Metrics (MVRV)', cmLoad);
   job('etf', 3 * 3600e3, 'Spot BTC/ETH ETF flows', etfLoad);
+}
+/* =====================================================================
+   COMMODITIES · institutional view (v45). Three questions, primary sources only:
+   1. Curves & carry: the futures curve of 9 benchmark contracts from Yahoo individual contracts
+      (CLF27.NYM …): front, the contract ~12 months later, contango/backwardation and annualised
+      roll yield ln(F_front/F_12)/years. Illiquid months are dropped (no trade in the last 5 sessions).
+      The page keeps no history of the curve, so the engine stores one point a day in cmdty.json.
+   2. Inventories: EIA weekly (crude ex-SPR, Cushing, gasoline, distillates, SPR, Lower-48 gas
+      storage) through the EIA API v2 with the free key `eiaKey` (Sources form). 6 years weekly.
+   3. Positioning: CFTC disaggregated futures-only report (managed money, producers/merchants,
+      swap dealers) as % of open interest, 5 years weekly.
+   Sent as {t:'cmdty'} and shared as live/cmdty.
+   ===================================================================== */
+const CM_FILE = path.join(DIR, 'cmdty.json');
+const CM = { crv: {}, hist: {}, inv: {}, cot: {}, at: {} };
+try { Object.assign(CM, JSON.parse(fs.readFileSync(CM_FILE, 'utf8'))); } catch {}
+const cmSave = () => { try { fs.writeFileSync(CM_FILE, JSON.stringify(CM)); } catch {} };
+// key: [Yahoo root, exchange suffix, liquid months, name, CFTC disaggregated code, unit]
+const CMDTY = {
+  CL: ['CL', 'NYM', 'FGHJKMNQUVXZ', 'WTI crude', '067651', '$/bbl'], BZ: ['BZ', 'NYM', 'FGHJKMNQUVXZ', 'Brent crude', '06765T', '$/bbl'],
+  NG: ['NG', 'NYM', 'FGHJKMNQUVXZ', 'Natural gas (Henry Hub)', '023651', '$/MMBtu'], GC: ['GC', 'CMX', 'GJMQVZ', 'Gold', '088691', '$/oz'],
+  SI: ['SI', 'CMX', 'HKNUZ', 'Silver', '084691', '$/oz'], HG: ['HG', 'CMX', 'HKNUZ', 'Copper', '085692', '$/lb'],
+  ZC: ['ZC', 'CBT', 'HKNUZ', 'Corn', '002602', '¢/bu'], ZS: ['ZS', 'CBT', 'FHKNQUX', 'Soybeans', '005602', '¢/bu'], ZW: ['ZW', 'CBT', 'HKNUZ', 'Wheat (SRW)', '001602', '¢/bu'] };
+const MCODE = 'FGHJKMNQUVXZ';
+async function curveLoad() {
+  const now = new Date(), y0 = now.getUTCFullYear(), m0 = now.getUTCMonth(), ok = [], bad = [];
+  for (const [k, [root, ex, months]] of Object.entries(CMDTY)) {
+    const pts = [];
+    for (let i = 0; i <= 15; i++) { const y = y0 + Math.floor((m0 + i) / 12), m = (m0 + i) % 12, c = MCODE[m]; if (!months.includes(c)) continue;
+      const sym = `${root}${c}${String(y).slice(2)}.${ex}`;
+      try { const j = await getJSON(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=3mo&interval=1d`, { headers: UA, timeout: 15000 });
+        const r = j?.chart?.result?.[0]; const ts = r?.timestamp || [], q = r?.indicators?.quote?.[0] || {}; const cl = [];
+        ts.forEach((t, n) => { const v = q.close?.[n]; if (v != null && isFinite(v)) cl.push([new Date(t * 1000).toISOString().slice(0, 10), Math.round(v * 1e4) / 1e4, q.volume?.[n] || 0]); });
+        if (cl.length) pts.push({ sym, ym: `${y}-${String(m + 1).padStart(2, '0')}`, c: cl }); } catch {}
+      await sleep(250); }
+    const last = pts.reduce((a, p) => (p.c.at(-1)[0] > a ? p.c.at(-1)[0] : a), '');
+    // liquid = traded in the last 5 sessions of the newest contract, with some volume
+    const live = pts.filter((p) => { const t = p.c.slice(-5); return p.c.at(-1)[0] >= isoShift(last, -7) && t.some((x) => x[2] > 0); });
+    if (live.length < 3) { bad.push(k); continue; }
+    const at = (p, d) => { let v = null; for (const x of p.c) { if (x[0] <= d) v = x[1]; else break; } return v; };
+    const d1m = isoShift(last, -30);
+    CM.crv[k] = { d: last, pts: live.map((p) => [p.ym, p.c.at(-1)[1], at(p, d1m)]), f1: live[0].c.slice(-70).map((x) => [x[0], x[1]]) };
+    const f = live[0], b = live.reduce((a, p) => (Math.abs(ymDiff(p.ym, f.ym) - 12) < Math.abs(ymDiff(a.ym, f.ym) - 12) ? p : a), live[1]);
+    const yrs = ymDiff(b.ym, f.ym) / 12, sp = (b.c.at(-1)[1] / f.c.at(-1)[1] - 1) * 100, ry = Math.log(f.c.at(-1)[1] / b.c.at(-1)[1]) / yrs * 100;
+    const h = (CM.hist[k] ||= []); const row = [last, Math.round(sp * 100) / 100, Math.round(ry * 100) / 100];
+    if (h.length && h.at(-1)[0] === last) h[h.length - 1] = row; else h.push(row); if (h.length > 1500) h.splice(0, h.length - 1500);
+    ok.push(k);
+  }
+  if (!ok.length) throw new Error('no contract answered');
+  return `${ok.length}/9 curves${bad.length ? ' · missing ' + bad.join(', ') : ''}`;
+}
+const isoShift = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+const ymDiff = (a, b) => { const [ya, ma] = a.split('-').map(Number), [yb, mb] = b.split('-').map(Number); return (ya - yb) * 12 + ma - mb; };
+const EIA = { crude: ['PET.WCESTUS1.W', 'US crude ex-SPR', 'mb'], cush: ['PET.W_EPC0_SAX_YCUOK_MBBL.W', 'Cushing crude', 'mb'], gaso: ['PET.WGTSTUS1.W', 'Gasoline', 'mb'],
+  dist: ['PET.WDISTUS1.W', 'Distillates', 'mb'], spr: ['PET.WCSSTUS1.W', 'Strategic reserve (SPR)', 'mb'], gas: ['NG.NW2_EPG0_SWO_R48_BCF.W', 'Natural gas storage (L48)', 'bcf'] };
+async function eiaLoad() {
+  if (!CFG.eiaKey) throw new Error('add the free EIA key in Sources');
+  const since = isoAgo(6 * 365 + 20), errs = [];
+  for (const [k, [sid]] of Object.entries(EIA)) {
+    try { const j = await getJSON(`https://api.eia.gov/v2/seriesid/${sid}?api_key=${encodeURIComponent(CFG.eiaKey)}&start=${since}&length=5000`, { timeout: 30000 });
+      const rows = (j?.response?.data || []).map((x) => [String(x.period).slice(0, 10), +x.value]).filter((x) => x[0] >= since && isFinite(x[1])).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+      if (rows.length) CM.inv[k] = rows; else errs.push(k); } catch (e) { errs.push(k + ' ' + e.message); }
+    await sleep(400); }
+  if (errs.length === Object.keys(EIA).length) throw new Error(errs[0]);
+  return `${Object.keys(EIA).length - errs.length}/6 series · last ${CM.inv.crude?.at(-1)?.[0] || '—'}${errs.length ? ' · ' + errs.join(', ') : ''}`;
+}
+async function ccotLoad() {
+  const codes = Object.values(CMDTY).map((c) => "'" + c[4] + "'").join(',');
+  const u = 'https://publicreporting.cftc.gov/resource/72hh-3qpy.json?$limit=8000&$order=report_date_as_yyyy_mm_dd&$select=report_date_as_yyyy_mm_dd,cftc_contract_market_code,open_interest_all,m_money_positions_long_all,m_money_positions_short_all,prod_merc_positions_long,prod_merc_positions_short,swap_positions_long_all,swap__positions_short_all&$where=' + encodeURIComponent('cftc_contract_market_code in(' + codes + ") AND report_date_as_yyyy_mm_dd > '" + isoAgo(5 * 365) + "'");
+  const j = await getJSON(u, { timeout: 40000 }); const o = {};
+  for (const [k, c] of Object.entries(CMDTY)) { const a = j.filter((x) => x.cftc_contract_market_code === c[4]).map((x) => { const oi = +x.open_interest_all || 1, p = (l, s) => Math.round((+x[l] - +x[s]) / oi * 1000) / 10;
+    return [x.report_date_as_yyyy_mm_dd.slice(0, 10), p('m_money_positions_long_all', 'm_money_positions_short_all'), p('prod_merc_positions_long', 'prod_merc_positions_short'), p('swap_positions_long_all', 'swap__positions_short_all'), +x.open_interest_all]; });
+    if (a.length) o[k] = a; }
+  if (!Object.keys(o).length) throw new Error('no rows');
+  CM.cot = o; return `${Object.keys(o).length}/9 contracts · report ${o.CL?.at(-1)?.[0] || Object.values(o)[0].at(-1)[0]}`;
+}
+const cmEmit = () => out({ t: 'cmdty', at: Date.now(), crv: CM.crv, hist: CM.hist, inv: CM.inv, cot: CM.cot, names: Object.fromEntries(Object.entries(CMDTY).map(([k, v]) => [k, [v[3], v[5]]])), inames: Object.fromEntries(Object.entries(EIA).map(([k, v]) => [k, [v[1], v[2]]])), eia: !!CFG.eiaKey });
+function startCmdty() {
+  if (Object.keys(CM.crv).length || Object.keys(CM.cot).length) cmEmit();
+  const job = (k, ms, name, fn) => every(ms, async () => { try { status(name, 'ok', await fn()); CM.at[k] = Date.now(); } catch (e) { status(name, CFG.eiaKey || k !== 'inv' ? 'error' : 'off', e.message); } cmSave(); cmEmit(); });
+  job('crv', 6 * 3600e3, 'Commodity futures curves (Yahoo)', curveLoad);
+  job('inv', 6 * 3600e3, 'EIA inventories', eiaLoad);
+  job('cot', 12 * 3600e3, 'CFTC commodities (disaggregated)', ccotLoad);
 }
 /* ---------- FLUJOS MECÁNICOS (ingeniería inversa de las notas de Nomura Cross-Asset) ----------
    1) ETF apalancados: reequilibrio al cierre = AUM · (L−1) · rentabilidad del ETF en el día  (≡ AUM · L(L−1) · r subyacente)
@@ -2466,7 +2560,7 @@ else {
     for (const l of lines) { try { const o = JSON.parse(l); if (o.t === 'news') recent.push({ ...o, tk: tokens(o.title || '') }); out({ ...o, old: true, replay: true }); } catch {} }
   } catch {}
   startHyperliquid(); startPolymarket(); startFeeds(); startTelegram(); startGdelt(); startFirms(); startAis(); startUsgs();
-  startMacro(); startNowcasts(); startPmHistory(); startMarket(); startCryptoFlow(); startChain();
+  startMacro(); startNowcasts(); startPmHistory(); startMarket(); startCryptoFlow(); startChain(); startCmdty();
   setTimeout(hlUniverse, 8000); setInterval(hlUniverse, 5 * 60000);
   setInterval(scan, 60000); setTimeout(scan, 25000);
   detectOllama().then(aiLoop);
