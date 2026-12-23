@@ -1400,8 +1400,6 @@ process.stdin.on('data', async (ch) => {
       if (c.cmd === 'llm') llmChat(c);
       if (c.cmd === 'llmStop') LLMC.get(c.id)?.abort();
       if (c.cmd === 'hlsub') { hlLive(c.coin, c.interval); if (CF_COINS.includes(c.coin) && CF.sel !== c.coin) { CF.sel = c.coin; cfWalls(c.coin).then(cfEmit); } }
-      if (c.cmd === 'wadd' && /^0x[0-9a-fA-F]{40}$/.test(c.addr || '')) { WAL.custom.add(c.addr.toLowerCase()); walletsPoll().catch(() => {}); out({ t: 'wallets', list: WAL.list, custom: [...WAL.custom] }); }
-      if (c.cmd === 'wdel') { WAL.custom.delete((c.addr || '').toLowerCase()); out({ t: 'wallets', list: WAL.list, custom: [...WAL.custom] }); }
       if (c.cmd === 'mkt' && MKT.at) out({ t: 'mkt', at: MKT.at, d: MKT.d });
       if (c.cmd === 'mhist') { const L = MRAW[c.id]; if (L) out({ t: 'mhist', id: c.id, L0: L[0][0], L: L.map((x) => r42(x[1])) }); }
       if (c.cmd === 'pmhist') { const m = PM.markets.get(c.id) || [...PM.earn.values()].find((x) => x.id === c.id); if (m?.token) out({ t: 'pmhist', id: c.id, h: c.h, pts: await pmHistory(m.token, c.h) }); }
@@ -1636,42 +1634,6 @@ async function cfWalls(coin) {
     const h = (CF.hm[c] ||= []); const mk = cfMin(Date.now()); const snap = [mk, Math.round(mid * 100) / 100, arr.filter((x) => Math.abs(x[0] / mid - 1) < 0.03)]; if (h.length && h[h.length - 1][0] === mk) h[h.length - 1] = snap; else h.push(snap);
   } catch {}
 }
-/* Carteras buenas de Hyperliquid: ranking público -> filtro de traders direccionales rentables -> seguimiento de sus operaciones */
-const WAL = { list: [], fills: {}, last: {}, custom: new Set() };
-async function walletsLoad() {
-  const j = await getJSON('https://stats-data.hyperliquid.xyz/Mainnet/leaderboard', { timeout: 60000 });
-  const W = (r, w) => { const x = (r.windowPerformances || []).find((p) => p[0] === w)?.[1] || {}; return { pnl: +x.pnl || 0, roi: +x.roi || 0, vlm: +x.vlm || 0 }; };
-  const rows = (j.leaderboardRows || []).map((r) => ({ a: r.ethAddress, n: r.displayName, av: +r.accountValue, m: W(r, 'month'), w: W(r, 'week'), all: W(r, 'allTime') }))
-    .filter((r) => r.av >= 300000 && r.all.roi >= 0.3 && r.m.pnl > 0 && r.m.roi > 0.03 && r.m.vlm / Math.max(r.av, 1) < 40 && r.all.pnl > 250000)
-    .map((r) => ({ ...r, sc: Math.min(r.m.roi, 2) * 0.45 + Math.min(r.all.roi, 10) * 0.08 + Math.min(r.w.roi, 1) * 0.2 + Math.log10(r.all.pnl) * 0.05 }))
-    .sort((a, b) => b.sc - a.sc).slice(0, 25);
-  WAL.list = rows.map((r) => ({ a: r.a, n: r.n, av: Math.round(r.av), pm: Math.round(r.m.pnl), rm: r.m.roi, ra: r.all.roi, pa: Math.round(r.all.pnl), pw: Math.round(r.w.pnl) }));
-  out({ t: 'wallets', list: WAL.list, custom: [...WAL.custom] });
-  status('Carteras Hyperliquid', 'ok', `${WAL.list.length} selected wallets from ${(j.leaderboardRows || []).length}`);
-}
-async function walletsPoll() {
-  if (walletsPoll.busy) return; walletsPoll.busy = true; try {
-  const addrs = [...new Set([...WAL.list.map((w) => w.a), ...WAL.custom])];
-  for (const a of addrs) {
-    try {
-      const st = WAL.last[a] ? WAL.last[a] + 1 : Date.now() - 7 * 864e5;
-      const f = await hl({ type: 'userFillsByTime', user: a, startTime: st, aggregateByTime: true });
-      const L = (f || []).map((x) => ({ t: x.time, c: x.coin, px: +x.px, sz: +x.sz, s: x.side, d: x.dir, pnl: +x.closedPnl || 0, usd: Math.round(+x.px * +x.sz) })).filter((x) => x.usd >= 5000);
-      const prev = WAL.last[a] || 0; const nw = L.filter((x) => x.t > prev);
-      WAL.fills[a] = [...(WAL.fills[a] || []), ...nw].slice(-400); WAL.last[a] = Math.max(prev, ...L.map((x) => x.t), 0);
-      if (prev && nw.length) out({ t: 'wfill', a, fills: nw });
-    } catch {}
-    await sleep(1500);
-  }
-  out({ t: 'wfills', fills: WAL.fills });
-  } finally { walletsPoll.busy = false; }
-}
-function startWallets() {
-  walletsLoad().then(walletsPoll).catch((e) => status('Carteras Hyperliquid', 'error', e.message));
-  setInterval(() => walletsLoad().catch(() => {}), 6 * 3600e3); setInterval(() => walletsPoll().catch(() => {}), 180000);
-}
-
-
 /* ---------- FONTANERÍA DEL TESORO Y LA FED (fuentes oficiales gratuitas, sin clave) ---------- */
 const FD = 'https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/dts/';
 const isoAgo = (d) => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
@@ -1999,7 +1961,7 @@ else {
     for (const l of lines) { try { const o = JSON.parse(l); if (o.t === 'news') recent.push({ ...o, tk: tokens(o.title || '') }); out({ ...o, old: true, replay: true }); } catch {} }
   } catch {}
   startHyperliquid(); startPolymarket(); startFeeds(); startTelegram(); startGdelt(); startFirms(); startAis(); startUsgs();
-  startMacro(); startPmHistory(); startMarket(); startCryptoFlow(); setTimeout(startWallets, 15000);
+  startMacro(); startPmHistory(); startMarket(); startCryptoFlow();
   setTimeout(hlUniverse, 8000); setInterval(hlUniverse, 5 * 60000);
   setInterval(scan, 60000); setTimeout(scan, 25000);
   detectOllama().then(aiLoop);
