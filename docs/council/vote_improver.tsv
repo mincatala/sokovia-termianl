@@ -1,0 +1,36 @@
+ORG-1	3	3	3	2	Broken keys/commands erode trust every session; mostly table edits, low risk
+ORG-2	2	2	3	3	Removes duplicate tables; one-line links, trivial and safe
+ORG-3	2	2	1	1	Useful consolidation but tab moves + redirects touch many paths; risky for a final release
+ORG-4	1	2	2	2	Tidier menu; moderate churn for limited daily gain
+ORG-5	1	0	2	2	Dead-code cleanup invisible to user; only do with nav_check as guard
+ORG-6	1	1	2	3	One settings home avoids confusion; migration must keep old keys readable
+ORG-7	2	2	2	2	One calendar is right; must keep OPEX/flow events visible
+ORG-8	1	1	3	3	Static nav check is a cheap regression guard for every future release
+DES-1/UX-2	3	3	3	3	One honest data-status chip answers "is this live?" on every visit; replaces noisy toasts
+DES-2/UX-3	3	2	2	2	Empty states that say what is missing cut confusion for visitors; collapse empties carefully
+DES-3	1	3	2	1	Consistency win but touches every title; QA-sweep heavy for one day
+DES-4	1	3	3	3	Amber = active only is a small CSS rule with clear meaning
+DES-5	1	2	2	1	Audit script good, first token batch risks theme regressions; script only today
+DES-6	1	3	3	3	Proper title/favicon is tiny and visible in every tab
+DES-7/IMP-7/UX-1	3	3	2	1	Best navigation win (aliases, ranked search) but M effort; ship if scoped to aliases+ranking
+DES-8	1	2	2	1	Nice-to-have; adds a setting and layout risk across 63 screens
+UX-5	3	3	3	3	Calendar states drive daily release reading; stuck IN PROGRESS is misleading
+UX-6	2	3	3	3	Unambiguous dates/time zones prevent misreads; Spanish strings in English UI are bugs
+UX-7	2	2	2	1	Real for 1366/125% laptops but layout fixes ripple; needs qa_sweep
+UX-8	1	2	3	3	THEME opening picker beats blind cycling; trivial
+UX-9	1	1	3	3	Arrow keys + ? sheet aid discoverability; cheap and isolated
+UX-BT	1	1	3	3	Small correctness polish in Backtest
+CH-1	3	3	2	2	Stale/shrinking candle cache is a data-correctness bug in the most used screen
+CH-2	2	3	3	3	Misplaced menu and covered legend are visible bugs; small fixes
+CH-3	2	2	3	3	Wrong decimals on low-price markets misstate prices; small
+CH-4	2	2	1	0	Editable drawings is L effort with undo state; not for final-day release
+CH-5	1	2	2	1	Context menu + full PNG nice but M; not urgent
+CH-6	2	2	1	1	Needs engine change and restart; defer
+IMP-1	3	2	3	3	Engine version + stale health tells the user when numbers are old; small and high leverage
+IMP-2	3	2	2	1	Alerts are high value but M with new state; defer unless scoped
+IMP-3	3	3	1	1	Calendar resilience to FF 429 matters but engine change unverifiable today
+IMP-4	3	3	2	2	Next-72h consensus vs Sokovia forecast is the daily decision view; reuses existing fcst
+IMP-5	2	1	1	1	Engine source resilience valuable but untestable from cloud; defer
+IMP-6	2	2	3	3	Copy morning note is a cheap daily workflow saver; keep disclaimer
+IMP-8	1	3	2	3	Faster boot for every visit; check nothing reads the dropped seed parts
+VETO	CH-4, CH-6, IMP-3, IMP-5, ORG-3

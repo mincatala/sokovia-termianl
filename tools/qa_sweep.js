@@ -1,6 +1,6 @@
 // Visual QA sweep: every screen x theme, with detectors (console errors, page overflow, elements off the right edge,
 // clipped text, blurry canvases, low-contrast text) and a JPEG per screen.
-// Usage: python3 -m http.server 8765 (in the repo), then
+// Usage: python3 -m http.server 8765 (in the repo; another port: QA_PORT=8771 node …), then
 //   node tools/qa_sweep.js <outdir> <themes,comma|all> <routes,comma|all> <Look size %> <device pixel ratio> [0 = no screenshots]
 // Example: node tools/qa_sweep.js /tmp/qa all all 100 1   ·   node tools/qa_sweep.js /tmp/qa125 bbg,ledger today,macro/eco 125 1.25
 // Writes res.json (one entry per screen) next to the screenshots. The page needs no engine: it shows the public copy.
@@ -13,7 +13,7 @@ const ALLR=['today','monitor','top','macro/eco','macro/infl','macro/labr','macro
  for(const t of T){const ctx=await b.newContext({viewport:{width:Math.round(1920/DPR),height:Math.round(1040/DPR)},deviceScaleFactor:DPR});
   await ctx.addInitScript(([t,z])=>{try{localStorage.setItem('thm3',t);localStorage.setItem('uip',JSON.stringify({font:'sys',zoom:z,f40:1}))}catch(e){}},[t,Z]);
   const p=await ctx.newPage();let errs=[];p.on('pageerror',e=>errs.push('PE '+e.message));p.on('console',m=>{if(m.type()==='error')errs.push('CE '+m.text())});
-  await p.goto('http://localhost:8765/index.html#today',{waitUntil:'load'});await p.waitForTimeout(3500);
+  await p.goto('http://localhost:'+(process.env.QA_PORT||8765)+'/index.html#today',{waitUntil:'load'});await p.waitForTimeout(3500);
   for(const r of R){errs=[];await p.evaluate(h=>location.hash=h,r);await p.waitForTimeout(1600);
    const d=await p.evaluate(()=>{const W=innerWidth,H=innerHeight,o={};const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden'};
     const sel=e=>{let s=e.tagName.toLowerCase();if(e.id)s+='#'+e.id;else if(e.className&&typeof e.className==='string')s+='.'+e.className.trim().split(/\s+/).slice(0,2).join('.');const pid=e.closest('[id]');return (pid&&pid!==e?pid.id+'>':'')+s};

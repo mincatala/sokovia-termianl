@@ -1,0 +1,36 @@
+ORG-1	3	3	3	3	Dead keys and wrong landings are the most frequent daily friction; small, low-risk map edits.
+ORG-2	1	2	3	3	Fewer duplicate tables in Macro; minor comfort gain, safe.
+ORG-3	2	2	2	1	Clearer Brain, but moving tabs plus redirects is wide for a final-day release.
+ORG-4	1	2	2	2	Shorter menu helps scanning, but relocating screens risks lost habits today.
+ORG-5	1	1	1	2	Invisible to the user; deleting code on release day can break hashes.
+ORG-6	1	1	2	3	Consistent "Look" naming is good; settings migration needs care with old localStorage.
+ORG-7	1	1	2	2	One calendar is cleaner, low user pain today.
+ORG-8	1	1	3	3	No direct UX, but guards every navigation fix from regressing; zero runtime risk.
+DES-1/UX-2	3	3	3	3	Answers "how fresh is this?" on every visit and removes the red error-looking toast.
+DES-2/UX-3	3	3	3	2	Blank boxes and impossible CONNECT LIVE advice are the worst first impression for web visitors.
+DES-3	1	3	2	1	Calmer headings, but touches every screen; better in a later pass.
+DES-4	1	3	3	3	Amber reserved for active state makes focus readable in the default theme.
+DES-5	1	2	2	1	Contrast fixes matter (ledger, Look selected cards) but the audit+token batch is broad; ship only the contrast fixes.
+DES-6	1	3	3	3	Clear tab title/favicon helps find the tab among many; trivial.
+DES-7/IMP-7/UX-1	3	3	2	2	Command box with suggestions and strong-match jumps ends silent wrong landings; core of a keyboard terminal.
+DES-8	1	2	2	1	Nice-to-have; new setting adds layout risk across 63 screens.
+UX-5	2	3	3	3	Calendar stops showing stale IN PROGRESS rows; read every morning.
+UX-6	2	3	3	3	"T3 26" and ambiguous DEC 26 cause misreads on Today and Macro; tiny formatter fix.
+UX-7	2	2	2	2	Laptop 1366/125 % is common; Map & news breaks there; grid-only change.
+UX-8	1	2	3	3	THEME button blindly repaints the whole page; open the picker instead.
+UX-9	1	2	3	3	Arrow keys on tabs and a "?" sheet suit keyboard users; isolated.
+UX-BT	1	1	3	3	Small honesty fixes in Backtest (-0.0, VIX colour, missing years note).
+CH-1	3	3	2	3	Stale/gapped candles are a correctness bug on a daily screen; fix before polish.
+CH-2	2	2	3	3	Misplaced context menu and hidden legend at Look Size are visible bugs; small.
+CH-3	2	2	3	3	Wrong decimals on low-price markets make prices unreadable; small.
+CH-4	2	2	1	0	Editable drawings are wanted, but large and risky for today.
+CH-5	1	1	2	1	Snapshot polish; can wait.
+CH-6	2	2	1	1	More history is valuable but needs an engine change and restart.
+IMP-1	2	2	3	3	Tells the user when the engine is outdated or data stale instead of silent gaps.
+IMP-2	2	2	2	1	Alerts are useful but a new feature surface; next release.
+IMP-3	2	3	1	1	Calendar resilience matters, but engine work that cannot be verified live today.
+IMP-4	2	2	2	2	Pre-release view helps decisions; depends on fcst data not yet seen live.
+IMP-5	1	1	1	1	Engine resilience, invisible until it works; unverifiable today.
+IMP-6	2	2	3	3	One-click morning note is comfortable and self-contained; keep the disclaimer.
+IMP-8	1	3	2	3	Faster first load for every visitor; check nothing still reads the seed.
+VETO	CH-4, IMP-3, IMP-5, CH-6, DES-8, ORG-5

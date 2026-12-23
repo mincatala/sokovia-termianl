@@ -1,0 +1,36 @@
+ORG-1	3	3	2	3	Every key must land where it says; dead/duplicate mnemonics are the worst navigation bug, small edits with redirects
+ORG-2	2	2	3	3	Same table twice in Macro; one home in Bonds, one-line links elsewhere, pure removal
+ORG-3	2	2	2	2	Brain at 5 tabs is clearer; merge SCANNER into MOVES needs care with redirects
+ORG-4	2	2	2	2	Brings menu within 6x7 limits; moving Thermometer/Housing to cells touches render code
+ORG-5	1	0	2	2	Dead views and code removal; invisible to user, only after ORG-1 redirects are in
+ORG-6	1	1	2	3	One settings home and one name (Look); migration must keep old thm keys readable
+ORG-7	2	2	2	2	Calendar is the one home for dates; OPEX once removes a visible duplicate
+ORG-8	2	1	3	3	Static nav check keeps the three layers in step for every future change; no UI risk
+DES-1/UX-2	3	3	2	3	One status chip replaces three conflicting signals (toast, #mode, footer); first thing every visitor sees
+DES-2/UX-3	3	3	2	2	Honest empty states for web visitors; collapsing empty figures removes noise across many screens
+DES-3	1	3	2	1	Consistency is good but touches every title; large diff for a final release
+DES-4	1	2	3	3	Amber only for active makes state readable in the default theme; CSS only
+DES-5	1	1	3	2	Audit script is safe; contrast fixes useful; token migration can wait
+DES-6	1	2	3	3	Brand title/favicon cheap and safe; moves 9 px tagline out of the way
+DES-7/IMP-7/UX-1	3	3	2	2	One command box with aliases is the core of a terminal; strong-match threshold avoids wrong jumps
+DES-8	1	2	2	2	Density is a new setting; nice but adds a control, not today
+UX-5	2	3	3	3	Calendar states correct and past rows dimmed; small and seen daily
+UX-6	2	3	3	3	Unambiguous dates and English titles fix the English-interface rule; small
+UX-7	2	2	2	2	1366 px/125 % is the owner's real screen; overflow fixes are scoped
+UX-8	1	2	3	3	THEME opens Look picker: removes blind cycling, one settings home
+UX-9	1	1	3	3	Arrow keys and ? sheet are cheap; ? sheet doubles as nav documentation
+UX-BT	1	1	3	3	Small correctness fixes in Backtest
+CH-1	3	3	2	3	Stale/shrinking candle cache is a data-correctness bug in a daily screen
+CH-2	2	2	3	3	Menu misplaced at Look Size and bar covering legend; Spanish titles break interface rule
+CH-3	2	2	3	3	Wrong decimals on low-price markets is a correctness bug
+CH-4	1	2	1	0	Editable drawings is large canvas work; not for a final release today
+CH-5	1	1	2	1	Nice but medium canvas work; PNG export already exists
+CH-6	1	2	1	1	Needs engine change and restart; defer
+IMP-1	3	2	3	3	Stale engine is silent today; engine version and missing live/* docs tell the user why numbers are old
+IMP-2	2	1	2	1	Alerts are a new feature with new storage and UI; next release
+IMP-3	2	3	1	1	Calendar resilience matters but is engine work with new sources; defer
+IMP-4	2	2	2	2	Fits inside Today (a section, not a screen) and uses TRIANGLE data; check it does not duplicate TRIANGLE table
+IMP-5	2	1	1	1	Engine resilience is valuable but untestable here today
+IMP-6	1	2	3	3	Copy morning note is a button on Today; keep disclaimer
+IMP-8	1	3	2	3	Smaller boot benefits every visit; drop dead seed only, defer d3 with care
+VETO	CH-4, CH-6, IMP-3, IMP-5, DES-8, IMP-2

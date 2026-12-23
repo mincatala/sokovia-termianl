@@ -34,6 +34,25 @@ const ok = (c, m) => { if (!c) fail.push(m); };
   // refresh behaviour: past view stays, live view follows
   const r = JSON.parse(await E(`(()=>{const c=S.hlc[gcKey()].c,iv=GCIVMS[GC.iv];GV.sp=8;GV.right=c.length-300;gcDraw();const a=GV.right;c.push([c.at(-1)[0]+iv,...c.at(-1).slice(1)]);gcDraw();const b=GV.right;GV.right=null;gcDraw();const d=GV.right;c.push([c.at(-1)[0]+iv,...c.at(-1).slice(1)]);gcDraw();return JSON.stringify([a,b,d,GV.right])})()`));
   ok(r[0] === r[1], 'looking at the past: the view must stay'); ok(r[3] === r[2] + 1, 'live view must advance with the new bar');
+  // history merge (CH-1): a 300-candle reply (ALL TF strip) must not shrink a 1500 cache; a missed candle triggers one refetch whose reply fills the gap
+  const mg = JSON.parse(await E(`(()=>{const k=gcKey(),iv=GCIVMS[GC.iv],W=[],P=proc;const cp=a=>a.map(x=>x.slice());const n0=S.hlc[k].c.length;
+    onHlc({rid:k,coin:'BTC',interval:GC.iv,c:cp(S.hlc[k].c.slice(-300))});const n1=S.hlc[k].c.length;
+    const full=cp(S.hlc[k].c),L=full.at(-1);const fut=[1,2,3].map(j=>[L[0]+j*iv,L[4],L[4]+1,L[4]-1,L[4],1]);
+    proc={stdin:{write:s=>W.push(JSON.parse(s))}};try{delete HLWAIT[k];GV.gapT={};onHlk({coin:'BTC',interval:GC.iv,k:fut[2]});onHlk({coin:'BTC',interval:GC.iv,k:fut[2]});
+      const re=W.filter(w=>w.cmd==='hlc'&&w.rid===k).length;onHlc({rid:k,coin:'BTC',interval:GC.iv,c:cp([...full.slice(-50),...fut])});
+      const c=S.hlc[k].c,cont=c.slice(-60).every((x,i,a)=>!i||x[0]-a[i-1][0]===iv);W.length=0;GV.sub='';gcLoad();const sw=W.some(w=>w.cmd==='hlc'&&w.rid===k&&w.n===1500);
+      return JSON.stringify({n0,n1,re,n2:c.length,cont,sw})}finally{proc=P;delete HLWAIT[k];gcDraw()}})()`));
+  ok(mg.n1 === mg.n0, 'a 300-candle reply must merge into the cache, not shrink it: ' + JSON.stringify(mg));
+  ok(mg.re === 1, 'a missed candle must trigger exactly one refetch: ' + JSON.stringify(mg));
+  ok(mg.n2 === mg.n0 + 3 && mg.cont, 'the refetch must backfill the gap: ' + JSON.stringify(mg));
+  ok(mg.sw, 'coming back to a symbol must refetch 1500 candles');
+  // low-price market (CH-3): even tick ladder, axis wide enough for the tags, legend change with the price's decimals
+  await E(`(()=>{const ms=GCIVMS['1h'];let px=0.0000109;const c=[];let t=Math.floor(Date.now()/ms)*ms-599*ms;for(let i=0;i<600;i++,t+=ms){const o=px;px=o*(1+(Math.random()-.5)*.004);c.push([t,o,Math.max(o,px)*1.0005,Math.min(o,px)*.9995,px,1e5*Math.random()])}GC.iv='1h';GC.ema={20:1,50:1};gcSet('kPEPE');S.hlc[gcKey()]={c,at:Date.now()};GV.sp=6;gcDraw()})()`);
+  await p.screenshot({ path: path.join(out, 'low-price.png') });
+  const lp = JSON.parse(await E(`(()=>{const Q=GV.q,T=gcPriceTicks(Q.sc,Q.Yinv(Q.PH),Q.Yinv(Q.TOP),Q.Y,Q.TOP,Q.PH,Q.base).map(t=>t.t);const v=T.map(Number),d=v.slice(1).map((x,i)=>x-v[i]);const L=$('#gc-leg .lg-m').textContent;return JSON.stringify({RA:Q.RA,T,even:d.every(x=>Math.abs(x-d[0])<Math.abs(d[0])*1e-6),L})})()`));
+  ok(lp.RA > 74 && lp.even, 'low price: axis must widen and ticks must be evenly spaced: ' + JSON.stringify(lp));
+  ok(await E(`(()=>{const c=GV.q.ser.at(-1),f=GV.q.fmtP,dd=v=>(v.split('.')[1]||'').length;return dd(gcChg(c,f))===Math.max(dd(f(c[1])),dd(f(c[4])))})()`), 'low price: legend change must use the price decimals: ' + lp.L);
+  await feed('BTC', '1h', 1500, false); ok(await E(`GV.q.RA===74`), 'BTC must keep the 74 px axis: ' + await E(`GV.q.RA`));
   await feed('xyz:SP500', '5m', 800, true); await E(`GV.sp=2;gcDraw()`); await p.screenshot({ path: path.join(out, 'session.png') });
   ok(await E(`gcSessOn()`), 'session shading should be on for xyz:SP500 5m');
   const perf = JSON.parse(await E(`(()=>{let t=performance.now();for(let i=0;i<20;i++)gcDraw();const base=(performance.now()-t)/20;t=performance.now();for(let i=0;i<200;i++){GV.mx=200+i;GV.my=300;gcCross()}return JSON.stringify({base,ov:(performance.now()-t)/200})})()`));
