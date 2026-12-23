@@ -24,6 +24,11 @@ terminal-organizer decides where it goes.** Not investment advice.
   6 h. A few MB a day. `"rec": false` in config.json turns it off.
 * **Backfills** (free history): DefiLlama stablecoins (2017+), Coin Metrics price/mcap/MVRV, Hyperliquid funding
   (2023+) and 1 h candles, Binance funding and 8 h klines (2019+), spot ETF flows from the engine's `chain.json`.
+  Since v50 also: FRED daily rates and FX (`fred_daily`), ALFRED vintages of payrolls, core CPI and unemployment
+  since 1999 (`alfred_releases`, first prints point in time), EIA NYMEX contracts 1-4 for WTI, heating oil, Henry
+  Hub and RBOB (`eia_futures`, 1983-2024: EIA stopped publishing them), CFTC legacy COT for 10 markets since 1986
+  (`cftc_legacy`, known the Monday after the report), SqueezeMetrics GEX since 2011 (`squeeze_gex`) and Yahoo daily
+  OHLC for ^GSPC and GC=F (`yahoo_daily`). FRED, ALFRED and EIA answer curl but not urllib or a custom user agent.
 * **Query:** `python -m sokoresearch sql "select coin, avg(funding) from raw_hluniv group by 1 order by 2 desc limit 10"`.
   Views: `raw_<type>` and `hist_<dataset>`.
 
@@ -62,8 +67,14 @@ lists them all after the FDR. Outcomes: `rejected` (with the reason), `candidate
 
 ## 5. From «promoted» to the terminal
 
-1. Paper trading first: the engine computes the signal live and the terminal logs it against what happens,
-   like `trifc` does for forecasts. No money and no recommendations: scenarios with levels only.
+1. Paper trading first, in the **live signal register** (`python -m sokoresearch signals freeze|score|show`,
+   `sokoresearch/signals.py`). Every hypothesis whose last result is «promoted» or «candidate» gets its decision
+   frozen each day in `db/signals.ndjson` before the market can answer: hypothesis, chosen config, bar, position,
+   horizon and the time written, in one append-only file with a hash chain (editing, removing or reordering any old
+   row breaks `verify`). `score` appends the outcome once the horizon has passed, rebuilt from data that exists
+   by then, and says `same: false` if the rebuilt decision differs from the frozen one. A «candidate» whose holdout
+   was already opened gets its fresh out-of-sample data here. Rejected hypotheses are never frozen. No money and no
+   recommendations: scenarios with levels only.
 2. Before any screen work, the **terminal-organizer** agent reads the finding and decides where it lives
    (usually a row or a line in an existing panel, e.g. Brain › TRIANGLE or Machines), what it replaces, and its
    mnemonic. Nothing is added for its own sake; a finding that does not change a decision is not shown.
@@ -71,9 +82,34 @@ lists them all after the FDR. Outcomes: `rejected` (with the reason), `candidate
 
 Rejected results stay in `findings/` so nobody re-tests them without counting the trials.
 
+A run whose code had a bug that made the numbers meaningless can be voided with an appended registry line
+`{"hid", "void_run", "reason"}`. Its trials still count in the DSR (so voiding never makes passing easier); only
+its holdout opening is not held against the corrected code. Used once: H5's first run (see its finding).
+
 ## 6. Order of work
 
 Funding crowding (H1) and liquidity (H2, H2b) first because their history is free. Then macro surprises against
 `macro.fcst`, regime × trend, Polymarket against the 2y, GEX and liquidations once the recorder has months of
 them. Machine learning (regularised linear → gradient boosting → neural nets, meta-labelling on surviving
 signals) only after a simple version has passed the gate, and through the same gate.
+
+## 7. Results so far (23 Dec 2026, `python -m sokoresearch status`)
+
+Nothing has passed. Every line is out of sample, net of costs; details in `research/findings/<id>.md`.
+
+| Id | Idea | OOS Sharpe | DSR | PBO | Boot p | Verdict |
+|---|---|---|---|---|---|---|
+| H1 | Funding crowding on perps, contrarian | -0.45 | 0.01 | — | 0.74 | rejected |
+| H2 | Stablecoin issuance leads BTC | 0.55 | 0.36 | 0.53 | 0.056 | rejected (closest crypto one) |
+| H2b | Spot ETF flows lead BTC | — | — | — | — | waits: `chain.json` holds one month |
+| H3 | Drift after US macro surprises (2y, 10y, dollar) | -0.20 | 0.00 | 0.09 | 0.81 | rejected; the surprise proxy is right (release-day 2y move corr 0.21) but there is no drift after the close |
+| H4 | GEX regime: momentum when short gamma, reversal when long | -0.63 | 0.00 | 0.48 | 0.96 | rejected as a trade; the vol claim holds (GEX z vs that day's range, rank corr -0.52, -0.26 after yesterday's range) |
+| H5 | Energy roll yield as carry | 0.23 | 0.00 | 0.41 | 0.14 | rejected (one void run, see finding) |
+| H6 | Extreme CFTC speculator positioning, contrarian | 0.18 | 0.29 | 0.09 | 0.14 | rejected |
+| H7 | Trend across 20 ETFs vs same-risk long-only | 0.37 | 0.47 | 0.52 | 0.065 | rejected (closest overall) |
+| H8 | Screener: relative momentum / low vol, 26 country and sector ETFs | -0.23 | 0.00 | 0.45 | 0.87 | rejected |
+| H9 | Currency carry with OECD 3-month rates | 0.00 | 0.15 | 0.65 | 0.49 | rejected |
+
+Reading: the textbook premia (trend, carry, momentum, positioning) are weak or gone in liquid ETFs and futures
+since 2000 once costs, out-of-sample selection and every trial are counted. H2 and H7 are the only ones near the
+line; re-testing them needs data newer than their runs, and every new variant counts as a trial.

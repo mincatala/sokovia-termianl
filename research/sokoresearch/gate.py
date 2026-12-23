@@ -23,6 +23,7 @@ import pandas as pd
 
 from . import bt, paths, stats
 
+DRY = False  # set by signals.py
 TH = {"dsr": 0.95, "pbo": 0.30, "boot_p": 0.05, "placebo_p": 0.05, "subperiods_pos": 2, "fdr_q": 0.10}
 
 
@@ -63,6 +64,8 @@ def _clean(x):
 def evaluate(hid, results, ppy, placebo_fn=None, holdout_days=365, n_folds=5, horizon=1, notes=""):
     """results: {config name: bt.Result}. placebo_fn(name) → stat_fn for stats.placebo_p, or None."""
     hyp = load_hypothesis(hid)
+    if DRY:  # live register: rebuild the configurations without logging a trial or touching findings
+        return {"hid": hid, "results": results}
     pnls = pd.DataFrame({k: v.pnl for k, v in results.items()}).sort_index()
     cut = bt.split_holdout(pnls.index, holdout_days)
     res, hold = pnls[pnls.index <= cut], pnls[pnls.index > cut]
@@ -70,7 +73,7 @@ def evaluate(hid, results, ppy, placebo_fn=None, holdout_days=365, n_folds=5, ho
 
     prev = [t for t in _trials() if t["hid"] == hid]
     _log([{"hid": hid, "run": run, "cfg": k, "sr": stats.sharpe(res[k]), "T": int(res[k].notna().sum())} for k in pnls])
-    trial_srs = [t["sr"] for t in prev] + [stats.sharpe(res[k]) for k in pnls]
+    trial_srs = [t["sr"] for t in prev if "sr" in t] + [stats.sharpe(res[k]) for k in pnls]
 
     oos, chosen = bt.wf_select(res, n_folds=n_folds, horizon=horizon)
     dsr = stats.deflated_sharpe(oos, trial_srs, n_trials=len(trial_srs))
@@ -93,7 +96,10 @@ def evaluate(hid, results, ppy, placebo_fn=None, holdout_days=365, n_folds=5, ho
     if boot > TH["boot_p"]: why.append(f"bootstrap p {boot:.3f} > {TH['boot_p']}")
     if plc and plc["p"] > TH["placebo_p"]: why.append(f"placebo p {plc['p']:.3f} > {TH['placebo_p']}")
 
-    opened = any(t.get("holdout_opened") for t in prev)
+    # A run can be voided (append-only line {"hid", "void_run", "reason"}) when its code had a bug that made the
+    # numbers meaningless. Its trials still count in the DSR; only its holdout opening is not held against the fix.
+    void = {t["void_run"] for t in prev if "void_run" in t}
+    opened = any(t.get("holdout_opened") and t.get("run") not in void for t in prev)
     if not why:
         if opened:
             r["holdout"] = {"note": "already opened in an earlier run: needs data newer than that run"}

@@ -88,6 +88,32 @@ def test_compact_round_trip():
             paths.RAW, paths.PQ, paths.HIST = old
 
 
+def test_signal_register_is_tamper_evident_and_scores_once():
+    from sokoresearch import signals
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "signals.ndjson"
+        signals._append({"kind": "decision", "hid": "HX", "cfg": "c", "bar": "2026-01-02", "pos": {"_": 1.0}, "horizon": 2}, f)
+        signals._append({"kind": "decision", "hid": "HX", "cfg": "c", "bar": "2026-01-03", "pos": {"_": -1.0}, "horizon": 2}, f)
+        assert signals.verify(f)
+        outs = signals.score_rows(signals._rows(f), lambda x: (0.01, 2, True) if x["bar"] == "2026-01-02" else None)
+        assert len(outs) == 1 and outs[0]["net"] == 0.01
+        for o in outs:
+            signals._append(o, f)
+        assert signals.score_rows(signals._rows(f), lambda x: (0.01, 2, True)) and \
+            all(o["bar"] == "2026-01-03" for o in signals.score_rows(signals._rows(f), lambda x: (0.01, 2, True)))
+        lines = f.read_text().splitlines()
+        f.write_text("\n".join([lines[0].replace("1.0", "2.0")] + lines[1:]) + "\n")  # edit an old decision
+        assert not signals.verify(f)
+
+
+def test_void_run_frees_only_its_holdout():
+    rows = [{"hid": "H", "run": "r1", "holdout_opened": True}, {"hid": "H", "void_run": "r1", "reason": "bug"},
+            {"hid": "H", "run": "r2", "cfg": "a", "sr": 0.1, "T": 10}]
+    void = {t["void_run"] for t in rows if "void_run" in t}
+    assert not any(t.get("holdout_opened") and t.get("run") not in void for t in rows)
+    assert [t["sr"] for t in rows if "sr" in t] == [0.1]
+
+
 if __name__ == "__main__":
     fails = 0
     for k, f in list(globals().items()):

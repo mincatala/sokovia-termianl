@@ -1,0 +1,17 @@
+id = "H4_gex_intraday_vol"
+title = "Dealer gamma (GEX) sets next-day S&P behaviour: momentum when short gamma, reversal when long"
+hypothesis = """When dealers are short gamma (SqueezeMetrics GEX low, z on its past 1-2 years) they hedge with the move,
+so the S&P 500 tends to continue the previous day's direction and intraday ranges widen; when they are long gamma
+they hedge against it and the index mean-reverts. Trading the previous day's sign with or against it by the GEX
+regime, open to open, earns money net of costs out of sample."""
+rationale = """Option dealers delta-hedge mechanically. Short gamma forces them to buy rallies and sell declines,
+long gamma the opposite; their flow is predictable and the counterparty is the dealer hedging book."""
+data = ["hist_squeeze_gex (GEX, daily since 2011, known 13:00 UTC next day)", "hist_yahoo_daily (^GSPC OHLC)"]
+universe = ["S&P 500 (traded as ES futures)"]
+bar = "1d (open to open)"
+horizons_bars = [1]
+costs = "CME futures 2 bp a side"
+benchmark = "zero (long-short timing)"
+secondary = "Rank IC of GEX z with the next day's Parkinson range (the vol claim itself), reported in the notes."
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-23"

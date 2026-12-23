@@ -1,0 +1,97 @@
+{
+ "hid": "H7_trend_multiasset",
+ "title": "Long-term trend across asset classes (time-series momentum)",
+ "run": "2026-12-23T20:46:55+00:00",
+ "configs": 8,
+ "trials_total": 8,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2012-03-12 21:00:00",
+   "L63_lf",
+   0.036233
+  ],
+  [
+   "2014-12-11 21:00:00",
+   "Lblend_lf",
+   0.033904
+  ],
+  [
+   "2017-09-14 21:00:00",
+   "Lblend_lf",
+   0.031813
+  ],
+  [
+   "2020-06-17 21:00:00",
+   "Lblend_lf",
+   0.032426
+  ],
+  [
+   "2023-03-21 21:00:00",
+   "Lblend_lf",
+   0.03408
+  ]
+ ],
+ "best_cfg": "Lblend_lf",
+ "oos": {
+  "sharpe_ann": 0.372209,
+  "ret_ann": 0.008022,
+  "vol_ann": 0.021551,
+  "sortino_ann": 0.499037,
+  "max_dd": -0.056173,
+  "turnover_ann": 3.447131,
+  "hit": 0.517301,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 1.511291,
+  "T": 3468
+ },
+ "dsr": {
+  "dsr": 0.468843,
+  "sr": 0.023447,
+  "sr0": 0.024779,
+  "n_trials": 8,
+  "T": 3468,
+  "skew": -0.207196,
+  "kurt": 10.732337
+ },
+ "pbo": {
+  "pbo": 0.52,
+  "n_comb": 2000,
+  "logit_median": -0.223144
+ },
+ "subperiods_sharpe": [
+  0.280899,
+  0.573657,
+  0.276886
+ ],
+ "boot_p": 0.064935,
+ "placebo": {
+  "obs": 0.02934,
+  "p": 0.013289,
+  "null_mean": -0.001171,
+  "null_p95": 0.021116
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.46575,
+  "ret_ann": 0.010055,
+  "vol_ann": 0.021588,
+  "sortino_ann": 0.607611,
+  "max_dd": -0.056173,
+  "turnover_ann": 3.280356,
+  "hit": 0.524411,
+  "exposure": 0.957877,
+  "cost_ann": 0.001058,
+  "carry_ann": 0.0,
+  "nw_t": 2.533557,
+  "T": 6030
+ },
+ "notes": "Raw (not excess) full-sample Sharpe of two configs, for context: {'L252_ls': 0.68, 'Lblend_ls': 0.68}. Long-only same-risk benchmark Sharpe 0.95. The gate judges the excess over it.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.47 < 0.95",
+  "PBO 0.52 > 0.3",
+  "bootstrap p 0.065 > 0.05"
+ ]
+}

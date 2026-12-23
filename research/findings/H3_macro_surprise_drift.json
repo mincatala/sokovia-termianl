@@ -1,0 +1,98 @@
+{
+ "hid": "H3_macro_surprise_drift",
+ "title": "Treasuries and the dollar keep drifting after a US macro surprise",
+ "run": "2026-12-23T20:58:02+00:00",
+ "configs": 18,
+ "trials_total": 18,
+ "research_end": "2025-12-21 22:00:00",
+ "chosen": [
+  [
+   "2010-12-21 22:00:00",
+   "ust10_hold1_thr1.0",
+   0.011168
+  ],
+  [
+   "2013-12-19 22:00:00",
+   "ust10_hold5_thr0.0",
+   0.002036
+  ],
+  [
+   "2016-12-19 22:00:00",
+   "ust10_hold1_thr1.0",
+   -0.003787
+  ],
+  [
+   "2019-12-19 22:00:00",
+   "ust10_hold5_thr0.0",
+   -0.00907
+  ],
+  [
+   "2022-12-19 22:00:00",
+   "ust10_hold5_thr0.0",
+   -0.004117
+  ]
+ ],
+ "best_cfg": "ust10_hold5_thr0.0",
+ "oos": {
+  "sharpe_ann": -0.198105,
+  "ret_ann": -0.007639,
+  "vol_ann": 0.038561,
+  "sortino_ann": -0.169959,
+  "max_dd": -0.203503,
+  "turnover_ann": 43.004785,
+  "hit": 0.291139,
+  "exposure": 0.440989,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.799809,
+  "T": 3762
+ },
+ "dsr": {
+  "dsr": 0.000113,
+  "sr": -0.012479,
+  "sr0": 0.047938,
+  "n_trials": 18,
+  "T": 3762,
+  "skew": 0.730415,
+  "kurt": 20.691272
+ },
+ "pbo": {
+  "pbo": 0.0895,
+  "n_comb": 2000,
+  "logit_median": 1.673976
+ },
+ "subperiods_sharpe": [
+  -1.121357,
+  0.153036,
+  0.049134
+ ],
+ "boot_p": 0.807193,
+ "placebo": {
+  "obs": -0.003536,
+  "p": 0.20598,
+  "null_mean": -0.012552,
+  "null_p95": 0.007252
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.055947,
+  "ret_ann": -0.002831,
+  "vol_ann": 0.050607,
+  "sortino_ann": -0.059686,
+  "max_dd": -0.242324,
+  "turnover_ann": 44.13865,
+  "hit": 0.501868,
+  "exposure": 0.451687,
+  "cost_ann": 0.008642,
+  "carry_ann": 0.0,
+  "nw_t": -0.292602,
+  "T": 6520
+ },
+ "notes": "620 release days since 2001-02. Sanity check, release-day 2y yield change vs score: rank corr 0.21 (n 618): the proxy does capture surprises.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.00 < 0.95",
+  "OOS Sharpe <= 0",
+  "bootstrap p 0.807 > 0.05",
+  "placebo p 0.206 > 0.05"
+ ]
+}

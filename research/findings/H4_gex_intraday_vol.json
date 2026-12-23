@@ -1,0 +1,100 @@
+{
+ "hid": "H4_gex_intraday_vol",
+ "title": "Dealer gamma (GEX) sets next-day S&P behaviour: momentum when short gamma, reversal when long",
+ "run": "2026-12-23T20:15:00+00:00",
+ "configs": 18,
+ "trials_total": 18,
+ "research_end": "2025-12-23 14:30:00",
+ "chosen": [
+  [
+   "2016-12-29 14:30:00",
+   "win252_switch_thr-0.5",
+   0.032518
+  ],
+  [
+   "2018-10-15 14:30:00",
+   "win252_switch_thr-0.5",
+   0.013534
+  ],
+  [
+   "2020-08-03 14:30:00",
+   "win252_switch_thr-0.5",
+   0.00393
+  ],
+  [
+   "2022-05-18 14:30:00",
+   "win252_switch_thr-0.5",
+   -0.002142
+  ],
+  [
+   "2024-03-07 14:30:00",
+   "win252_switch_thr-0.5",
+   -0.000327
+  ]
+ ],
+ "best_cfg": "win252_high_only_thr+0.0",
+ "oos": {
+  "sharpe_ann": -0.627308,
+  "ret_ann": -0.102,
+  "vol_ann": 0.162599,
+  "sortino_ann": -0.83195,
+  "max_dd": -0.661778,
+  "turnover_ann": 161.752988,
+  "hit": 0.479463,
+  "exposure": 0.560425,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -1.8227,
+  "T": 2259
+ },
+ "dsr": {
+  "dsr": 8.6e-05,
+  "sr": -0.039517,
+  "sr0": 0.03902,
+  "n_trials": 18,
+  "T": 2259,
+  "skew": -0.405546,
+  "kurt": 9.32381
+ },
+ "pbo": {
+  "pbo": 0.477,
+  "n_comb": 2000,
+  "logit_median": 0.105361
+ },
+ "subperiods_sharpe": [
+  -0.375967,
+  -0.269554,
+  -1.365917
+ ],
+ "boot_p": 0.961039,
+ "placebo": {
+  "obs": -0.015521,
+  "p": 0.906977,
+  "null_mean": 0.000139,
+  "null_p95": 0.018351
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.246388,
+  "ret_ann": -0.019273,
+  "vol_ann": 0.078223,
+  "sortino_ann": -0.2654,
+  "max_dd": -0.387196,
+  "turnover_ann": 151.827646,
+  "hit": 0.48407,
+  "exposure": 0.523786,
+  "cost_ann": 0.030366,
+  "carry_ann": 0.0,
+  "nw_t": -0.977682,
+  "T": 4015
+ },
+ "notes": "Vol claim: rank corr of GEX z with the same day's high-low range -0.52 (n 3809); after removing yesterday's range -0.26. Negative = low gamma, wider ranges.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.00 < 0.95",
+  "PBO 0.48 > 0.3",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.961 > 0.05",
+  "placebo p 0.907 > 0.05"
+ ]
+}

@@ -1,0 +1,97 @@
+{
+ "hid": "H5_commodity_carry",
+ "title": "Energy futures roll yield (curve shape) as a carry signal",
+ "run": "2026-12-23T20:17:13+00:00",
+ "configs": 9,
+ "trials_total": 27,
+ "research_end": "2023-04-06 22:00:00",
+ "chosen": [
+  [
+   "2000-10-13 22:00:00",
+   "n1_ts_thr0.05",
+   0.042822
+  ],
+  [
+   "2005-05-16 22:00:00",
+   "n1_ts_thr0.05",
+   0.043933
+  ],
+  [
+   "2009-11-09 22:00:00",
+   "n5_ts_thr0.05",
+   0.043181
+  ],
+  [
+   "2014-05-01 22:00:00",
+   "n5_ts_thr0.05",
+   0.035283
+  ],
+  [
+   "2018-10-24 22:00:00",
+   "n5_ts_thr0.05",
+   0.030931
+  ]
+ ],
+ "best_cfg": "n5_ts_thr0.00",
+ "oos": {
+  "sharpe_ann": 0.227025,
+  "ret_ann": 0.010998,
+  "vol_ann": 0.048446,
+  "sortino_ann": 0.312495,
+  "max_dd": -0.145418,
+  "turnover_ann": 3.537659,
+  "hit": 0.507996,
+  "exposure": 0.997519,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 1.099265,
+  "T": 5642
+ },
+ "dsr": {
+  "dsr": 0.0,
+  "sr": 0.014301,
+  "sr0": 0.21637,
+  "n_trials": 27,
+  "T": 5642,
+  "skew": -0.131581,
+  "kurt": 8.443618
+ },
+ "pbo": {
+  "pbo": 0.408,
+  "n_comb": 2000,
+  "logit_median": 0.405465
+ },
+ "subperiods_sharpe": [
+  0.706626,
+  0.101722,
+  -0.031606
+ ],
+ "boot_p": 0.141858,
+ "placebo": {
+  "obs": 0.025674,
+  "p": 0.013289,
+  "null_mean": -0.001502,
+  "null_p95": 0.019795
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.407569,
+  "ret_ann": 0.019149,
+  "vol_ann": 0.046983,
+  "sortino_ann": 0.557521,
+  "max_dd": -0.121,
+  "turnover_ann": 3.796424,
+  "hit": 0.515721,
+  "exposure": 0.991712,
+  "cost_ann": 0.001651,
+  "carry_ann": 0.0,
+  "nw_t": 2.487172,
+  "T": 9653
+ },
+ "notes": "Energy only (EIA settlements end 2024-04-05, so the holdout is Apr 2023 - Apr 2024). Start years: heatoil 1994, natgas 1994, rbob 2005, wti 1985",
+ "status": "rejected",
+ "why": [
+  "DSR 0.00 < 0.95",
+  "PBO 0.41 > 0.3",
+  "bootstrap p 0.142 > 0.05"
+ ]
+}
