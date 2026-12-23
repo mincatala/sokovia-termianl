@@ -38,8 +38,34 @@ const ok = (c, m) => { if (!c) fail.push(m); };
   ok(await E(`gcSessOn()`), 'session shading should be on for xyz:SP500 5m');
   const perf = JSON.parse(await E(`(()=>{let t=performance.now();for(let i=0;i<20;i++)gcDraw();const base=(performance.now()-t)/20;t=performance.now();for(let i=0;i<200;i++){GV.mx=200+i;GV.my=300;gcCross()}return JSON.stringify({base,ov:(performance.now()-t)/200})})()`));
   ok(perf.ov < perf.base, 'a mouse move (overlay) must cost less than a full redraw');
-  await E(`gcSet('DGS10 ; DFII10')`); await p.waitForTimeout(500);
+  await E(`gcSet('DGS10 ; DFII10')`); await p.waitForTimeout(500); await p.screenshot({ path: path.join(out, 'formula.png') });
+  // no data: both layers sized alike (the overlay used to stay 300x150)
+  await E(`gcSet('NODATA')`); ok(await E(`(()=>{const a=$('#gc-cv'),b=$('#gc-ov');return a.width===b.width&&a.height===b.height})()`), 'with no data the overlay must be sized like the base');
+  // themes: candles + EMAs on each one; the watermark follows the theme ink, the chart background stays the theme's
+  const pal = await E(`(()=>{const o={};const t0=UIP.thm;for(const k of ['bbg','sok','nomura','graphite','phosphor','ledger','aurora','obsidian','swiss','cockpit','frost','frostd']){UIP.thm=k;applyUI();o[k]=[cssv('--ink'),gcCandle().bg]}UIP.thm=t0;applyUI();return JSON.stringify(o)})()`);
+  await feed('BTC', '1h', 1500, false); await E(`GC.ema={20:1,50:1};GC.type='c';GC.scale='lin';GV.sp=7;gcDraw()`);
+  for (const th of ['bbg', 'sok', 'nomura', 'graphite', 'phosphor', 'ledger', 'aurora', 'obsidian', 'swiss', 'cockpit', 'frost', 'frostd']) {
+    await E(`UIP.thm='${th}';applyColors();applyUI();route()`); await p.waitForTimeout(60);
+    ok(await E(`WM.k.startsWith(cssv('--ink'))`), th + ': watermark must be rebuilt with the theme ink');
+    await p.screenshot({ path: path.join(out, 'theme-' + th + '.png') });
+  }
+  ok(Object.entries(JSON.parse(pal)).every(([k, [ink, bg]]) => { const L = h => { const m = h.replace('#', ''); const v = m.length === 3 ? m.split('').map(c => c + c) : m.match(/../g); return v.slice(0, 3).reduce((a, x) => a + parseInt(x, 16), 0) / 765 }; return Math.abs(L(ink) - L(bg)) > .5 }), 'axis ink must contrast with the chart background in every theme: ' + pal);
+  await E(`UIP.thm='bbg';applyUI();route()`);
   errs.forEach(e => fail.push('console: ' + e));
+  // device pixel ratio 1 / 1.5 and Look › Size 115 %: fresh pages, candles screenshot each
+  for (const [dpr, zoom, th] of [[1, 100, 'bbg'], [1.5, 100, 'bbg'], [1.25, 115, 'frost'], [1.5, 85, 'swiss']]) {
+    const q = await b.newPage({ viewport: { width: 1500, height: 900 }, deviceScaleFactor: dpr }); const er = [];
+    q.on('console', m => { if (m.type() === 'error') er.push(m.text()); }); q.on('pageerror', e => er.push('PAGEERR ' + e.message));
+    await q.addInitScript(([z, t]) => { localStorage.setItem('thm3', t); localStorage.setItem('uip', JSON.stringify({ font: 'sys', zoom: z, f40: 1 })) }, [zoom, th]);
+    await q.goto('http://localhost:8799/index.html#studio'); await q.waitForTimeout(1500);
+    const F = c => q.evaluate(c => __ev(c), c);
+    await F(`(()=>{const ms=GCIVMS['15m'];let px=2400;const c=[];let t=Math.floor(Date.now()/ms)*ms-1499*ms;for(let i=0;i<1500;i++,t+=ms){const o=px;px=o+(Math.sin(i/37)+(Math.random()-.5))*px*.002;c.push([t,o,Math.max(o,px)+1.5,Math.min(o,px)-1.5,px,1e5*Math.random()])}S.hlc['GC|BTC|15m']={c,at:Date.now()};GC.iv='15m';GC.hm=0;GC.mc=0;GC.ema={20:1,50:1};GC.type='c';gcSet('BTC');GV.sp=6;gcDraw();$('#toast').classList.remove('show')})()`);
+    const bx = await q.locator('#gc-cv').boundingBox(); await q.mouse.move(bx.x + bx.width * .6, bx.y + bx.height * .4); await q.waitForTimeout(80);
+    ok(await F(`(()=>{const a=$('#gc-cv'),o=$('#gc-ov');return a.width===o.width&&a.height===o.height&&Math.abs(a.width-parseFloat(a.style.width)*devicePixelRatio*(UIP.zoom/100))<1.01})()`), `dpr ${dpr} zoom ${zoom}: canvas bitmap must match its box in device pixels`);
+    ok(await F(`(()=>{const s=$('#gc-scl');return [...s.children].every(b=>b.scrollWidth<=b.clientWidth+1)})()`), `dpr ${dpr} zoom ${zoom}: % LOG AUTO must fit`);
+    await q.screenshot({ path: path.join(out, `dpr${dpr}-z${zoom}-${th}.png`) });
+    er.forEach(e => fail.push(`console (dpr ${dpr} zoom ${zoom}): ` + e)); await q.close();
+  }
   console.log(JSON.stringify({ perf, screenshots: out }));
   await b.close(); srv.close(); fs.rmSync(site, { recursive: true, force: true });
   if (fail.length) { console.error('FAIL\n' + fail.join('\n')); process.exit(1); } console.log('PASS');

@@ -23,6 +23,8 @@ You work on the Charts screen of the Sokovia Partners macro terminal. Everything
 - Auto fits the visible range with 7% below and 10% above. Dragging the price axis sets a free scale `GV.ys = {sc, a, b}` (in log space for log); double click on the axis returns to Auto. Dragging the time axis zooms horizontally.
 - Time axis by hierarchy (year > month > week > day > hours), most important labels first, at least 84 px apart (`gcTimeLevels`, `gcTimeSel`, cached by data and spacing).
 - Price axis 74 px on the right, time axis 26 px at the bottom.
+- SOKOVIA watermark: `gcWM` (uses the shared `wmDraw`) in the base layer only, centred in the price pane, after the session shading and before grid and series, with symbol · interval under it; also in formula mode and with no data. Never in `gcCross`.
+- Price-axis tick labels are drawn after the axis tags and skipped where a tag (EMA/VWAP, or the last-price tag, 30 px intraday) covers them (`gcAxisTags` returns the spans). The crosshair tags clear the whole labels they touch (`GV.q.pl`, `GV.q.tlb`). Tag text is black or white by contrast (`gcOn`). Every theme needs a chart background in `GC_THBG` that contrasts with its `--ink` (the smoke test checks it).
 - Out-of-session background (US regular session 9:30–16:00 New York) on intraday 1m–1H for HIP-3 markets; never on crypto or FX (`gcSessOn`, `inUSsess`).
 - Time ↔ position for drawings: `gIdxOfT(t)` / `tOfGIdx(f)` (interpolate inside gaps); use `GV.map.xOfT`, `GV.map.tOfX`, `GV.map.jAt`. Never map time linearly to x.
 
