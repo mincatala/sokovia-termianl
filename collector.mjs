@@ -1,5 +1,6 @@
 // Terminal geomacro · motor en directo v3 (se ejecuta en tu ordenador con Node 22+)
 // Emite una línea JSON por evento en stdout. La app de escritorio la pinta al momento.
+// v43: + on-chain liquidity (DefiLlama stablecoins, TVL and Aave rates; Coin Metrics MVRV; spot ETF flows).
 // v4: + manual macro (FRED), históricos de Polymarket, resultados (Nasdaq + Polymarket), SEC EDGAR.
 // Fuentes: Hyperliquid (precios 24/7, bloques, flujo), Polymarket (ballenas en cadena, probabilidades),
 // bancos centrales y oficiales (RSS), Telegram público, Google News, GDELT, NASA FIRMS, aisstream.io, USGS, Ollama.
@@ -1817,6 +1818,98 @@ async function treasLoad() {
 function startTreas() { setTimeout(() => treasLoad().catch((e) => status('Tesoro y Fed (oficial)', 'error', e.message)), 6000); setInterval(() => treasLoad().catch(() => {}), 3 * 3600e3); }
 
 
+/* =====================================================================
+   ON-CHAIN LIQUIDITY (v43). Four questions, one source each, every number with a reason:
+   1. Are dollars entering crypto?  Stablecoin supply (DefiLlama): total, USDT, USDC and by chain;
+      net issuance = day-on-day change in supply (mints minus burns).
+   2. Is institutional money buying?  US spot BTC and ETH ETF daily net flows: SoSoValue (free key in
+      Sources) first, Farside as fallback; history kept locally, so a source that fails loses nothing.
+   3. What does on-chain leverage cost?  Aave v3 (Ethereum) USDC and USDT borrow rate and utilisation
+      (DefiLlama yields); the page compares it with SOFR.
+   4. Where in the cycle?  BTC and ETH MVRV and market cap (Coin Metrics community API, no key);
+      realised cap = market cap / MVRV, its 30-day change is new capital at cost basis.
+   Composite «crypto liquidity» ($/day) = stablecoin net issuance + BTC and ETH ETF net flows.
+   Sent as {t:'chain'} and shared as live/chain (one document, trimmed to stay under 256 KiB).
+   ===================================================================== */
+const CH_FILE = path.join(DIR, 'chain.json');
+const CH = { st: {}, stc: {}, tvl: [], tvlc: {}, lend: {}, cm: {}, etf: { btc: {}, eth: {} }, etfSrc: {}, at: {} };
+try { Object.assign(CH, JSON.parse(fs.readFileSync(CH_FILE, 'utf8'))); } catch {}
+const chSave = () => { try { fs.writeFileSync(CH_FILE, JSON.stringify(CH)); } catch {} };
+const dIso = (t) => new Date(+t * (+t < 1e11 ? 1000 : 1)).toISOString().slice(0, 10);
+const rM = (x) => Math.round(x / 1e5) / 10; // $ → $ millions, 1 decimal
+const AAVE = { usdc: 'aa70268e-4b52-42bf-a116-608b370f9501', usdt: 'f981a304-bb6c-45b8-b0c5-fd2f515ad23a' }; // Aave v3 Ethereum main market pools (DefiLlama ids)
+async function llamaLoad() {
+  const S = 'https://stablecoins.llama.fi/', since = isoAgo(3 * 365);
+  const pick = (j) => (j || []).map((x) => [dIso(x.date), x.totalCirculatingUSD?.peggedUSD]).filter((x) => x[0] >= since && isFinite(x[1])).map((x) => [x[0], rM(x[1])]);
+  CH.st.all = pick(await getJSON(S + 'stablecoincharts/all', { timeout: 60000 })); await sleep(500);
+  CH.st.usdt = pick(await getJSON(S + 'stablecoincharts/all?stablecoin=1', { timeout: 60000 })); await sleep(500);
+  CH.st.usdc = pick(await getJSON(S + 'stablecoincharts/all?stablecoin=2', { timeout: 60000 })); await sleep(500);
+  const chains = (await getJSON(S + 'stablecoinchains', { timeout: 30000 })).map((c) => [c.name, c.totalCirculatingUSD?.peggedUSD || 0]).sort((a, b) => b[1] - a[1]).slice(0, 7);
+  const since2 = isoAgo(120); CH.stc = {};
+  for (const [nm] of chains) { try { CH.stc[nm] = pick(await getJSON(S + 'stablecoincharts/' + encodeURIComponent(nm), { timeout: 30000 })).filter((x) => x[0] >= since2); } catch {} await sleep(400); }
+  const L = 'https://api.llama.fi/';
+  CH.tvl = (await getJSON(L + 'v2/historicalChainTvl', { timeout: 60000 })).map((x) => [dIso(x.date), rM(x.tvl)]).filter((x) => x[0] >= since); await sleep(400);
+  const tc = (await getJSON(L + 'v2/chains', { timeout: 30000 })).sort((a, b) => b.tvl - a.tvl).slice(0, 7); CH.tvlc = {};
+  for (const c of tc) { try { CH.tvlc[c.name] = (await getJSON(L + 'v2/historicalChainTvl/' + encodeURIComponent(c.name), { timeout: 30000 })).map((x) => [dIso(x.date), rM(x.tvl)]).filter((x) => x[0] >= since2); } catch {} await sleep(400); }
+  for (const [k, id] of Object.entries(AAVE)) { try { const j = await getJSON('https://yields.llama.fi/chartLendBorrow/' + id, { timeout: 30000 }); const m = new Map();
+    for (const x of j.data || []) { const d = x.timestamp.slice(0, 10); if (d >= since && isFinite(x.apyBaseBorrow)) m.set(d, [d, Math.round(x.apyBaseBorrow * 100) / 100, Math.round((x.apyBase || 0) * 100) / 100, x.totalSupplyUsd ? Math.round(x.totalBorrowUsd / x.totalSupplyUsd * 1000) / 10 : null, rM(x.totalBorrowUsd || 0)]); }
+    CH.lend[k] = [...m.values()]; } catch {} await sleep(400); }
+  return `stablecoins $${Math.round((CH.st.all.at(-1)?.[1] || 0) / 1000)} bn · ${Object.keys(CH.stc).length} chains · TVL · Aave rates`;
+}
+async function cmLoad() {
+  const u = 'https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc,eth&metrics=CapMVRVCur,CapMrktCurUSD&frequency=1d&page_size=10000&start_time=2015-01-01';
+  const rows = []; let next = u;
+  for (let i = 0; next && i < 4; i++) { const j = await getJSON(next, { timeout: 60000 }); rows.push(...(j.data || [])); next = j.next_page_url || null; await sleep(600); }
+  const by = { btc: [], eth: [] };
+  for (const r of rows) { const mv = +r.CapMVRVCur, mc = +r.CapMrktCurUSD; if (by[r.asset] && mv > 0 && mc > 0) by[r.asset].push([r.time.slice(0, 10), Math.round(mv * 1000) / 1000, rM(mc)]); }
+  for (const k in by) if (by[k].length) CH.cm[k] = by[k].sort((a, b) => a[0] < b[0] ? -1 : 1);
+  return `BTC ${CH.cm.btc?.at(-1)?.[0] || '—'} · ETH ${CH.cm.eth?.at(-1)?.[0] || '—'}`;
+}
+// ETF flows ($ millions per day) merged into the local history; returns the number of days added
+const etfPut = (k, rows) => { let n = 0; for (const [d, v] of rows) if (d && isFinite(v)) { if (CH.etf[k][d] == null) n++; CH.etf[k][d] = Math.round(v * 10) / 10; } return n; };
+async function sosoLoad(k) {
+  const H = { 'x-soso-api-key': CFG.sosoKey, Accept: 'application/json' }; let rows = null, last = '';
+  try { const j = await getJSON(`https://openapi.sosovalue.com/openapi/v1/etfs/summary-history?symbol=${k.toUpperCase()}&country_code=US&limit=300`, { headers: H, timeout: 30000 });
+    const L = j?.data?.list || j?.data || j; if (Array.isArray(L)) rows = L.map((x) => [String(x.date).slice(0, 10), +x.total_net_inflow / 1e6]); } catch (e) { last = e.message; }
+  if (!rows?.length) { try { const r = await req('https://api.sosovalue.xyz/openapi/v2/etf/historicalInflowChart', { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ type: `us-${k}-spot` }), timeout: 30000 });
+    const j = await r.json(), L = j?.data?.list || j?.data; if (Array.isArray(L)) rows = L.map((x) => [String(x.date).slice(0, 10), +x.totalNetInflow / 1e6]); else last = j?.msg || 'no data'; } catch (e) { last = e.message; } }
+  if (!rows?.length) throw new Error(last || 'no data'); return rows;
+}
+async function farsideLoad(k) {
+  const t = await politeText(`https://farside.co.uk/${k === 'btc' ? 'bitcoin' : 'ethereum'}-etf-flow-all-data/`, { timeout: 40000, cool: 120 });
+  if (/Just a moment|cf-chl/i.test(t)) throw new Error('blocked by Cloudflare');
+  const rows = []; const MON = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
+  for (const m of t.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)) {
+    const cells = [...m[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/g)].map((c) => c[1].replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim());
+    const dm = /^(\d{1,2}) ([A-Z][a-z]{2}) (\d{4})$/.exec(cells[0] || ''); if (!dm || !MON[dm[2]]) continue;
+    const tot = cells.at(-1).replace(/,/g, ''), v = /^\((.*)\)$/.test(tot) ? -parseFloat(tot.slice(1, -1)) : parseFloat(tot); if (!isFinite(v)) continue;
+    const d = `${dm[3]}-${String(MON[dm[2]]).padStart(2, '0')}-${dm[1].padStart(2, '0')}`; if (d >= new Date().toISOString().slice(0, 10)) continue; // today's row is filled in the next morning
+    rows.push([d, v]);
+  }
+  if (!rows.length) throw new Error('table not found'); return rows;
+}
+async function etfLoad() {
+  const msg = [];
+  for (const k of ['btc', 'eth']) {
+    let got = null;
+    if (CFG.sosoKey) try { got = etfPut(k, await sosoLoad(k)); CH.etfSrc[k] = 'SoSoValue'; } catch (e) { msg.push(`${k.toUpperCase()} SoSoValue: ${e.message}`); }
+    if (got == null || !Object.keys(CH.etf[k]).length) try { got = etfPut(k, await farsideLoad(k)); CH.etfSrc[k] = 'Farside'; } catch (e) { msg.push(`${k.toUpperCase()} Farside: ${e.message}`); }
+    await sleep(800);
+  }
+  const n = (k) => Object.keys(CH.etf[k]).length, last = (k) => Object.keys(CH.etf[k]).sort().at(-1) || '—';
+  if (!n('btc') && !n('eth')) throw new Error((msg.join(' · ') || 'no source') + (CFG.sosoKey ? '' : ' · add the free SoSoValue key in Sources'));
+  return `BTC to ${last('btc')} (${CH.etfSrc.btc || '—'}) · ETH to ${last('eth')} (${CH.etfSrc.eth || '—'})${msg.length ? ' · ' + msg.join(' · ') : ''}`;
+}
+const chEmit = () => { const etf = {}; for (const k of ['btc', 'eth']) etf[k] = Object.entries(CH.etf[k]).sort((a, b) => a[0] < b[0] ? -1 : 1).slice(-800);
+  const cm = {}; for (const k in CH.cm) cm[k] = CH.cm[k].filter((x) => x[0] >= '2017-01-01');
+  out({ t: 'chain', at: Date.now(), st: CH.st, stc: CH.stc, tvl: CH.tvl, tvlc: CH.tvlc, lend: CH.lend, cm, etf, etfSrc: CH.etfSrc }); };
+function startChain() {
+  if (CH.st?.all?.length) chEmit();
+  const job = (k, ms, name, fn) => every(ms, async () => { try { status(name, 'ok', await fn()); CH.at[k] = Date.now(); } catch (e) { status(name, 'error', e.message); } chSave(); chEmit(); });
+  job('llama', 3 * 3600e3, 'DefiLlama (stablecoins, TVL, Aave)', llamaLoad);
+  job('cm', 12 * 3600e3, 'Coin Metrics (MVRV)', cmLoad);
+  job('etf', 3 * 3600e3, 'Spot BTC/ETH ETF flows', etfLoad);
+}
 /* ---------- FLUJOS MECÁNICOS (ingeniería inversa de las notas de Nomura Cross-Asset) ----------
    1) ETF apalancados: reequilibrio al cierre = AUM · (L−1) · rentabilidad del ETF en el día  (≡ AUM · L(L−1) · r subyacente)
    2) Gamma de los dealers en opciones del S&P 500 con la cadena retrasada 15 min de Cboe (gratuita) */
@@ -2098,7 +2191,7 @@ else {
     for (const l of lines) { try { const o = JSON.parse(l); if (o.t === 'news') recent.push({ ...o, tk: tokens(o.title || '') }); out({ ...o, old: true, replay: true }); } catch {} }
   } catch {}
   startHyperliquid(); startPolymarket(); startFeeds(); startTelegram(); startGdelt(); startFirms(); startAis(); startUsgs();
-  startMacro(); startPmHistory(); startMarket(); startCryptoFlow();
+  startMacro(); startPmHistory(); startMarket(); startCryptoFlow(); startChain();
   setTimeout(hlUniverse, 8000); setInterval(hlUniverse, 5 * 60000);
   setInterval(scan, 60000); setTimeout(scan, 25000);
   detectOllama().then(aiLoop);
