@@ -32,9 +32,9 @@ How navigation works: `route()` shows `[data-view]` from `VIEWS`. Sections are `
 |---|---|---|
 | Machines `#flow` (M) | res, lvl, gam, vc, lev, cta, cal | `flowRender` |
 | Bonds `#bonds` (T) | res, curve, priced, real, cycle, supply, guide | `bondsRender` → `bd*` |
-| FX `#fx` (F7, labelled "FX CORR" in F-bar) | res, rates, pos, regime, seas, corr | `fxRender`; `corr` = `heat()`+`roll()` on **`D.corr` from the 16-Dec seed** |
+| FX `#fx` (F7) | res DASHBOARD (9 pairs: spot, 1W/1M/3M, vol, z, trend, CTA, 3M carry, carry/vol; DXY, regime, strongest KPIs), rates RATES & CARRY (OECD 3M/10Y via FRED, €STR/EA 10Y for EZ; 5y regression «fair value» on the 10Y differential), pos POSITIONING (CFTC TFF, `S.treas.cot` FX keys), regime DOLLAR REGIME (`fxSmile`, DXY–SPX 63d), seas SEASONALITY (9 pairs + DXY + gold), corr CORRELATIONS | `fxRender` → `fxRes`/`fxRates`/`fxPos`/`fxRegime`/`fxSeas`; `corr` = `heat()`+`roll()`+`#rp` on **`D.corr` from the 16-Dec seed** (to remove, step 6) |
 | Sectors `#sect` (F4) | res, teo, ciclo, rot, val, tip, disp | `sectRender` |
-| Commodities `#cmdty` (F6) | — | `chokes` |
+| Commodities `#cmdty` (F6) | — (one page, no `SECT`) | `mat()` «Who controls what»: `#msel` over 9 `D.cuotas` seed tables (Energy Institute / USGS, annual) → top-3, HHI, bars; `chokes()`: `D.chokepoints` mb/d (EIA 2023) + `S.ais` ships last hour. Side menu entry has no SUBS. Same `D.cuotas` also feeds the Monitor map choropleth (`choro`, map layer: kept) |
 
 ### PROBABILITIES (1)
 `#prob` (F3): merc, ball (Polymarket whales), anom · `probPage`.
@@ -70,7 +70,7 @@ How navigation works: `route()` shows `[data-view]` from `VIEWS`. Sections are `
 | Treasury curve | macro/fed `curva`, bonds/curve | bonds/curve | link in macro/fed |
 | Treasury auctions | macro/fed `subast`, macro/fisc `subast`, bonds/supply | bonds/supply | drop both macro cells (fisc keeps a link) |
 | Payroll tax receipts `tfn` | macro/labr, macro/fisc | macro/labr | drop from fisc |
-| CFTC positioning | macro/liq `cot`, fx/pos, bonds/supply | fx/pos (FX), bonds/supply (rates) | drop macro/liq `cot`; `COT` → bonds/supply |
+| CFTC positioning | macro/liq `cot` and bonds/supply both render `cellCot` over **all 14** TFF keys (equity, UST, FX), fx/pos again for FX | one home per asset: rates → bonds/supply, FX → fx/pos, equity index → flow/cta, commodities → cmdty/pos (new, step 11) | drop macro/liq `cot`; `cellCot(el,keys)` filtered per home; `COT` → bonds/supply |
 | News wire | Monitor, `v-top` (orphan) | Monitor | delete `v-top` |
 | Theme settings | THEME button, colours modal, `thm/thm2/thm3/uip` | colours modal + `uip` | migrate old keys once |
 | Followed wallets (owner asked to remove) | Charts overlay `GC.wal`, `walRender`, engine `wallets`/`wfills`/`wadd`, `wfol` | — remove | charts-specialist + engine (`collector.mjs`, then `tools/stamp.py`) |
@@ -107,6 +107,7 @@ Steps, in order (each with what the user notices):
 8. **Menu within limits** — MACRO 9 → 7: Thermometer becomes a section of Summary (`macro/eco`, cell `term`; `TERM` and `#macro/term` redirect), Housing folds into Growth (`hous` → cell of `grow`; `HOUS` redirects). PROBABILITIES (1 entry) moves into MARKETS (6 entries) → 5 groups. Keep digit keys 1–7 in step with `SCRK`.
 9. **Settings** — one colours modal (THEME button opens it), migrate `thm/thm2/thm3` into `uip`; SRC keeps sources and engine only.
 10. **Wallets out** (charts-specialist + engine): remove `GC.wal` overlay, `walRender`, `wfol`, engine `wallets/wfills/wadd`. Polymarket whales (`prob/ball`) are not wallets-following; keep unless the owner says otherwise.
+11. **Commodities & FX institutional** (detail in section (e)) — `#cmdty` gets `SECT.cmdty` = `curve` CURVES & CARRY · `inv` INVENTORIES · `pos` POSITIONING (CFTC) · `supply` WHO SUPPLIES (today's page, unchanged content); `route` map `cmdty:chokes` → `cmdty:cmdtyRender`; side entry gets `SUBS('cmdty')`. `#fx`: `corr` removed (step 6), `rates` renamed CARRY & VALUE and gains the BIS REER table; 5 tabs. Foreign official custody (WMTSECL1) goes to `bonds/supply`, one linked line in `fx/regime`. `cellCot` split by asset class (no CFTC table shown twice). Engine: `{t:'cmdty'}` → `live/cmdty` + `snapshot.json`; optional `eiaKey` in the Sources form only. *User: F6 becomes a real commodities desk (curves, stocks, positioning, supply); FX answers «cheap or rich» on two horizons; no CFTC table appears twice.*
 
 Every step: keep old hashes and mnemonics working (redirect), keep `SIDE`, F-bar and `CMDS0` in step, then the checks in `CLAUDE.md`.
 
@@ -129,3 +130,64 @@ Navigation entries:
 | On-chain | MARKETS › Machines › ON-CHAIN LIQUIDITY (`SUBS('flow')`, automatic) | — | `CHAIN`, `ONCHAIN`, `STABLE`, `ETFFLOW`, `MVRV` → `flow/chain` |
 
 Menu stays at 6 groups, max 5 entries (MACRO 9 until plan step 8). `SECT.flow` goes to 8 tabs: acceptable for tabs; if trimmed, `cal` FLOW CALENDAR is the candidate to fold into Calendar.
+
+## (e) Commodities & FX institutional (plan step 11)
+
+Checked against `index.html` / `collector.mjs` on 23 Dec 2026. Filter: official or exchange primary data only (exchange futures via Yahoo, EIA, CFTC, BIS via FRED, Fed H.4.1 via FRED), each block answers one trader question, no new view, no new F-key. Left out (no quality free source): FX risk reversals / implied vol, cross-currency basis, real-rate differentials (OECD CPI on FRED discontinued), PMIs.
+
+### Decisions per candidate
+| Candidate | Form | Home | Why there, and what is not repeated |
+|---|---|---|---|
+| A. Futures curves (WTI, Brent, Henry Hub, gold, silver, copper, corn, soybeans, wheat) | **section** (the main table of the view) | `cmdty/curve` CURVES & CARRY | Curve shape and roll yield are the commodity equivalent of FX carry: first thing a desk checks. Spot price, 1M % live only here (not in a separate dashboard) |
+| D. Gold vs 10Y real yield (DFII10) and DXY | **one block** (KPI line + small residual chart) under the CURVES table | `cmdty/curve` | Gold's curve is just financing, its driver is the real rate: the block replaces gold's carry reading. Charts template «10-year real rate versus gold» and the Brain MOVES rule stay (different form: free chart / event rule); the block links to the template. No new tab |
+| B. EIA inventories vs 5-year range (US crude ex-SPR, Cushing, gasoline, distillates, SPR, natgas storage) | **section** | `cmdty/inv` INVENTORIES | Weekly, the most watched fundamental for energy; nowhere else in the terminal. Without `eiaKey`: one line «needs a free EIA key in Sources», no empty chart |
+| C. CFTC disaggregated COT (managed money, producer/merchant, swap dealers; % OI, 3Y pctl, Δ wk) | **section** | `cmdty/pos` POSITIONING (CFTC) | Same table format as `fx/pos` and `cellCot` (one reading rule across the terminal). Different dataset (Disaggregated, futures only), so no overlap with TFF rows |
+| Seed «Who controls what» (`D.cuotas`) + chokepoints / AIS | **section**, content unchanged | `cmdty/supply` WHO SUPPLIES (last tab) | Structural, annual data: kept but moved from the landing page to the last tab; header shows source and data year. Monitor map choropleth keeps the same seed as a map layer (geographic form, not a repeat of the bars) |
+| E. BIS REER (US, EA, JP, GB, AU, CA, CH, NZ, MX, CN; monthly) | **table + one column** | `fx/rates`, renamed CARRY & VALUE | «Is it cheap?» already lives in `fx/rates` (rate-differential fair value, 5y). REER is the same question on the long horizon: second table in the same section (per currency: REER, z vs 10Y mean, 10Y percentile, 1Y Δ, reading cheap/rich/neutral), plus one column «REER z» in the existing fair-value table so both horizons sit on one row. Not added to DASHBOARD |
+| F. Foreign official custody holdings WMTSECL1 (weekly) | **one KPI + chart** | `bonds/supply` SUPPLY & POSITIONING, between auctions and COT | It is Treasury demand: `bonds/supply` already shows indirect bidders at auctions (`cellAuc`, `ind`), so «who buys Treasuries» stays in one place (level, 4w and 13w Δ, 3Y chart). `fx/regime` gets one line only (13w Δ + link «→ Bonds › Supply»): sharp falls = central banks selling USTs to defend their currency, a dollar-funding signal |
+
+### Removals and shrinks
+- `fx/corr` CORRELATIONS: removed (step 6). `#fx/corr` and `CORR` → `brain/xasset`. Delete `heat`, `roll`, `#fxw`, `#rsel`, `#rp`, the ResizeObserver on `#v-fx` and the `corr` branch of `fxRender`; `D.corr` no longer read. FX lead text drops «and cross-asset correlations»; side label stays "FX" (search label "FX & CORRELATIONS" → "FX").
+- `cellCot` (all 14 TFF keys) is shown today in macro/liq and bonds/supply, and its FX rows again in fx/pos. Becomes `cellCot(el,keys)`: bonds/supply = TU, TY, US; flow/cta = ES, NQ (is the trend crowded); FX keys only in `fx/pos`; macro/liq `cot` cell removed (step 3) with a one-line link. `COT` → bonds/supply.
+- Commodities landing page: «Who controls what» stops being the first screen (moves to `supply`); nothing else is deleted.
+- Gold stays in `fx/seas` (it already sits next to DXY there and has no seasonality home in cmdty); no gold seasonality is added to cmdty.
+
+### Final section lists
+**COMMODITIES `#cmdty` (F6)** — `SECT.cmdty`, 4 tabs, render `cmdtyRender` → `cmRender` per section:
+1. `curve` CURVES & CARRY — table, 9 contracts: front price, 1W/1M %, front−12M spread %, annualised roll yield, state (backwardation / contango), 3Y percentile of the spread; click a row → term-structure chart (today, 1M ago, 1Y ago). Under it: gold block (fair value from DFII10 + DXY, gap, z; link to the Charts template). HOW TO READ.
+2. `inv` INVENTORIES — 6 EIA series: level, Δ week, vs 5Y average (%), position in 5Y min–max range; selected series chart with the 5Y seasonal band. Next release time (Wed crude, Thu gas). Needs `eiaKey`.
+3. `pos` POSITIONING (CFTC) — managed money net % OI, 3Y pctl, Δ wk; producer/merchant and swap dealer net % OI; reading column (same thresholds as `cellCot`); Friday release.
+4. `supply` WHO SUPPLIES — current `mat()` (`#msel`, top-3, HHI, bars) and `chokes()` (chokepoints mb/d + AIS), with source year in the header.
+Old hash `#cmdty` → `cmdty/curve` (default first tab).
+
+**FX `#fx` (F7)** — `SECT.fx`, 5 tabs:
+1. `res` DASHBOARD — unchanged.
+2. `rates` CARRY & VALUE — existing rate-differential fair value table (+ column REER z) and chart; new table «Long-run value (BIS REER, monthly)». Key stays `rates`, so `#fx/rates` and `CARRY` keep working.
+3. `pos` POSITIONING (CFTC) — unchanged (sole home of FX futures positioning).
+4. `regime` DOLLAR REGIME — unchanged + one line «Foreign official UST custody 13w Δ → Bonds › Supply».
+5. `seas` SEASONALITY — unchanged.
+
+**BONDS `bonds/supply`** — auctions · foreign official custody (new KPI + chart) · COT rates only.
+
+### Navigation
+| Item | Side menu | F-key | `CMDS0` (new, checked free) |
+|---|---|---|---|
+| Commodities tabs | MARKETS › Commodities gets `SUBS('cmdty')` (4 sub-entries) | F6 (existing) | `CMDTY`, `MAT` → `cmdty` (kept) |
+| Curves & carry | MARKETS › Commodities › CURVES & CARRY | — | `ROLL`, `CTGO`, `CMCURVE` → `cmdty/curve` (`CURVE`/`CURVA` stay bonds) |
+| Gold block | (inside curves) | — | `GOLD`, `XAU` → `cmdty/curve` |
+| Inventories | … › INVENTORIES | — | `INV`, `EIA`, `CUSHING`, `STOR` → `cmdty/inv` |
+| Commodity COT | … › POSITIONING (CFTC) | — | `CCOT`, `MMPOS` → `cmdty/pos` |
+| Supply | … › WHO SUPPLIES | — | `CHOKE`, `SUPPLY` → `cmdty/supply` |
+| REER | MARKETS › FX › CARRY & VALUE | — | `REER`, `PPP` → `fx/rates` |
+| FX COT | MARKETS › FX › POSITIONING | — | `FXCOT` → `fx/pos` |
+| Custody | MARKETS › Bonds › SUPPLY & POSITIONING | — | `CUSTODY`, `FOREIGN` → `bonds/supply`; `COT` → `bonds/supply` |
+Also fix the duplicate `FX` and `ECO` keys in `CMDS0` (step 1) and the stale `COT:'macro/liq'`, `SUBASTAS/AUC:'macro/fisc'` in `CMDS` (step 3). Search index: add the four cmdty sections and the REER/custody blocks.
+
+Menu stays within limits: 6 groups, MARKETS 5 entries (6 once PROBABILITIES folds in, step 8); `SECT.cmdty` 4, `SECT.fx` 5.
+
+### Engine and data (for whoever implements)
+- One message `{t:'cmdty'}` → `S.cmdty` = `{curves, inv, cot, ts}`, shared as `live/cmdty` (slim, < 235 KB) and included in `snapshot.json` / `tools/build_snap.py`. REER ids (`RBUSBIS` … `RBCNBIS`) and `WMTSECL1` are plain FRED series → add to the FRED list (`macro.*`), no new message. Run `tools/stamp.py`.
+- Curves: Yahoo individual contracts, drop any contract with no trade in 3 sessions or zero volume; roll yield = ln(F1/F2) × 365 / days between expiries; once a day.
+- EIA API v2 weekly (petroleum stocks and natural-gas storage routes), 5Y range from the same source; optional `eiaKey` entered only in the Sources form and saved in `config.json` (like `blsKey`), never in code.
+- CFTC: Disaggregated futures-only dataset on publicreporting.cftc.gov, same query style as the TFF `cot` job; contract codes verified against the dataset before shipping (WTI, Brent last-day, Henry Hub, gold, silver, copper, corn, soybeans, SRW wheat).
+- Texts: scenarios and readings only, «Not investment advice» in every HOW TO READ.
