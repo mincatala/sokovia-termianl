@@ -1499,13 +1499,33 @@ function buildForecasts(raw) {
     for (const [k, c0] of cpiL) { const c5 = cpiL.get(FX.mk(k, 60)); if (c5 == null) continue; const real = ((c5 / c0) ** (1 / 5) - 1) * 100; const b = be5.get(k), e = e5.get(k); if (b == null || e == null) continue; from ||= k; eB.push(real - b); eE.push(real - e); eT.push(real - 2.3); oos.push([k, FX.r(real, 3), FX.r(e, 3), FX.r(b, 3)]); }
     if (eB.length < 36) return null; const rm = (e) => Math.sqrt(FX.mean(e.map((x) => x * x))); const t = FX.dm(eE, eB, 60);
     return { kind: 'infl5', from, n: eB.length, rmseModel: FX.r(rm(eE), 3), rmseBE: FX.r(rm(eB), 3), rmseTarget: FX.r(rm(eT), 3), p: FX.r(t.p, 3), oos: oos.slice(-120), note: 'Overlapping 5-year windows: few independent observations, so read the p-value with care.', src: 'Cleveland Fed inflation expectations model (FRED EXPINF5YR)' }; });
-  safe('rec', () => { // NY Fed probit (10y−3m) vs NBER recession within 12 months
-    const sp = M('T10Y3M', 'avg'), rec = M('USREC'); const P = [], Y = [], oos = []; let from = null;
-    for (const [k, s] of sp) { if (k < '1999-01') continue; let any = 0, ok = 1; for (let i = 1; i <= 12; i++) { const r = rec.get(FX.mk(k, i)); if (r == null) { ok = 0; break; } if (r > 0) any = 1; } if (!ok) continue; from ||= k; P.push(FX.ncdf(-0.5333 - 0.6330 * s)); Y.push(any); oos.push([k, any, FX.r(P.at(-1), 3)]); }
-    if (P.length < 60) return null; const base = FX.mean(Y); const br = FX.mean(P.map((p, i) => (p - Y[i]) ** 2)), bb = FX.mean(Y.map((y) => (base - y) ** 2));
-    // hit table at 30%
-    let tp = 0, fp = 0, fn = 0; P.forEach((p, i) => { if (p >= .3 && Y[i]) tp++; else if (p >= .3) fp++; else if (Y[i]) fn++; });
-    return { kind: 'rec', from, n: P.length, brier: FX.r(br, 4), brierBase: FX.r(bb, 4), bss: FX.r(1 - br / bb, 3), base: FX.r(base, 3), tp, fp, fn, oos: oos.slice(-240), note: 'Few recessions in the sample (2001, 2008, 2020): a skill score, not a guarantee.', src: 'Estrella & Mishkin; NY Fed yield-curve model' }; });
+  safe('rec', () => { // v49: NBER recession within 12 months. Sokovia = average of the NY Fed term-spread probit (fixed published
+    // coefficients) and a logit on the Chicago Fed activity index (CFNAI) re-estimated every month on labels already known.
+    // Labels are known 24 months late (12-month horizon + NBER dating lag), so training never sees the future.
+    // Benchmark: the base rate known at the time (expanding mean). 12 specifications were tried (term spread, near-term spread,
+    // credit spread, Sahm rule, CFNAI and combinations); the p-value is Bonferroni-adjusted for them in the grade.
+    const Lg = raw.__long || {}, LM = (id) => FX.mon(Lg[id] && Lg[id].length ? Lg[id] : raw[id], 'avg');
+    const sp = M('T10Y3M', 'avg'), g10 = LM('GS10'), tb = LM('TB3MS'), rec = LM('USREC'), cf = LM('CFNAI');
+    const spr = (k) => sp.get(k) ?? (g10.has(k) && tb.has(k) ? g10.get(k) - tb.get(k) : null);
+    const lab = (k) => { let any = 0; for (let i = 1; i <= 12; i++) { const r = rec.get(FX.mk(k, i)); if (r == null) return null; if (r > 0) any = 1; } return any; };
+    const pNY = (s) => FX.ncdf(-0.5333 - 0.6330 * s);
+    const keys = [...rec.keys()].filter((k) => k >= '1967-03').sort(), rows = keys.map((k) => ({ k, y: lab(k), c: cf.get(k) })).filter((r) => r.y != null && r.c != null);
+    const logit = (X, Y) => { let b0 = 0, b1 = 0; for (let it = 0; it < 60; it++) { let g0 = 0, g1 = 0, h00 = 1e-6, h01 = 0, h11 = 1e-6; for (let i = 0; i < X.length; i++) { const q = 1 / (1 + Math.exp(-(b0 + b1 * X[i]))), w = q * (1 - q) + 1e-9; g0 += Y[i] - q; g1 += (Y[i] - q) * X[i]; h00 += w; h01 += w * X[i]; h11 += w * X[i] * X[i]; } const det = h00 * h11 - h01 * h01; if (!det) break; const d0 = (h11 * g0 - h01 * g1) / det, d1 = (h00 * g1 - h01 * g0) / det; b0 += d0; b1 += d1; if (Math.abs(d0) + Math.abs(d1) < 1e-9) break; } return [b0, b1]; };
+    const fitAt = (t) => { const tr = rows.filter((r) => r.k <= FX.mk(t, -24)); return tr.length > 120 ? { b: logit(tr.map((r) => r.c), tr.map((r) => r.y)), base: FX.mean(tr.map((r) => r.y)) } : null; };
+    const P = [], PN = [], B = [], Y = [], oos = []; let from = null;
+    for (const r of rows) { if (r.k < '1999-01') continue; const s = spr(r.k), f = fitAt(r.k); if (s == null || !f) continue; from ||= r.k;
+      const pc = 1 / (1 + Math.exp(-(f.b[0] + f.b[1] * r.c))), pn = pNY(s), p = (pc + pn) / 2; P.push(p); PN.push(pn); B.push(f.base); Y.push(r.y); oos.push([r.k, r.y, FX.r(p, 3), FX.r(f.base, 3), FX.r(pn, 3)]); }
+    if (P.length < 60) return null;
+    const bri = (Q) => FX.mean(Q.map((q, i) => (q - Y[i]) ** 2)), br = bri(P), bb = bri(B), bn = bri(PN), t = FX.dm(P.map((q, i) => q - Y[i]), B.map((q, i) => q - Y[i]), 24); // long Newey-West window: overlapping 12-month labels
+    let tp = 0, fp = 0, fn = 0; P.forEach((q, i) => { if (q >= .3 && Y[i]) tp++; else if (q >= .3) fp++; else if (Y[i]) fn++; });
+    // now: probit on the latest spread + logit on the latest CFNAI, trained on every label known today
+    const kn = [...cf.keys()].sort().at(-1), ks = [...sp.keys()].sort().at(-1), fN = kn ? fitAt(FX.mk(kn, 0)) : null;
+    const nowC = fN && kn ? 1 / (1 + Math.exp(-(fN.b[0] + fN.b[1] * cf.get(kn)))) : null, nowN = ks ? pNY(sp.get(ks)) : null;
+    const now = nowC != null && nowN != null ? (nowC + nowN) / 2 : nowN;
+    return { kind: 'rec', from, n: P.length, brier: FX.r(br, 4), brierBase: FX.r(bb, 4), bss: FX.r(1 - br / bb, 3), brierNY: FX.r(bn, 4), bssNY: FX.r(1 - bn / bb, 3), p: FX.r(t.p, 3), trials: 12, base: FX.r(FX.mean(Y), 3), tp, fp, fn,
+      f: now != null ? FX.r(now * 100, 1) : null, fNY: nowN != null ? FX.r(nowN * 100, 1) : null, fCF: nowC != null ? FX.r(nowC * 100, 1) : null, at: kn, oos,
+      method: 'Average of the NY Fed term-spread probit and a logit on the Chicago Fed activity index (CFNAI), re-estimated monthly on known labels',
+      note: 'CFNAI is revised data, not as first published; few recessions in the sample (2001, 2008, 2020).', src: 'Estrella & Mishkin (NY Fed); Chicago Fed CFNAI; forecast combination (Timmermann 2006)' }; });
   return { at: Date.now(), m: out, errs };
 }
 /* =====================================================================
@@ -1664,9 +1684,20 @@ function eaSeries() {
     out[id] = { ...st, n, a, rg: 'ea', u: def.u, r: def.r, f: def.f, t: def.t, h: def.h, src: s.src, off: offLast(s), L0: L.length > 132 ? L[L.length - 132][0] : L[0][0], L: L.slice(-132).map((x) => r42(x[1])) }; }
   return out;
 }
+// v49: long monthly history (since 1960) for the recession model: the 12-month labels need many cycles to train on
+const FRL_FILE = path.join(DIR, 'fredlong.json'), FRL_IDS = ['CFNAI', 'GS10', 'TB3MS', 'USREC'];
+async function fredLong() {
+  let c = null; try { c = JSON.parse(fs.readFileSync(FRL_FILE, 'utf8')); } catch {}
+  if (c?.at && Date.now() - c.at < 20 * 3600e3 && FRL_IDS.every((id) => c.raw?.[id]?.length)) return c.raw;
+  const raw = { ...(c?.raw || {}) };
+  for (const id of FRL_IDS) { try { const L = parseFred2(await fredText(id, '1960-01-01')); if (L.length > 300) raw[id] = L; } catch {} await sleep(400); }
+  try { fs.writeFileSync(FRL_FILE, JSON.stringify({ at: Date.now(), raw })); } catch {}
+  return raw;
+}
 async function buildMacroV2(prev) {
   const ids = [...new Set([...MACRO_CAT.filter((c) => !c.der).map((c) => c.id), 'USREC', 'A091RC1Q027SBEA', 'W006RC1Q027SBEA'])];
   const { raw, errors } = await fetchFredThrottled(ids);
+  try { raw.__long = await fredLong(); } catch { raw.__long = {}; }
   try { await offRefresh(); } catch (e) { status('BLS (official)', 'error', e.message); }
   const offSrc = offMerge(raw); // BLS / BEA replace FRED wherever they have the period; FRED keeps the older history
   const series = {};
@@ -1804,7 +1835,7 @@ function startNowcasts() {
 const FCL_FILE = path.join(DIR, 'fclog.json'), FCH_FILE = path.join(DIR, 'fchist.json');
 const FCL = { e: {} }; try { Object.assign(FCL, JSON.parse(fs.readFileSync(FCL_FILE, 'utf8'))); } catch {}
 const FC_TT = { cpi: /^CPI m\/m$/, corecpi: /^Core CPI m\/m$/, corepce: /^Core PCE Price Index m\/m$/, pce: /^PCE Price Index m\/m$/, nfp: /^Non-Farm Employment Change$/, ur: /^Unemployment Rate$/, claims: /^Unemployment Claims$/, retail: /^Retail Sales m\/m$/, coreretail: /^Core Retail Sales m\/m$/ };
-const FC_COLS = { fed: ['actual', 'forecast', 'naive', 'raw'], infl5: ['actual', 'forecast', 'naive'], rec: ['actual', 'forecast'] };
+const FC_COLS = { fed: ['actual', 'forecast', 'naive', 'raw'], infl5: ['actual', 'forecast', 'naive'], rec: ['actual', 'forecast', 'naive', 'nyfed'] };
 let FCH = null; try { FCH = JSON.parse(fs.readFileSync(FCH_FILE, 'utf8')); } catch {}
 function fcLogTick() {
   const m = FCH?.cur || {}; let items = []; try { items = JSON.parse(fs.readFileSync(ECAL, 'utf8')).items || []; } catch {}
