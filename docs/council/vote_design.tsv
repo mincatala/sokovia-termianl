@@ -1,0 +1,36 @@
+ORG-1	3	3	2	3	Commands that land where they say are the base of a keyboard-first terminal; small, mostly table edits
+ORG-2	2	2	3	3	Each table once is calmer and clearer; one-line links keep paths
+ORG-3	2	2	1	1	Good shape for Brain but merges/redirects are medium risk for today
+ORG-4	2	3	1	1	Shorter menu helps reading; menu moves touch many links, better after a nav check
+ORG-5	1	1	1	2	Invisible to the user; deleting code on release day can break hidden paths
+ORG-6	2	2	2	3	One Look panel name and one settings store keeps the system coherent; needs migration care
+ORG-7	1	2	2	2	One calendar home is right; modest daily gain
+ORG-8	1	1	3	3	Zero runtime risk and guards every other nav change
+DES-1/UX-2	3	3	3	3	Calm first visit: one status chip instead of a red toast plus three labels; biggest trust gain per line
+DES-2/UX-3	3	2	2	2	Empty panels that say what is needed are core market readiness; one component reused
+DES-3	2	3	2	1	Consistent headers read calmer but the sweep touches every screen; risk of clipped titles
+DES-4	2	3	3	3	One accent per theme: amber only for active is a CSS-only change
+DES-5	2	2	3	2	Audit script plus contrast fixes = measurable AA; first batch only
+DES-6	2	3	3	3	Product name, favicon and loading mark are the cheapest brand lock-up
+DES-7/IMP-7/UX-1	3	3	2	2	One command box with suggestions is the keyboard-first core; keep the strong-match rule
+DES-8	1	2	2	1	Useful but a new setting with per-table effects; after tokens are clean
+UX-5	2	3	3	3	Clear released vs in progress states remove daily doubt
+UX-6	2	3	3	3	Unambiguous dates and English titles are basic professionalism
+UX-7	2	2	2	1	1366/125 % is a real laptop case but table fixes are broad
+UX-8	1	2	3	3	Picker instead of blind cycling; tiny and safe
+UX-9	2	2	3	3	Arrow keys on tabs and a ? sheet make keyboard use discoverable
+UX-BT	1	1	3	3	Small polish; VIX colour fixes colour meaning
+CH-1	3	3	2	3	Stale or gapped candles are a correctness bug on the most used chart
+CH-2	2	2	3	3	Misplaced menu and covered legend look broken; small fix
+CH-3	2	2	3	3	Low-price markets unreadable without decimals; small fix
+CH-4	2	2	1	0	Valuable but large; not for a final release today
+CH-5	1	1	2	1	Nice to have; medium effort
+CH-6	2	2	1	1	Needs engine change and stamp; defer
+IMP-1	3	2	3	3	Telling the user the engine is outdated or data stale fits the status chip; small
+IMP-2	2	2	2	1	Strong feature but new UI surface; plan it with organizer first
+IMP-3	2	3	1	1	Calendar resilience matters but engine work is risky today
+IMP-4	2	2	2	2	Good daily value; must stay scenarios with levels, no advice
+IMP-5	2	2	1	1	Engine source work; defer to next engine release
+IMP-6	2	2	3	3	Copy morning note is small; keep the disclaimer in the text
+IMP-8	1	3	2	3	Faster first paint helps every visit; check corr seed users first
+VETO	CH-4, CH-6, ORG-5, IMP-3, IMP-5
