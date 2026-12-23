@@ -1,0 +1,99 @@
+{
+ "hid": "H9_fx_carry",
+ "title": "Currency carry: long high-rate, short low-rate currencies",
+ "run": "2026-12-23T20:48:35+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 22:00:00",
+ "chosen": [
+  [
+   "2009-10-16 22:00:00",
+   "n1_trend",
+   0.048288
+  ],
+  [
+   "2013-01-14 22:00:00",
+   "n1_trend",
+   0.046656
+  ],
+  [
+   "2016-04-13 22:00:00",
+   "n1_trend",
+   0.033347
+  ],
+  [
+   "2019-06-28 22:00:00",
+   "n1_trend",
+   0.025798
+  ],
+  [
+   "2022-09-26 22:00:00",
+   "n1_trend",
+   0.021037
+  ]
+ ],
+ "best_cfg": "n1_trend",
+ "oos": {
+  "sharpe_ann": -0.000799,
+  "ret_ann": -7.4e-05,
+  "vol_ann": 0.092676,
+  "sortino_ann": -0.000833,
+  "max_dd": -0.354856,
+  "turnover_ann": 4.42213,
+  "hit": 0.522509,
+  "exposure": 0.785035,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.003304,
+  "T": 4103
+ },
+ "dsr": {
+  "dsr": 0.145641,
+  "sr": -5e-05,
+  "sr0": 0.016425,
+  "n_trials": 4,
+  "T": 4103,
+  "skew": -3.628437,
+  "kurt": 84.801261
+ },
+ "pbo": {
+  "pbo": 0.649,
+  "n_comb": 2000,
+  "logit_median": -0.405465
+ },
+ "subperiods_sharpe": [
+  0.156567,
+  -0.418916,
+  0.190774
+ ],
+ "boot_p": 0.48951,
+ "placebo": {
+  "obs": 0.022633,
+  "p": 0.056478,
+  "null_mean": 0.009195,
+  "null_p95": 0.022753
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.359284,
+  "ret_ann": 0.034786,
+  "vol_ann": 0.096819,
+  "sortino_ann": 0.391729,
+  "max_dd": -0.354856,
+  "turnover_ann": 4.230216,
+  "hit": 0.542251,
+  "exposure": 0.804627,
+  "cost_ann": 0.001102,
+  "carry_ann": 0.0,
+  "nw_t": 1.945002,
+  "T": 7089
+ },
+ "notes": "Returns include the 3-month rate differential vs USD day by day; rates are OECD monthly averages known 45 days late.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.15 < 0.95",
+  "PBO 0.65 > 0.3",
+  "OOS Sharpe <= 0",
+  "bootstrap p 0.490 > 0.05",
+  "placebo p 0.056 > 0.05"
+ ]
+}

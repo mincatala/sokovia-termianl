@@ -1,0 +1,16 @@
+id = "H5_commodity_carry"
+title = "Energy futures roll yield (curve shape) as a carry signal"
+hypothesis = """Backwardated energy futures (front above second contract, annualised roll yield ln(F1/F2)*12 > 0) earn
+more than contango ones. Long backwardated / short contango, by commodity (time series) or across them (cross
+section), holding the second contract with monthly rolls, earns money net of costs and roll costs out of sample."""
+rationale = """Hedging pressure (Keynes-Hicks): producers pay a premium to sell forward when inventories are low and
+the curve is backwardated; speculators who take the other side are paid for storage and price risk. Koijen,
+Moskowitz, Pedersen and Vrugt (2018) document carry across commodities."""
+data = ["hist_eia_futures (NYMEX contracts 1-4: WTI 1983+, heating oil 1994+, Henry Hub 1994+, RBOB 2005+; EIA stopped in April 2024)"]
+universe = ["WTI", "heating oil", "Henry Hub", "RBOB"]
+bar = "1d"
+horizons_bars = [21]
+costs = "CME futures 2 bp a side on every position change, plus a roll (2 sides) on each contract switch"
+benchmark = "zero (long-short); inverse-volatility weights (60-day)"
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-23"

@@ -1,0 +1,15 @@
+id = "H9_fx_carry"
+title = "Currency carry: long high-rate, short low-rate currencies"
+hypothesis = """Among USD, EUR, JPY, GBP, CHF, CAD and AUD, holding the currencies with the highest 3-month interest rate
+against those with the lowest (rates as published, 45 days late) earns the rate differential plus spot changes that
+do not undo it, net of costs, out of sample. Variants: 1 or 2 per leg, with or without a 3-month trend filter."""
+rationale = """Uncovered interest parity fails: high-rate currencies do not depreciate enough. Carry pays for crash risk
+(Brunnermeier, Nagel, Pedersen 2008; Lustig-Verdelhan 2007); the trend filter is a known way to dodge the crashes."""
+data = ["hist_rates_3m (OECD 3-month interbank via FRED, monthly, known 45 days after month end)", "hist_fred_daily (H.10 FX)"]
+universe = ["USD", "EUR", "JPY", "GBP", "CHF", "CAD", "AUD"]
+bar = "1d, rebalanced every 21 bars"
+horizons_bars = [21]
+costs = "CME FX futures 2 bp a side"
+benchmark = "zero (long-short, interest differential included day by day)"
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-23"

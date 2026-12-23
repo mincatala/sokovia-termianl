@@ -1,0 +1,17 @@
+id = "H7_trend_multiasset"
+title = "Long-term trend across asset classes (time-series momentum)"
+hypothesis = """An asset whose own return over the past 3-12 months is positive keeps rising more often than not over the
+next month, across equities, bonds, credit, gold, commodities and currencies. Long assets in an uptrend and short
+(or flat) assets in a downtrend, each sized to 10 % annual volatility and rebalanced weekly, beats the same assets
+held long with the same average net exposure, net of costs, out of sample."""
+rationale = """Investors under-react to news and then chase it; central banks and hedgers move slowly; trend followers are
+paid for providing liquidity in crises (crisis alpha). Moskowitz, Ooi and Pedersen (2012); Hurst, Ooi and Pedersen
+(2017, a century of evidence)."""
+data = ["hist_yahoo_daily (adjusted closes of 20 liquid ETFs, 1993-2007 starts)"]
+universe = ["SPY", "QQQ", "IWM", "EFA", "EEM", "EWJ", "TLT", "IEF", "SHY", "LQD", "HYG", "TIP", "GLD", "SLV", "USO", "DBC", "UUP", "FXE", "FXY", "VNQ"]
+bar = "1d, rebalanced every 5 bars"
+horizons_bars = [21]
+costs = "ETF 2 bp a side"
+benchmark = "long-only portfolio of the same assets at the same risk, scaled by the strategy's own past average net exposure (timing skill only)"
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-23"

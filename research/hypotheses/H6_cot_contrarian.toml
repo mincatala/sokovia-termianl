@@ -1,0 +1,18 @@
+id = "H6_cot_contrarian"
+title = "Extreme speculative positioning (CFTC) as a contrarian signal"
+hypothesis = """When large speculators' net position as a share of open interest (CFTC legacy, non-commercial) is extreme
+against its own past 1-3 years (|z| above 1.5-2), the market moves against them over the following weeks. Fading
+the extreme across 10 futures markets (6 currencies, 10-year note, WTI, gold, S&P 500) earns money net of costs
+out of sample."""
+rationale = """Crowded trades unwind: when everyone who wants the position already has it, the marginal flow can only
+be the exit. Commercial hedgers are on the other side and get paid for liquidity."""
+data = ["hist_cftc_legacy (weekly since 1986; known Monday 21:00 UTC after the Tuesday report)",
+        "hist_fred_daily (H.10 FX, DGS10)", "hist_eia_futures (WTI c2)", "hist_yahoo_daily (GC=F, ^GSPC)"]
+universe = ["EUR", "JPY", "GBP", "CHF", "CAD", "AUD", "UST10", "WTI", "GOLD", "ES"]
+bar = "1d"
+horizons_bars = [5, 40]
+costs = "CME futures 2 bp a side"
+benchmark = "zero (long-short); inverse-volatility weights (60-day)"
+caveats = "FX returns are spot (no interest carry); gold uses the Yahoo front contract (small roll jumps)."
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-23"

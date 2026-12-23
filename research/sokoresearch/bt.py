@@ -46,6 +46,7 @@ class Result:
     carry: pd.Series
     held: pd.Series
     ppy: float
+    pos: object = None    # the decision at each bar (before the delay): what a live register freezes
 
     def metrics(self):
         r = self.pnl.dropna()
@@ -68,7 +69,8 @@ def backtest(pos, close, cost_bps=0.0, carry=None, delay=1, ppy=365):
     cost = held.diff().abs().fillna(held.abs()) * cost_bps / 1e4
     car = (-held * carry.reindex(close.index).fillna(0.0)) if carry is not None else pd.Series(0.0, index=close.index)
     pnl = (gross - cost + car).iloc[delay + 1:]
-    return Result(pnl, gross.loc[pnl.index], cost.loc[pnl.index], car.loc[pnl.index], held.loc[pnl.index], ppy)
+    dec = pos.reindex(close.index).ffill().fillna(0.0)
+    return Result(pnl, gross.loc[pnl.index], cost.loc[pnl.index], car.loc[pnl.index], held.loc[pnl.index], ppy, dec)
 
 
 def split_holdout(index, days=365):

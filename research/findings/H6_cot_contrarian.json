@@ -1,0 +1,98 @@
+{
+ "hid": "H6_cot_contrarian",
+ "title": "Extreme speculative positioning (CFTC) as a contrarian signal",
+ "run": "2026-12-23T20:15:18+00:00",
+ "configs": 8,
+ "trials_total": 8,
+ "research_end": "2025-12-23 22:00:00",
+ "chosen": [
+  [
+   "2001-12-21 22:00:00",
+   "L52_z2.0_holdwhile",
+   0.002718
+  ],
+  [
+   "2006-10-11 22:00:00",
+   "L52_z2.0_holdwhile",
+   0.013073
+  ],
+  [
+   "2011-07-29 22:00:00",
+   "L52_z2.0_holdwhile",
+   0.003818
+  ],
+  [
+   "2016-05-20 22:00:00",
+   "L52_z2.0_holdwhile",
+   0.009841
+  ],
+  [
+   "2021-03-03 22:00:00",
+   "L52_z2.0_holdwhile",
+   0.008836
+  ]
+ ],
+ "best_cfg": "L52_z2.0_holdwhile",
+ "oos": {
+  "sharpe_ann": 0.181062,
+  "ret_ann": 0.002114,
+  "vol_ann": 0.011673,
+  "sortino_ann": 0.195095,
+  "max_dd": -0.047726,
+  "turnover_ann": 3.264805,
+  "hit": 0.50066,
+  "exposure": 0.622248,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.905146,
+  "T": 6086
+ },
+ "dsr": {
+  "dsr": 0.285131,
+  "sr": 0.011406,
+  "sr0": 0.018703,
+  "n_trials": 8,
+  "T": 6086,
+  "skew": -0.43927,
+  "kurt": 15.030646
+ },
+ "pbo": {
+  "pbo": 0.091,
+  "n_comb": 2000,
+  "logit_median": 2.079442
+ },
+ "subperiods_sharpe": [
+  -0.103937,
+  0.689586,
+  -0.088133
+ ],
+ "boot_p": 0.136863,
+ "placebo": {
+  "obs": 0.009065,
+  "p": 0.089701,
+  "null_mean": -0.005004,
+  "null_p95": 0.011805
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.143902,
+  "ret_ann": 0.001443,
+  "vol_ann": 0.010025,
+  "sortino_ann": 0.140026,
+  "max_dd": -0.047726,
+  "turnover_ann": 2.735354,
+  "hit": 0.499226,
+  "exposure": 0.49721,
+  "cost_ann": 0.000655,
+  "carry_ann": 0.0,
+  "nw_t": 0.94584,
+  "T": 10394
+ },
+ "notes": "Markets: EUR, JPY, GBP, CHF, CAD, AUD, UST10, WTI, GOLD, ES. FX is spot (no carry); WTI history ends 2024-04 (EIA).",
+ "status": "rejected",
+ "why": [
+  "DSR 0.29 < 0.95",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.137 > 0.05",
+  "placebo p 0.090 > 0.05"
+ ]
+}

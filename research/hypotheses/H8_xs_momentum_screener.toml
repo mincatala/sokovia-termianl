@@ -1,0 +1,16 @@
+id = "H8_xs_momentum_screener"
+title = "Screener: relative momentum (and low volatility) across country and sector ETFs"
+hypothesis = """Ranking 9 US sectors and 16 country ETFs by their past 6-12 month return (optionally skipping the last
+month, optionally blended with low volatility) and holding the top third, rebalanced monthly, beats the equally
+weighted universe (long-only version) or the bottom third (long-short version), net of costs, out of sample."""
+rationale = """Cross-sectional momentum is the most replicated anomaly across markets (Jegadeesh-Titman 1993; Asness,
+Moskowitz, Pedersen 2013 for countries). Slow diffusion of information across markets and herding; the low-volatility
+leg is paid by leverage-constrained investors who overpay for high-beta assets (Frazzini-Pedersen 2014)."""
+data = ["hist_yahoo_daily (adjusted closes, 1996-2000 starts)"]
+universe = ["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY", "EWA", "EWC", "EWG", "EWH", "EWU", "EWS", "EWW", "EWZ", "EWT", "EWY", "EWP", "EWI", "EWQ", "EWL", "EWN", "EWD", "EWJ"]
+bar = "1d, rebalanced every 21 bars"
+horizons_bars = [21]
+costs = "ETF 2 bp a side (country ETFs trade wider: 5 bp used for them)"
+benchmark = "long-only: equally weighted universe; long-short: zero"
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-23"

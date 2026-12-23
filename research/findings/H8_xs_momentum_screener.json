@@ -1,0 +1,100 @@
+{
+ "hid": "H8_xs_momentum_screener",
+ "title": "Screener: relative momentum (and low volatility) across country and sector ETFs",
+ "run": "2026-12-23T20:47:43+00:00",
+ "configs": 16,
+ "trials_total": 16,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2009-10-13 21:00:00",
+   "L126_skip0_mom_ls",
+   -0.001582
+  ],
+  [
+   "2013-01-09 21:00:00",
+   "L126_skip21_mom_lo",
+   -0.004619
+  ],
+  [
+   "2016-04-06 21:00:00",
+   "L252_skip21_mom_ls",
+   0.00164
+  ],
+  [
+   "2019-07-02 21:00:00",
+   "L252_skip21_mom_ls",
+   -0.004163
+  ],
+  [
+   "2022-09-26 21:00:00",
+   "L252_skip21_mom_ls",
+   0.000558
+  ]
+ ],
+ "best_cfg": "L252_skip21_mom_ls",
+ "oos": {
+  "sharpe_ann": -0.228573,
+  "ret_ann": -0.022627,
+  "vol_ann": 0.098991,
+  "sortino_ann": -0.30925,
+  "max_dd": -0.463294,
+  "turnover_ann": 0.0,
+  "hit": 0.504294,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.963215,
+  "T": 4075
+ },
+ "dsr": {
+  "dsr": 0.003247,
+  "sr": -0.014399,
+  "sr0": 0.028206,
+  "n_trials": 16,
+  "T": 4075,
+  "skew": -0.14646,
+  "kurt": 8.593447
+ },
+ "pbo": {
+  "pbo": 0.452,
+  "n_comb": 2000,
+  "logit_median": 0.117783
+ },
+ "subperiods_sharpe": [
+  -0.561712,
+  0.08991,
+  -0.203371
+ ],
+ "boot_p": 0.867133,
+ "placebo": {
+  "obs": -0.00148,
+  "p": 0.312292,
+  "null_mean": -0.008284,
+  "null_p95": 0.008882
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.023501,
+  "ret_ann": -0.002927,
+  "vol_ann": 0.12457,
+  "sortino_ann": -0.031037,
+  "max_dd": -0.426398,
+  "turnover_ann": 0.071581,
+  "hit": 0.514138,
+  "exposure": 0.964352,
+  "cost_ann": 0.004716,
+  "carry_ann": 0.0,
+  "nw_t": -0.132471,
+  "T": 7041
+ },
+ "notes": "Universe 26 ETFs: XLB, XLE, XLF, XLI, XLK, XLP, XLU, XLV, XLY, EWA, EWC, EWG, EWH, EWU, EWS, EWW, EWZ, EWT, EWY, EWP, EWI, EWQ, EWL, EWN, EWD, EWJ. Long-only versions are judged as the excess over the equally weighted universe.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.00 < 0.95",
+  "PBO 0.45 > 0.3",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.867 > 0.05",
+  "placebo p 0.312 > 0.05"
+ ]
+}
