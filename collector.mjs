@@ -1584,9 +1584,10 @@ async function blsLoad() {
 async function beaLoad() {
   if (!CFG.beaKey) return null; const y1 = new Date().getUTCFullYear(), years = Array.from({ length: 6 }, (_, i) => y1 - 5 + i).join(','); let n = 0;
   for (const [tb, fq] of [...new Set(BEA_MAP.map((x) => x[0] + '|' + x[1]))].map((x) => x.split('|'))) {
-    const u = `https://apps.bea.gov/api/data?UserID=${encodeURIComponent(CFG.beaKey)}&method=GetData&datasetname=NIPA&TableName=${tb}&Frequency=${fq}&Year=${years}&ResultFormat=JSON`;
+    const u = `https://apps.bea.gov/api/data?UserID=${encodeURIComponent(String(CFG.beaKey).trim())}&method=GetData&datasetname=NIPA&TableName=${tb}&Frequency=${fq}&Year=${years}&ResultFormat=JSON`;
     const j = await (await politeReq(u, { timeout: 45000, cool: 30 })).json(), R = j?.BEAAPI?.Results, err = R?.Error || j?.BEAAPI?.Error;
-    if (err) throw new Error(String(err.APIErrorDescription || err.ErrorDetail?.Description || JSON.stringify(err)).slice(0, 120));
+    if (err) { const d = String(err.APIErrorDescription || err.ErrorDetail?.Description || JSON.stringify(err)).split(String(CFG.beaKey).trim()).join('***').slice(0, 120);
+      throw new Error(/userid|user id/i.test(d) ? `BEA rejected the key (${d}): a new key works only after you click the activation link in BEA's email; then paste it again in Sources, without spaces` : d); }
     const rows = Array.isArray(R?.Data) ? R.Data : (R?.[0]?.Data || []);
     for (const [, , rx, fid] of BEA_MAP.filter((x) => x[0] === tb && x[1] === fq)) {
       const ln = rows.find((r) => rx.test(String(r.LineDescription || '').trim()))?.LineNumber; if (!ln) continue;
@@ -1595,7 +1596,8 @@ async function beaLoad() {
     }
     await sleep(1200);
   }
-  return `${n} series (GDP, PCE prices, real PCE)`;
+  if (!n) throw new Error('BEA answered but no table line matched (GDP, PCE prices, real PCE)');
+  return `${n}/4 series (GDP, PCE prices, real PCE)`;
 }
 function jsonStat(j) { // single-series JSON-stat 2.0 → [[period, value]]
   const t = j?.dimension?.time?.category?.index; if (!t || !j.value) return [];
@@ -1631,12 +1633,16 @@ async function eaLoad() {
 }
 const OFF_EVERY = { bls: 8 * 3600e3, bea: 12 * 3600e3, ea: 6 * 3600e3 }; // BLS without a key allows 25 requests a day
 async function offRefresh() {
+  const kh = (k) => (k ? createHash('sha256').update(String(k).trim()).digest('hex').slice(0, 12) : '');
+  for (const [k, key] of [['bls', CFG.blsKey], ['bea', CFG.beaKey]]) if ((OFF.kh ||= {})[k] !== kh(key)) { OFF.kh[k] = kh(key); OFF.at[k] = 0; }
   const due = (k) => Date.now() - (OFF.at[k] || 0) > OFF_EVERY[k];
-  if (due('bls')) { try { const m = await blsLoad(); OFF.at.bls = Date.now(); status('BLS (official)', 'ok', m); } catch (e) { OFF.at.bls = Date.now() - OFF_EVERY.bls + 3600e3; status('BLS (official)', 'error', e.message + ' · FRED fills in'); } }
-  if (due('bea')) { if (!CFG.beaKey) status('BEA (official)', 'off', 'add the free BEA key in Sources · FRED fills in'); else try { const m = await beaLoad(); OFF.at.bea = Date.now(); status('BEA (official)', 'ok', m); } catch (e) { OFF.at.bea = Date.now() - OFF_EVERY.bea + 3600e3; status('BEA (official)', 'error', e.message + ' · FRED fills in'); } }
+  const st = (src, state, msg) => { (OFF.st ||= {})[src] = [state, msg]; status(src, state, msg); };
+  for (const [src, [a, b]] of Object.entries(OFF.st || {})) if (!due(src.startsWith('BLS') ? 'bls' : src.startsWith('BEA') ? 'bea' : 'ea')) status(src, a, b);
+  if (due('bls')) { try { const m = await blsLoad(); OFF.at.bls = Date.now(); st('BLS (official)', 'ok', m); } catch (e) { OFF.at.bls = Date.now() - OFF_EVERY.bls + 3600e3; st('BLS (official)', 'error', e.message + ' · FRED fills in'); } }
+  if (due('bea')) { if (!CFG.beaKey) st('BEA (official)', 'off', 'add the free BEA key in Sources · FRED fills in'); else try { const m = await beaLoad(); OFF.at.bea = Date.now(); st('BEA (official)', 'ok', m); } catch (e) { OFF.at.bea = Date.now() - OFF_EVERY.bea + 3600e3; st('BEA (official)', 'error', e.message + ' · FRED fills in'); } }
   if (due('ea')) { const { ok, bad } = await eaLoad(); OFF.at.ea = Date.now();
-    status('ECB Data Portal', bad.ecb.length && !ok.ecb ? 'error' : 'ok', `${ok.ecb} series (rates, €STR, yields, M3, balance sheet)${bad.ecb.length ? ' · failing ' + bad.ecb.join(', ') : ''}`);
-    status('Eurostat', bad.estat.length && !ok.estat ? 'error' : 'ok', `${ok.estat} series (HICP, unemployment, GDP, industry, sentiment)${bad.estat.length ? ' · failing ' + bad.estat.join(', ') : ''}`); }
+    st('ECB Data Portal', bad.ecb.length && !ok.ecb ? 'error' : 'ok', `${ok.ecb} series (rates, €STR, yields, M3, balance sheet)${bad.ecb.length ? ' · failing ' + bad.ecb.join(', ') : ''}`);
+    st('Eurostat', bad.estat.length && !ok.estat ? 'error' : 'ok', `${ok.estat} series (HICP, unemployment, GDP, industry, sentiment)${bad.estat.length ? ' · failing ' + bad.estat.join(', ') : ''}`); }
   offSave();
 }
 // official first, FRED fills the gaps: raw[id] = FRED observations replaced by the official ones for every period they cover
