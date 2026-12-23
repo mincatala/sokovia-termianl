@@ -56,3 +56,6 @@ Ship **two themes, not five**: **A · Graphite** as the default (dark, sellable 
 5. **Typography rules**: sentence case for titles, uppercase only for table heads; min 11 px for data; contrast checked by script (AA).
 6. **Brand lock-up**: one logo + "SOKOVIA" word mark, product name for the market (e.g. "Sokovia Terminal"), favicon, loading screen.
 7. **Navigation**: with `terminal-organizer`, merge the side menu search and the command line into one box (Ctrl+K / `/`).
+
+## Brand mark on charts (v44)
+Every chart carries a faint SOKOVIA mark (skyline + word mark), centred, about a third of the chart width, in the theme ink at 5.5 % (dark) or 7.5 % (light) opacity, behind the data. Charts draws it in the price pane only, never in axes or lower panes. It is part of exported PNGs. Do not add it to sparklines, KPI tiles, heat-map cells or the world map.
