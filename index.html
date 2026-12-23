@@ -2373,8 +2373,8 @@ let COLCFG={vars:{},series:{},pal:null,ema:null,candle:null};try{Object.assign(C
 
 // ===== tema, letra y tamaño
 const FM=()=>(getComputedStyle(document.body).getPropertyValue('--fm')||'"JetBrains Mono",monospace').trim();
-const STY=['graphite','phosphor','ledger','aurora','obsidian','swiss','cockpit','frost'],STY_LITE=['ledger','swiss','frost'];const isLite=()=>document.body.classList.contains('nomura')||STY_LITE.some(k=>document.body.classList.contains('sty-'+k));
-const THEMES=[['bbg','BLOOMBERG','Pure black, amber labels, white figures and blue selection. Default.',['#000','#fb8b1e','#ffffff','#ffd800','#0d3a8c','#00d26a']],['sok','SOKOVIA','Blue-black and steel blue; red only in the brand.',['#0a0d13','#6ea8fe','#c9ced8','#26b5a0','#b32d2f']],['nomura','LIGHT REPORT','White background and Sokovia red, like a research document. For printing and daytime.',['#fff','#b32d2f','#1f4e9c','#1a7f37','#8a8f98']],['graphite','GRAPHITE','Institutional workspace: graphite, one cobalt accent, soft cards, sentence case.',['#0e1014', '#6b93ff', '#e6e9ef', '#2ecc8f', '#f0566a']],['phosphor','PHOSPHOR','Dense console: pure black, mono everywhere, one signal teal, inverted selection.',['#000', '#19e3b1', '#f2f5f3', '#ff5c5c', '#0c3a2f']],['ledger','LEDGER','Research-house light: warm paper, navy ink, serif titles, Sokovia red. Prints well.',['#f4f1ea', '#1d3b6e', '#1a1e26', '#1f7a4d', '#b32d2f']],['aurora','AURORA','Modern trading app: deep navy, glass cards, violet to cyan, pills.',['#080b16', '#8f7dff', '#5ee0ff', '#34e0a1', '#ff5d8f']],['obsidian','OBSIDIAN','Private wealth: near-black, champagne gold, hairlines, serif figures.',['#09090a', '#c9a96e', '#ece8df', '#7fc8a0', '#e07a6a']],['swiss','SWISS','Swiss typographic style: white, black and one red, heavy titles, thick rules.',['#fff', '#0a0a0a', '#d0021b', '#0a7a3e', '#e3e3e3']],['cockpit','COCKPIT','No side menu: one top function bar and full-width screens. Blue steel and orange.',['#0a1019', '#ff7a1a', '#e8edf5', '#3ddc97', '#ff5a5f']],['frost','FROST','Light workspace: grey canvas, white floating cards, blue accent.',['#f3f5f9', '#2563eb', '#111827', '#059669', '#e11d48']]];
+const STY=['graphite','phosphor','ledger','aurora','obsidian','swiss','cockpit','frost','frostd'],STY_LITE=['ledger','swiss','frost'];const isLite=()=>document.body.classList.contains('nomura')||STY_LITE.some(k=>document.body.classList.contains('sty-'+k));
+const THEMES=[['bbg','BLOOMBERG','Pure black, amber labels, white figures and blue selection. Default.',['#000','#fb8b1e','#ffffff','#ffd800','#0d3a8c','#00d26a']],['sok','SOKOVIA','Blue-black and steel blue; red only in the brand.',['#0a0d13','#6ea8fe','#c9ced8','#26b5a0','#b32d2f']],['nomura','LIGHT REPORT','White background and Sokovia red, like a research document. For printing and daytime.',['#fff','#b32d2f','#1f4e9c','#1a7f37','#8a8f98']],['graphite','GRAPHITE','Institutional workspace: graphite, one cobalt accent, soft cards, sentence case.',['#0e1014', '#6b93ff', '#e6e9ef', '#2ecc8f', '#f0566a']],['phosphor','PHOSPHOR','Dense console: pure black, mono everywhere, one signal teal, inverted selection.',['#000', '#19e3b1', '#f2f5f3', '#ff5c5c', '#0c3a2f']],['ledger','LEDGER','Research-house light: warm paper, navy ink, serif titles, Sokovia red. Prints well.',['#f4f1ea', '#1d3b6e', '#1a1e26', '#1f7a4d', '#b32d2f']],['aurora','AURORA','Modern trading app: deep navy, glass cards, violet to cyan, pills.',['#080b16', '#8f7dff', '#5ee0ff', '#34e0a1', '#ff5d8f']],['obsidian','OBSIDIAN','Private wealth: near-black, champagne gold, hairlines, serif figures.',['#09090a', '#c9a96e', '#ece8df', '#7fc8a0', '#e07a6a']],['swiss','SWISS','Swiss typographic style: white, black and one red, heavy titles, thick rules.',['#fff', '#0a0a0a', '#d0021b', '#0a7a3e', '#e3e3e3']],['cockpit','COCKPIT','No side menu: one top function bar and full-width screens. Blue steel and orange.',['#0a1019', '#ff7a1a', '#e8edf5', '#3ddc97', '#ff5a5f']],['frost','FROST','Light workspace: grey canvas, white floating cards, blue accent.',['#f3f5f9', '#2563eb', '#111827', '#059669', '#e11d48']],['frostd','FROST DARK','Frost at night: deep blue-grey canvas, floating rounded cards, blue accent.',['#0a0e16','#3b82f6','#e8edf6','#10c98f','#f43f5e']]];
 const FONTS=[['sys','MARKET','Segoe UI with tabular figures (default)','Segoe UI'],['inst','INSTITUTIONAL','IBM Plex Sans + Mono + Condensed','IBM Plex Sans'],['mrp','GEOMETRIC','Manrope + Roboto Mono','Manrope'],['src','SERIOUS','Source Sans + Source Code Pro','Source Sans 3'],['inter','MODERN','Inter + JetBrains Mono','Inter'],['plex','TERMINAL','IBM Plex Condensed (the original)','IBM Plex Sans Condensed'],['grot','EDITORIAL','Space Grotesk + JetBrains Mono','Space Grotesk']];
 // 1vh in local px: with Look › Size the page is zoomed and plain vh would overflow the window
 function setVH(){document.documentElement.style.setProperty('--VH',innerHeight/GZ()/100+'px')}addEventListener('resize',()=>setVH());
@@ -3244,7 +3244,8 @@ function gcRsiAxis(g,PW){const A=GV.rsiAx;if(!A)return;g.textAlign='left';g.fill
 // ===== v40 · WATCHLIST PRO: every Hyperliquid market by group, live US rates and bonds (Yahoo, through the engine), today's big movers
 // candle colours: green / red on a pure black chart by default, editable in Look › Candles
 const GCCAND=[['vivid','Green / red',['#16c784','#ea3943']],['classic','Classic',['#26a69a','#ef5350']],['tv','TradingView',['#089981','#f23645']],['mono','Mono',['#d1d4dc','#5d606b']],['blue','Blue / amber',['#2962ff','#ff9800']]];
-const gcCandle=()=>{const c=COLCFG.candle||{};return{up:c.up||'#16c784',dn:c.dn||'#ea3943',bg:'#000',grid:'#16181d'}};
+const GC_THBG={graphite:['#14171d','#1f242c'],aurora:['#0f1424','#1b2440'],obsidian:['#0f0f11','#1d1b19'],cockpit:['#0e1622','#1a2638'],frostd:['#111724','#1c2536'],frost:['#ffffff','#edf0f5'],ledger:['#fbf9f4','#ebe5d9'],swiss:['#ffffff','#ececec']};
+const gcCandle=()=>{const c=COLCFG.candle||{};const t=GC_THBG[UIP.thm]||['#000','#16181d'];return{up:c.up||'#16c784',dn:c.dn||'#ea3943',bg:t[0],grid:t[1]}};
 // market groups from the Hyperliquid catalogue (no dex prefix = crypto)
 const HLIDX=/^(SP500|US500|XYZ100|USTECH|NDX|NAS100|DJI|US30|RUSSELL|RUT|SMALL2000|US2000|NIKKEI|JP225|DAX|DE40|GER40|HSI|HK50|KOSPI|EU50|UK100|FTSE|CAC40|VIX)$/i,HLCMD=/^(GOLD|SILVER|CL|WTI|BRENTOIL|BRENT|OIL|COPPER|NATGAS|NG|PLATINUM|PALLADIUM|URANIUM|ALUMINIUM|CORN|WHEAT|SOYBEAN|COFFEE|COCOA|SUGAR)$/i,HLFX=/^(EUR|JPY|GBP|CHF|AUD|CAD|NZD|DXY|USD|CNH|CNY|MXN|KRW|INR|BRL|TRY|ZAR|SGD|HKD|SEK|NOK)/i;
 function hlGroup(c){const i=c.indexOf(':');if(i<0)return'crypto';const s=c.slice(i+1);return HLIDX.test(s)?'idx':HLCMD.test(s)?'cmd':HLFX.test(s)?'fx':'stk'}
@@ -4641,6 +4642,47 @@ body.sty-frost .sectabs a.on,body.sty-frost .mxtabs button[aria-pressed=true]{co
 body.sty-frost #sbar{background:#ffffff!important;color:var(--mu)!important;border-top:1px solid var(--ln)!important}
 body.sty-frost #sbar span{border-color:var(--ln)!important}
 body.sty-frost .tdk{background:#fff!important;border-radius:14px!important;box-shadow:0 6px 20px rgba(16,24,40,.06)}body.sty-frost .cmd{border-radius:10px!important;background:#f3f5f9!important;border:1px solid var(--ln)!important}body.sty-frost .cmd span{background:#2563eb!important;color:#fff!important}body.sty-frost table.ec td{background:transparent!important}body.sty-frost table.ec tr.cur td{background:var(--sel)!important}body.sty-frost .mx-chp,body.sty-frost #dx,body.sty-frost .mx-l{background:#fff!important}body.sty-frost .rg{border-radius:10px!important;background:#f7f8fb!important}
+
+/* STYLE H2 · FROST DARK — Frost's structure (floating rounded cards, pills, blue accent, airy rows) on a deep blue-grey night canvas. */
+body.sty-frostd{--bg:#0a0e16;--pn:#111724;--hd:#151c2b;--ln:#212a3b;--band:#161d2c;--band2:#1a2232;--gr:#182031;--mid:#3d4960;--sea:#0d1320;--land:#1d2637;--ink:#e8edf6;--ink2:#aeb8ca;--mu:#7d899e;--amb:#3b82f6;--yel:#60a5fa;--sel:#172a4d;--up:#10c98f;--dn:#f43f5e;--bl:#60a5fa;--lv:#a78bfa;--hot:#2c1420;--brand:#b32d2f;color-scheme:dark;--fm:'JetBrains Mono',ui-monospace,monospace;--fs:'Inter',system-ui,sans-serif;--fb2:'Inter',sans-serif;font:400 13.5px/1.5 var(--fs)!important;font-feature-settings:"tnum" 1}
+body.sty-frostd .top{background:#0d121c!important;border-bottom:1px solid var(--ln)!important}
+body.sty-frostd .brand b{font:800 15px var(--fs)!important;letter-spacing:.14em!important;color:#e8edf6!important}
+body.sty-frostd .brand i{color:var(--mu)!important}
+body.sty-frostd .cmd{border-radius:10px!important;overflow:hidden}
+body.sty-frostd .cmd input{color:var(--ink)!important;font:500 13px var(--fs)!important;text-transform:none!important}
+body.sty-frostd .cmd input::placeholder{color:var(--mu)!important}
+body.sty-frostd .clk,body.sty-frostd .clk b{font-family:var(--fm)!important}
+body.sty-frostd button,body.sty-frostd select,body.sty-frostd input{border-radius:10px!important;font:600 12px var(--fs)!important;text-transform:none!important;background:var(--band)!important;border:1px solid var(--ln)!important;color:var(--ink)!important}
+body.sty-frostd button[aria-pressed=true]{background:#3b82f6!important;color:#fff!important;border-color:#3b82f6!important}
+body.sty-frostd #side,body.sty-frostd .sd-s{background:#0d121c!important;border-color:var(--ln)!important}
+body.sty-frostd #sd-q{border-radius:10px!important;background:var(--band)!important;border:1px solid var(--ln)!important;color:var(--ink)!important}
+body.sty-frostd #sd-nav details.sdg{border-bottom:0!important}
+body.sty-frostd #sd-nav details.sdg>summary{font:650 10.5px var(--fs)!important;letter-spacing:.1em!important;color:var(--mu)!important}
+body.sty-frostd #sd-nav a.sd1{font:500 13.5px var(--fs)!important;color:var(--ink2)!important;border-left:0!important;margin:0 6px}
+body.sty-frostd #sd-nav a.sd1 b{color:var(--mu)!important}
+body.sty-frostd #sd-nav a.sd1.on,body.sty-frostd #sd-nav .sd2 a.on{background:#172a4d!important;color:#93c5fd!important;border-radius:8px!important}
+body.sty-frostd .page>h2,body.sty-frostd .page .hd>h2,body.sty-frostd .page h2,body.sty-frostd .mxbar h2{font:700 24px var(--fs)!important;letter-spacing:-.02em!important;text-transform:none!important;color:#e8edf6!important}
+body.sty-frostd .lead,body.sty-frostd #mx-sub{font:400 13.5px var(--fs)!important;color:var(--mu)!important;text-transform:none!important}
+body.sty-frostd .page{padding:20px 26px 40px!important}
+body.sty-frostd .tdg{gap:18px!important}
+body.sty-frostd .card,body.sty-frostd .pnl{background:#111724!important;border:1px solid #212a3b!important;border-radius:14px!important;box-shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35)!important;overflow:hidden}
+body.sty-frostd .card .hdr,body.sty-frostd .pnl>header,body.sty-frostd .fig{background:transparent!important;font:650 14px var(--fs)!important;text-transform:none!important;color:#e8edf6!important;border:0!important;padding:10px 12px 6px!important}
+body.sty-frostd .tdk{border-radius:10px!important;padding:14px 18px!important;gap:10px 40px!important}
+body.sty-frostd .tdk>div>b{font:750 30px var(--fs)!important;letter-spacing:-.02em!important;color:var(--ink)!important}
+body.sty-frostd table.q th,body.sty-frostd table.ec th{background:transparent!important;font:550 11.5px var(--fs)!important;text-transform:none!important;color:var(--mu)!important;border-bottom:1px solid var(--ln)!important}
+body.sty-frostd table.q td,body.sty-frostd table.ec td{font:450 12.5px var(--fm)!important;color:var(--ink)!important;border-bottom:1px solid var(--band2)!important;height:30px!important}
+body.sty-frostd table.q td:first-child,body.sty-frostd table.ec td:first-child{font-family:var(--fs)!important}
+body.sty-frostd table.q tbody tr:hover td{background:var(--sel)!important}
+body.sty-frostd table.q td.up,body.sty-frostd table.ec td.up,body.sty-frostd table.q td .up,body.sty-frostd table.ec td .up,body.sty-frostd .up{color:var(--up)!important}
+body.sty-frostd table.q td.dn,body.sty-frostd table.ec td.dn,body.sty-frostd table.q td .dn,body.sty-frostd table.ec td .dn,body.sty-frostd .dn{color:var(--dn)!important}
+body.sty-frostd table.q td.am,body.sty-frostd table.ec td.am{color:var(--amb)!important}body.sty-frostd table.q td.mu,body.sty-frostd table.ec td.mu{color:var(--mu)!important}
+body.sty-frostd .rg{border-radius:10px!important;background:var(--band)!important;border:1px solid var(--ln)!important;color:var(--ink)!important}
+body.sty-frostd .sectabs,body.sty-frostd .mxtabs{background:transparent!important;border-bottom:1px solid var(--ln)!important}
+body.sty-frostd .sectabs a,body.sty-frostd .mxtabs button{background:transparent!important;border:0!important;color:var(--ink2)!important;border-radius:0!important}
+body.sty-frostd .sectabs a.on,body.sty-frostd .mxtabs button[aria-pressed=true]{color:var(--ink)!important;box-shadow:inset 0 -2px 0 var(--amb)}
+body.sty-frostd #sbar{background:#0d121c!important;color:var(--mu)!important;border-top:1px solid var(--ln)!important}
+body.sty-frostd #sbar span{border-color:var(--ln)!important}
+body.sty-frostd .tdk{background:#111724!important;border-radius:14px!important;box-shadow:0 8px 24px rgba(0,0,0,.35)}body.sty-frostd .cmd{border-radius:10px!important;background:#161d2c!important;border:1px solid var(--ln)!important}body.sty-frostd .cmd span{background:#3b82f6!important;color:#fff!important}body.sty-frostd table.ec td{background:transparent!important}body.sty-frostd table.ec tr.cur td{background:var(--sel)!important}body.sty-frostd .mx-chp,body.sty-frostd #dx,body.sty-frostd .mx-l{background:#111724!important}body.sty-frostd .rg{border-radius:10px!important;background:#161d2c!important}
 
 </style>
 </body>

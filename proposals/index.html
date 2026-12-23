@@ -24,7 +24,8 @@ const S=[['current','Current · Bloomberg','What the terminal looks like today.'
 ['obsidian','E · Obsidian','Private-wealth luxury: near-black, champagne gold, hairlines, spaced small caps, serif display numbers.'],
 ['swiss','F · Swiss','Swiss typographic style: white, black and one red, heavy grotesk titles, thick rules, oversized figures.'],
 ['cockpit','G · Cockpit','Layout change: no side menu, one top function bar, full-width content. Blue-steel with signal orange.'],
-['frost','H · Frost','Light SaaS workspace: cool grey canvas, white floating cards with soft shadows, blue accent.']];
+['frost','H · Frost','Light SaaS workspace: cool grey canvas, white floating cards with soft shadows, blue accent.'],
+['frostd','H2 · Frost dark','Frost at night: deep blue-grey canvas, floating rounded cards, blue accent. Charts follows the theme.']];
 const V=[['today','Today'],['macro','Macro'],['brain','Brain · Triangle'],['studio','Charts']];
 function show(k){const s=S.find(x=>x[0]===k);document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
  document.getElementById('meta').innerHTML='<b>'+s[1]+'</b> · '+s[2];
