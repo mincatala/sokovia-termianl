@@ -1,6 +1,6 @@
 # Sokovia Partners · Terminal macro
 
-A Bloomberg-style macro terminal published as a Claude artifact. This repo holds every file in the artifact, at v47 (23 Dec 2026).
+A Bloomberg-style macro terminal published as a Claude artifact. This repo holds every file in the artifact, at v48 (23 Dec 2026).
 
 - Artifact: https://claude.ai/artifact/VsNQjxLVjnzMwb3sjV3fNR (slug e9c843d3-40dc-4d7e-b641-8a74f1ddda02).
 - To update it from Claude Code, give Claude this URL. Without it, a new session creates a new artifact instead of updating this one.
@@ -75,6 +75,12 @@ A Bloomberg-style macro terminal published as a Claude artifact. This repo holds
   - Charts: candle cache merged by time (`hlMerge`, never shrinks, refetch when stale or on gap), right-click menu and PNG bar divided by `GZ()`, `#ctb` off the canvas (Compare and Colours in the right-click menu), low-price decimals from the tick step and a price axis that widens to its labels.
   - Look: title «Sokovia Terminal · Macro» and favicon; Bloomberg amber only for active items; THEME opens Look (Shift+click cycles); Ledger contrast; Monitor reflows under 1200 px (container query); `data.json` without the unused `corr` seed.
   - Deferred by the council: editable drawings and longer history in Charts, official-schedule calendar and engine source resilience (engine work), alerts on any series, Brain in 5 tabs, menu limits (MACRO still 9), deleting the orphan views' markup, density setting.
+- **v48: Brain redesign** (plan in `docs/STRUCTURE.md` (f), by `terminal-organizer`). Tabs: NETWORK (default) · TRIANGLE · TRACK RECORD · REGIME · CROSS-ASSET · RISK · MOVES & CAUSES. SCANNER merged into MOVES, MODELS → Macro › Fed `mod` (`#brain/scan`, `#brain/mods` redirect); Conclusions card and TRIANGLE Fig. 4 removed (their lines live on NETWORK). Every tab opens with `brQ` («What this answers» / «How valid»).
+  - One grade for every model, `fcGrade` (A beats naive with DM p < 0.05 · B better, could be luck · C no better), used in TRIANGLE, NETWORK and TRACK RECORD.
+  - NETWORK: 14 nodes (`BRN_N`), 24 textbook links (`BRN_E`) with «holds / weak / reversed lately» from 5 years of monthly changes (`brCorr`); panel: what it is, now (incl. `rulesEval` lines), history, Sokovia forecast + last print, connections, full screen.
+  - TRACK RECORD: latest prints (Sokovia frozen `live` / `frozen` in the browser / `rebuilt` from the OOS path vs consensus vs first print), scorecard, forecast vs actual vs naive and rolling miss ratio for the selected model.
+  - Engine: `fcRun` keeps the OOS path; `fchFrom` splits it off macro into `fchist.json` and `{t:'fchist'}` → `live/fchist` + `snapshot.json`; `fclog.json` freezes the last Sokovia value before each FF release with consensus, adds the first print and later the revised value (append only). Core PCE / PCE bridge runs on the Sokovia CPI forecast when that month's CPI is not out (`chain`, wider `se`). `avgPrev` tolerates one missing month per 6 (Oct 2025 CPI was never published).
+  - Test: `node tools/brain_smoke.js` (covers NETWORK and TRACK). Track history appears once the engine restarts on v48.
 - **SOKO:** the analyst drawer (◆ SOKO, Ctrl+J). It uses Groq only, model `openai/gpt-oss-120b`.
 - **Engine health (18 Dec):** FRED 181 series OK. Errors: ForexFactory 429, Google News 429, GDELT, and Cboe NDX 403.
 - **Shared copy of `mkt`, `gex`, `surp`:** a database document holds at most 256 KiB. `mkt` (63 series × 520 days, ~800 KB raw) is packed as [first date, day gaps, closes] and split over `live/mkt` (with `n` = parts) and `live/mkt_1…mkt_3`; `gex` numbers are rounded; `surp` is sent every minute (throttled) when it changed, not only on a new print. `gex` still needs Cboe to answer (403).
