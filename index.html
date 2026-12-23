@@ -734,7 +734,7 @@ $('#sq').setAttribute('aria-pressed',squawk);
 $('#sq').onclick=()=>{squawk=!squawk;$('#sq').setAttribute('aria-pressed',squawk);try{localStorage.setItem('sq',squawk?'1':'0')}catch(e){};if(squawk)say('Voice on','en')};
 function say(t,lang){if(!squawk||!window.speechSynthesis)return;try{if(speechSynthesis.speaking&&speechSynthesis.pending)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith(lang));if(v)u.voice=v;u.lang=lang==='es'?'en-US':'en-US';u.rate=1.1;speechSynthesis.speak(u)}catch(e){}}
 function toast(head,body,fn){const t=$('#toast');t.innerHTML=`<small>${esc(head)}</small>${esc(body)}`;t.classList.add('show');t.onclick=()=>{t.classList.remove('show');fn&&fn()};clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),9000)}
-const COLLECTOR_SHA='313647fb58b05300209aa68fb0fc9b2d6f1af4d70f435fe1659c8057031e9890';let DK=null;const notify=b=>{try{DK?.notification?.show({body:String(b).slice(0,290)}).catch(()=>{})}catch(e){}};
+const COLLECTOR_SHA='3b664e650e37045167defdb20b2e1df2e7bcd53df345db8e18c09b837164465a';let DK=null;const notify=b=>{try{DK?.notification?.show({body:String(b).slice(0,290)}).catch(()=>{})}catch(e){}};
 
 /* ---------- precios ---------- */
 const px=k=>S.px[k]||(S.px[k]={hist:[],px:null});
