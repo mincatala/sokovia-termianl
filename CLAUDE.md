@@ -1,9 +1,10 @@
 # Sokovia Partners · Terminal macro
 
-A Bloomberg-style macro terminal published as a Claude artifact. This folder is a copy of every file in the artifact, at version 1797752580-3a73 (v38, 18 Dec 2026).
+A Bloomberg-style macro terminal published as a Claude artifact. This repo holds every file in the artifact, at version 1797752580-3a73 (v38, 18 Dec 2026).
 
 - Artifact: https://claude.ai/artifact/VsNQjxLVjnzMwb3sjV3fNR (slug e9c843d3-40dc-4d7e-b641-8a74f1ddda02).
 - To update it from Claude Code, give Claude this URL. Without it, a new session creates a new artifact instead of updating this one.
+- Code: https://github.com/mincatala/sokovia-termianl (public: never commit keys, config.json or personal data).
 - Owner: Pau (PC "msi-pau", Windows, Europe/Madrid). Reply in Spanish, or in Catalan when he writes Catalan. The app's interface is in English.
 
 ## Files
@@ -52,4 +53,3 @@ A Bloomberg-style macro terminal published as a Claude artifact. This folder is 
 ## Open ideas
 - A scheduled task that rebuilds `snapshot.json` every morning.
 - Have the engine upload `mkt`, `gex` and `surp` to `live/*`.
-- A GitHub repo for the code (private, because it includes the engine).
