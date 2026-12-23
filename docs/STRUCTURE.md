@@ -109,3 +109,23 @@ Steps, in order (each with what the user notices):
 10. **Wallets out** (charts-specialist + engine): remove `GC.wal` overlay, `walRender`, `wfol`, engine `wallets/wfills/wadd`. Polymarket whales (`prob/ball`) are not wallets-following; keep unless the owner says otherwise.
 
 Every step: keep old hashes and mnemonics working (redirect), keep `SIDE`, F-bar and `CMDS0` in step, then the checks in `CLAUDE.md`.
+
+## (d) Official data, nowcasts and on-chain (v43)
+
+No new view, no new side-menu entry, no new F-key. Checked against `index.html` on 23 Dec 2026 (WIP branch: `#mx-rg` US / EURO AREA switch already in the Macro header).
+
+| New | Existing nearby | Decision |
+|---|---|---|
+| BLS / BEA values for US series (same FRED ids, badge BLS/BEA, "r" when revised) | Every Macro table, strip and chart reads `MS()` | Replace in place: one value per id, FRED only fills older history. Badge + "r" in the table row only (not in strips) |
+| Euro area (`rg:'ea'`, 13 series) in eco · infl · labr · grow · fed · liq via `#mx-rg` | FX › RATES & CARRY uses OECD monthly `IR3TIB01EZM156N` / `IRLTLT01DEM156N` (`FXR.EZ`, `fxLast`); FX dashboard EUR/USD; Calendar shows EUR FF releases | Macro EURO AREA is the home of euro-area macro. `FXR.EZ` reads `EA_ESTR` and `EA_10Y` when present (OECD stays as fallback and for the other 8 countries), so one euro rate is on screen. EUR/USD stays in FX, EUR releases stay in Calendar; their surprises go to `macro/eco` `surp` (groups `ea_infl`, `ea_grow`) under the EA switch. Bonds stays US only. hous · fisc · term show "US only" under EA, not empty tables |
+| External GDP nowcasts (GDPNow history, NY Fed + 80 % band) vs Sokovia bridge nowcast | FRED `GDPNOW` in `STRIPS.grow`, grow table, recession line (`GDPNow … %` in the rec text); Brain › TRIANGLE Fig. 2 (`triPolicy`: market vs Sokovia view vs anchor vs track record) | **Home: Brain › TRIANGLE**, not REGIME. It is the same question TRIANGLE answers (Sokovia model vs outside views, tested OOS): one row "Real GDP this quarter (% SAAR)" in `triPolicy` (sv = bridge, anchor = GDPNow, ref = NY Fed, rec = DM test) plus Fig. 3 "GDP nowcasts this quarter" (GDPNow update path, NY Fed band, bridge). Dispersion = spread of the three in that row. REGIME shows only one line (dispersion as growth uncertainty) linking to `#brain/tri`. Macro `GDPNOW` stays as data (strip + row), fed by the Atlanta series instead of FRED; its strip cell links to `#brain/tri` |
+| On-chain liquidity: (a) stablecoin net issuance 7/30/90d by issuer and chain, (b) BTC/ETH spot ETF flows 5/20d, ETF BTC vs mined, (c) Aave v3 USDC/USDT borrow + utilisation vs SOFR, (d) MVRV, 30d Δ realised cap; composite = (a)+(b) in $ | Monitor `p-mkt` Markets 24/7 (HL price, OI, funding, 1 h flow); Monitor `p-scan`; Charts `S.cf` (order flow, liquidations, walls) and watchlist funding; macro chart template `HL:BTC ; NETLIQ`; Flow `lev` = **equity leveraged ETFs**, not crypto | **Home: Machines `flow/chain` ON-CHAIN LIQUIDITY**, four blocks in the order a–d, the composite on top. Derivatives positioning (funding, OI, liquidations) stays in Monitor and Charts: not repeated in `chain`. No Brain block: add the composite as one input of `xaCalc` so it shows in the existing CROSS-ASSET correlation-shift table, and one line in `chain` "63d corr with Δ NETLIQ and BTC" linking to the `HL:BTC ; NETLIQ` chart. SOFR is only the reference line in (c), its home stays `macro/liq` |
+
+Navigation entries:
+| Item | Side menu | F-key | `CMDS0` |
+|---|---|---|---|
+| Euro area | MACRO screens (switch, no entry); state in `mxlay` or a new `mxrg` key | — | `EA`, `EURO`, `ECB` → `macro/eco` with region `ea` |
+| GDP nowcasts | ANALYSIS › Brain › TRIANGLE (existing) | — | `NOWC`, `NOWCAST`, `GDPNOW` → `brain/tri` |
+| On-chain | MARKETS › Machines › ON-CHAIN LIQUIDITY (`SUBS('flow')`, automatic) | — | `CHAIN`, `ONCHAIN`, `STABLE`, `ETFFLOW`, `MVRV` → `flow/chain` |
+
+Menu stays at 6 groups, max 5 entries (MACRO 9 until plan step 8). `SECT.flow` goes to 8 tabs: acceptable for tabs; if trimmed, `cal` FLOW CALENDAR is the candidate to fold into Calendar.
