@@ -9,7 +9,7 @@ for line in open(src):
     try:o=json.loads(line[i:])
     except Exception: continue
     if 'id' in o and o.get('data') is not None: docs[o['id']]=o['data']
-keep=['estado','noticias','conflictos','politicas','calendario','macro','poly','mkt','sect','ecal','treas','lev','gex','dots','surp']
+keep=['estado','noticias','conflictos','politicas','calendario','macro','poly','mkt','mkt_1','mkt_2','mkt_3','sect','ecal','treas','lev','gex','dots','surp']
 at=(docs.get('macro') or {}).get('at') or int(time.time()*1000)
 out={'at':at,'docs':{k:docs[k] for k in keep if k in docs}}
 json.dump(out,open(dst,'w'),separators=(',',':'))

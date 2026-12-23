@@ -47,9 +47,8 @@ A Bloomberg-style macro terminal published as a Claude artifact. This repo holds
 - **v38: public copy (`snapshot.json`)** for visitors without a Claude account. It loads when the database does not answer. It has to be rebuilt to stay current.
 - **SOKO:** the analyst drawer (◆ SOKO, Ctrl+J). It uses Groq only, model `openai/gpt-oss-120b`.
 - **Engine health (18 Dec):** FRED 181 series OK. Errors: ForexFactory 429, Google News 429, GDELT, and Cboe NDX 403.
-- **Not in the shared copy:** `mkt`, `gex` and `surp`, so Machines and the daily closes do not reach the public copy.
+- **Shared copy of `mkt`, `gex`, `surp`:** a database document holds at most 256 KiB. `mkt` (63 series × 520 days, ~800 KB raw) is packed as [first date, day gaps, closes] and split over `live/mkt` (with `n` = parts) and `live/mkt_1…mkt_3`; `gex` numbers are rounded; `surp` is sent every minute (throttled) when it changed, not only on a new print. `gex` still needs Cboe to answer (403).
 - The full changelog (v22–v37) is in the claude.ai project "TERMINAL MACRO", doc `claude/terminal-v22-bonos-fx-dots.md`.
 
 ## Open ideas
 - A scheduled task that rebuilds `snapshot.json` every morning.
-- Have the engine upload `mkt`, `gex` and `surp` to `live/*`.
