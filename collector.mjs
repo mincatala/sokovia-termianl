@@ -1396,6 +1396,7 @@ process.stdin.on('data', async (ch) => {
       const c = JSON.parse(line);
       if (c.cmd === 'hlc') { try { await hlCandles(c); } catch (e) { out({ t: 'hlc', rid: c.rid, coin: c.coin, error: e.message }); } }
       if (c.cmd === 'hluniv') await hlUniverse();
+      if (c.cmd === 'yq') yqLoad().catch(() => {});
       if (c.cmd === 'llm') llmChat(c);
       if (c.cmd === 'llmStop') LLMC.get(c.id)?.abort();
       if (c.cmd === 'hlsub') { hlLive(c.coin, c.interval); if (CF_COINS.includes(c.coin) && CF.sel !== c.coin) { CF.sel = c.coin; cfWalls(c.coin).then(cfEmit); } }
@@ -1445,6 +1446,29 @@ async function mktLoad() {
   MKT.at = Date.now();
   out({ t: 'mkt', at: MKT.at, d: MKT.d });
   status('Mercado (Yahoo)', bad.length > MKT_SYMS.length / 2 ? 'error' : 'ok', `${ok}/${MKT_SYMS.length} daily series` + (bad.length ? ' · failing ' + bad.slice(0, 5).join(', ') : ''));
+}
+
+/* ---------- LIVE QUOTES for the Charts watchlist (Yahoo, on request, at most every 45 s): US yields, Treasury futures, dollar, volatility ---------- */
+const YQ_SYMS = ['^IRX', '2YY=F', '5YY=F', '10Y=F', '30Y=F', '^TNX', '^FVX', '^TYX', 'ZT=F', 'ZF=F', 'ZN=F', 'ZB=F', 'DX-Y.NYB', '^VIX', '^MOVE'];
+const YQ = { q: {}, at: 0, busy: false };
+async function yqLoad() {
+  if (YQ.busy || Date.now() - YQ.at < 45000) { if (YQ.at) out({ t: 'yq', at: YQ.at, q: YQ.q }); return; }
+  YQ.busy = true;
+  try {
+    for (const s of YQ_SYMS) {
+      try {
+        const j = await getJSON(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(s)}?range=1d&interval=5m&includePrePost=true`, { headers: UA });
+        const r = j?.chart?.result?.[0], m = r?.meta;
+        if (m?.regularMarketPrice) {
+          const cl = (r.indicators?.quote?.[0]?.close || []).filter((v) => v != null && isFinite(v)), k = Math.max(1, Math.floor(cl.length / 40));
+          YQ.q[s] = { px: m.regularMarketPrice, pc: m.chartPreviousClose ?? m.previousClose ?? null, t: (m.regularMarketTime || 0) * 1000, sp: cl.filter((_, i) => i % k === 0).map((v) => Math.round(v * 1e4) / 1e4) };
+        }
+      } catch {}
+      await sleep(120);
+    }
+    YQ.at = Date.now(); out({ t: 'yq', at: YQ.at, q: YQ.q });
+    status('Live quotes (Yahoo)', Object.keys(YQ.q).length ? 'ok' : 'error', `${Object.keys(YQ.q).length}/${YQ_SYMS.length} quotes`);
+  } finally { YQ.busy = false; }
 }
 
 /* ---------- SECTORES: histórico mensual largo (desde 1998) con dividendos, y valoración (P/E) ---------- */
