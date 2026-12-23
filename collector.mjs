@@ -11,6 +11,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 
 process.stdout.on('error', () => process.exit(0));
 const DIR = path.join(os.homedir(), '.terminal-geomacro');
@@ -20,6 +22,10 @@ try { CFG = JSON.parse(fs.readFileSync(path.join(DIR, 'config.json'), 'utf8')); 
 const DEMO = process.argv.includes('--demo');
 const LOG = path.join(DIR, 'wire.ndjson');
 const STATE = path.join(DIR, 'state.json');
+// the engine's own SHA-256, computed like tools/stamp.py computes COLLECTOR_SHA (raw bytes of this file):
+// the page stores it with every shared copy (live/*.ver) so Today can say when the running engine is older than the page.
+let VER = '';
+try { VER = createHash('sha256').update(fs.readFileSync(fileURLToPath(import.meta.url))).digest('hex'); } catch {}
 
 const out = (o) => { const e = { ts: Date.now(), ...o }; try { process.stdout.write(JSON.stringify(e) + '\n'); } catch {} rec(e); };
 // v45: point-in-time recorder for the research database (docs/RESEARCH.md). Every event worth keeping is
@@ -2609,7 +2615,7 @@ function demo() {
   setInterval(() => out({ t: 'block', k: 'WTI', side: Math.random() > 0.5 ? 'BUY' : 'SELL', notional: 420000, px: px.WTI, fills: 7, slip: 0.04, addr: '0xdemo', repeat: 2 }), 5000);
   setInterval(() => out({ t: 'scan', rows: Object.keys(px).map((k) => ({ k, px: px[k], r4: Math.random() - 0.5, z4: (Math.random() - 0.5) * 5, r24: Math.random() * 2 - 1, z24: (Math.random() - 0.5) * 5, brk: 0, volx: 1 + Math.random(), oi24: Math.random() * 30 - 15, fundAnn: Math.random() * 40 - 20, imb: Math.random() - 0.5, score: Math.random() * 4 })) }), 4000);
 }
-out({ t: 'hello', version: 12, node: process.version, ws: typeof WebSocket !== 'undefined', dir: DIR });
+out({ t: 'hello', version: 12, ver: VER, node: process.version, ws: typeof WebSocket !== 'undefined', dir: DIR });
 if (DEMO) demo();
 else {
   try {
