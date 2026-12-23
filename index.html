@@ -2520,13 +2520,29 @@ const FONTS=[['sys','MARKET','Segoe UI with tabular figures (default)','Segoe UI
 function setVH(){document.documentElement.style.setProperty('--VH',innerHeight/GZ()/100+'px')}addEventListener('resize',()=>setVH());
 let UIP={thm:'bbg',font:'sys',zoom:100};try{const t2=localStorage.getItem('thm2'),t=localStorage.getItem('thm');const u=JSON.parse(localStorage.getItem('uip')||'{}');UIP.font=u.f40?(u.font||'sys'):(u.font&&!['inter','inst'].includes(u.font)?u.font:'sys');if(!u.f40){u.f40=1;u.font=UIP.font;localStorage.setItem('uip',JSON.stringify(u))}UIP.zoom=u.zoom||100;UIP.cvd=!!u.cvd;UIP.thm=localStorage.getItem('thm3')||'bbg'}catch(e){}
 function applyUI(){const b=document.body.classList;b.toggle('nomura',UIP.thm==='nomura');b.toggle('bbg',UIP.thm==='bbg');STY.forEach(k=>b.toggle('sty-'+k,UIP.thm===k));FONTS.forEach(([k])=>b.toggle('f-'+k,UIP.font===k&&!(UIP.thm==='bbg'&&k==='inst')));
-  b.toggle('cvd',!!UIP.cvd);document.documentElement.style.zoom=UIP.zoom!==100?UIP.zoom/100:'';setVH();try{localStorage.setItem('thm3',UIP.thm);localStorage.setItem('uip',JSON.stringify({font:UIP.font,zoom:UIP.zoom,cvd:UIP.cvd,f40:1}))}catch(e){}}
+  b.toggle('cvd',!!UIP.cvd);document.documentElement.style.zoom=UIP.zoom!==100?UIP.zoom/100:'';setVH();try{wmRefresh()}catch(e){}try{localStorage.setItem('thm3',UIP.thm);localStorage.setItem('uip',JSON.stringify({font:UIP.font,zoom:UIP.zoom,cvd:UIP.cvd,f40:1}))}catch(e){}}
 applyUI();
 const colSave=()=>{try{localStorage.setItem('colcfg',JSON.stringify(COLCFG))}catch(e){}};
 const PAL0S=['#6ea8fe','#c9ced8','#26b5a0','#e2474d','#8467e8','#d8b56d','#7fd6f5','#c93d73'],PAL0B=['#ffa028','#4a9dff','#2fb39a','#c3a6ff','#ff6fae','#ffd60a','#7fdbff','#ff4136'];let PAL0=PAL0S;
 const PAL=()=>COLCFG.pal||(document.body.classList.contains('bbg')||isLite()?PAL0B:PAL0S);
-function applyColors(){const st=document.body.style;['--amb','--up','--dn','--yel','--ink','--bg','--pn'].forEach(v=>{COLCFG.vars[v]?st.setProperty(v,COLCFG.vars[v]):st.removeProperty(v)})}
+function applyColors(){const st=document.body.style;['--amb','--up','--dn','--yel','--ink','--bg','--pn'].forEach(v=>{COLCFG.vars[v]?st.setProperty(v,COLCFG.vars[v]):st.removeProperty(v)});try{wmRefresh()}catch(e){}}
 applyColors();
+// SOKOVIA watermark: skyline + word mark in the theme's ink with the alpha baked in, behind every chart.
+// One image for all: CSS var --wm on chart SVGs (class wm, set by wmTag), wmDraw() on canvases and in PNG exports.
+const WM={k:'',c:null},WMI=new Image();WMI.onload=()=>{WM.k='';wmRefresh()};WMI.src='logo-mark.png';
+function wmCanvas(){const st=getComputedStyle(document.body),ink=st.getPropertyValue('--ink').trim()||'#888',a=isLite()?.075:.055,ok=WMI.complete&&WMI.naturalWidth>0,k=ink+'|'+a+'|'+ok;if(WM.k===k&&WM.c)return WM.c;
+  const H=200,lw=ok?Math.round(H*WMI.naturalWidth/WMI.naturalHeight):0,gap=ok?H*.22:0,t=document.createElement('canvas').getContext('2d'),F=`700 ${Math.round(H*.56)}px "Segoe UI",Inter,Arial,sans-serif`,LS=Math.round(H*.1);
+  t.font=F;t.letterSpacing=LS+'px';const tw=Math.ceil(t.measureText('SOKOVIA').width),c=document.createElement('canvas');c.width=lw+gap+tw;c.height=H;const g=c.getContext('2d');
+  if(ok){g.drawImage(WMI,0,0,lw,H);g.globalCompositeOperation='source-in';g.fillStyle=ink;g.fillRect(0,0,lw,H);g.globalCompositeOperation='source-over'}
+  g.font=F;g.letterSpacing=LS+'px';g.fillStyle=ink;g.textBaseline='alphabetic';g.fillText('SOKOVIA',lw+gap,H*.97);
+  const o=document.createElement('canvas');o.width=c.width;o.height=H;const og=o.getContext('2d');og.globalAlpha=a;og.drawImage(c,0,0);WM.c=o;WM.k=k;WM.url=o.toDataURL('image/png');return o}
+// draw the mark centred in the box (x,y,w,h), about a third of the width; g is in CSS px
+function wmDraw(g,x,y,w,h,f){const c=wmCanvas();if(!c||w<160||h<70)return;const ww=Math.min(w*(f||.34),h*.5*c.width/c.height,520),hh=ww*c.height/c.width;g.save();g.imageSmoothingQuality='high';g.drawImage(c,Math.round(x+(w-ww)/2),Math.round(y+(h-hh)/2),ww,hh);g.restore()}
+function wmRefresh(){wmCanvas();if(WM.url)document.body.style.setProperty('--wm',`url(${WM.url})`)}
+// chart SVGs get the mark as a background (painted behind every mark of the chart); small ones (sparklines, icons) and the world map do not
+function wmTag(sv){if(!sv||sv.tagName!=='svg'||sv.classList.contains('spark')||sv.classList.contains('wl-sp')||sv.classList.contains('nowm')||sv.id==='msvg'||sv.closest('.nowm'))return;const vb=sv.viewBox?.baseVal;const w=vb?.width||0,h=vb?.height||0;sv.classList.toggle('wm',w>=240&&h>=100)}
+new MutationObserver(ms=>{for(const m of ms)wmTag(m.target)}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['viewBox']});
+wmRefresh();
 const colOv=(key,n)=>COLCFG.series?.[key]?.[n];
 function colorsModal(){const V=[['--amb','Accent (headers, main lines)','#ffa028'],['--yel','Selection','#ffd60a'],['--up','Up / good','#1fd16f'],['--dn','Down / risk','#ff4136'],['--ink','Text','#e6e6e6'],['--bg','Background','#000000'],['--pn','Panels','#0b0b0b']];
   modal('LOOK: THEME, FONT AND COLOURS',`<b class="am">THEME</b><div class="thm-pre">${THEMES.map(([k,n,d,c])=>`<button data-thm="${k}" aria-pressed="${UIP.thm===k}"><span class="sw">${c.map(x=>`<i style="background:${x}"></i>`).join('')}</span>${n}<small>${d}</small></button>`).join('')}</div><b class="am">FONT</b><div class="thm-pre">${FONTS.map(([k,n,d])=>`<button data-font="${k}" aria-pressed="${UIP.font===k}" style="font-family:'${FONTS.find(f=>f[0]===k)[3]}'">${n}<small>${d}</small></button>`).join('')}</div><b class="am">SIZE & ACCESSIBILITY</b><div style="display:flex;align-items:center;gap:10px;margin:6px 0 12px"><input type="range" id="ui-z" min="85" max="125" step="5" value="${UIP.zoom}" style="flex:1;min-width:0"><span id="ui-zv" style="width:44px;text-align:end">${UIP.zoom}%</span><label style="display:flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" id="ui-cvd" ${UIP.cvd?'checked':''}> Colour-blind mode (up blue, down orange)</label></div><b class="am">FINE COLOUR TUNING</b><div class="cfgc">${V.map(([v,n,d])=>`<label><input type="color" data-v="${v}" value="${COLCFG.vars[v]||cssv(v)||d}"> ${n}</label>`).join('')}</div>
@@ -4071,6 +4087,8 @@ window.__term={handle,S};
 </script>
 <div id="sbar" aria-live="polite"></div>
 <style id="terminal">
+/* SOKOVIA watermark behind chart SVGs (wmTag) */
+svg.wm{background-image:var(--wm);background-repeat:no-repeat;background-position:50% 46%;background-size:clamp(110px,30%,380px) auto}
 /* ===== Formato terminal: todo monoespaciado, denso, paneles con barra de título y barra de estado ===== */
 body{font:12px/1.35 var(--fm);padding-bottom:20px}
 body.nomura{font-family:var(--fm)}
