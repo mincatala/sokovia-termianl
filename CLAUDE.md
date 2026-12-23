@@ -1,6 +1,6 @@
 # Sokovia Partners · Terminal macro
 
-A Bloomberg-style macro terminal published as a Claude artifact. This repo holds every file in the artifact, at version 1797752580-3a73 (v38, 18 Dec 2026).
+A Bloomberg-style macro terminal published as a Claude artifact. This repo holds every file in the artifact, at v47 (23 Dec 2026).
 
 - Artifact: https://claude.ai/artifact/VsNQjxLVjnzMwb3sjV3fNR (slug e9c843d3-40dc-4d7e-b641-8a74f1ddda02).
 - To update it from Claude Code, give Claude this URL. Without it, a new session creates a new artifact instead of updating this one.
@@ -22,7 +22,7 @@ A Bloomberg-style macro terminal published as a Claude artifact. This repo holds
 
 ## Checks before every update
 1. `python tools/stamp.py`
-2. Extract the main script from `index.html` (the `<script>` after `topojson.min.js`) and run `node --check` on it. Also run `node --check collector.mjs`.
+2. Extract the main script from `index.html` (the `<script>` after `topojson.min.js`) and run `node --check` on it. Also run `node --check collector.mjs` and `node tools/nav_check.js` (every key, command, menu entry and search hash lands on a real screen).
 3. Open the page on a local server (`python -m http.server`) and check it with no errors in the console: Today, Macro, Brain · Triangle and Charts.
 4. Before updating: get the artifact and use its live version as `base_version`. If someone else changed it, merge their changes; never overwrite them.
 5. Update only the files that changed (patch).
@@ -67,6 +67,14 @@ A Bloomberg-style macro terminal published as a Claude artifact. This repo holds
   - FX › CARRY & VALUE adds BIS REER via FRED (`RB**BIS`, z vs 10-year mean). FX › CORRELATIONS removed (stale seed): `#fx/corr` and `CORR` → Brain › CROSS-ASSET.
   - Bonds › SUPPLY adds foreign official custody at the Fed (`WMTSECL1`, in `treas.cust`), one line in FX › DOLLAR REGIME. CFTC financial futures: one home per asset class (`cellCot(el,keys)`: Bonds TU/TY/US, Machines › CTA ES/NQ, FX › POSITIONING); Macro › liq `cot` removed, `COT` → bonds/supply.
   - Test without the engine: `node tools/cmdty_smoke.js`. Not yet seen with real data; Yahoo contract symbols, EIA ids and the CFTC codes are checked only from documentation and the CFTC API.
+- **v47: agents council and final review** (`docs/council/`: proposals, ballot, votes, tally). Five agents (organizer, design, charts, improver, new `ux-inspector` in `.claude/agents/ux-inspector.md`) proposed 35 items and scored them (2×impact + frequency + safety + effort); 21 shipped.
+  - Navigation: `CMDS0` is one literal (no duplicates), `CMDFN` for commands that run a function (HELP/KEYS/?, BTC/ETH, EA/US, SOKO); letter keys D/M/T/B/G; Ctrl+K and `/` focus `#cmd`, which suggests as you type and jumps only on an exact code or score ≥ 60; `?` opens the shortcuts sheet (`keysSheet`); arrow keys on `.sectabs`; old hashes `#lab #top #scan #empr` redirect. Macro shows each table once (curve and auctions → Bonds, payroll taxes → Jobs). `tools/nav_check.js` guards all of it.
+  - Data status: one header chip `#mode` (`setMode`: LIVE / ENGINE OFF / PUBLIC COPY · time Madrid, coloured by age, click → Sources) replaces the red «Public copy» toast and the footer badge. `emptyState()` (`.nodata`) says what is missing (engine, free key, not in the public copy). Engine sends its own SHA in `hello` and `dbPut` stamps `ver` on shared docs; Today's `.tdbar` (`tdEngLine`) says «Engine outdated · restart» and lists missing/stale `live/*` docs; `build_snap.py --warn-missing`.
+  - Today: «⧉ Copy morning note» (`tdNote`, Markdown to the clipboard, nothing posted) and, under US high-impact releases, consensus vs Sokovia forecast and the gap in σ (`tdFcLine`).
+  - Dates: `perFmt` (22 Dec · Nov '26 · Q3 '26), `tmZ` (24 h with zone), `calEn` translates the curated Spanish calendar titles. Calendar: IN PROGRESS only 30 min, then RELEASED with actual vs forecast.
+  - Charts: candle cache merged by time (`hlMerge`, never shrinks, refetch when stale or on gap), right-click menu and PNG bar divided by `GZ()`, `#ctb` off the canvas (Compare and Colours in the right-click menu), low-price decimals from the tick step and a price axis that widens to its labels.
+  - Look: title «Sokovia Terminal · Macro» and favicon; Bloomberg amber only for active items; THEME opens Look (Shift+click cycles); Ledger contrast; Monitor reflows under 1200 px (container query); `data.json` without the unused `corr` seed.
+  - Deferred by the council: editable drawings and longer history in Charts, official-schedule calendar and engine source resilience (engine work), alerts on any series, Brain in 5 tabs, menu limits (MACRO still 9), deleting the orphan views' markup, density setting.
 - **SOKO:** the analyst drawer (◆ SOKO, Ctrl+J). It uses Groq only, model `openai/gpt-oss-120b`.
 - **Engine health (18 Dec):** FRED 181 series OK. Errors: ForexFactory 429, Google News 429, GDELT, and Cboe NDX 403.
 - **Shared copy of `mkt`, `gex`, `surp`:** a database document holds at most 256 KiB. `mkt` (63 series × 520 days, ~800 KB raw) is packed as [first date, day gaps, closes] and split over `live/mkt` (with `n` = parts) and `live/mkt_1…mkt_3`; `gex` numbers are rounded; `surp` is sent every minute (throttled) when it changed, not only on a new print. `gex` still needs Cboe to answer (403).

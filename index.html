@@ -734,7 +734,7 @@ $('#sq').setAttribute('aria-pressed',squawk);
 $('#sq').onclick=()=>{squawk=!squawk;$('#sq').setAttribute('aria-pressed',squawk);try{localStorage.setItem('sq',squawk?'1':'0')}catch(e){};if(squawk)say('Voice on','en')};
 function say(t,lang){if(!squawk||!window.speechSynthesis)return;try{if(speechSynthesis.speaking&&speechSynthesis.pending)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith(lang));if(v)u.voice=v;u.lang=lang==='es'?'en-US':'en-US';u.rate=1.1;speechSynthesis.speak(u)}catch(e){}}
 function toast(head,body,fn){const t=$('#toast');t.innerHTML=`<small>${esc(head)}</small>${esc(body)}`;t.classList.add('show');t.onclick=()=>{t.classList.remove('show');fn&&fn()};clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),9000)}
-const COLLECTOR_SHA='e4659c654aacb484633337532151c45b8d598a5009d3389cb19d4bba513f7a0c';let DK=null;const notify=b=>{try{DK?.notification?.show({body:String(b).slice(0,290)}).catch(()=>{})}catch(e){}};
+const COLLECTOR_SHA='313647fb58b05300209aa68fb0fc9b2d6f1af4d70f435fe1659c8057031e9890';let DK=null;const notify=b=>{try{DK?.notification?.show({body:String(b).slice(0,290)}).catch(()=>{})}catch(e){}};
 
 /* ---------- precios ---------- */
 const px=k=>S.px[k]||(S.px[k]={hist:[],px:null});
@@ -3228,7 +3228,7 @@ function gcSuggest(){const sg=$('#gc-sg'),inp=$('#gc-in');if(!sg||!inp)return;if
   const rows=[...hl,...mc,...tp];sg.innerHTML=rows.length?rows.join(''):`<div class="mu" style="padding:6px">${HLU.list.length?'No results. Enter uses what you typed as a formula.':'The Hyperliquid catalogue arrives with the app connected.'}</div>`;sg.hidden=false;
   sg.onmousedown=e=>{const r=e.target.closest('[data-s]');if(r){e.preventDefault();gcSet(r.dataset.s)}}}
 const ema=(v,n)=>{const k=2/(n+1);let e=null;return v.map((x,i)=>{e=e==null?x:x*k+e*(1-k);return i<n-1?null:e})};
-function gcData(){if(gcMode()==='hl'){const d=S.hlc[gcKey()];if(!d)return{wait:proc?.stdin?.write?'Loading '+GC.sym+' '+GC.iv+'…':'Hyperliquid candles arrive with the desktop app connected (CONNECT LIVE).'};if(d.err)return{wait:'Hyperliquid: '+d.err};return{ohlc:d.c}}
+function gcData(){if(gcMode()==='hl'){const d=S.hlc[gcKey()];if(!d)return{wait:proc?.stdin?.write?'Loading '+GC.sym+' '+GC.iv+'…':(DK?.childProcess?'Hyperliquid candles arrive once the engine is connected (CONNECT LIVE).':'Needs the desktop engine · Hyperliquid candles are not in the public copy.')};if(d.err)return{wait:'Hyperliquid: '+d.err};return{ohlc:d.c}}
   let R;try{R=evalPanel({f:GC.sym,h:GC.h})}catch(e){return{wait:'Formula: '+e.message}}if(R.ctx.err.length&&!R.out.some(o=>o.s?.k))return{wait:R.ctx.err.join(' · ')};
   const toX=k=>typeof k==='number'?k:+pd(k+'-01');const L=R.out.filter(o=>o.s&&typeof o.s==='object'&&o.s.k.length>1).map(o=>({src:o.src,pts:o.s.k.map(k=>[toX(k),o.s.v.get(k)]).filter(p=>p[1]!=null&&isFinite(p[1]))}));
   if(!L.length)return{wait:R.ctx.wait.length?(proc?.stdin?.write?'Loading '+[...new Set(R.ctx.wait)].join(', ')+'…':'This formula uses Hyperliquid: it needs the app connected.'):'No data'};return{lines:L}}
