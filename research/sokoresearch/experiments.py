@@ -89,38 +89,62 @@ def h2b_etf_flows():
     return gate.evaluate("H2b_etf_flows", results, ppy=365, placebo_fn=placebo, horizon=5, holdout_days=180)
 
 
+def _funding_panel():
+    """8 h bars and funding per coin: Binance (2019+) when its backfill exists, else Hyperliquid (2023+)."""
+    if (paths.HIST / "binance_funding.parquet").exists() and (paths.HIST / "binance_klines_8h.parquet").exists():
+        fu, kl = _hist("binance_funding").rename(columns={"sym": "coin"}), _hist("binance_klines_8h").rename(columns={"sym": "coin"})
+        coins, venue = ("BTCUSDT", "ETHUSDT", "SOLUSDT"), "binance_perp"
+    else:
+        fu, kl = _hist("hl_funding"), _hist("hl_candles_8h")
+        coins, venue = ("BTC", "ETH", "SOL"), "hyperliquid"
+    out = {}
+    for c in coins:
+        close = bt.bars_from(kl, key="coin", key_val=c)
+        f = fu[fu.coin == c].copy()
+        f["tk"] = pd.to_datetime(f.tk, utc=True).astype("datetime64[ns, UTC]")
+        fs = f.set_index("tk")["funding"].sort_index()
+        # carry of the bar ending at t: every funding charged in (t - 8 h, t]
+        cum = fs.cumsum()
+        at = bt.asof(close.index, cum.rename("c").reset_index(), ["c"])["c"].fillna(0.0)
+        carry = at.diff().fillna(0.0)
+        # signal: 24 h average funding as known at t
+        avg24 = fs.rolling("24h").mean()
+        sig = bt.asof(close.index, avg24.rename("f").reset_index(), ["f"])["f"]
+        first = fs.index.min()
+        close, carry, sig = close[close.index > first], carry[close.index > first], sig[close.index > first]
+        out[c] = (close, carry, sig)
+    return out, venue
+
+
 def h1_funding_crowding():
-    fu = _hist("binance_funding")
-    kl = _hist("binance_klines_8h")
+    panel, venue = _funding_panel()
+    cost = bt.COSTS_BPS[venue]
+    ppy = 3 * 365
     results, sigs = {}, {}
-    cost = bt.COSTS_BPS["binance_perp"]
-    for sym in ("BTCUSDT", "ETHUSDT", "SOLUSDT"):
-        close = bt.bars_from(kl, key="sym", key_val=sym)
-        f = fu[fu.sym == sym]
-        fr = bt.asof(close.index, f, ["funding"])["funding"]
-        # funding paid at the end of the 8 h period we hold through: carry for bar t is the rate printed at t
-        carry = bt.asof(close.index, f.assign(tk=f.tk), ["funding"])["funding"].shift(-1)
-        for avg, thr in itertools.product((3, 9), (1.5, 2.0, 2.5)):
-            z = _z(fr.rolling(avg).mean(), 270, 135)
-            pos = pd.Series(0.0, index=close.index)
-            pos[z > thr] = -1.0
-            pos[z < -thr] = 1.0
-            hold = 3
-            pos = pos.replace(0.0, np.nan).ffill(limit=hold - 1).fillna(0.0)
-            k = f"{sym[:3]}_avg{avg}_z{thr}"
-            sigs[k] = (z, thr, close, carry)
-            results[k] = bt.backtest(pos, close, cost, carry=carry, ppy=3 * 365)
+
+    def positions(z, thr, hold):
+        p = pd.Series(np.nan, index=z.index)
+        p[z > thr] = -1.0
+        p[z < -thr] = 1.0
+        return p.ffill(limit=hold - 1).fillna(0.0)
+
+    for c, (close, carry, sig) in panel.items():
+        for win, thr, hold in itertools.product((90, 270), (1.5, 2.0), (3, 9)):
+            z = _z(sig, win, win // 2)
+            k = f"{c[:3]}_win{win}_z{thr}_hold{hold}"
+            sigs[k] = (z, thr, hold, close, carry)
+            results[k] = bt.backtest(positions(z, thr, hold), close, cost, carry=carry, ppy=ppy)
+
     def placebo(name):
-        z, thr, close, carry = sigs[name]
-        def stat(s):
-            p = pd.Series(0.0, index=s.index); p[s > thr] = -1.0; p[s < -thr] = 1.0
-            p = p.replace(0.0, np.nan).ffill(limit=2).fillna(0.0)
-            return stats.sharpe(bt.backtest(p, close, cost, carry=carry, ppy=3 * 365).pnl)
-        return stat, z
-    # one pnl panel across coins: the gate needs a common index
+        z, thr, hold, close, carry = sigs[name]
+        return (lambda s: stats.sharpe(bt.backtest(positions(s, thr, hold), close, cost, carry=carry, ppy=ppy).pnl)), z
     idx = sorted(set().union(*[v.pnl.index for v in results.values()]))
     results = {k: bt.Result(v.pnl.reindex(idx).fillna(0.0), v.gross, v.cost, v.carry, v.held.reindex(idx).fillna(0.0), v.ppy) for k, v in results.items()}
-    return gate.evaluate("H1_funding_crowding", results, ppy=3 * 365, placebo_fn=placebo, horizon=3)
+    z0 = _z(panel[next(iter(panel))][2], 270, 135)
+    ic = bt.ic_by_horizon(-z0, panel[next(iter(panel))][0], (1, 3, 9))
+    notes = f"Venue {venue}. Rank IC of minus the BTC funding z (270 bars) with forward returns (bars of 8 h: ic, t, n): " + \
+        "; ".join(f"{h}: {v[0]:.3f}, {v[1]:.2f}, {v[2]}" for h, v in ic.items())
+    return gate.evaluate("H1_funding_crowding", results, ppy=ppy, placebo_fn=placebo, horizon=9, holdout_days=365, notes=notes)
 
 
 EXPERIMENTS = {"H1_funding_crowding": h1_funding_crowding, "H2_stablecoin_liquidity": h2_stablecoin_liquidity, "H2b_etf_flows": h2b_etf_flows}

@@ -1,14 +1,15 @@
 id = "H1_funding_crowding"
 title = "Extreme perp funding precedes reversal (crowded positioning)"
-hypothesis = """When the 24 h average funding rate of BTC, ETH or SOL perps is extreme against its own last 90 days,
+hypothesis = """When the 24 h average funding rate of BTC, ETH or SOL perps is extreme against its own recent history (30 or 90 days),
 the crowded side loses over the next 1-3 days: a contrarian position earns a positive return net of fees,
 slippage and the funding it pays or earns."""
 rationale = """Leveraged traders pay funding to hold a crowded position; when it unwinds (liquidations, de-risking)
 price moves against them. The counterparty is paid for providing liquidity to the crowd."""
-data = ["hist_binance_funding (8 h, since 2019)", "hist_binance_klines_8h", "hist_hl_funding (1 h, since 2023)"]
+data = ["hist_binance_funding + hist_binance_klines_8h (since 2019) when available, else hist_hl_funding (1 h) + hist_hl_candles_8h (since May 2023)"]
 universe = ["BTC", "ETH", "SOL"]
 bar = "8h"
 horizons_bars = [3, 9]
-costs = "binance_perp: 7 bp a side; funding carried on the held position"
+costs = "venue taker fee + slippage (bt.COSTS_BPS); funding charged in each 8 h bar carried on the held position"
+grid = "z window 90/270 bars x threshold 1.5/2.0 x hold 3/9 bars, per coin (24 configs)"
 decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
 registered = "2026-12-23"

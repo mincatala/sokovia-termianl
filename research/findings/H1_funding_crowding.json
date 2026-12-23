@@ -1,0 +1,100 @@
+{
+ "hid": "H1_funding_crowding",
+ "title": "Extreme perp funding precedes reversal (crowded positioning)",
+ "run": "2026-12-23T16:42:22+00:00",
+ "configs": 24,
+ "trials_total": 24,
+ "research_end": "2025-12-24 00:00:00",
+ "chosen": [
+  [
+   "2024-05-29 08:00:00",
+   "ETH_win270_z1.5_hold3",
+   0.032425
+  ],
+  [
+   "2024-09-21 00:00:00",
+   "ETH_win270_z1.5_hold3",
+   0.04251
+  ],
+  [
+   "2025-01-13 16:00:00",
+   "ETH_win270_z2.0_hold9",
+   0.018573
+  ],
+  [
+   "2025-05-08 16:00:00",
+   "ETH_win270_z2.0_hold9",
+   0.022694
+  ],
+  [
+   "2025-08-31 08:00:00",
+   "ETH_win270_z2.0_hold9",
+   0.002044
+  ]
+ ],
+ "best_cfg": "BTC_win270_z1.5_hold3",
+ "oos": {
+  "sharpe_ann": -0.452528,
+  "ret_ann": -0.14259,
+  "vol_ann": 0.315097,
+  "sortino_ann": -0.296983,
+  "max_dd": -0.504314,
+  "turnover_ann": 57.865854,
+  "hit": 0.205212,
+  "exposure": 0.178281,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.615325,
+  "T": 1722
+ },
+ "dsr": {
+  "dsr": 0.005734,
+  "sr": -0.013675,
+  "sr0": 0.047711,
+  "n_trials": 24,
+  "T": 1722,
+  "skew": 0.958083,
+  "kurt": 34.686542
+ },
+ "pbo": {
+  "pbo": 0.6275,
+  "n_comb": 2000,
+  "logit_median": -0.405465
+ },
+ "subperiods_sharpe": [
+  -0.628734,
+  0.007498,
+  -0.934548
+ ],
+ "boot_p": 0.735265,
+ "placebo": {
+  "obs": 0.00614,
+  "p": 0.275748,
+  "null_mean": -0.002839,
+  "null_p95": 0.020481
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.20319,
+  "ret_ann": 0.039432,
+  "vol_ann": 0.194065,
+  "sortino_ann": 0.123125,
+  "max_dd": -0.30138,
+  "turnover_ann": 51.932392,
+  "hit": 0.50517,
+  "exposure": 0.170787,
+  "cost_ann": 0.033756,
+  "carry_ann": 0.03932,
+  "nw_t": 0.38896,
+  "T": 3964
+ },
+ "notes": "Venue hyperliquid. Rank IC of minus the BTC funding z (270 bars) with forward returns (bars of 8 h: ic, t, n): 1: 0.003, 0.19, 3831; 3: 0.026, 0.93, 1277; 9: 0.024, 0.48, 425",
+ "status": "rejected",
+ "why": [
+  "DSR 0.01 < 0.95",
+  "PBO 0.63 > 0.3",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.735 > 0.05",
+  "placebo p 0.276 > 0.05"
+ ]
+}
