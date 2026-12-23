@@ -2624,12 +2624,11 @@ function closeModal(){$('#modal')?.remove();VZ.open=false}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal'))closeModal()});
 // ===== barra flotante sobre CUALQUIER gráfico: ampliar, comparar, colores, PNG, CSV
 const CTB=document.createElement('div');CTB.id='ctb';CTB.hidden=true;document.body.appendChild(CTB);let CTB_T=null;
-document.addEventListener('mouseover',e=>{const t=e.target.closest?.('svg,canvas#gc-cv');if(t&&t!==CTB_T&&!t.closest('#modal,#ctb,.sbar,#side')&&(t.id==='gc-cv'||t.getBoundingClientRect().width>220&&t.getBoundingClientRect().height>90)){CTB_T=t;ctbShow()}});
+document.addEventListener('mouseover',e=>{const t=e.target.closest?.('svg');if(t&&t!==CTB_T&&!t.closest('#modal,#ctb,.sbar,#side')&&t.getBoundingClientRect().width>220&&t.getBoundingClientRect().height>90){CTB_T=t;ctbShow()}});
 addEventListener('scroll',()=>{if(CTB_T)ctbPos()},true);
-function ctbPos(){const r=CTB_T.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight){CTB.hidden=true;return}CTB.hidden=false;const z=GZ(),ax=CTB_T.id==='gc-cv'?78:4;CTB.style.top=Math.max(4,r.top/z+2)+'px';CTB.style.left=(r.right/z-CTB.offsetWidth-ax)+'px'}
-function ctbShow(){const t=CTB_T,sp=t._spec,gc=t.id==='gc-cv';CTB.innerHTML=`<button data-a="max" title="Open in viewer">⛶ EXPAND</button>${sp&&!sp.cat||gc?'<button data-a="cmp" title="Compare with another series or market">＋ COMPARE</button>':''}<button data-a="col" title="Colores">🎨</button><button data-a="png" title="Descargar imagen">PNG</button>${sp?'<button data-a="csv" title="Download data">CSV</button>':''}`;ctbPos()}
+function ctbPos(){const r=CTB_T.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight){CTB.hidden=true;return}CTB.hidden=false;const z=GZ(),ax=4;CTB.style.top=Math.max(4,r.top/z+2)+'px';CTB.style.left=(r.right/z-CTB.offsetWidth-ax)+'px'}
+function ctbShow(){const t=CTB_T,sp=t._spec;CTB.innerHTML=`<button data-a="max" title="Open in viewer">⛶ EXPAND</button>${sp&&!sp.cat?'<button data-a="cmp" title="Compare with another series or market">＋ COMPARE</button>':''}<button data-a="col" title="Colours">🎨</button><button data-a="png" title="Download image">PNG</button>${sp?'<button data-a="csv" title="Download data">CSV</button>':''}`;ctbPos()}
 CTB.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!CTB_T)return;const a=b.dataset.a,t=CTB_T,sp=t._spec;
-  if(t.id==='gc-cv'){if(a==='max'){$('.gcp').classList.toggle('gcfull');document.body.classList.toggle('noscroll');setTimeout(gcDrawSoon,30)}else if(a==='cmp'){vizOpen({key:'gc|'+GC.sym,title:GC.sym,series:[{n:GC.sym,id:'HL:'+gcCoin()}]},true)}else if(a==='col')colorsModal();else if(a==='png')dlCanvas(t,GC.sym);return}
   if(a==='max'){sp?vizOpen(sp):vizClone(t)}else if(a==='cmp'&&sp)vizOpen(sp,true);else if(a==='col')sp?vizOpen(sp,false,true):colorsModal();else if(a==='png')dlSvg(t,sp?.title||'chart');else if(a==='csv'&&sp)dlCsv(sp)});
 async function saveFile(name,data,mime){try{const dl=await window.claude?.use?.('downloads');if(dl?.save){await dl.save(name,data,{mimeType:mime});toast('Download',name);return}}catch(e){}try{const b=new Blob([data],{type:mime}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)}catch(e){toast('Download','Could not save')}}
 function dlSvg(svg,name){const c=svg.cloneNode(true);c.setAttribute('xmlns','http://www.w3.org/2000/svg');const st=getComputedStyle(document.body);let x=new XMLSerializer().serializeToString(c).replace(/var\((--[a-z0-9]+)\)/g,(m,v)=>st.getPropertyValue(v).trim()||'#888');const vb=svg.viewBox.baseVal,w=vb.width||svg.clientWidth,h=vb.height||svg.clientHeight;const img=new Image();img.onload=()=>{const cv=document.createElement('canvas');cv.width=w*2;cv.height=h*2;const g=cv.getContext('2d');g.fillStyle=st.getPropertyValue('--bg')||'#000';g.fillRect(0,0,cv.width,cv.height);if(svg.classList.contains('wm'))wmDraw(g,0,0,cv.width,cv.height);g.drawImage(img,0,0,cv.width,cv.height);cv.toBlob(b=>b.arrayBuffer().then(ab=>saveFile(slug(name)+'.png',new Uint8Array(ab),'image/png')))};img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(x)}
@@ -2660,7 +2659,7 @@ dlSvg=function(svg,name){svgCanvas(svg,name&&name!=='chart'?name:chartTitle(svg)
 const PNGBAR=(()=>{const d=document.createElement('div');d.className='pngbar';d.hidden=true;d.innerHTML='<button data-p="copy" title="Copy the chart as a PNG image (paste into Word, Slack, X…)">⧉ COPY PNG</button><button data-p="save" title="Download the chart as a PNG file · right-click the chart for more">⤓ PNG</button>';document.body.appendChild(d);let cur=null,t=null;
   const hideL=()=>{clearTimeout(t);t=setTimeout(()=>{d.hidden=true;cur=null},350)};d.addEventListener('pointerenter',()=>clearTimeout(t));d.addEventListener('pointerleave',hideL);
   d.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!cur)return;e.stopPropagation();b.dataset.p==='copy'?pngCopy(cur):pngSave(cur)});
-  const place=svg=>{const r=svg.getBoundingClientRect();d.style.top=Math.max(4,r.top+4)+'px';d.style.left=Math.max(4,Math.min(innerWidth-d.offsetWidth-6,r.right-d.offsetWidth-6))+'px'};
+  const place=svg=>{const r=svg.getBoundingClientRect(),z=GZ();d.style.top=Math.max(4,r.top/z+4)+'px';d.style.left=Math.max(4,Math.min(innerWidth/z-d.offsetWidth-6,r.right/z-d.offsetWidth-6))+'px'};
   return{attach(svg){if(svg._pngb)return;svg._pngb=1;svg.addEventListener('pointerenter',e=>{if(e.pointerType==='touch')return;clearTimeout(t);cur=svg;d.hidden=false;place(svg)});svg.addEventListener('pointerleave',hideL)},
     long(svg){if(svg._pngl)return;svg._pngl=1;let tm=null;svg.addEventListener('touchstart',()=>{tm=setTimeout(()=>{cur=svg;d.hidden=false;place(svg)},600)},{passive:true});svg.addEventListener('touchend',()=>clearTimeout(tm))}}})();
 addEventListener('scroll',()=>{if(!PNGBAR)return;const d=document.querySelector('.pngbar');if(d&&!d.hidden)d.hidden=true},{passive:true});
@@ -2672,15 +2671,16 @@ const CTXM=(()=>{const m=document.createElement('div');m.className='ctxm';m.hidd
     const key=p=>cat?cat[p[0]]:(p[0] instanceof Date?p[0].toISOString().slice(0,10):p[0]);const xs=[...new Set(S2.flatMap(s=>s.pts.map(key)))];if(!cat)xs.sort();const M=S2.map(s=>new Map(s.pts.map(p=>[key(p),p[1]])));
     return [[cat?'x':'date',...S2.map((s,i)=>'"'+String(s.n||('series '+(i+1))).replace(/"/g,"'")+'"')].join(','),...xs.map(x=>[x,...M.map(mm=>mm.has(x)&&mm.get(x)!=null?+(+mm.get(x)).toFixed(6):'')].join(','))].join('\n')};
   const canvasCopy=cv=>{const p=new Promise(r=>cv.toBlob(r,'image/png'));try{navigator.clipboard.write([new ClipboardItem({'image/png':p})]).then(()=>toast('Chart','Copied as PNG'),()=>p.then(b=>pngSaveBlob(b,'chart','Clipboard blocked: saved as a file instead')))}catch(e){p.then(b=>pngSaveBlob(b,'chart'))}};
-  const items=t=>{const isCv=t.tagName==='CANVAS';const L=[['⧉','Copy chart as image','copy'],['⤓','Save as PNG','save']];if(!isCv&&csvOf(t))L.push(['⎘','Copy data (CSV)','csv'],['⤓','Save data as CSV','csvf']);if(!isCv)L.push(['⛶','Expand','max']);if(!isCv&&(t._zinit||t._fz))L.push(['↺','Reset zoom','reset']);return L};
+  const items=t=>{const isCv=t.tagName==='CANVAS';const L=[...(isCv&&gcMode()==='hl'?[['＋','Compare with another series or market','cmp']]:[]),...(isCv?[['🎨','Colours','col']]:[]),['⧉','Copy chart as image','copy'],['⤓','Save as PNG','save']];if(!isCv&&csvOf(t))L.push(['⎘','Copy data (CSV)','csv'],['⤓','Save data as CSV','csvf']);if(!isCv)L.push(['⛶','Expand','max']);if(!isCv&&(t._zinit||t._fz))L.push(['↺','Reset zoom','reset']);return L};
   m.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||!tgt)return;const t=tgt,a=b.dataset.a;close();const isCv=t.tagName==='CANVAS';
-    if(a==='copy')isCv?canvasCopy(t):pngCopy(t);else if(a==='save')isCv?dlCanvas(t,'chart'):pngSave(t);
+    if(a==='cmp')vizOpen({key:'gc|'+GC.sym,title:GC.sym,series:[{n:GC.sym,id:'HL:'+gcCoin()}]},true);else if(a==='col')colorsModal();
+    else if(a==='copy')isCv?canvasCopy(t):pngCopy(t);else if(a==='save')isCv?dlCanvas(t,'chart'):pngSave(t);
     else if(a==='csv'){const c=csvOf(t);navigator.clipboard?.writeText(c).then(()=>toast('Chart','Data copied: paste it into Excel or Sheets'),()=>saveFile(slug(chartTitle(t))+'.csv',c,'text/csv'))}
     else if(a==='csvf')saveFile(slug(chartTitle(t))+'.csv','\ufeff'+csvOf(t),'text/csv');
     else if(a==='max')vizClone(t);else if(a==='reset')t.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,clientX:t.getBoundingClientRect().left+20,clientY:t.getBoundingClientRect().top+20}))});
   document.addEventListener('contextmenu',e=>{const t=e.target.closest?.('svg:not(svg svg),canvas#gc-cv');if(!t||t.closest('.ctxm,header.top,nav'))return;const r=t.getBoundingClientRect();if(r.width<140||r.height<60)return;
     e.preventDefault();tgt=t.ownerSVGElement||t;m.innerHTML=`<div class="ctxh">${esc((tgt.tagName==='CANVAS'?'Chart':chartTitle(tgt)).slice(0,48))}</div>`+items(tgt).map(([i,n,a])=>`<button data-a="${a}"><i>${i}</i>${n}</button>`).join('');m.hidden=false;
-    const w=m.offsetWidth,h=m.offsetHeight;m.style.left=Math.min(e.clientX,innerWidth-w-6)+'px';m.style.top=Math.min(e.clientY,innerHeight-h-6)+'px'});
+    const z=GZ(),w=m.offsetWidth,h=m.offsetHeight;m.style.left=Math.max(0,Math.min(e.clientX/z,innerWidth/z-w-6))+'px';m.style.top=Math.max(0,Math.min(e.clientY/z,innerHeight/z-h-6))+'px'});
   return{close}})();
 
 function dlCsv(sp){const S2=vzSeries(sp);const dates=[...new Set(S2.flatMap(s=>s.pts.map(p=>+p[0])))].sort((a,b)=>a-b);const maps=S2.map(s=>new Map(s.pts.map(p=>[+p[0],p[1]])));const rows=['date,'+S2.map(s=>'"'+s.n.replace(/"/g,"'")+'"').join(','),...dates.map(d=>new Date(d).toISOString().slice(0,10)+','+maps.map(m=>m.has(d)?String(m.get(d)):'').join(','))];saveFile(slug(sp.title||'data')+'.csv','﻿'+rows.join('\n'),'text/csv')}
@@ -3002,7 +3002,12 @@ const STDEF=()=>({panels:[{id:'p1',f:'HL:xyz:GOLD / HL:xyz:SILVER',t:'Gold / sil
 if(!ST?.panels)ST=STDEF();
 const stSave=()=>{try{localStorage.setItem('studio',JSON.stringify(ST))}catch(e){}};
 function hlReq(coin,iv,n){const key=coin+'|'+iv;if(S.hlc[key]||HLWAIT[key])return;if(!proc?.stdin?.write)return;HLWAIT[key]=1;try{proc.stdin.write(JSON.stringify({cmd:'hlc',coin,interval:iv,n,rid:key})+'\n')}catch(e){}}
-function onHlc(m){const key=m.rid||m.coin+'|'+m.interval;delete HLWAIT[key];if(m.error){S.hlc[key]={err:m.error};}else S.hlc[key]={c:m.c,at:Date.now()};stQueue()}
+// candles merge by time (the newer reply wins) and the cache never ends shorter: the ALL TF strip's 300-candle replies share the key of a 1500-candle chart
+function hlMerge(a,b){if(!a?.length)return b||[];if(!b?.length)return a;const M=new Map();for(const k of a)M.set(k[0],k);for(const k of b)M.set(k[0],k);return [...M.values()].sort((x,y)=>x[0]-y[0])}
+function onHlc(m){const key=m.rid||m.coin+'|'+m.interval;delete HLWAIT[key];const o=S.hlc[key];if(m.error){if(o?.c)o.at=Date.now();else S.hlc[key]={err:m.error,at:Date.now()}}
+  else{const c=hlMerge(o?.c,m.c);// older candles prepended: keep the bar-index view where it was
+    if(o?.c?.length&&c.length&&c[0][0]<o.c[0][0]&&typeof GV!=='undefined'&&GV.vk===key&&GV.right!=null){let pre=0;while(pre<c.length&&c[pre][0]<o.c[0][0])pre++;GV.right+=pre;GV.nb=(GV.nb||0)+pre}
+    S.hlc[key]={c,at:Date.now()}}stQueue()}
 
 // ---- motor de fórmulas
 function tokenize(src){const t=[];let i=0;while(i<src.length){const c=src[i];if(/\s/.test(c)){i++;continue}if(/[0-9.]/.test(c)){let j=i;while(j<src.length&&/[0-9.]/.test(src[j]))j++;t.push({k:'n',v:+src.slice(i,j)});i=j;continue}if(/[A-Za-z_]/.test(c)){let j=i;while(j<src.length&&/[A-Za-z0-9_:\-]/.test(src[j])&&!(src[j]==='-'&&!/^HL:/i.test(src.slice(i,j))))j++;t.push({k:'id',v:src.slice(i,j)});i=j;continue}if('+-*/^(),'.includes(c)){t.push({k:c});i++;continue}throw new Error('Invalid character: '+c)}return t}
@@ -3093,9 +3098,12 @@ const isFormula=s=>/[;+*/^()]/.test(s)||/\s-\s/.test(s)||/^HL:/i.test(s)&&/[;+*/
 function gcMode(){return isFormula(GC.sym)?'f':'hl'}
 function gcKey(){return 'GC|'+normCoin(GC.sym.replace(/^HL:/i,''))+'|'+GC.iv}
 function gcLoad(){if(gcMode()!=='hl')return;const coin=normCoin(GC.sym.replace(/^HL:/i,'')),k=gcKey();if(!proc?.stdin?.write)return;
-  if(!S.hlc[k]&&!HLWAIT[k]){HLWAIT[k]=1;try{proc.stdin.write(JSON.stringify({cmd:'hlc',coin,interval:GC.iv,n:1500,rid:k})+'\n')}catch(e){}}
-  const sub=coin+'|'+GC.iv;if(GV.sub!==sub){GV.sub=sub;try{proc.stdin.write(JSON.stringify({cmd:'hlsub',coin,interval:GC.iv})+'\n')}catch(e){}}}
-function onHlk(m){alertCheck(m.coin,m.k[4]);const k='GC|'+m.coin+'|'+m.interval;const d=S.hlc[k];GV.live=Date.now();if(!d?.c)return;const c=d.c,L=c[c.length-1];
+  // fetch when missing, stale (no reply or live candle for max(60 s, 1 interval)) or when coming back to this symbol; the reply merges into the cache
+  const sub=coin+'|'+GC.iv,d=S.hlc[k];if(!HLWAIT[k]&&(!d||GV.sub!==sub||Date.now()-(d.at||0)>Math.max(6e4,GCIVMS[GC.iv]||0))){HLWAIT[k]=1;try{proc.stdin.write(JSON.stringify({cmd:'hlc',coin,interval:GC.iv,n:1500,rid:k})+'\n')}catch(e){}}
+  if(GV.sub!==sub){GV.sub=sub;try{proc.stdin.write(JSON.stringify({cmd:'hlsub',coin,interval:GC.iv})+'\n')}catch(e){}}}
+function onHlk(m){alertCheck(m.coin,m.k[4]);const k='GC|'+m.coin+'|'+m.interval;const d=S.hlc[k];GV.live=Date.now();if(!d?.c)return;const c=d.c,L=c[c.length-1],iv=GCIVMS[m.interval]||6e4;
+  // a missed candle (reconnect, sleep): one merge refetch, at most once a minute per market
+  if(L&&m.k[0]>L[0]+iv*1.5){if(!HLWAIT[k]&&proc?.stdin?.write&&Date.now()-((GV.gapT||={})[k]||0)>6e4){GV.gapT[k]=Date.now();HLWAIT[k]=1;try{proc.stdin.write(JSON.stringify({cmd:'hlc',coin:m.coin,interval:m.interval,n:Math.min(1500,Math.ceil((m.k[0]-L[0])/iv)+10),rid:k})+'\n')}catch(e){}}}else d.at=Date.now();
   if(L&&L[0]===m.k[0])c[c.length-1]=m.k;else if(!L||m.k[0]>L[0])c.push(m.k);GV.lastK=Date.now();if(!$('#v-studio').hidden&&gcKey()===k)gcDrawSoon()}
 let gcRaf=0;const gcDrawSoon=()=>{if(gcRaf)return;gcRaf=requestAnimationFrame(()=>{gcRaf=0;gcDraw()})};
 const stQueue=()=>{if(!$('#v-studio').hidden){gcHead();gcDrawSoon();try{gcMtf();gcSideSoon()}catch(e){}}};
@@ -3127,14 +3135,16 @@ const GCTY={c:'Candles',hc:'Hollow candles',b:'Bars',l:'Line',a:'Area',h:'Heikin
 // round tick steps: 1, 2, 2.5, 5 × 10^k
 const niceStep=raw=>{if(!(raw>0))return 1;const e=Math.pow(10,Math.floor(Math.log10(raw)));for(const m of [1,2,2.5,5,10])if(m*e>=raw*(1-1e-9))return m*e;return 10*e};
 const stepDec=s=>{const t=String(+s.toPrecision(3));if(t.includes('e-')){const[m,x]=t.split('e-');return +x+(m.split('.')[1]||'').length}return(t.split('.')[1]||'').length};
+// decimals a tick step needs: 1/2/5 × 10^k → max(0,−k), 2.5 × 10^k → one more (a 2.5e-8 ladder reads …11175 / …11150, not …1118 / …1115)
+const tickDec=st=>{if(!(st>0))return 0;const e=Math.floor(Math.log10(st)+1e-9),m=st/Math.pow(10,e);return Math.max(0,-e+(Math.abs(m-2.5)<1e-6?1:0))};
 const fmtTick=(v,d)=>v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 // price-axis labels: round numbers at least 48 px apart; log puts 1×10^k first, then 5, 2 and 2.5
 function gcPriceTicks(sc,lo,hi,Y,top,PH,base){const MIN=30,span=PH-top;if(!(hi>lo)||span<=0)return[];
-  const lin=(a,b,map,lab)=>{const st=niceStep(MIN*(b-a)/span),d=stepDec(st),out=[];for(let k=Math.ceil(a/st-1e-9);k*st<=b+st*1e-9;k++){const v=Math.abs(k*st)<st*1e-6?0:k*st;out.push({p:map(v),t:lab(v,d)})}return out};
+  const lin=(a,b,map,lab)=>{const st=niceStep(MIN*(b-a)/span),d=tickDec(st),out=[];for(let k=Math.ceil(a/st-1e-9);k*st<=b+st*1e-9;k++){const v=Math.abs(k*st)<st*1e-6?0:k*st;out.push({p:map(v),t:lab(v,d)})}return out};
   if(sc==='pct')return lin((lo/base-1)*100,(hi/base-1)*100,v=>base*(1+v/100),(v,d)=>(v>0?'+':'')+fmtTick(v,d)+'%');
   if(sc!=='log')return lin(lo,hi,v=>v,fmtTick);
   const cand=[];for(let k=Math.floor(Math.log10(lo))-1;k<=Math.ceil(Math.log10(hi));k++)[[1,4],[5,3],[2,2],[2.5,1]].forEach(([m,pr])=>{const v=m*Math.pow(10,k);if(v>=lo&&v<=hi)cand.push({p:v,t:fmtTick(v,Math.max(0,-k+(m===2.5?1:0))),pr})});
-  const st=niceStep(MIN/(span/Math.log(hi/lo)/hi)),d=stepDec(st);for(let k=Math.ceil(lo/st);k*st<=hi;k++)cand.push({p:k*st,t:fmtTick(k*st,d),pr:0});
+  const st=niceStep(MIN/(span/Math.log(hi/lo)/hi)),d=tickDec(st);for(let k=Math.ceil(lo/st);k*st<=hi;k++)cand.push({p:k*st,t:fmtTick(k*st,d),pr:0});
   cand.sort((a,b)=>b.pr-a.pr||a.p-b.p);const acc=[];for(const c of cand){const y=Y(c.p);if(acc.every(a=>Math.abs(a.y-y)>=MIN)){c.y=y;acc.push(c)}}return acc}
 // time-axis labels by hierarchy (year > month > week > day > hours), important ones first, at least 58 px apart
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -3181,7 +3191,7 @@ function gcDraw(){const cv=$('#gc-cv');if(!cv)return;const box=cv.parentElement,
   // 1-device-pixel lines on exact pixel centres
   const sx=v=>(Math.floor(v*dpr)+.5)/dpr,sy=v=>(Math.floor(v*ky)+.5)/ky,L1=1/Math.min(dpr,ky);
   const C={bg:cssv('--bg'),ln:cssv('--ln'),mu:cssv('--mu'),ink:cssv('--ink'),up:cssv('--up'),dn:cssv('--dn'),amb:cssv('--amb'),yel:cssv('--yel'),grid:cssv('--band2')};
-  Object.assign(C,gcCandle());g.fillStyle=C.bg;g.fillRect(0,0,W,H);g.font='11px '+FM();const D=gcData(),RA=74,BA=26,TOP=8;
+  Object.assign(C,gcCandle());g.fillStyle=C.bg;g.fillRect(0,0,W,H);g.font='11px '+FM();const D=gcData(),RA=GV.raK===gcKey()?Math.max(74,GV.raW||74):74,BA=26,TOP=8;
   box.style.background=C.bg;
   if(D.wait){gcWM(g,C,W-RA,TOP,H-BA,'');g.fillStyle=C.mu;g.fillText(D.wait,12,24);$('#gc-ohlc').textContent='';GV.q=null;GV.map=null;const ov=$('#gc-ov');if(ov){gcFit(ov,H);ov.getContext('2d').clearRect(0,0,ov.width,ov.height)}const le=$('#gc-leg');if(le)le.innerHTML='';gcScaleBtns();return}
   const PW=W-RA;let ser,dser,xs,isOHLC=!!D.ohlc,SKIP=0,sp=0,n=0,R=0,xg=null,spMin=1,last=0;
@@ -3221,6 +3231,9 @@ function gcDraw(){const cv=$('#gc-cv');if(!cv)return;const box=cv.parentElement,
   // grid and axes
   g.strokeStyle=C.grid;g.lineWidth=gLW(g,1);g.fillStyle=C.ink;g.textAlign='left';
   g.lineWidth=L1;const PL=[];for(const t of gcPriceTicks(sc,lo,hi,Y,TOP,PH,base||1)){const y=sy(Y(t.p));if(y<TOP||y>PH)continue;g.beginPath();g.moveTo(0,y);g.lineTo(PW,y);g.stroke();PL.push([y,t.t])}
+  // price axis as wide as its widest label (TradingView auto width): low-price markets widen it, the rest keep 74 px; one redraw when it changes
+  {let need=0;for(const[,t]of PL)need=Math.max(need,g.measureText(t).width+10);if(isOHLC&&ser.length){g.font='bold 11px '+FM();for(const v of [D.ohlc.at(-1)[4],lo,hi])need=Math.max(need,g.measureText(fmtP(v)).width+10);g.font='bold 10px '+FM();for(const v of [...Object.values(emas).map(e=>e.at(-1)),GV.vw?.at(-1)])if(v!=null)need=Math.max(need,g.measureText(fmtP(v)).width+19);g.font='11px '+FM()}
+    need=Math.max(74,Math.ceil(need));if((need>RA||need<RA-12)&&!gcDraw.re){GV.raW=need;GV.raK=gcKey();gcDraw.re=1;try{gcDraw()}finally{gcDraw.re=0}return}}
   g.textAlign='center';const TLB=[];
   if(isOHLC){const T=gcTimeSel(D.ohlc,sp);for(const i of T.acc){if(i<SKIP||i>last)continue;const x=sx(xg(i));if(x<0||x>PW)continue;g.beginPath();g.moveTo(x,TOP);g.lineTo(x,PH+volH+8);g.stroke();const big=T.lv[i]>=50,tw=T.tx[i].length*7;if(x-tw/2<0||x+tw/2>PW)continue;g.font=(big?'bold ':'')+'11px '+FM();g.fillStyle=C.ink;g.fillText(T.tx[i],x,H-9);TLB.push([x-tw/2-2,x+tw/2+2])}g.font='11px '+FM()}
   else{d3.scaleTime([new Date(xs.t0),new Date(xs.t1)],[4,PW-4]).ticks(Math.max(3,Math.floor(PW/130))).forEach(t=>{const x=Math.round(X(+t))+.5;g.beginPath();g.moveTo(x,TOP);g.lineTo(x,PH);g.stroke();g.fillText(t.toLocaleDateString('en-US',{month:'short',year:'2-digit'}),x,H-9)})}
@@ -3254,12 +3267,12 @@ function gcDraw(){const cv=$('#gc-cv');if(!cv)return;const box=cv.parentElement,
   if(GV.ys){g.fillStyle=C.amb;g.textAlign='left';g.fillText('FREE SCALE · DOUBLE-CLICK THE PRICE AXIS = AUTO',8,PH-6)}
   const lastBar=isOHLC?D.ohlc.at(-1):null;
   GV.q={W,H,PW,PH,BA,RA,TOP,volH,step,ser,isOHLC,xs,X,Y,Yinv,fmtP,emas:isOHLC?emas:{},C,vw:GV.vw,sc,base,fa,fb,spMin,lastBar,jAt:isOHLC?GV.map.jAt:null,first:SKIP};
-  const spl=$('#gc-split');if(spl){spl.hidden=!volH;spl.style.top=(PH+5)+'px'}
+  const spl=$('#gc-split');if(spl){spl.hidden=!volH;spl.style.top=(PH+5)+'px';spl.style.right=RA+'px'}
   let Z=[];if(isOHLC&&ser.length){const ly=Y(lastBar[4]);Z=gcAxisTags(g,C,GV.q,emas,ser.length-1,ly>=TOP&&ly<=PH?ly:null,GCIVMS[GC.iv]<864e5?30:18)}
   g.fillStyle=C.ink;g.textAlign='left';g.font='11px '+FM();GV.q.pl=[];GV.q.tlb=TLB;for(const[y,t]of PL)if(!Z.some(z=>y-5<z[1]&&y+7>z[0])){g.fillText(t,PW+6,y+4);GV.q.pl.push(y)}
   gcScaleBtns();gcLiveBtn();gcCross();if(!$('#v-studio').hidden&&isOHLC)gcHead.liveTag?.();if(isOHLC)gcSideSoon()}
 // corner buttons under the price axis: % · LOG · AUTO
-function gcScaleBtns(){const el=$('#gc-scl');if(!el)return;const hl=gcMode()==='hl'&&!!GV.q;el.hidden=!hl;if(!hl)return;const sc=GV.q.sc;
+function gcScaleBtns(){const el=$('#gc-scl');if(!el)return;const hl=gcMode()==='hl'&&!!GV.q;el.hidden=!hl;if(!hl)return;const sc=GV.q.sc;el.style.width=GV.q.RA+'px';
   el.innerHTML=`<button data-scl="pct" aria-pressed="${sc==='pct'}" title="Percent scale from the first visible close">%</button><button data-scl="log" aria-pressed="${sc==='log'}"${GV.logOff?' disabled title="Log needs prices above 0"':' title="Log scale"'}>LOG</button><button data-scl="auto" aria-pressed="${!GV.ys}" title="Fit the price to what is visible (double click the axis)">AUTO</button>`}
 document.addEventListener('click',e=>{const b=e.target.closest('#gc-scl button');if(!b||b.disabled)return;const v=b.dataset.scl;if(v==='auto')GV.ys=null;else{GC.scale=gcScale()===v?'lin':v;GV.ys=null;gcSave();gcHead()}gcDraw()});
 // mouse: wheel zooms around the cursor, drag pans, drag the price axis = free scale, drag the time axis = horizontal zoom, double click resets
@@ -3624,6 +3637,8 @@ function gcWM(g,C,PW,TOP,PH,lab){const c=wmCanvas(),h=PH-TOP;if(!c||PW<160||h<70
   g.save();g.imageSmoothingEnabled=true;wmDraw(g,0,TOP-sh,PW,h,.3);if(fs){g.globalAlpha=isLite()?.09:.07;g.fillStyle=C.ink;g.font='600 '+fs+'px '+FM();g.textAlign='center';g.textBaseline='alphabetic';g.fillText(lab,PW/2,Math.round(TOP+h/2-sh+hh/2+fs*1.45))}g.restore()}
 WMI.addEventListener('load',()=>{if(!$('#v-studio')?.hidden)gcDrawSoon()});
 // ---- legend (HTML over the chart, TradingView-style) with per-layer remove buttons
+// close − open with as many decimals as the price shows (0.0000109 → −0.00000003, not −0.00000003291)
+function gcChg(c,fmtP){const dd=v=>(fmtP(v).split('.')[1]||'').length,d=Math.min(12,Math.max(dd(c[1]),dd(c[4]))),v=c[4]-c[1];return Math.abs(v)<.5*Math.pow(10,-d)?fmtTick(0,d):(v>0?'+':'')+fmtTick(v,d)}
 function gcLegend(c,ei){const el=$('#gc-leg');if(!el)return;const Q=GV.q;if(!Q||gcMode()!=='hl'||!c){el.innerHTML='';return}const fmtP=Q.fmtP;const up=c[4]>=c[1];const ch=(c[4]/c[1]-1)*100;
   const rows=[];const ec={20:'#4a9dff',50:'var(--amb)',200:'#c3a6ff'};
   [20,50,200].forEach(n=>{if(GC.ema[n])rows.push([`EMA ${n}`,fmtP(Q.emas[n]?.[ei]??NaN),ec[n],`data-ema="${n}"`])});
@@ -3631,11 +3646,11 @@ function gcLegend(c,ei){const el=$('#gc-leg');if(!el)return;const Q=GV.q;if(!Q||
   if(GC.ind.vp)rows.push(['Volume profile','visible range','#26a69a','data-ind="vp"']);
   const crypto=CFC.includes(gcCoin());if(crypto){if(GC.hm)rows.push(['Book heatmap',S.cfhm[gcCoin()]?.length?S.cfhm[gcCoin()].length+' min':'waiting','#0ea5b5','data-o="hm"']);if(GC.lb)rows.push(['Liquidations','Binance + Bybit','#ff4136','data-o="lb"']);if(GC.lm)rows.push(['Liq. map (est.)','model','#c878ff','data-o="lm"']);if(GC.sig)rows.push(['Flow signals','▲ ▼ ◆','#1fd16f','data-o="sig"']);if(GC.walls)rows.push(['Book walls','','#ffb347','data-o="walls"'])}
   if(GC.mc&&GV.mcr)rows.push([`Monte Carlo ${GV.mcr.H}`,`P(up) ${Math.round(GV.mcr.pUp*100)}% · 90% ${fmtP(GV.mcr.band.at(-1)[0])}–${fmtP(GV.mcr.band.at(-1)[4])}`,'#4a9dff','data-o="mc"']);
-  el.innerHTML=`<div class="lg-m"><b>${esc(gcCoin())}</b><span class="mu">· ${GC.iv.toUpperCase()} · Hyperliquid</span><span>O<b class="${up?'up':'dn'}">${fmtP(c[1])}</b></span><span>H<b class="${up?'up':'dn'}">${fmtP(c[2])}</b></span><span>L<b class="${up?'up':'dn'}">${fmtP(c[3])}</b></span><span>C<b class="${up?'up':'dn'}">${fmtP(c[4])}</b></span><b class="${up?'up':'dn'}">${fmtP(c[4]-c[1])} (${pc(ch,2)})</b><span class="mu">Vol ${usd(c[5]||0)}</span></div>`
+  el.innerHTML=`<div class="lg-m"><b>${esc(gcCoin())}</b><span class="mu">· ${GC.iv.toUpperCase()} · Hyperliquid</span><span>O<b class="${up?'up':'dn'}">${fmtP(c[1])}</b></span><span>H<b class="${up?'up':'dn'}">${fmtP(c[2])}</b></span><span>L<b class="${up?'up':'dn'}">${fmtP(c[3])}</b></span><span>C<b class="${up?'up':'dn'}">${fmtP(c[4])}</b></span><b class="${up?'up':'dn'}">${gcChg(c,fmtP)} (${pc(ch,2)})</b><span class="mu">Vol ${usd(c[5]||0)}</span></div>`
     +rows.map(([n,v,col,at])=>`<div class="lg-r"><i style="background:${col}"></i><span>${esc(n)}</span><b style="color:${col}">${esc(String(v))}</b><button ${at} class="lg-x" title="Remove">✕</button></div>`).join('')}
 document.addEventListener('click',e=>{const b=e.target.closest('#gc-leg .lg-x');if(!b)return;if(b.dataset.ema)GC.ema[b.dataset.ema]=0;if(b.dataset.ind)GC.ind[b.dataset.ind]=0;if(b.dataset.o)GC[b.dataset.o]=0;gcSave();gcHead();gcDraw();gcSide()});
 // back to live
-function gcLiveBtn(){const b=$('#gc-golive');if(!b)return;b.hidden=!(gcMode()==='hl'&&GV.q?.isOHLC&&!GV.lastVis)}
+function gcLiveBtn(){const b=$('#gc-golive');if(!b)return;if(GV.q)b.style.right=(GV.q.RA+10)+'px';b.hidden=!(gcMode()==='hl'&&GV.q?.isOHLC&&!GV.lastVis)}
 document.addEventListener('click',e=>{if(e.target.closest('#gc-golive')){GV.right=null;gcDraw()}});
 
 /* ================= ASK CLAUDE inside the terminal (v32): chat drawer with tools that read the terminal's own data ================= */
