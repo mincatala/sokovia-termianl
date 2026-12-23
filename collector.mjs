@@ -28,6 +28,21 @@ async function req(url, opt = {}) {
 }
 const getText = async (u, o) => (await req(u, o)).text();
 const getJSON = async (u, o) => (await req(u, o)).json();
+// Fuentes con límite de peticiones (Google News, GDELT, ForexFactory): reintento con Retry-After ante 429/5xx
+// y, si sigue el 429, pausa del host con espera creciente (5, 10, 20… hasta 60 min) para no alargar el bloqueo.
+const COOL = {};
+async function politeReq(url, opt = {}) {
+  const host = new URL(url).host, c = COOL[host];
+  if (c && Date.now() < c.until) throw new Error(`HTTP 429: paused, retry in ${Math.ceil((c.until - Date.now()) / 60000)} min`);
+  for (let a = 0; ; a++) {
+    const r = await fetch(url, { ...opt, headers: { ...UA, ...(opt.headers || {}) }, signal: AbortSignal.timeout(opt.timeout || 20000) });
+    if (r.ok) { delete COOL[host]; return r; }
+    if ((r.status === 429 || r.status >= 500) && a < (opt.tries ?? 1)) { const ra = +r.headers.get('retry-after'); await sleep(Math.min(60, ra > 0 ? ra : 8 * 2 ** a) * 1000); continue; }
+    if (r.status === 429) { const n = (c?.n || 0) + 1; COOL[host] = { n, until: Date.now() + Math.min(60, (opt.cool || 5) * 2 ** (n - 1)) * 60000 }; }
+    throw new Error('HTTP ' + r.status);
+  }
+}
+const politeText = async (u, o) => (await politeReq(u, o)).text();
 function every(ms, fn, jitter = 0) {
   const run = async () => { try { await fn(); } catch {} setTimeout(run, ms + Math.random() * jitter); };
   setTimeout(run, Math.random() * Math.min(ms, 4000));
@@ -184,21 +199,28 @@ function startFeeds() {
     let first = true;
     every(tier === 1 ? 20000 : 45000, async () => { try { await pollFeed(name, url, tier, first); first = false; } catch (e) { status(name, 'error', e.message); } }, 4000);
   }
-  const qs = [...GNEWS, ...(CFG.googleNews || [])];
-  qs.forEach((q, i) => {
-    let first = true;
-    every(75000 + i * 1000, async () => {
+  // Google News devuelve 429 con ~20 peticiones por minuto: se agrupan 4 búsquedas por petición con OR
+  // y se recorren en serie, una cada 10 s, cada 5 min (≈1,4 peticiones por minuto).
+  const qs = [...GNEWS, ...(CFG.googleNews || [])], groups = [];
+  for (let i = 0; i < qs.length; i += 4) groups.push(qs.slice(i, i + 4).map((q) => '(' + q + ')').join(' OR '));
+  let first = true;
+  every(5 * 60000, async () => {
+    let ok = 0, err = '';
+    for (const q of groups) {
       try {
-        const items = parseFeed(await getText(`https://news.google.com/rss/search?q=${encodeURIComponent(q + ' when:1h')}&hl=en-US&gl=US&ceid=US:en`));
+        const items = parseFeed(await politeText(`https://news.google.com/rss/search?q=${encodeURIComponent(q + ' when:1h')}&hl=en-US&gl=US&ceid=US:en`, { cool: 10 }));
         for (const it of items.reverse()) {
           const m = String(decode(it.title)).match(/\s-\s([^-]+)$/);
           emitNews({ ...it, title: decode(it.title).replace(/\s-\s[^-]+$/, ''), src: 'G.News · ' + (m ? m[1].slice(0, 26) : '?'), tier: 2, backfill: first });
         }
-        first = false;
-        status('Google News', 'ok', qs.length + ' searches');
-      } catch (e) { status('Google News', 'error', e.message); }
-    }, 6000);
-  });
+        ok++;
+      } catch (e) { err = e.message; if (/429/.test(err)) break; }
+      await sleep(10000);
+    }
+    first = false;
+    if (ok) status('Google News', 'ok', `${qs.length} searches in ${groups.length} requests${err ? ` · ${groups.length - ok} failed: ${err}` : ''}`);
+    else status('Google News', 'error', err);
+  }, 30000);
 }
 
 /* ---- Telegram: canales públicos (lectura sin cuenta en t.me/s/) ---- */
@@ -236,14 +258,20 @@ function startTelegram() {
 }
 
 /* ---- GDELT: artículos y picos de atención ---- */
-const GD_TOPICS = { Ormuz: '"strait of hormuz" OR hormuz', 'Mar Rojo': 'houthi OR "red sea" shipping', OPEP: 'opec', Taiwán: 'taiwan (pla OR blockade OR drills)',
-  Ucrania: 'ukraine (strike OR refinery OR offensive)', Aranceles: 'tariffs (china OR trump)', 'Bancos centrales': '"rate hike" OR "rate cut"', Golpe: 'coup OR "martial law"', Venezuela: 'venezuela (oil OR military)' };
+// GDELT exige paréntesis alrededor de los OR y rechaza palabras de menos de 3 letras ("pla"); pide como mucho 1 petición cada 5 s.
+const GD_TOPICS = { Ormuz: '("strait of hormuz" OR hormuz)', 'Mar Rojo': '(houthi OR "red sea") shipping', OPEP: 'opec', Taiwán: 'taiwan (blockade OR drills OR "chinese military")',
+  Ucrania: 'ukraine (strike OR refinery OR offensive)', Aranceles: 'tariffs (china OR trump)', 'Bancos centrales': '("rate hike" OR "rate cut")', Golpe: '(coup OR "martial law")', Venezuela: 'venezuela (oil OR military)' };
+// GDELT contesta errores de consulta y de límite en texto plano con código 200: se muestra ese texto en lugar de «Unexpected token».
+async function gdeltJSON(url) {
+  const t = await politeText(url, { timeout: 30000, tries: 1, cool: 15 });
+  try { return JSON.parse(t); } catch { throw new Error('GDELT: ' + (t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) || 'empty answer')); }
+}
 function startGdelt() {
   let first = true;
   every(15 * 60000, async () => {
     try {
       const q = encodeURIComponent('(hormuz OR tanker OR missile OR airstrike OR sanctions OR blockade OR coup OR "martial law" OR opec OR "rate decision") sourcelang:english');
-      const j = await getJSON(`https://api.gdeltproject.org/api/v2/doc/doc?query=${q}&mode=artlist&format=json&timespan=20min&maxrecords=60&sort=datedesc`, { timeout: 25000 });
+      const j = await gdeltJSON(`https://api.gdeltproject.org/api/v2/doc/doc?query=${q}&mode=artlist&format=json&timespan=20min&maxrecords=60&sort=datedesc`);
       for (const a of (j.articles || []).reverse()) {
         const d = a.seendate ? Date.parse(a.seendate.replace(/(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/, '$1-$2-$3T$4:$5:$6Z')) : null;
         emitNews({ title: a.title, url: a.url, src: 'GDELT · ' + (a.domain || ''), tier: 3, time: d, backfill: first });
@@ -251,18 +279,20 @@ function startGdelt() {
       first = false;
       status('GDELT', 'ok', (j.articles || []).length + ' articles');
     } catch (e) { status('GDELT', 'error', e.message); }
+    let bad = 0;
     for (const [name, q] of Object.entries(GD_TOPICS)) {
+      await sleep(6000);
       try {
-        const j = await getJSON(`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(q)}&mode=timelinevolraw&format=json&timespan=48h`, { timeout: 25000 });
+        const j = await gdeltJSON(`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(q)}&mode=timelinevolraw&format=json&timespan=48h`);
         const pts = (j.timeline?.[0]?.data || []).map((d) => +d.value).filter((v) => !isNaN(v));
         if (pts.length > 24) {
           const last = mean(pts.slice(-2)), base = pts.slice(0, -2);
           const z = (last - mean(base)) / sd(base);
           out({ t: 'attn', topic: name, z: +z.toFixed(2), ratio: +(last / (mean(base) || 1)).toFixed(2), series: pts.slice(-96) });
         }
-        await sleep(1500);
-      } catch (e) { status('GDELT', 'error', name + ': ' + e.message); }
+      } catch (e) { bad++; status('GDELT', 'error', name + ': ' + e.message); if (/429/.test(e.message)) break; }
     }
+    if (!bad) status('GDELT', 'ok', `articles + ${Object.keys(GD_TOPICS).length} attention topics`);
   });
 }
 
@@ -1696,17 +1726,28 @@ async function levLoad() {
 const ncdf = (x) => 0.5 * (1 + Math.tanh(0.7978845608 * (x + 0.044715 * x ** 3)));
 const bsD = (S, K, T, v) => { const sq = v * Math.sqrt(T); const d1 = (Math.log(S / K) + 0.5 * v * v * T) / sq; return { d1, d2: d1 - sq, phi: Math.exp(-0.5 * d1 * d1) / Math.sqrt(2 * Math.PI) }; };
 const bsGamma = (S, K, T, v) => { if (T <= 0 || v <= 0) return 0; const d1 = (Math.log(S / K) + 0.5 * v * v * T) / (v * Math.sqrt(T)); return Math.exp(-0.5 * d1 * d1) / Math.sqrt(2 * Math.PI) / (S * v * Math.sqrt(T)); };
+// Cboe no sirve la cadena de NDX en su CDN (403): se usa la de QQQ, que replica el Nasdaq 100, y los strikes se pasan a puntos
+// del índice con el cociente k = ^NDX/QQQ de Yahoo (gamma /k, interés abierto /k): la gamma en dólares no cambia.
+async function cboeChain(sym) { const j = await getJSON(`https://cdn.cboe.com/api/global/delayed_quotes/options/${sym}.json`, { timeout: 45000, headers: { Referer: 'https://www.cboe.com/', Origin: 'https://www.cboe.com' } }); return j.data || j; }
+async function yahooLast(sym) { const j = await getJSON(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1d&interval=1d`); const v = +j?.chart?.result?.[0]?.meta?.regularMarketPrice; if (!v) throw new Error('no price for ' + sym); return v; }
 async function gexLoad(und = 'SPX') {
-  const j = await getJSON(`https://cdn.cboe.com/api/global/delayed_quotes/options/_${und}.json`, { timeout: 45000 });
-  const D = j.data || j; const S0 = +(D.current_price ?? D.close ?? D.last); const opts = D.options || [];
+  let D, k = 1, proxy = null;
+  try { D = await cboeChain('_' + und); }
+  catch (e) {
+    if (und !== 'NDX' || !/HTTP 40[34]/.test(e.message)) throw e;
+    D = await cboeChain('QQQ'); proxy = 'QQQ';
+    const q = +(D.current_price ?? D.close ?? D.last); k = (await yahooLast('^NDX')) / q;
+    if (!(k > 20 && k < 60)) throw new Error('bad NDX/QQQ ratio ' + k);
+  }
+  const S0 = +(D.current_price ?? D.close ?? D.last) * k; const opts = D.options || [];
   if (!S0 || !opts.length) throw new Error('empty chain');
   const now = Date.now(), rows = [];
   for (const o of opts) {
     const m = /(\d{6})([CP])(\d{8})$/.exec(o.option || o.symbol || ''); if (!m) continue;
-    const oi = +o.open_interest || 0; if (!oi) continue;
+    const oi = (+o.open_interest || 0) / k; if (!oi) continue; // en QQQ, contratos equivalentes del índice (cada uno vale 1/k)
     const exp = Date.UTC(2000 + +m[1].slice(0, 2), +m[1].slice(2, 4) - 1, +m[1].slice(4, 6), 21); const T = Math.max((exp - now) / (365 * 864e5), 0.5 / 365);
     if (T > 1.1) continue;
-    const K = +m[3] / 1000, iv = +o.iv || 0, c = m[2] === 'C' ? 1 : -1; const g = +o.gamma || bsGamma(S0, K, T, iv);
+    const K = +m[3] / 1000 * k, iv = +o.iv || 0, c = m[2] === 'C' ? 1 : -1; const g = (+o.gamma ? +o.gamma / k : 0) || bsGamma(S0, K, T, iv);
     rows.push({ K, T, iv, c, oi, g, dte: Math.round(T * 365) });
   }
   // convención habitual: los dealers están largos en calls y cortos en puts de los clientes
@@ -1721,10 +1762,10 @@ async function gexLoad(und = 'SPX') {
   const ks = [...byK.entries()].sort((a, b) => a[0] - b[0]);
   const cw = ks.filter(([k]) => k >= S0).sort((a, b) => b[1][0] - a[1][0])[0]?.[0] ?? null, pw = ks.filter(([k]) => k <= S0).sort((a, b) => a[1][1] - b[1][1])[0]?.[0] ?? null;
   const day = new Date().toISOString().slice(0, 10); const h = (ST.gexh ||= {})[und] ||= []; if (!h.length || h[h.length - 1][0] !== day) h.push([day, tot, S0]); else h[h.length - 1] = [day, tot, S0]; if (h.length > 400) h.shift();
-  return { und, at: now, S: S0, tot, tot0, vex, chx, flip, cw, pw, byK: ks.map(([k, [c, p]]) => [k, c, p]), byE, prof, n: rows.length, hist: h };
+  return { und, at: now, S: S0, tot, tot0, vex, chx, flip, cw, pw, byK: ks.map(([k, [c, p]]) => [k, c, p]), byE, prof, n: rows.length, hist: h, ...(proxy ? { proxy } : {}) };
 }
 async function gexAll() { const res = {}; for (const u of ['SPX', 'NDX']) { try { res[u] = await gexLoad(u); } catch (e) { status('Gamma de dealers (Cboe)', 'error', u + ': ' + e.message); } await sleep(1500); }
-  if (Object.keys(res).length) { out({ t: 'gex', at: Date.now(), d: res }); status('Gamma de dealers (Cboe)', 'ok', Object.values(res).map((r) => `${r.und} ${(r.tot / 1e9).toFixed(1)} $bn per 1%`).join(' · ')); } }
+  if (Object.keys(res).length) { out({ t: 'gex', at: Date.now(), d: res }); status('Gamma de dealers (Cboe)', 'ok', Object.values(res).map((r) => `${r.und}${r.proxy ? ' (via ' + r.proxy + ')' : ''} ${(r.tot / 1e9).toFixed(1)} $bn per 1%`).join(' · ')); } }
 function startMech() {
   const open = () => { const d = new Date(), h = d.getUTCHours() + d.getUTCMinutes() / 60, wd = d.getUTCDay(); return wd > 0 && wd < 6 && h >= 13.4 && h <= 21.3; };
   setTimeout(() => levLoad().catch((e) => status('ETF apalancados', 'error', e.message)), 30000);
@@ -1735,11 +1776,31 @@ function startMech() {
 }
 
 /* ---------- CALENDARIO ECONÓMICO con impacto (ForexFactory, semana actual) ---------- */
+// El feed de ForexFactory se regenera cada hora y da 429 si se pide más (cada reinicio del motor lo pedía).
+// Se guarda en ecal.json: con menos de 1 h se usa la copia; si falla, se emite la copia y se reintenta en 20 min.
+const ECAL = path.join(DIR, 'ecal.json');
+let ecalRetry = null;
 async function ecalLoad() {
-  const j = await getJSON('https://nfs.faireconomy.media/ff_calendar_thisweek.json', { headers: UA });
-  const items = (Array.isArray(j) ? j : []).map((x) => ({ t: x.title, c: x.country, d: x.date, i: x.impact, f: x.forecast || '', p: x.previous || '', a: x.actual || '' }));
-  out({ t: 'ecal', at: Date.now(), items });
-  status('Calendario económico', 'ok', `${items.length} data points this week · ${items.filter((x) => x.i === 'High').length} high impact`);
+  let c = null; try { c = JSON.parse(fs.readFileSync(ECAL, 'utf8')); } catch {}
+  const mapIt = (j) => (Array.isArray(j) ? j : []).map((x) => ({ t: x.title, c: x.country, d: x.date, i: x.impact, f: x.forecast || '', p: x.previous || '', a: x.actual || '' }));
+  const week = (at) => { const d = new Date(at); d.setUTCHours(0, 0, 0, 0); d.setUTCDate(d.getUTCDate() - d.getUTCDay()); return +d; };
+  const fresh = c?.items?.length && Date.now() - c.at < 3600e3 && week(c.at) === week(Date.now());
+  let items, at, note = '';
+  if (fresh) ({ items, at } = c);
+  else {
+    try {
+      const t = await politeText('https://nfs.faireconomy.media/ff_calendar_thisweek.json', { cool: 30 });
+      items = mapIt(JSON.parse(t)); at = Date.now();
+      if (!items.length) throw new Error('empty calendar');
+      try { fs.writeFileSync(ECAL, JSON.stringify({ at, items })); } catch {}
+    } catch (e) {
+      clearTimeout(ecalRetry); ecalRetry = setTimeout(() => ecalLoad().catch(() => {}), 20 * 60000);
+      if (!c?.items?.length || week(c.at) !== week(Date.now())) throw e;
+      ({ items, at } = c); note = ` · saved copy from ${new Date(at).toISOString().slice(5, 16).replace('T', ' ')} UTC (${e.message})`;
+    }
+  }
+  out({ t: 'ecal', at, items });
+  status('Calendario económico', 'ok', `${items.length} data points this week · ${items.filter((x) => x.i === 'High').length} high impact${note}`);
 }
 
 /* ---------- FOMC DOT PLOT: Figure 2 of the Summary of Economic Projections (accessible HTML) ---------- */
