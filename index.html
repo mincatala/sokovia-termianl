@@ -1199,7 +1199,17 @@ function tchart(svg,o){if(!svg)return;if(!o.key?.startsWith('vz'))svg._spec=o;if
     zoomable(svg,{key:o.key,W:w,H:h,x0:LA,x1:w-RA,y0:12,y1:h-20,ax:w-RA,full,def,min:(o.minSpan||20*864e5),redraw:o.redraw})}}
 // ===== datos de mercado (Yahoo vía el motor)
 S.mkt=null;
-function onMkt(m){S.mkt={at:m.at,d:m.d};MK.cache={};try{MCH.c={}}catch(e){}if(!$('#v-today')?.hidden)setTimeout(todayRender,80);if(!$('#v-sect').hidden)sectRender();if(!$('#v-bonds').hidden)bondsRender();if(!$('#v-fx').hidden)fxRender();if(S.live)dbPut('mkt',{at:m.at,d:Object.fromEntries(Object.entries(m.d).map(([k,a])=>[k,a.slice(-520)]))})}
+function mktViews(){MK.cache={};try{MCH.c={}}catch(e){}if(!$('#v-today')?.hidden)setTimeout(todayRender,80);if(!$('#v-sect').hidden)sectRender();if(!$('#v-bonds').hidden)bondsRender();if(!$('#v-fx').hidden)fxRender()}
+function onMkt(m){S.mkt={at:m.at,d:m.d};mktViews();if(S.live)mktPut(m.d)}
+// shared copy: a database document holds at most 256 KiB, so each series goes compact ([first date, day gaps, closes]) and the symbols are split over live/mkt, live/mkt_1 … live/mkt_3
+const MKT_N=4,MKT_MAX=200000,dnum=x=>Math.round(Date.parse(x+'T00:00:00Z')/864e5),dstr=n=>new Date(n*864e5).toISOString().slice(0,10);
+function mktPack(a){a=a.slice(-520);const g=[],v=[];let p=dnum(a[0][0]);for(let i=0;i<a.length;i++){if(i){const n=dnum(a[i][0]);g.push(n-p);p=n}v.push(a[i][1])}return[a[0][0],g,v]}
+function mktUnpack(x){if(!Array.isArray(x)||x.length<3)return[];let n=dnum(x[0]);const g=x[1],v=x[2],o=[[x[0],v[0]]];for(let i=1;i<v.length;i++){n+=g[i-1];o.push([dstr(n),v[i]])}return o}
+function mktPut(d){const parts=[{}];let len=0;for(const[k,a]of Object.entries(d||{})){if(!a?.length)continue;const x=mktPack(a),l=JSON.stringify(x).length+k.length+4;if(len+l>MKT_MAX&&Object.keys(parts[parts.length-1]).length){if(parts.length>=MKT_N)break;parts.push({});len=0}parts[parts.length-1][k]=x;len+=l}
+  parts.forEach((p,i)=>dbPut(i?'mkt_'+i:'mkt',i?{v:2,p}:{v:2,n:parts.length,p}))}
+const MKTS={};
+function mktShared(k,d){if(S.live||!d?.p)return;MKTS[k]=d;const n=MKTS.mkt?.n||1,out={};let at=0;for(let i=0;i<n;i++){const x=MKTS[i?'mkt_'+i:'mkt'];if(!x)continue;at=Math.max(at,x.at||0);for(const s in x.p)out[s]=mktUnpack(x.p[s])}
+  if(!Object.keys(out).length||(S.mkt?.at>at&&S.mkt.src!=='db'))return;S.mkt={at,d:out,src:'db'};mktViews()}
 const MK={cache:{}};
 const mser=s=>S.mkt?.d?.[s]||[];
 const mts=a=>a.map(([d,v])=>[pd(d),v]);
@@ -1462,7 +1472,8 @@ addEventListener('hashchange',()=>setTimeout(sideRender,30));
 // ===== MÁQUINAS: flujos mecánicos (ingeniería inversa de Nomura Cross-Asset / McElligott) y fontanería del Tesoro
 S.lev=null;S.gex=null;S.treas=null;
 function onLev(m){S.lev={at:m.at,d:m.d||{},aum:m.aum||{},def:m.def||[]};MCH.c={};if(!$('#v-flow').hidden)flowRender();if(S.live)dbPut('lev',{at:m.at,d:Object.fromEntries(Object.entries(m.d||{}).map(([k,a])=>[k,a.slice(-300)])),aum:m.aum,def:m.def})}
-function onGex(m){S.gex={at:m.at,d:m.d||{}};if(!$('#v-flow').hidden)flowRender();if(S.live)dbPut('gex',{at:m.at,d:m.d})}
+function onGex(m){S.gex={at:m.at,d:m.d||{}};if(!$('#v-flow').hidden)flowRender();if(S.live)dbPut('gex',{at:m.at,d:gexSlim(m.d)})}
+const gexSlim=d=>{const r=(k,v)=>typeof v==='number'?(!isFinite(v)?null:Math.abs(v)>=1e6?Math.round(v):Math.round(v*1e4)/1e4):v;let o=JSON.parse(JSON.stringify(d||{},r));if(JSON.stringify(o).length>240000)for(const u in o)if(o[u]?.hist)o[u].hist=o[u].hist.slice(-120);return o};
 function onTreas(m){const{t,...x}=m;S.treas=x;TRC={};if(!$('#v-macro').hidden&&['liq','labr','fisc','fed'].includes(MX.scr))paneRender();if(S.live)dbPut('treas',x)}
 const MCH={c:{}};
 const ldate=d=>typeof d==='string'?pd(d):d;
@@ -2195,7 +2206,8 @@ function surpUpdate(){const it=(S.ecal?.items||[]).filter(x=>x.c==='USD'&&x.f);i
       // the print counts only once FRED has it: the second-to-last FRED value must match the release's "previous" (allowing for revisions)
       if(p&&prev!=null&&Math.abs(prev-p.v)<=Math.max(sig*0.8,Math.abs(p.v)*0.02)&&!(Math.abs(last-p.v)<1e-9&&Math.abs(prev-p.v)>1e-9))a=last;else continue}
     const dec=Math.max(f.suf==='%'?1:0,((String(x.f).match(/\.(\d+)/)||[])[1]||'').length);a=+(+a).toFixed(dec);const sv=a-f.v;SURP[key]={t:x.t,d:x.d,id,grp,dir,sig,f:f.v,p:p?.v??null,a:+(+a).toFixed(4),suf:f.suf,s:+sv.toFixed(4),z:+(sv/sig).toFixed(2)};ch=1}
-  if(ch){const lim=now-150*864e5;for(const k in SURP)if(+new Date(SURP[k].d)<lim)delete SURP[k];try{localStorage.setItem('surp2',JSON.stringify(SURP))}catch(e){}if(S.live)dbPut('surp',{items:SURP})}}
+  if(ch){const lim=now-150*864e5;for(const k in SURP)if(+new Date(SURP[k].d)<lim)delete SURP[k];try{localStorage.setItem('surp2',JSON.stringify(SURP))}catch(e){}surpPut()}}
+let SURPPUT='';function surpPut(){if(!S.live)return;const j=JSON.stringify(SURP);if(j.length>2&&j!==SURPPUT&&dbPut('surp',{items:SURP}))SURPPUT=j}
 function surpMerge(items){if(!items)return;let ch=0;for(const k in items)if(!SURP[k]){SURP[k]=items[k];ch=1}if(ch){try{localStorage.setItem('surp2',JSON.stringify(SURP))}catch(e){}if(!$('#v-today')?.hidden)todayRender()}}
 const surpList=days=>Object.values(SURP).filter(x=>+new Date(x.d)>=Date.now()-(days||45)*864e5).sort((a,b)=>+new Date(b.d)-+new Date(a.d));
 function consOf(id){return surpList(50).find(x=>x.id===id)||null}
@@ -2732,12 +2744,12 @@ setInterval(()=>{empMini();if(!$('#v-empr').hidden)emprPage()},5000);
 
 /* ================= Base compartida: lo que guarda la app para el móvil y el navegador ================= */
 let DB=null;const dbLast={};
-function dbPut(k,data){if(!DB||!S.live)return;if(Date.now()-(dbLast[k]||0)<(k==='macro'?0:9*6e4))return;dbLast[k]=Date.now();try{DB.doc('live/'+k).set({...data,at:Date.now()}).catch(e=>console.warn('dbPut',k,e))}catch(e){}}
+function dbPut(k,data){if(!DB||!S.live)return;if(Date.now()-(dbLast[k]||0)<(k==='macro'?0:9*6e4))return;dbLast[k]=Date.now();try{DB.doc('live/'+k).set({...data,at:Date.now()}).catch(e=>console.warn('dbPut',k,e));return true}catch(e){}}
 setInterval(()=>{if(!S.live)return;
   const top=[...S.poly.values()].sort((a,b)=>b.vol-a.vol).slice(0,50);dbPut('poly',{items:top.map(o=>({id:o.id,cond:o.cond,q:o.q,ev:o.ev,p:o.p,o:o.o,vol:o.vol,liq:o.liq,url:o.url,end:o.end})),h:Object.fromEntries(top.map(o=>[o.id,(S.pmh[o.id]?.['1w']||[]).filter((_,i)=>i%2===0)]).filter(x=>x[1].length)),pmscan:S.pmscan.slice(0,30),whales:S.whales.filter(w=>w.score>=35).slice(0,80)});
   dbPut('empresas',{earn:S.earn||[],pm:S.pmearn||{},sec:(S.sec||[]).slice(0,150)});
-  dbPut('salud',{version:4,status:S.status})},60000);
-function fromShared(k,d){if(k==='surp'&&d){surpMerge(d.items);return}if(S.live||!d)return;if(k==='dots'&&d.list){S.dots=d;return}if(k==='treas'&&d.at&&(!S.treas||d.at>S.treas.at)){S.treas=d;TRC={};return}if(k==='lev'&&d.d&&(!S.lev||d.at>S.lev.at)){S.lev={at:d.at,d:d.d,aum:d.aum||{},def:d.def||[]};MCH.c={};return}if(k==='gex'&&d.d&&(!S.gex||d.at>S.gex.at)){S.gex={at:d.at,d:d.d};return}if(k==='mkt'&&d.d&&(!S.mkt||d.at>S.mkt.at)){S.mkt={at:d.at,d:d.d};MK.cache={};if(!$('#v-sect').hidden)sectRender();return}if(k==='ecal'&&d.items&&(!S.ecal||d.at>S.ecal.at)){S.ecal={at:d.at,items:d.items};cal();try{surpUpdate()}catch(e){}return}if(k==='surp'){surpMerge(d.items);return}if(k==='sect'&&d.m&&(!S.sect||d.at>S.sect.at)){S.sect={at:d.at,m:d.m,dv:d.dv||{},pe:d.pe||{},peh:d.peh||{}};SX.c={};if(!$('#v-sect').hidden)sectRender();return}if(k==='macro'&&d.series&&(!S.macro||d.at>S.macro.at||(Object.keys(d.series).length>1.5*Object.keys(S.macro.series||{}).length&&d.at>S.macro.at-5*864e5))){d.src='app copy '+new Date(d.at).toLocaleString('en-US',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});onMacro(d,'db')}
+  dbPut('salud',{version:4,status:S.status});surpPut()},60000);
+function fromShared(k,d){if(k==='surp'&&d){surpMerge(d.items);return}if(S.live||!d)return;if(k==='dots'&&d.list){S.dots=d;return}if(k==='treas'&&d.at&&(!S.treas||d.at>S.treas.at)){S.treas=d;TRC={};return}if(k==='lev'&&d.d&&(!S.lev||d.at>S.lev.at)){S.lev={at:d.at,d:d.d,aum:d.aum||{},def:d.def||[]};MCH.c={};return}if(k==='gex'&&d.d&&(!S.gex||d.at>S.gex.at)){S.gex={at:d.at,d:d.d};return}if(k==='mkt'||k.startsWith('mkt_')){mktShared(k,d);return}if(k==='ecal'&&d.items&&(!S.ecal||d.at>S.ecal.at)){S.ecal={at:d.at,items:d.items};cal();try{surpUpdate()}catch(e){}return}if(k==='surp'){surpMerge(d.items);return}if(k==='sect'&&d.m&&(!S.sect||d.at>S.sect.at)){S.sect={at:d.at,m:d.m,dv:d.dv||{},pe:d.pe||{},peh:d.peh||{}};SX.c={};if(!$('#v-sect').hidden)sectRender();return}if(k==='macro'&&d.series&&(!S.macro||d.at>S.macro.at||(Object.keys(d.series).length>1.5*Object.keys(S.macro.series||{}).length&&d.at>S.macro.at-5*864e5))){d.src='app copy '+new Date(d.at).toLocaleString('en-US',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});onMacro(d,'db')}
   if(k==='poly'){onPoly(d.items||[]);for(const[id,pts]of Object.entries(d.h||{}))(S.pmh[id]||={})['1w']=pts;S.pmscan=d.pmscan||S.pmscan;(d.whales||[]).forEach(w=>onWhale(w));qProb()}
   if(k==='empresas'){S.earn=d.earn;S.pmearn=d.pm;S.sec=d.sec;S.earnAt=d.at;qProb();empMini()}}
 
@@ -3600,12 +3612,12 @@ function agentRules(){const out=[],add=(id,ok,t)=>{if(!ok)return;const r=(MLX2?.
 /* ---------- capa horaria y arranque ---------- */
 function fromDb(){(G('noticias')||[]).forEach(n=>{const t=pd(n.fecha).getTime()+12*3600e3;onNews({id:'db-'+(n.id||n.titulo),title:n.titulo,impacto:n.impacto,url:n.url,src:'Curated · '+(n.region||''),tier:2,cat:n.cat,p:2,time:t,seenAt:t,lat:n.lat,lon:n.lon,old:true})})}
 function onLive(k,data){data=enm(data);const fresh=k==='noticias'?(data.items||[]).filter(n=>!S.ids.has('db-'+(n.id||n.titulo))):[];L[k]=data;if(k==='noticias'){fromDb();if(fresh.length&&!S.live)toast('Breaking',fresh[0].titulo)}if(k==='estado')head();if(k==='calendario')cal();setMode();drawMap(true)}
-let DBGOT=0;
-function connectDb(){if(!window.claude?.use)return;window.claude.use('db').then(db=>{if(!db)return;DB=db;['estado','noticias','conflictos','politicas','calendario'].forEach(k=>{try{db.doc('live/'+k).onSnapshot(s=>{if(s&&s.exists){DBGOT=1;onLive(k,s.data())}},()=>{})}catch(e){}});['macro','poly','mkt','sect','ecal','treas','lev','gex','dots','surp'].forEach(k=>{try{db.doc('live/'+k).onSnapshot(s=>{if(s&&s.exists){DBGOT=1;fromShared(k,s.data())}},()=>{})}catch(e){}})}).catch(()=>{})}
+let DBGOT=0;const SHK=['macro','poly','mkt','mkt_1','mkt_2','mkt_3','sect','ecal','treas','lev','gex','dots','surp'];
+function connectDb(){if(!window.claude?.use)return;window.claude.use('db').then(db=>{if(!db)return;DB=db;['estado','noticias','conflictos','politicas','calendario'].forEach(k=>{try{db.doc('live/'+k).onSnapshot(s=>{if(s&&s.exists){DBGOT=1;onLive(k,s.data())}},()=>{})}catch(e){}});SHK.forEach(k=>{try{db.doc('live/'+k).onSnapshot(s=>{if(s&&s.exists){DBGOT=1;fromShared(k,s.data())}},()=>{})}catch(e){}})}).catch(()=>{})}
 // public snapshot: visitors who are not signed in to Claude cannot read the shared database, so the page falls back to a copy published with it
 function loadSnap(){if(DBGOT||S.live)return;fetch('snapshot.json').then(r=>r.ok?r.json():null).then(j=>{if(!j?.docs||DBGOT||S.live)return;const D0=j.docs;
   ['estado','noticias','conflictos','politicas','calendario'].forEach(k=>{if(D0[k])try{onLive(k,D0[k])}catch(e){}});
-  ['macro','poly','mkt','sect','ecal','treas','lev','gex','dots','surp'].forEach(k=>{if(D0[k])try{fromShared(k,D0[k])}catch(e){}});
+  SHK.forEach(k=>{if(D0[k])try{fromShared(k,D0[k])}catch(e){}});
   S.snapAt=j.at;try{toast('Public copy',`Data as of ${new Date(j.at).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}. Sign in to Claude for the copy that updates through the day.`)}catch(e){}}).catch(()=>{})}
 setTimeout(loadSnap,window.claude?.use?4000:300);
 fetch('macro-lectura.json').then(r=>r.json()).then(j=>{MLX=j;if(!$('#v-macro').hidden)mxRender()}).catch(()=>{});
