@@ -2692,7 +2692,7 @@ function mxRender(){const M=MS();const scr=MX.scr;$$('#mx-nav a').forEach(a=>a.c
   markSeen();const ids=scrIds(scr,M);const PX=MLX?.pantallas?.[scr];
   if(PX)$('#mx-title').textContent=(SCR[scr][0]+' · '+(PX.titulo||SCR[scr][1]).replace(/^[A-Z]+ · /,''));
   if(MX.rg==='ea'){const ea=Object.keys(M).filter(i=>rgOf(M[i])==='ea'&&(scr==='eco'||M[i].a===scr));$('#mx-sub').innerHTML=`EURO AREA · EUROSTAT AND ECB · ${ea.length} SERIES · ${ea.filter(i=>newness(i)==='n').length} NEW 36H`}
-  else $('#mx-sub').innerHTML=`${PX?esc(PX.pregunta||'')+' · ':''}${ids.length} SERIES · ${ids.filter(i=>newness(i)==='n').length} NEW 36H`;
+  else $('#mx-sub').innerHTML=`${PX?esc(PX.pregunta||''):''}${ids.length?`${PX?' · ':''}${ids.length} SERIES · ${ids.filter(i=>newness(i)==='n').length} NEW 36H`:''}`;
   if(!MX.sel||!M[MX.sel]||rgOf(M[MX.sel])!==MX.rg||(scr!=='eco'&&M[MX.sel].a!==scr))MX.sel=stripsOf(scr).find(k=>M[k.split(':')[0]])?.split(':')[0]||ids[0];
   MX.add=(MX.add||[]).filter(i=>M[i]&&i!==MX.sel);
   $('#mx-strip').innerHTML=stripHTML(scr,M);$$('#mx-strip [data-id]').forEach(c=>c.classList.toggle('on',c.dataset.id===MX.sel));
