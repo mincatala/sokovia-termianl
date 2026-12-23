@@ -156,7 +156,7 @@ section.gs.dim{opacity:.55}section.gs.dim .gs-b{display:none}section.gs.max{flex
 .gc-leg .lg-m{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;background:color-mix(in srgb,var(--bg) 72%,transparent);padding:2px 6px;border-radius:3px;width:max-content;max-width:100%}.gc-leg .lg-m>b:first-child{color:var(--amb);font-size:12.5px}.gc-leg .lg-m span{color:var(--mu)}.gc-leg .lg-m span b{margin-left:3px}
 .gc-leg .lg-r{display:flex;align-items:center;gap:6px;background:color-mix(in srgb,var(--bg) 60%,transparent);padding:1px 6px;border-radius:3px;width:max-content}.gc-leg .lg-r i{width:8px;height:2px;display:inline-block}.gc-leg .lg-r span{color:var(--ink2,var(--ink))}
 .gc-leg .lg-x{pointer-events:auto;opacity:0;background:none;border:0;color:var(--mu);cursor:pointer;font-size:10px;padding:0 2px}.gc-leg .lg-r:hover .lg-x,.gcbox:hover .lg-x{opacity:.8}.gc-leg .lg-x:hover{color:var(--dn);opacity:1}
-#gc-scl{position:absolute;right:0;bottom:0;width:74px;height:26px;display:flex;z-index:4;background:var(--bg);border-left:1px solid var(--ln)}#gc-scl[hidden]{display:none}#gc-scl button{flex:1;background:none;border:0;color:var(--mu);font:700 9px var(--fm);cursor:pointer;padding:0}#gc-scl button[aria-pressed=true]{color:var(--amb)}#gc-scl button:disabled{opacity:.35;cursor:default}#gc-scl button:hover:not(:disabled){color:var(--ink)}
+#v-studio .keys b{color:var(--bg)}#gc-scl{position:absolute;right:0;bottom:0;width:74px;height:26px;display:flex;z-index:4;background:var(--bg);border-left:1px solid var(--ln)}#gc-scl[hidden]{display:none}#gc-scl button{flex:1 1 auto;min-width:0;white-space:nowrap;background:none;border:0;color:var(--mu);font:700 9px var(--fm);cursor:pointer;padding:0}#gc-scl button[aria-pressed=true]{color:var(--amb)}body #gc-scl button{font:700 9px var(--fm)!important;letter-spacing:0!important;padding:0 2px!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;color:var(--mu)!important;text-transform:none!important;min-height:0!important;height:auto!important}body #gc-scl button[aria-pressed=true]{color:var(--amb)!important}body #gc-scl button:hover:not(:disabled){color:var(--ink)!important}#gc-scl button:disabled{opacity:.35;cursor:default}#gc-scl button:hover:not(:disabled){color:var(--ink)}
 #gc-golive{position:absolute;right:84px;bottom:34px;z-index:4;font:700 11px var(--fm);background:var(--amb);color:#000;border:0;border-radius:3px;padding:4px 10px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.5)}#gc-golive[hidden]{display:none}
 .wl-in{flex:1;min-width:0;font:11px var(--fm);background:var(--bg);color:var(--ink);border:1px solid var(--amb);padding:2px 5px}
 @media(max-width:900px){.gc-leg .lg-r{display:none}.gc-leg .lg-m{font-size:10px}.gc-tools{flex-direction:row;width:auto;overflow-x:auto;padding:3px 4px;border-right:0;border-bottom:1px solid var(--ln)}.gc-tools .sep{width:1px;height:20px;margin:0 3px}.gc-leg{max-width:calc(100% - 84px)}}
@@ -3118,7 +3118,8 @@ function gcDraw(){const cv=$('#gc-cv');if(!cv)return;const box=cv.parentElement,
   const sx=v=>(Math.floor(v*dpr)+.5)/dpr,sy=v=>(Math.floor(v*ky)+.5)/ky,L1=1/Math.min(dpr,ky);
   const C={bg:cssv('--bg'),ln:cssv('--ln'),mu:cssv('--mu'),ink:cssv('--ink'),up:cssv('--up'),dn:cssv('--dn'),amb:cssv('--amb'),yel:cssv('--yel'),grid:cssv('--band2')};
   Object.assign(C,gcCandle());g.fillStyle=C.bg;g.fillRect(0,0,W,H);g.font='11px '+FM();const D=gcData(),RA=74,BA=26,TOP=8;
-  if(D.wait){g.fillStyle=C.mu;g.fillText(D.wait,12,24);$('#gc-ohlc').textContent='';GV.q=null;GV.map=null;const ov=$('#gc-ov');ov?.getContext('2d').clearRect(0,0,ov.width,ov.height);const le=$('#gc-leg');if(le)le.innerHTML='';gcScaleBtns();return}
+  box.style.background=C.bg;
+  if(D.wait){gcWM(g,C,W-RA,TOP,H-BA,'');g.fillStyle=C.mu;g.fillText(D.wait,12,24);$('#gc-ohlc').textContent='';GV.q=null;GV.map=null;const ov=$('#gc-ov');if(ov){gcFit(ov,H);ov.getContext('2d').clearRect(0,0,ov.width,ov.height)}const le=$('#gc-leg');if(le)le.innerHTML='';gcScaleBtns();return}
   const PW=W-RA;let ser,dser,xs,isOHLC=!!D.ohlc,SKIP=0,sp=0,n=0,R=0,xg=null,spMin=1,last=0;
   if(isOHLC){const all=D.ohlc,pad=gvPad();n=all.length;GV.all=all;
     // new candles: if the last one was on screen the view moves with them, if you were looking at the past it stays put
@@ -3149,13 +3150,15 @@ function gcDraw(){const cv=$('#gc-cv');if(!cv)return;const box=cv.parentElement,
   const fmtP=v=>{const a=Math.abs(v);return a>=1e4?v.toLocaleString('en-US',{maximumFractionDigits:0}):a>=100?v.toLocaleString('en-US',{maximumFractionDigits:1}):a>=1?v.toLocaleString('en-US',{maximumFractionDigits:3}):v.toLocaleString('en-US',{maximumSignificantDigits:4})};
   // out-of-session background (behind everything)
   if(isOHLC&&gcSessOn()){const iv=GCIVMS[GC.iv];g.fillStyle='rgba(74,157,255,.055)';let s0=null;for(let i=0;i<=ser.length;i++){const out=i<ser.length&&!inUSsess(ser[i][0]+iv/2);if(out&&s0==null)s0=i;if(!out&&s0!=null){const x0=Math.max(0,X(s0)-sp/2),x1=Math.min(PW,X(i-1)+sp/2);if(x1>x0)g.fillRect(x0,TOP,x1-x0,PH+volH+8-TOP);s0=null}}}
-  if(isOHLC){g.save();g.globalAlpha=.055;g.fillStyle=C.ink;g.font='bold '+Math.round(Math.max(28,Math.min(PW/9,96)))+'px '+FM();g.textAlign='center';g.fillText(gcCoin()+' · '+GC.iv.toUpperCase(),PW/2,PH/2+24);g.restore();g.font='11px '+FM();
+  // SOKOVIA mark centred in the price pane (base layer only: free on mouse move), symbol · interval under it
+  gcWM(g,C,PW,TOP,PH,isOHLC?gcCoin()+' · '+GC.iv.toUpperCase():'');g.font='11px '+FM();
+  if(isOHLC){
     if(GC.hm&&CFC.includes(gcCoin()))gcHeat(g,C,ser,X,Y,step,PW,PH,lo,hi);if(GC.ind.vp)gcVP(g,C,ser,Y,PW,PH,lo,hi);if(GC.lm){gcLiqDraw(g,C,gcLiqMap(D.ohlc,lo,hi),Y,PW,PH,lo,hi)}else GV.liqm=null}
   // grid and axes
   g.strokeStyle=C.grid;g.lineWidth=gLW(g,1);g.fillStyle=C.ink;g.textAlign='left';
-  g.lineWidth=L1;for(const t of gcPriceTicks(sc,lo,hi,Y,TOP,PH,base||1)){const y=sy(Y(t.p));if(y<TOP||y>PH)continue;g.beginPath();g.moveTo(0,y);g.lineTo(PW,y);g.stroke();g.fillText(t.t,PW+6,y+4)}
-  g.textAlign='center';
-  if(isOHLC){const T=gcTimeSel(D.ohlc,sp);for(const i of T.acc){if(i<SKIP||i>last)continue;const x=sx(xg(i));if(x<0||x>PW)continue;g.beginPath();g.moveTo(x,TOP);g.lineTo(x,PH+volH+8);g.stroke();const big=T.lv[i]>=50,tw=T.tx[i].length*7;if(x-tw/2<0||x+tw/2>PW)continue;g.font=(big?'bold ':'')+'11px '+FM();g.fillStyle=C.ink;g.fillText(T.tx[i],x,H-9)}g.font='11px '+FM()}
+  g.lineWidth=L1;const PL=[];for(const t of gcPriceTicks(sc,lo,hi,Y,TOP,PH,base||1)){const y=sy(Y(t.p));if(y<TOP||y>PH)continue;g.beginPath();g.moveTo(0,y);g.lineTo(PW,y);g.stroke();PL.push([y,t.t])}
+  g.textAlign='center';const TLB=[];
+  if(isOHLC){const T=gcTimeSel(D.ohlc,sp);for(const i of T.acc){if(i<SKIP||i>last)continue;const x=sx(xg(i));if(x<0||x>PW)continue;g.beginPath();g.moveTo(x,TOP);g.lineTo(x,PH+volH+8);g.stroke();const big=T.lv[i]>=50,tw=T.tx[i].length*7;if(x-tw/2<0||x+tw/2>PW)continue;g.font=(big?'bold ':'')+'11px '+FM();g.fillStyle=C.ink;g.fillText(T.tx[i],x,H-9);TLB.push([x-tw/2-2,x+tw/2+2])}g.font='11px '+FM()}
   else{d3.scaleTime([new Date(xs.t0),new Date(xs.t1)],[4,PW-4]).ticks(Math.max(3,Math.floor(PW/130))).forEach(t=>{const x=Math.round(X(+t))+.5;g.beginPath();g.moveTo(x,TOP);g.lineTo(x,PH);g.stroke();g.fillText(t.toLocaleDateString('en-US',{month:'short',year:'2-digit'}),x,H-9)})}
   g.strokeStyle=C.ln;g.beginPath();g.moveTo(sx(PW),0);g.lineTo(sx(PW),H);g.moveTo(0,sy(H-BA));g.lineTo(W,sy(H-BA));g.stroke();g.lineWidth=gLW(g,1);
   // series
@@ -3188,7 +3191,8 @@ function gcDraw(){const cv=$('#gc-cv');if(!cv)return;const box=cv.parentElement,
   const lastBar=isOHLC?D.ohlc.at(-1):null;
   GV.q={W,H,PW,PH,BA,RA,TOP,volH,step,ser,isOHLC,xs,X,Y,Yinv,fmtP,emas:isOHLC?emas:{},C,vw:GV.vw,sc,base,fa,fb,spMin,lastBar,jAt:isOHLC?GV.map.jAt:null,first:SKIP};
   const spl=$('#gc-split');if(spl){spl.hidden=!volH;spl.style.top=(PH+5)+'px'}
-  if(isOHLC&&ser.length){const ly=Y(lastBar[4]);gcAxisTags(g,C,GV.q,emas,ser.length-1,ly>=TOP&&ly<=PH?ly:null)}
+  let Z=[];if(isOHLC&&ser.length){const ly=Y(lastBar[4]);Z=gcAxisTags(g,C,GV.q,emas,ser.length-1,ly>=TOP&&ly<=PH?ly:null,GCIVMS[GC.iv]<864e5?30:18)}
+  g.fillStyle=C.ink;g.textAlign='left';g.font='11px '+FM();GV.q.pl=[];GV.q.tlb=TLB;for(const[y,t]of PL)if(!Z.some(z=>y-5<z[1]&&y+7>z[0])){g.fillText(t,PW+6,y+4);GV.q.pl.push(y)}
   gcScaleBtns();gcLiveBtn();gcCross();if(!$('#v-studio').hidden&&isOHLC)gcHead.liveTag?.();if(isOHLC)gcSideSoon()}
 // corner buttons under the price axis: % · LOG · AUTO
 function gcScaleBtns(){const el=$('#gc-scl');if(!el)return;const hl=gcMode()==='hl'&&!!GV.q;el.hidden=!hl;if(!hl)return;const sc=GV.q.sc;
@@ -3370,18 +3374,18 @@ function gcLayout(){const p=$('.gcp'),box=$('#gc-cv')?.parentElement,side=$('#gc
 let crRaf=0;const crossSoon=()=>{if(crRaf)return;crRaf=requestAnimationFrame(()=>{crRaf=0;gcCross()})};
 function gcCross(){const ov=$('#gc-ov'),Q=GV.q;if(!ov||!Q)return;const F=gcFit(ov,Q.H),dpr=F.kx,ky=F.ky;
   const g=ov.getContext('2d');g.setTransform(dpr,0,0,ky,0,0);g.clearRect(0,0,Q.W,Q.H);const sx=v=>(Math.floor(v*dpr)+.5)/dpr,sy=v=>(Math.floor(v*ky)+.5)/ky;g.lineWidth=gLW(g,1)/Math.min(dpr,ky);g.font='11px '+FM();const{C,PW,PH,H,BA,RA,TOP,volH,step,ser,isOHLC,xs,Yinv,fmtP}=Q;let hv=null;
-  const tag=(y,bg,fg,l1,l2)=>{const h=l2?30:18,y0=Math.max(0,Math.min(PH+volH+8-h,y-9));g.fillStyle=bg;g.fillRect(PW+1,y0,RA-1,h);g.fillStyle=fg;g.textAlign='left';g.font='bold 11px '+FM();g.fillText(l1,PW+5,y0+13);if(l2){g.font='10px '+FM();g.fillText(l2,PW+5,y0+25)}g.font='11px '+FM()};
+  const tag=(y,bg,fg,l1,l2,clr)=>{const h=l2?30:18,y0=Math.max(0,Math.min(PH+volH+8-h,y-9));if(clr){g.fillStyle=C.bg;for(const ly of Q.pl||[])if(ly-6<y0+h&&ly+8>y0)g.fillRect(PW+1,ly-6,RA-1,15)}g.fillStyle=bg;g.fillRect(PW+1,y0,RA-1,h);g.fillStyle=fg;g.textAlign='left';g.font='bold 11px '+FM();g.fillText(l1,PW+5,y0+13);if(l2){g.font='10px '+FM();g.fillText(l2,PW+5,y0+25)}g.font='11px '+FM()};
   const pctTxt=(p,ref)=>ref?((p/ref-1)*100>=0?'+':'')+nf((p/ref-1)*100,2)+'%':'';
   // last price: dotted line and coloured axis tag, with the countdown to the candle close on intraday (empty when the market is not trading)
   if(isOHLC&&Q.lastBar){const L=Q.lastBar,y=Q.Y(L[4]);if(y>=TOP&&y<=PH){const col=L[4]>=L[1]?C.up:C.dn;g.setLineDash([1,3]);g.strokeStyle=col;g.beginPath();g.moveTo(0,sy(y));g.lineTo(PW,sy(y));g.stroke();g.setLineDash([]);
     const iv=GCIVMS[GC.iv],rem=L[0]+iv-Date.now();let cd='';if(iv<864e5&&rem>0&&rem<=iv){const s=Math.floor(rem/1e3),hh=Math.floor(s/3600),mm=Math.floor(s%3600/60),ss=s%60;cd=(hh?hh+':':'')+String(mm).padStart(2,'0')+':'+String(ss).padStart(2,'0')}
-    tag(y,col,'#000',Q.sc==='pct'?pctTxt(L[4],Q.base):fmtP(L[4]),cd||null)}}
+    tag(y,col,gcOn(col),Q.sc==='pct'?pctTxt(L[4],Q.base):fmtP(L[4]),cd||null)}}
   // crosshair: dashed lines, price + % against the last close (against the first visible bar in % scale), date and time below
   if(GV.mx!=null&&GV.mx<PW&&GV.my<PH+volH+8){let cx=GV.mx,j=null;if(isOHLC){j=Q.jAt(GV.mx);cx=Q.X(j)}
     g.strokeStyle=C.ink;g.globalAlpha=.55;g.setLineDash([4,4]);g.beginPath();g.moveTo(sx(cx),TOP);g.lineTo(sx(cx),H-BA);g.moveTo(0,sy(GV.my));g.lineTo(PW,sy(GV.my));g.stroke();g.setLineDash([]);g.globalAlpha=1;
-    if(GV.my<PH&&GV.my>=TOP){const p=Yinv(GV.my);const ref=isOHLC?(Q.sc==='pct'?Q.base:Q.lastBar[4]):null;tag(GV.my,C.ink,C.bg,fmtP(p),isOHLC?pctTxt(p,ref):null)}
+    if(GV.my<PH&&GV.my>=TOP){const p=Yinv(GV.my);const ref=isOHLC?(Q.sc==='pct'?Q.base:Q.lastBar[4]):null;tag(GV.my,C.ink,C.bg,fmtP(p),isOHLC?pctTxt(p,ref):null,1)}
     if(isOHLC){const t=tOfGIdx(Q.first+j);const d=new Date(t),day=GCIVMS[GC.iv]>=864e5;const tl=d.toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short',year:'2-digit'})+(day?'':' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}));
-      const tw=g.measureText(tl).width+14,lx=Math.max(0,Math.min(PW-tw,cx-tw/2));g.fillStyle=C.ink;g.fillRect(lx,H-BA+1,tw,BA-2);g.fillStyle=C.bg;g.textAlign='center';g.fillText(tl,lx+tw/2,H-9);
+      const tw=g.measureText(tl).width+14,lx=Math.max(0,Math.min(PW-tw,cx-tw/2));g.fillStyle=C.bg;for(const[a,b2]of Q.tlb||[])if(a<lx+tw&&b2>lx)g.fillRect(a,H-BA+1,b2-a,BA-1);g.fillStyle=C.ink;g.fillRect(lx,H-BA+1,tw,BA-2);g.fillStyle=C.bg;g.textAlign='center';g.fillText(tl,lx+tw/2,H-9);
       if(j>=0&&j<ser.length){hv=ser[j];g.fillStyle=C.ink;g.globalAlpha=.05;g.fillRect(cx-step/2,TOP,step,PH-TOP);g.globalAlpha=1}}
     else{const t=xs.t0+(GV.mx-4)/(PW-8)*(xs.t1-xs.t0);hv={t,v:ser.map(l=>{const k=d3.bisector(p=>p[0]).center(l.pts,t);return[l.src,l.pts[k]]})}}}
   GV.hv=isOHLC?hv:null;
@@ -3403,7 +3407,7 @@ function gcRsiAxis(g,PW){const A=GV.rsiAx;if(!A)return;g.textAlign='left';g.fill
 // ===== v40 · WATCHLIST PRO: every Hyperliquid market by group, live US rates and bonds (Yahoo, through the engine), today's big movers
 // candle colours: green / red on a pure black chart by default, editable in Look › Candles
 const GCCAND=[['vivid','Green / red',['#16c784','#ea3943']],['classic','Classic',['#26a69a','#ef5350']],['tv','TradingView',['#089981','#f23645']],['mono','Mono',['#d1d4dc','#5d606b']],['blue','Blue / amber',['#2962ff','#ff9800']]];
-const GC_THBG={graphite:['#14171d','#1f242c'],aurora:['#0f1424','#1b2440'],obsidian:['#0f0f11','#1d1b19'],cockpit:['#0e1622','#1a2638'],frostd:['#111724','#1c2536'],frost:['#ffffff','#edf0f5'],ledger:['#fbf9f4','#ebe5d9'],swiss:['#ffffff','#ececec']};
+const GC_THBG={nomura:['#ffffff','#ececec'],graphite:['#14171d','#1f242c'],aurora:['#0f1424','#1b2440'],obsidian:['#0f0f11','#1d1b19'],cockpit:['#0e1622','#1a2638'],frostd:['#111724','#1c2536'],frost:['#ffffff','#edf0f5'],ledger:['#fbf9f4','#ebe5d9'],swiss:['#ffffff','#ececec']};
 const gcCandle=()=>{const c=COLCFG.candle||{};const t=GC_THBG[UIP.thm]||['#000','#16181d'];return{up:c.up||'#16c784',dn:c.dn||'#ea3943',bg:t[0],grid:t[1]}};
 // market groups from the Hyperliquid catalogue (no dex prefix = crypto)
 const HLIDX=/^(SP500|US500|XYZ100|USTECH|NDX|NAS100|DJI|US30|RUSSELL|RUT|SMALL2000|US2000|NIKKEI|JP225|DAX|DE40|GER40|HSI|HK50|KOSPI|EU50|UK100|FTSE|CAC40|VIX)$/i,HLCMD=/^(GOLD|SILVER|CL|WTI|BRENTOIL|BRENT|OIL|COPPER|NATGAS|NG|PLATINUM|PALLADIUM|URANIUM|ALUMINIUM|CORN|WHEAT|SOYBEAN|COFFEE|COCOA|SUGAR)$/i,HLFX=/^(EUR|JPY|GBP|CHF|AUD|CAD|NZD|DXY|USD|CNH|CNY|MXN|KRW|INR|BRL|TRY|ZAR|SGD|HKD|SEK|NOK)/i;
@@ -3545,9 +3549,16 @@ function gcVP(g,C,ser,Y,PW,PH,lo,hi){if(ser.length<10)return;const n=72,bs=(hi-l
   g.globalAlpha=1;const yp=Y(lo+(poc+.5)*bs);g.strokeStyle=C.amb;g.lineWidth=gLW(g,1.5);g.beginPath();g.moveTo(0,yp);g.lineTo(PW,yp);g.stroke();g.lineWidth=gLW(g,1);g.fillStyle=C.amb;g.textAlign='right';g.font='10px '+FM();g.fillText('POC '+fv(lo+(poc+.5)*bs),PW-W-6,yp-3);
   g.fillStyle=C.mu;g.fillText('VAH '+fv(lo+(b+1)*bs),PW-W-6,Y(lo+(b+1)*bs)-2);g.fillText('VAL '+fv(lo+a*bs),PW-W-6,Y(lo+a*bs)+10);g.font='11px '+FM();g.restore()}
 // ---- coloured tags on the price axis for the indicators
-function gcAxisTags(g,C,Q,emas,lastIdx,priceY){const tags=[];const ec={20:'#4a9dff',50:C.amb,200:'#c3a6ff'};for(const n in emas){const v=emas[n]?.[lastIdx];if(v!=null)tags.push([v,ec[n]])}if(GV.vw?.[lastIdx]!=null)tags.push([GV.vw[lastIdx],'#f472b6']);
-  const ys=tags.map(([v,c])=>({y:Q.Y(v),v,c})).filter(t=>t.y>10&&t.y<Q.PH).sort((a,b)=>a.y-b.y);const used=priceY!=null?[priceY]:[];
-  for(const t of ys){let y=t.y;while(used.some(u=>Math.abs(u-y)<15))y+=15;used.push(y);g.fillStyle=t.c;g.fillRect(Q.PW+1,y-8,Q.RA-14,16);g.fillStyle='#000';g.textAlign='left';g.font='bold 10px '+FM();g.fillText(Q.fmtP(t.v),Q.PW+5,y+4)}g.font='11px '+FM()}
+// value tags on the price axis; returns the [top,bottom] spans they and the last-price tag (overlay, ph px tall) cover, so tick labels under them are skipped
+function gcAxisTags(g,C,Q,emas,lastIdx,priceY,ph){ph=ph||18;const tags=[];const ec={20:'#4a9dff',50:C.amb,200:'#c3a6ff'};for(const n in emas){const v=emas[n]?.[lastIdx];if(v!=null)tags.push([v,ec[n]])}if(GV.vw?.[lastIdx]!=null)tags.push([GV.vw[lastIdx],'#f472b6']);
+  const ys=tags.map(([v,c])=>({y:Q.Y(v),v,c})).filter(t=>t.y>10&&t.y<Q.PH).sort((a,b)=>a.y-b.y);const Z=[];if(priceY!=null){const y0=Math.max(0,Math.min(Q.PH+Q.volH+8-ph,priceY-9));Z.push([y0,y0+ph])}
+  for(const t of ys){let y=t.y,z;for(let k=0;k<20&&(z=Z.find(z=>y-8<z[1]+1&&y+8>z[0]-1));k++)y=z[1]+9;Z.push([y-8,y+8]);g.fillStyle=t.c;g.fillRect(Q.PW+1,y-8,Q.RA-14,16);g.fillStyle=gcOn(t.c);g.textAlign='left';g.font='bold 10px '+FM();g.fillText(Q.fmtP(t.v),Q.PW+5,y+4)}g.font='11px '+FM();return Z}
+// black or white text, whichever reads better on a tag colour (EMA 50 follows --amb: black on Swiss, deep red on Light report)
+function gcOn(c){const m=/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(c).trim());if(!m)return'#000';let h=m[1];if(h.length===3)h=h.replace(/./g,x=>x+x);const L=[0,2,4].map(i=>{const v=parseInt(h.slice(i,i+2),16)/255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4}),Y=.2126*L[0]+.7152*L[1]+.0722*L[2];return (Y+.05)/.05>=1.05/(Y+.05)?'#000':'#fff'}
+// SOKOVIA watermark in the price pane (x 0..PW, y TOP..PH), with an optional symbol · interval line under it
+function gcWM(g,C,PW,TOP,PH,lab){const c=wmCanvas(),h=PH-TOP;if(!c||PW<160||h<70)return;const fs=lab?Math.round(Math.max(13,Math.min(PW/30,28))):0,ww=Math.min(PW*.3,h*.5*c.width/c.height,520),hh=ww*c.height/c.width,sh=fs?fs*.8:0;
+  g.save();g.imageSmoothingEnabled=true;wmDraw(g,0,TOP-sh,PW,h,.3);if(fs){g.globalAlpha=isLite()?.09:.07;g.fillStyle=C.ink;g.font='600 '+fs+'px '+FM();g.textAlign='center';g.textBaseline='alphabetic';g.fillText(lab,PW/2,Math.round(TOP+h/2-sh+hh/2+fs*1.45))}g.restore()}
+WMI.addEventListener('load',()=>{if(!$('#v-studio')?.hidden)gcDrawSoon()});
 // ---- legend (HTML over the chart, TradingView-style) with per-layer remove buttons
 function gcLegend(c,ei){const el=$('#gc-leg');if(!el)return;const Q=GV.q;if(!Q||gcMode()!=='hl'||!c){el.innerHTML='';return}const fmtP=Q.fmtP;const up=c[4]>=c[1];const ch=(c[4]/c[1]-1)*100;
   const rows=[];const ec={20:'#4a9dff',50:'var(--amb)',200:'#c3a6ff'};
