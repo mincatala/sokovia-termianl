@@ -2254,7 +2254,7 @@ function startChain() {
   job('etf', 3 * 3600e3, 'Spot BTC/ETH ETF flows', etfLoad);
 }
 /* =====================================================================
-   COMMODITIES · institutional view (v45). Three questions, primary sources only:
+   COMMODITIES · institutional view (v46). Three questions, primary sources only:
    1. Curves & carry: the futures curve of 9 benchmark contracts from Yahoo individual contracts
       (CLF27.NYM …): front, the contract ~12 months later, contango/backwardation and annualised
       roll yield ln(F_front/F_12)/years. Illiquid months are dropped (no trade in the last 5 sessions).

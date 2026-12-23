@@ -691,7 +691,7 @@ $('#sq').setAttribute('aria-pressed',squawk);
 $('#sq').onclick=()=>{squawk=!squawk;$('#sq').setAttribute('aria-pressed',squawk);try{localStorage.setItem('sq',squawk?'1':'0')}catch(e){};if(squawk)say('Voice on','en')};
 function say(t,lang){if(!squawk||!window.speechSynthesis)return;try{if(speechSynthesis.speaking&&speechSynthesis.pending)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith(lang));if(v)u.voice=v;u.lang=lang==='es'?'en-US':'en-US';u.rate=1.1;speechSynthesis.speak(u)}catch(e){}}
 function toast(head,body,fn){const t=$('#toast');t.innerHTML=`<small>${esc(head)}</small>${esc(body)}`;t.classList.add('show');t.onclick=()=>{t.classList.remove('show');fn&&fn()};clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),9000)}
-const COLLECTOR_SHA='f3b5272134252a2ede068f5c2fe27a8abd5978cf9920d8afdec6e27f1ec3cc95';let DK=null;const notify=b=>{try{DK?.notification?.show({body:String(b).slice(0,290)}).catch(()=>{})}catch(e){}};
+const COLLECTOR_SHA='e4659c654aacb484633337532151c45b8d598a5009d3389cb19d4bba513f7a0c';let DK=null;const notify=b=>{try{DK?.notification?.show({body:String(b).slice(0,290)}).catch(()=>{})}catch(e){}};
 
 /* ---------- precios ---------- */
 const px=k=>S.px[k]||(S.px[k]={hist:[],px:null});
@@ -2217,7 +2217,7 @@ function fxSeas(el){const P=[...FXP.map(p=>[p[0],p[1]]),['DX-Y.NYB','DXY'],['GC=
   el.innerHTML=`<p class="fig">Average return by calendar month (%) · current month highlighted</p><div class="scroll"><table class="q seas"><thead><tr><th>Pair</th><th>Years</th>${MN.map((m,i)=>`<th${i===cm?' class="cur"':''}>${m}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(r.n)}</b></td><td>${r.yrs}</td>${r.avg.map((v,i)=>`<td style="${col(v)}" title="up ${r.hit[i]!=null?nf(r.hit[i],0):'—'}% of years"${i===cm?' class="cur"':''}>${v!=null?nf(v,2):'—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
    <p class="how2"><b>HOW TO READ</b> Seasonal patterns come from year-end dollar funding, Japanese fiscal-year flows (March), dividend repatriation and tax dates. With 10–25 observations per month they are weak on their own: use them as a tie-breaker, never as the reason for a trade. Hover a cell to see how often that month was positive.</p>`}
 
-// ===== v45 · COMMODITIES, institutional view: curves & carry, EIA inventories, CFTC disaggregated, who supplies
+// ===== v46 · COMMODITIES, institutional view: curves & carry, EIA inventories, CFTC disaggregated, who supplies
 const CMV={sel:'CL',inv:'crude',cot:'CL'};
 function onCmdty(m){const{t,...x}=m;if(S.cmdty&&x.at&&S.cmdty.at>x.at)return;S.cmdty=x;if(S.live)dbPut('cmdty',slimCmdty(x));if(!$('#v-cmdty')?.hidden)cmdtyRender()}
 const slimCmdty=d=>{const cot={},hist={};for(const k in d.cot||{})cot[k]=d.cot[k].slice(-160);for(const k in d.hist||{})hist[k]=d.hist[k].slice(-400);return{...d,cot,hist}};
