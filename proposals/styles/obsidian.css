@@ -1,0 +1,41 @@
+/* STYLE E · OBSIDIAN — private-wealth luxury. Near-black, champagne gold, hairlines, spaced small caps, serif display numbers. */
+@import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Mono:wght@400;500&display=swap");
+body.sty-obsidian{--bg:#09090a;--pn:#0f0f11;--hd:#131316;--ln:#26231d;--band:#121214;--band2:#18171a;--gr:#151417;--mid:#4a4438;--sea:#09090a;--land:#18171a;--ink:#ece8df;--ink2:#bdb6a8;--mu:#857e70;--amb:#c9a96e;--yel:#e6d3a8;--sel:#2a2416;--up:#7fc8a0;--dn:#e07a6a;--bl:#9fb6d6;--lv:#b9a3d9;--hot:#2a1612;--brand:#b32d2f;--fm:'DM Mono',ui-monospace,monospace;--fs:'Inter',system-ui,sans-serif;--fb2:'Cormorant Garamond',serif;font:400 13px/1.5 var(--fs)!important;font-feature-settings:"tnum" 1}
+body.sty-obsidian .top{background:#09090a!important;border-bottom:1px solid #3a3326!important}
+body.sty-obsidian .brand b{font:600 20px 'Cormorant Garamond',serif!important;letter-spacing:.32em!important;color:var(--amb)!important}
+body.sty-obsidian .brand i{color:var(--mu)!important}
+body.sty-obsidian .cmd{border-radius:2px!important;overflow:hidden}
+body.sty-obsidian .cmd input{color:var(--ink)!important;font:500 13px var(--fs)!important;text-transform:none!important}
+body.sty-obsidian .cmd input::placeholder{color:var(--mu)!important}
+body.sty-obsidian .clk,body.sty-obsidian .clk b{font-family:var(--fm)!important}
+body.sty-obsidian button,body.sty-obsidian select,body.sty-obsidian input{border-radius:2px!important;font:500 11px var(--fs)!important;letter-spacing:.1em!important;text-transform:uppercase!important;background:var(--band)!important;border:1px solid var(--ln)!important;color:var(--ink)!important}
+body.sty-obsidian button[aria-pressed=true]{background:transparent!important;color:var(--amb)!important;border-color:var(--amb)!important}
+body.sty-obsidian #side,body.sty-obsidian .sd-s{background:#09090a!important;border-color:var(--ln)!important}
+body.sty-obsidian #sd-q{border-radius:2px!important;background:var(--band)!important;border:1px solid var(--ln)!important;color:var(--ink)!important}
+body.sty-obsidian #sd-nav details.sdg{border-bottom:0!important}
+body.sty-obsidian #sd-nav details.sdg>summary{font:500 10px var(--fs)!important;letter-spacing:.24em!important;color:var(--amb)!important}
+body.sty-obsidian #sd-nav a.sd1{font:400 13px var(--fs)!important;color:var(--ink2)!important;border-left:0!important;margin:0 6px}
+body.sty-obsidian #sd-nav a.sd1 b{color:var(--mu)!important}
+body.sty-obsidian #sd-nav a.sd1.on,body.sty-obsidian #sd-nav .sd2 a.on{background:transparent!important;color:var(--amb)!important;box-shadow:inset 2px 0 0 var(--amb)!important}
+body.sty-obsidian .page>h2,body.sty-obsidian .page .hd>h2,body.sty-obsidian .page h2,body.sty-obsidian .mxbar h2{font:600 26px 'Cormorant Garamond',serif!important;letter-spacing:.02em!important;color:var(--ink)!important}
+body.sty-obsidian .lead,body.sty-obsidian #mx-sub{font:400 12.5px var(--fs)!important;color:var(--mu)!important;text-transform:none!important}
+body.sty-obsidian .page{padding:18px 24px 40px!important}
+body.sty-obsidian .tdg{gap:14px!important}
+body.sty-obsidian .card,body.sty-obsidian .pnl{background:var(--pn)!important;border:1px solid var(--ln)!important;border-radius:2px!important;overflow:hidden}
+body.sty-obsidian .card .hdr,body.sty-obsidian .pnl>header,body.sty-obsidian .fig{background:transparent!important;font:500 11px var(--fs)!important;letter-spacing:.2em!important;text-transform:uppercase!important;color:var(--amb)!important;border:0!important;padding:10px 12px 6px!important}
+body.sty-obsidian .tdk{border-radius:2px!important;padding:14px 18px!important;gap:10px 40px!important}
+body.sty-obsidian .tdk>div>b{font:600 34px 'Cormorant Garamond',serif!important;color:var(--ink)!important}
+body.sty-obsidian table.q th,body.sty-obsidian table.ec th{background:transparent!important;font:500 10px var(--fs)!important;letter-spacing:.14em!important;text-transform:uppercase!important;color:var(--mu)!important;border-bottom:1px solid var(--ln)!important}
+body.sty-obsidian table.q td,body.sty-obsidian table.ec td{font:400 12.5px var(--fm)!important;color:var(--ink)!important;border-bottom:1px solid var(--band2)!important;height:26px!important}
+body.sty-obsidian table.q td:first-child,body.sty-obsidian table.ec td:first-child{font-family:var(--fs)!important}
+body.sty-obsidian table.q tbody tr:hover td{background:var(--sel)!important}
+body.sty-obsidian table.q td.up,body.sty-obsidian table.ec td.up,body.sty-obsidian table.q td .up,body.sty-obsidian table.ec td .up,body.sty-obsidian .up{color:var(--up)!important}
+body.sty-obsidian table.q td.dn,body.sty-obsidian table.ec td.dn,body.sty-obsidian table.q td .dn,body.sty-obsidian table.ec td .dn,body.sty-obsidian .dn{color:var(--dn)!important}
+body.sty-obsidian table.q td.am,body.sty-obsidian table.ec td.am{color:var(--amb)!important}body.sty-obsidian table.q td.mu,body.sty-obsidian table.ec td.mu{color:var(--mu)!important}
+body.sty-obsidian .rg{border-radius:2px!important;background:var(--band)!important;border:1px solid var(--ln)!important;color:var(--ink)!important}
+body.sty-obsidian .sectabs,body.sty-obsidian .mxtabs{background:transparent!important;border-bottom:1px solid var(--ln)!important}
+body.sty-obsidian .sectabs a,body.sty-obsidian .mxtabs button{background:transparent!important;border:0!important;color:var(--ink2)!important;border-radius:0!important}
+body.sty-obsidian .sectabs a.on,body.sty-obsidian .mxtabs button[aria-pressed=true]{color:var(--ink)!important;box-shadow:inset 0 -2px 0 var(--amb)}
+body.sty-obsidian #sbar{background:#09090a!important;color:var(--mu)!important;border-top:1px solid var(--ln)!important}
+body.sty-obsidian #sbar span{border-color:var(--ln)!important}
+body.sty-obsidian .tdk{background:linear-gradient(180deg,#141310,#0f0f11)!important;border-top:1px solid var(--amb)!important}body.sty-obsidian .cmd span{background:transparent!important;color:var(--amb)!important;border-left:1px solid var(--ln)}
