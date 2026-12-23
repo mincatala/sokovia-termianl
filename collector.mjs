@@ -87,8 +87,11 @@ const status = (src, state, msg = '') => out({ t: 'status', src, state, msg: Str
 const logLine = (o) => { try { if (fs.existsSync(LOG) && fs.statSync(LOG).size > 8e6) fs.renameSync(LOG, LOG + '.old'); fs.appendFileSync(LOG, JSON.stringify(o) + '\n'); } catch {} };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36' };
+// Node's fetch reports every network failure as «fetch failed»: name the cause (DNS, reset, TLS, timeout) instead.
+const netErr = (e) => { const c = e?.cause; return e?.name === 'TimeoutError' ? new Error('timeout') : e?.message === 'fetch failed' ? new Error('network ' + (c?.code || c?.errno || c?.message || 'error').toString().slice(0, 60)) : e; };
+const nfetch = (u, o) => fetch(u, o).catch((e) => { throw netErr(e); });
 async function req(url, opt = {}) {
-  const r = await fetch(url, { ...opt, headers: { ...UA, ...(opt.headers || {}) }, signal: AbortSignal.timeout(opt.timeout || 15000) });
+  const r = await nfetch(url, { ...opt, headers: { ...UA, ...(opt.headers || {}) }, signal: AbortSignal.timeout(opt.timeout || 15000) });
   if (!r.ok && r.status !== 304) throw new Error('HTTP ' + r.status);
   return r;
 }
@@ -101,7 +104,8 @@ async function politeReq(url, opt = {}) {
   const host = new URL(url).host, c = COOL[host];
   if (c && Date.now() < c.until) throw new Error(`HTTP 429: paused, retry in ${Math.ceil((c.until - Date.now()) / 60000)} min`);
   for (let a = 0; ; a++) {
-    const r = await fetch(url, { ...opt, headers: { ...UA, ...(opt.headers || {}) }, signal: AbortSignal.timeout(opt.timeout || 20000) });
+    let r; try { r = await nfetch(url, { ...opt, headers: { ...UA, ...(opt.headers || {}) }, signal: AbortSignal.timeout(opt.timeout || 20000) }); }
+    catch (e) { if (a < (opt.tries ?? 1)) { await sleep(10000); continue; } throw e; }
     if (r.ok) { delete COOL[host]; return r; }
     if ((r.status === 429 || r.status >= 500) && a < (opt.tries ?? 1)) { const ra = +r.headers.get('retry-after'); await sleep(Math.min(60, ra > 0 ? ra : 8 * 2 ** a) * 1000); continue; }
     if (r.status === 429) { const n = (c?.n || 0) + 1; COOL[host] = { n, until: Date.now() + Math.min(60, (opt.cool || 5) * 2 ** (n - 1)) * 60000 }; }
@@ -345,20 +349,22 @@ function startGdelt() {
       first = false;
       status('GDELT', 'ok', (j.articles || []).length + ' articles');
     } catch (e) { status('GDELT', 'error', e.message); }
-    let bad = 0;
+    let bad = 0; const badN = [];
     for (const [name, q] of Object.entries(GD_TOPICS)) {
       await sleep(6000);
       try {
-        const j = await gdeltJSON(`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(q)}&mode=timelinevolraw&format=json&timespan=48h`);
+        const u = `https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(q)}&mode=timelinevolraw&format=json&timespan=48h`;
+        const j = await gdeltJSON(u).catch(async (e) => { if (/429/.test(e.message)) throw e; await sleep(8000); return gdeltJSON(u); });
         const pts = (j.timeline?.[0]?.data || []).map((d) => +d.value).filter((v) => !isNaN(v));
         if (pts.length > 24) {
           const last = mean(pts.slice(-2)), base = pts.slice(0, -2);
           const z = (last - mean(base)) / sd(base);
           out({ t: 'attn', topic: name, z: +z.toFixed(2), ratio: +(last / (mean(base) || 1)).toFixed(2), series: pts.slice(-96) });
         }
-      } catch (e) { bad++; status('GDELT', 'error', name + ': ' + e.message); if (/429/.test(e.message)) break; }
+      } catch (e) { bad++; badN.push(name + ': ' + e.message); if (/429/.test(e.message)) break; }
     }
-    if (!bad) status('GDELT', 'ok', `articles + ${Object.keys(GD_TOPICS).length} attention topics`);
+    const nT = Object.keys(GD_TOPICS).length;
+    if (bad >= nT || /429/.test(badN.at(-1) || '')) status('GDELT', 'error', badN.at(-1)); else status('GDELT', 'ok', `articles + ${nT - bad}/${nT} attention topics${bad ? ' · missed ' + badN.map((x) => x.split(':')[0]).join(', ') : ''}`);
   });
 }
 
@@ -565,6 +571,7 @@ function startPolymarket() {
       slug: tr.eventSlug || tr.event_slug || tr.slug, cond: tr.conditionId || tr.condition_id, time: (+tr.timestamp || 0) * (String(tr.timestamp).length > 11 ? 1 : 1000), tx,
     });
   };
+  let wsUp = false;
   if (typeof WebSocket !== 'undefined') {
     const connect = () => {
       const ws = new WebSocket('wss://ws-live-data.polymarket.com');
@@ -572,19 +579,22 @@ function startPolymarket() {
       ws.onopen = () => {
         ws.send(JSON.stringify({ action: 'subscribe', subscriptions: [{ topic: 'activity', type: 'trades' }] }));
         ping = setInterval(() => { if (Date.now() - lastMsg > 60000) { try { ws.close(); } catch {} } }, 15000);
-        status('Polymarket cadena', 'ok', 'live trade flow');
+        wsUp = true; status('Polymarket cadena', 'ok', 'live trade flow');
       };
       ws.onmessage = (m) => { lastMsg = Date.now(); if (!m.data || m.data === 'PONG') return; try { const d = JSON.parse(m.data); if (d.payload) onTrade(d.payload); } catch {} };
-      ws.onclose = () => { clearInterval(ping); status('Polymarket cadena', 'error', 'reconectando'); setTimeout(connect, 4000); };
+      ws.onclose = () => { clearInterval(ping); wsUp = false; status('Polymarket cadena', 'error', 'reconnecting'); setTimeout(connect, 4000); };
       ws.onerror = () => {};
     };
     connect();
   }
   every(20000, async () => {
     try {
-      const j = await getJSON(`https://data-api.polymarket.com/v2/trades?limit=200&filter_type=CASH&filter_amount=${MIN}`);
-      for (const tr of (j.data || []).reverse()) onTrade(tr);
-    } catch (e) { status('Polymarket cadena', 'error', 'REST ' + e.message); }
+      let rows;
+      try { rows = (await getJSON(`https://data-api.polymarket.com/v2/trades?limit=200&filter_type=CASH&filter_amount=${MIN}`, { timeout: 20000 })).data; }
+      catch { const j = await getJSON(`https://data-api.polymarket.com/trades?limit=200&filterType=CASH&filterAmount=${MIN}`, { timeout: 20000 }); rows = Array.isArray(j) ? j : j.data; }
+      for (const tr of (rows || []).slice().reverse()) onTrade(tr);
+      if (!wsUp) status('Polymarket cadena', 'ok', 'trades every 20 s (REST; live socket reconnecting)');
+    } catch (e) { if (!wsUp) status('Polymarket cadena', 'error', 'REST ' + e.message); }
   });
 }
 async function walletProfile(addr) {
@@ -1265,6 +1275,10 @@ function deriveSupercore(rawS, rawH) {
   for (let i = 0; i < keys.length; i++) { if (i) { const a = keys[i - 1], b = keys[i]; const ms = S.get(b) / S.get(a) - 1, mh = H.get(b) / H.get(a) - 1; idx *= 1 + (61 * ms - 35.4 * mh) / 25.6; } out.push([keys[i] + '-01', idx]); }
   return out;
 }
+// one FRED csv with the macro loader's patience: FRED answers 403 or 429 while it rate-limits
+async function fredText(id, cosd) {
+  for (let t = 0; ; t++) { try { return await getText(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}&cosd=${cosd}`, { timeout: 30000 }); }
+    catch (e) { if (t >= 2 || !/403|429|network|timeout/.test(e.message)) throw e; await sleep(40000 * (t + 1)); } } }
 async function fetchFredThrottled(ids) {
   const raw = {}, errors = [];
   let i = 0;
@@ -2150,8 +2164,8 @@ async function treasLoad() {
           out2.push({ d: (x.competitiveAuctionCloseDate || x.auctionDate || '').slice(0, 10), term: x.originalSecurityTerm || x.securityTerm, ty, tips: x.inflationProtected === 'Yes', frn: x.floatingRate === 'Yes', y: +x.highYield || null, btc: +x.bidToCoverRatio,
             ind: +x.indirectBiddersCompetitiveParAwarded / comp * 100, dir: +x.directBiddersCompetitiveParAwarded / comp * 100, pd: +x.primaryDealersCompetitiveParAwarded / comp * 100, amt: +x.offeringAmount / 1e9, ah: +x.allottedAtHighYieldPercentage || null, med: +x.medianYield || null }); } }
       return out2.sort((a, b) => a.d < b.d ? -1 : 1); },
-    cust: () => getText('https://fred.stlouisfed.org/graph/fredgraph.csv?id=WMTSECL1&cosd=' + isoAgo(3 * 365 + 40), { timeout: 30000 }).then((t) => t.trim().split('\n').slice(1).map((l) => l.split(',')).filter((x) => isFinite(+x[1]) && x[1] !== '').map((x) => [x[0], Math.round(+x[1] / 100) / 10])),
-    walcl: () => getText('https://fred.stlouisfed.org/graph/fredgraph.csv?id=WALCL&cosd=' + isoAgo(900), { timeout: 30000 }).then((t) => t.trim().split('\n').slice(1).map((l) => l.split(',')).filter((x) => isFinite(+x[1]) && x[1] !== '').map((x) => [x[0], +x[1] / 1000])),
+    cust: () => fredText('WMTSECL1', isoAgo(3 * 365 + 40)).then((t) => t.trim().split('\n').slice(1).map((l) => l.split(',')).filter((x) => isFinite(+x[1]) && x[1] !== '').map((x) => [x[0], Math.round(+x[1] / 100) / 10])),
+    walcl: () => fredText('WALCL', isoAgo(900)).then((t) => t.trim().split('\n').slice(1).map((l) => l.split(',')).filter((x) => isFinite(+x[1]) && x[1] !== '').map((x) => [x[0], +x[1] / 1000])),
     cot: async () => { const codes = Object.values(COT).map((c) => "'" + c[0] + "'").join(',');
       const u = 'https://publicreporting.cftc.gov/resource/gpe5-46if.json?$limit=8000&$order=report_date_as_yyyy_mm_dd&$select=report_date_as_yyyy_mm_dd,cftc_contract_market_code,open_interest_all,asset_mgr_positions_long,asset_mgr_positions_short,lev_money_positions_long,lev_money_positions_short,dealer_positions_long_all,dealer_positions_short_all&$where=' + encodeURIComponent('cftc_contract_market_code in(' + codes + ") AND report_date_as_yyyy_mm_dd > '" + isoAgo(5 * 365) + "'");
       const j = await getJSON(u, { timeout: 30000 }); const o = {};
@@ -2316,7 +2330,7 @@ const EIA = { crude: ['PET.WCESTUS1.W', 'US crude ex-SPR', 'mb'], cush: ['PET.W_
 // EIA API v2. The documented /data routes with a series facet come first (one request per route); the
 // v1-compatible /seriesid/ route is the fallback. Errors carry EIA's own message, never the key.
 async function eiaGet(u) {
-  const r = await fetch(u, { headers: UA, signal: AbortSignal.timeout(30000) }); const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch {}
+  const r = await nfetch(u, { headers: UA, signal: AbortSignal.timeout(30000) }); const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch {}
   const em = j?.error?.message || j?.error || j?.response?.error || (typeof j?.message === 'string' ? j.message : '');
   if (!r.ok || em) { const m = String(em || t.slice(0, 120)).replace(new RegExp(CFG.eiaKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '***'); throw new Error(`HTTP ${r.status}${m ? ': ' + m : ''}`); }
   return j; }
