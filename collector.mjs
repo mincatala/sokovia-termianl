@@ -1254,6 +1254,94 @@ function fcRun(rows, xNow, o) {
   const hit = em.filter((e, i) => Math.abs(e) < Math.abs(en[i])).length / em.length;
   return { f: FX.r(FX.pred(b, xNow) + (o.add || 0), 3), se: FX.r(rm, 3), n: em.length, from: rows[minT].k, rmse: FX.r(rm, 3), rmseN: FX.r(rn, 3), skill: FX.r(1 - rm / rn, 3), dm: FX.r(t.stat, 2), p: FX.r(t.p, 3), hit: FX.r(hit, 2), coef: b.map((x) => FX.r(x, 4)), target: o.target, unit: o.unit, method: o.method, naive: o.naive, src: o.src };
 }
+/* =====================================================================
+   MACRO REGIME (v41): 4-state Gaussian hidden Markov model (Hamilton 1989; Baum-Welch EM)
+   on two monthly features since 1999, the same axes as the investment clock:
+   - growth: Chicago Fed CFNAI-MA3 (0 = trend growth; INDPRO 12-month change as fallback);
+   - inflation momentum: core CPI 6-month annualised minus its 12-month rate (inflation rising or easing).
+   States are labelled by the signs of their means: rec (growth ↑ inflation ↓), exp (↑ ↑), est (↓ ↑), des (↓ ↓).
+   Output: filtered probabilities (no look-ahead beyond parameter estimation), transition matrix,
+   expected durations, 1/3/6-month-ahead probabilities. Caveat: revised data, not real-time vintages.
+   ===================================================================== */
+const RG_LAB = ['rec', 'exp', 'est', 'des'], RG_SIGN = [[1, -1], [1, 1], [-1, 1], [-1, -1]];
+function rgFeatures(raw) {
+  const M = (id, how) => FX.mon(raw[id], how);
+  const cf = M('CFNAIMA3'), ip = M('INDPRO'), core = M('CPILFESL');
+  const keys = [...core.keys()].filter((k) => k >= '1999-01').sort(), rows = [];
+  for (const k of keys) {
+    let g = cf.get(k);
+    if (g == null) { const a = ip.get(k), b = ip.get(FX.mk(k, -12)); g = a != null && b ? ((a / b - 1) * 100 - 2) / 4 : null; }
+    const c0 = core.get(k), c6 = core.get(FX.mk(k, -6)), c12 = core.get(FX.mk(k, -12));
+    const p = c0 && c6 && c12 ? ((c0 / c6) ** 2 - 1) * 100 - (c0 / c12 - 1) * 100 : null;
+    if (g != null && p != null && isFinite(g) && isFinite(p)) rows.push({ k, g, p });
+  }
+  return rows;
+}
+function rgFit(X, iters = 200) {
+  const n = X.length, K = 4, d = 2, npdf = (x, m, v) => Math.exp(-((x - m) ** 2) / (2 * v)) / Math.sqrt(2 * Math.PI * v);
+  let mu = RG_SIGN.map(([a, b]) => [a * .8, b * .8]), va = RG_SIGN.map(() => [.6, .6]), pi = [.25, .25, .25, .25];
+  let A = Array.from({ length: K }, (_, i) => Array.from({ length: K }, (_, j) => (i === j ? .9 : .1 / 3)));
+  let ll = -Infinity, alpha, gamma;
+  const em = (x, k) => Math.max(1e-300, npdf(x[0], mu[k][0], va[k][0]) * npdf(x[1], mu[k][1], va[k][1]));
+  for (let it = 0; it < iters; it++) {
+    const B = X.map((x) => RG_LAB.map((_, k) => em(x, k)));
+    alpha = []; const c = [];
+    for (let t = 0; t < n; t++) {
+      const a = []; for (let j = 0; j < K; j++) { let s = 0; if (t) for (let i = 0; i < K; i++) s += alpha[t - 1][i] * A[i][j]; else s = pi[j]; a.push(s * B[t][j]); }
+      const z = a.reduce((x, y) => x + y, 0) || 1e-300; c.push(z); alpha.push(a.map((x) => x / z));
+    }
+    const beta = Array(n); beta[n - 1] = Array(K).fill(1);
+    for (let t = n - 2; t >= 0; t--) { const b = []; for (let i = 0; i < K; i++) { let s = 0; for (let j = 0; j < K; j++) s += A[i][j] * B[t + 1][j] * beta[t + 1][j]; b.push(s / c[t + 1]); } beta[t] = b; }
+    gamma = alpha.map((a, t) => { const g = a.map((x, i) => x * beta[t][i]); const z = g.reduce((x, y) => x + y, 0) || 1; return g.map((x) => x / z); });
+    const xi = Array.from({ length: K }, () => Array(K).fill(0));
+    for (let t = 0; t < n - 1; t++) { let z = 0; const m = []; for (let i = 0; i < K; i++) { m.push([]); for (let j = 0; j < K; j++) { const v = alpha[t][i] * A[i][j] * B[t + 1][j] * beta[t + 1][j]; m[i].push(v); z += v; } } for (let i = 0; i < K; i++) for (let j = 0; j < K; j++) xi[i][j] += m[i][j] / (z || 1); }
+    pi = gamma[0].slice();
+    A = xi.map((r) => { const z = r.reduce((x, y) => x + y, 0) || 1; return r.map((x) => Math.max(1e-6, x / z)); });
+    for (let k = 0; k < K; k++) {
+      const w = gamma.map((g) => g[k]), W = w.reduce((x, y) => x + y, 0) || 1e-9;
+      for (let j = 0; j < d; j++) {
+        const m = X.reduce((s, x, t) => s + w[t] * x[j], 0) / W; mu[k][j] = m;
+        va[k][j] = Math.max(.05, X.reduce((s, x, t) => s + w[t] * (x[j] - m) ** 2, 0) / W);
+      }
+    }
+    const nll = c.reduce((s, z) => s + Math.log(z), 0);
+    if (Math.abs(nll - ll) < 1e-7) { ll = nll; break; } ll = nll;
+  }
+  return { mu, va, A, alpha, gamma, ll };
+}
+function rgPermute(mu) { // match fitted states to the four quadrants (best total sign agreement)
+  const P = [[0, 1, 2, 3]]; const perm = (a) => a.length < 2 ? [a] : a.flatMap((x, i) => perm([...a.slice(0, i), ...a.slice(i + 1)]).map((r) => [x, ...r]));
+  let best = null, bs = -Infinity;
+  for (const p of perm([0, 1, 2, 3])) { const s = p.reduce((acc, st, q) => acc + RG_SIGN[q][0] * mu[st][0] + RG_SIGN[q][1] * mu[st][1], 0); if (s > bs) { bs = s; best = p; } }
+  return best || P[0]; // best[q] = fitted state that plays quadrant q
+}
+function buildRegime(raw) {
+  const rows = rgFeatures(raw);
+  if (rows.length < 120) return null;
+  const sd = (a) => { const m = FX.mean(a); return [m, FX.sd(a)]; };
+  const [mg, sg] = sd(rows.map((r) => r.g)), [mp, sp] = sd(rows.map((r) => r.p));
+  const cl = (x) => Math.max(-3, Math.min(3, x));
+  const X = rows.map((r) => [cl((r.g - mg) / sg), cl((r.p - mp) / sp)]);
+  const f = rgFit(X), q = rgPermute(f.mu);
+  const reo = (v) => q.map((st) => v[st]);
+  const A = q.map((i) => q.map((j) => f.A[i][j]));
+  const filt = f.alpha.map(reo), smo = f.gamma.map(reo);
+  const am = (p) => p.indexOf(Math.max(...p));
+  const lab = filt.map((p) => 'redx'[am(p)]).join('');
+  const now = filt.at(-1), mul = (p, M) => M[0].map((_, j) => p.reduce((s, x, i) => s + x * M[i][j], 0));
+  const ahead = {}; let p = now; for (let h = 1; h <= 6; h++) { p = mul(p, A); if (h === 1 || h === 3 || h === 6) ahead[h] = p.map((x) => FX.r(x, 3)); }
+  const r3 = (a) => a.map((x) => FX.r(x, 3));
+  // spell of the current regime
+  let run = 0; for (let i = lab.length - 1; i >= 0 && lab[i] === lab.at(-1); i--) run++;
+  const freq = RG_LAB.map((_, i) => FX.r(lab.split('').filter((c) => c === 'redx'[i]).length / lab.length, 3));
+  return {
+    v: 1, m0: rows[0].k, last: rows.at(-1).k, n: rows.length, lab, cur: RG_LAB[am(now)], run,
+    p: r3(now), ps: r3(smo.at(-1)), ahead, T: A.map(r3), dur: A.map((r, i) => FX.r(1 / Math.max(1e-6, 1 - r[i]), 1)), freq,
+    mu: q.map((st) => [FX.r(f.mu[st][0] * sg + mg, 2), FX.r(f.mu[st][1] * sp + mp, 2)]),
+    pf: filt.slice(-60).map(r3), x: rows.slice(-60).map((r) => [FX.r(r.g, 2), FX.r(r.p, 2)]), ll: FX.r(f.ll, 1),
+    feat: ['CFNAIMA3', 'CPILFESL 6m ann. − 12m'],
+  };
+}
 function buildForecasts(raw) {
   const M = (id, how) => FX.mon(raw[id], how), out = {}, errs = [];
   const safe = (k, f) => { try { const r = f(); if (r) out[k] = r; } catch (e) { errs.push(k + ': ' + e.message); } };
@@ -1330,7 +1418,8 @@ async function buildMacroV2(prev) {
   const meta = { RECNYF: { n: '12-month recession prob. (NY Fed model)', a: 'grow', u: '%', r: 1, f: 'M', h: 1 }, NETLIQ: { n: 'Net liquidity (balance sheet − TGA − reverse repo)', a: 'liq', u: '$tn', r: -1, f: 'W', h: 1 }, INTREC: { n: 'Federal interest / receipts', a: 'fisc', u: '%', r: 1, f: 'Q', h: 1 } };
   for (const k in dv) series[k] = { ...dv[k], ...meta[k] };
   let fcst = null; try { fcst = buildForecasts(raw); } catch (e) { fcst = { errs: [e.message] }; }
-  return { v: 2, at: Date.now(), series, errors, fcst, rec: rec || prev?.rec || [['2001-04', '2001-12'], ['2008-01', '2009-07'], ['2020-03', '2020-05']] };
+  let regime = null; try { regime = buildRegime(raw); } catch (e) { regime = { err: e.message }; }
+  return { v: 2, at: Date.now(), series, errors, fcst, regime, rec: rec || prev?.rec || [['2001-04', '2001-12'], ['2008-01', '2009-07'], ['2020-03', '2020-05']] };
 }
 const MACRO_FILE = path.join(DIR, 'macro.json');
 function startMacro() {
@@ -1403,6 +1492,7 @@ process.stdin.on('data', async (ch) => {
       if (c.cmd === 'wadd' && /^0x[0-9a-fA-F]{40}$/.test(c.addr || '')) { WAL.custom.add(c.addr.toLowerCase()); walletsPoll().catch(() => {}); out({ t: 'wallets', list: WAL.list, custom: [...WAL.custom] }); }
       if (c.cmd === 'wdel') { WAL.custom.delete((c.addr || '').toLowerCase()); out({ t: 'wallets', list: WAL.list, custom: [...WAL.custom] }); }
       if (c.cmd === 'mkt' && MKT.at) out({ t: 'mkt', at: MKT.at, d: MKT.d });
+      if (c.cmd === 'xhist' && XH.d) out({ t: 'xhist', ...XH.d });
       if (c.cmd === 'mhist') { const L = MRAW[c.id]; if (L) out({ t: 'mhist', id: c.id, L0: L[0][0], L: L.map((x) => r42(x[1])) }); }
       if (c.cmd === 'pmhist') { const m = PM.markets.get(c.id) || [...PM.earn.values()].find((x) => x.id === c.id); if (m?.token) out({ t: 'pmhist', id: c.id, h: c.h, pts: await pmHistory(m.token, c.h) }); }
     } catch {}
@@ -1435,6 +1525,52 @@ async function yahooDaily(sym, range = '5y') {
   const live = r.meta?.regularMarketPrice, lt = r.meta?.regularMarketTime;
   if (live && lt) { const d = new Date(lt * 1000).toISOString().slice(0, 10); if (out.length && out[out.length - 1][0] === d) out[out.length - 1][1] = live; else if (!out.length || d > out[out.length - 1][0]) out.push([d, live]); }
   return out;
+}
+/* ---------- LONG HISTORY (v41): monthly returns since 1999 and stress windows, for Brain · RISK and REGIME ----------
+   Once a day, Yahoo range=max for the market symbols. Levels (yields, volatility indices) are kept as changes in points,
+   the rest as % returns. Sent as {t:'xhist'} and shared as live/xhist. */
+const XH_LVL = (s) => /^\^(VIX|VVIX|SKEW|MOVE|TNX|IRX|FVX|TYX|VXN)/.test(s);
+const XH_WIN = [['gfc', 'Lehman to the low (2008-09)', '2008-09-12', '2009-03-09'], ['eu11', 'Euro crisis and US downgrade (2011)', '2011-07-22', '2011-10-03'],
+  ['cn15', 'China devaluation and oil (2015-16)', '2015-08-17', '2016-02-11'], ['q418', 'Fed tightening selloff (Q4 2018)', '2018-09-20', '2018-12-24'],
+  ['covid', 'Covid crash (2020)', '2020-02-19', '2020-03-23'], ['r22', 'Rates shock (2022)', '2022-01-03', '2022-10-12'],
+  ['svb', 'Regional banks, SVB (2023)', '2023-03-08', '2023-03-17'], ['jpy24', 'Yen carry unwind (Aug 2024)', '2024-07-16', '2024-08-05'],
+  ['tar25', 'Tariff shock (Apr 2025)', '2025-04-02', '2025-04-08']];
+const XH = { at: 0, d: null };
+const XH_FILE = path.join(DIR, 'xhist.json');
+function xhCalc(sym, obs) {
+  const lv = XH_LVL(sym), r2 = (x) => x == null || !isFinite(x) ? null : Math.round(x * 100) / 100;
+  const mon = new Map(); for (const [d, v] of obs) if (d >= '1998-12') mon.set(d.slice(0, 7), v);
+  const ks = [...mon.keys()].sort(), mr = {};
+  for (let i = 1; i < ks.length; i++) { const a = mon.get(ks[i - 1]), b = mon.get(ks[i]); if (a && b) mr[ks[i]] = r2(lv ? b - a : Math.log(b / a) * 100); }
+  const at = (d) => { let v = null; for (const [dd, x] of obs) { if (dd > d) break; v = x; } return v; };
+  const st = XH_WIN.map(([, , a, b]) => {
+    if (!obs.length || obs[0][0] > a) return null;
+    const p0 = at(a), p1 = at(b); if (p0 == null || p1 == null) return null;
+    let pk = p0, dd = 0, lo = p0, hi = p0; for (const [d, x] of obs) { if (d < a) continue; if (d > b) break; pk = Math.max(pk, x); lo = Math.min(lo, x); hi = Math.max(hi, x); dd = Math.min(dd, lv ? 0 : x / pk - 1); }
+    return lv ? [r2(p1 - p0), r2(hi - p0)] : [r2((p1 / p0 - 1) * 100), r2(dd * 100)];
+  });
+  return { mr, st };
+}
+async function xhistLoad() {
+  const mr = {}, st = {}, bad = [];
+  for (const s of MKT_SYMS) {
+    try { const o = xhCalc(s, await yahooDaily(s, 'max')); mr[s] = o.mr; st[s] = o.st; } catch (e) { bad.push(s); }
+    await sleep(400);
+  }
+  if (!Object.keys(mr).length) throw new Error('no data');
+  const months = [...new Set(Object.values(mr).flatMap((o) => Object.keys(o)))].filter((k) => k >= '1999-01').sort();
+  const m0 = months[0], pack = {};
+  for (const s in mr) pack[s] = months.map((k) => mr[s][k] ?? null);
+  XH.at = Date.now(); XH.d = { at: XH.at, m0, n: months.length, lvl: MKT_SYMS.filter(XH_LVL), win: XH_WIN, mr: pack, st };
+  try { fs.writeFileSync(XH_FILE, JSON.stringify(XH.d)); } catch {}
+  out({ t: 'xhist', ...XH.d });
+  status('Long history (Yahoo)', bad.length > MKT_SYMS.length / 2 ? 'error' : 'ok', `${Object.keys(mr).length}/${MKT_SYMS.length} series since ${m0}` + (bad.length ? ' · failing ' + bad.slice(0, 5).join(', ') : ''));
+}
+function startXhist() {
+  try { const c = JSON.parse(fs.readFileSync(XH_FILE, 'utf8')); if (c?.mr) { XH.d = c; XH.at = c.at; out({ t: 'xhist', ...c, cached: true }); } } catch {}
+  const run = () => xhistLoad().catch((e) => status('Long history (Yahoo)', 'error', e.message));
+  setTimeout(() => { if (Date.now() - XH.at > 20 * 3600e3) run(); }, 90000);
+  setInterval(() => { if (Date.now() - XH.at > 20 * 3600e3) run(); }, 3600e3);
 }
 async function mktLoad() {
   let ok = 0, bad = [];
@@ -1859,6 +1995,7 @@ function startMarket() {
   ecalLoad().catch((e) => status('Calendario económico', 'error', e.message)); setInterval(() => ecalLoad().catch(() => {}), 2 * 3600e3);
   setTimeout(() => sectLoad().catch((e) => status('Sectores (Yahoo)', 'error', e.message)), 20000); setInterval(() => sectLoad().catch(() => {}), 6 * 3600e3);
   mktLoad().catch((e) => status('Mercado (Yahoo)', 'error', e.message));
+  startXhist();
   setInterval(() => { const h = new Date().getUTCHours(); if (h >= 13 && h <= 22) mktLoad().catch(() => {}); }, 10 * 60000);
   setInterval(() => { const h = new Date().getUTCHours(); if (h < 13 || h > 22) mktLoad().catch(() => {}); }, 3 * 3600e3);
 }
