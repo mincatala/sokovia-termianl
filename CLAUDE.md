@@ -1,6 +1,6 @@
 # Sokovia Partners · Terminal macro
 
-A Bloomberg-style macro terminal published as a Claude artifact. This repo holds every file in the artifact, at v48 (23 Dec 2026).
+A Bloomberg-style macro terminal published as a Claude artifact. This repo holds every file in the artifact, at v49 (23 Dec 2026).
 
 - Artifact: https://claude.ai/artifact/VsNQjxLVjnzMwb3sjV3fNR (slug e9c843d3-40dc-4d7e-b641-8a74f1ddda02).
 - To update it from Claude Code, give Claude this URL. Without it, a new session creates a new artifact instead of updating this one.
@@ -81,6 +81,9 @@ A Bloomberg-style macro terminal published as a Claude artifact. This repo holds
   - TRACK RECORD: latest prints (Sokovia frozen `live` / `frozen` in the browser / `rebuilt` from the OOS path vs consensus vs first print), scorecard, forecast vs actual vs naive and rolling miss ratio for the selected model.
   - Engine: `fcRun` keeps the OOS path; `fchFrom` splits it off macro into `fchist.json` and `{t:'fchist'}` → `live/fchist` + `snapshot.json`; `fclog.json` freezes the last Sokovia value before each FF release with consensus, adds the first print and later the revised value (append only). Core PCE / PCE bridge runs on the Sokovia CPI forecast when that month's CPI is not out (`chain`, wider `se`). `avgPrev` tolerates one missing month per 6 (Oct 2025 CPI was never published).
   - Test: `node tools/brain_smoke.js` (covers NETWORK and TRACK). Track history appears once the engine restarts on v48.
+- **v49: Brain polish and the C models.** Background galaxy on Brain (`#br-gx`, `gxSync`/`gxDraw`: canvas, 2 spiral arms with differential rotation, nebulae drawn once at quarter size, ≤ 30 fps, only while Brain is visible, still frame with reduced motion, faint ink stars on light themes) and signals moving along NETWORK links (`.bp`). MOVES & CAUSES: four tiles, factor table, background forces and anomalies as chips (long texts in tooltips and «How it works»), moves as σ bars with causes on click.
+  - Recession (was C): 12 specifications tested out of sample 1999–2025 with labels known 24 months late and the base rate known at the time. Term-spread, near-term-spread, credit (BAA−GS10) and Sahm logits all lost to the base rate (the 2022–24 inversion); the CFNAI logit and its average with the NY Fed probit won in both halves. New model = average of the NY Fed probit and a CFNAI logit re-estimated monthly (`fredLong`: CFNAI, GS10, TB3MS, USREC since 1960 in `fredlong.json`): Brier 0.127 vs 0.165, DM p 0.003, 0.036 after Bonferroni ×12 → A. Caveat shown: CFNAI is revised data. The grade applies `trials` (Bonferroni) to every model.
+  - 5-year inflation stays C: 10 alternatives (breakeven, Cleveland, trailing 5y/10y CPI, averages, expanding regressions) all lose to the 2.3 % anchor over 2003–2021 (the 2021–22 shock dominates); nothing changed.
 - **SOKO:** the analyst drawer (◆ SOKO, Ctrl+J). It uses Groq only, model `openai/gpt-oss-120b`.
 - **Engine health (18 Dec):** FRED 181 series OK. Errors: ForexFactory 429, Google News 429, GDELT, and Cboe NDX 403.
 - **Shared copy of `mkt`, `gex`, `surp`:** a database document holds at most 256 KiB. `mkt` (63 series × 520 days, ~800 KB raw) is packed as [first date, day gaps, closes] and split over `live/mkt` (with `n` = parts) and `live/mkt_1…mkt_3`; `gex` numbers are rounded; `surp` is sent every minute (throttled) when it changed, not only on a new print. `gex` still needs Cboe to answer (403).
