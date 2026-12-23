@@ -17,7 +17,7 @@ for line in open(src,encoding='utf-8'):
     try:o=json.loads(line[i:])
     except Exception: continue
     if 'id' in o and o.get('data') is not None: docs[o['id']]=o['data']
-keep=['estado','noticias','conflictos','politicas','calendario','macro','poly','mkt','mkt_1','mkt_2','mkt_3','xhist','sect','ecal','treas','lev','gex','dots','surp']
+keep=['estado','noticias','conflictos','politicas','calendario','macro','poly','mkt','mkt_1','mkt_2','mkt_3','xhist','sect','ecal','treas','lev','gex','dots','surp','nowc','chain']
 if 'macro' not in docs:
     print(json.dumps({'ok':False,'why':'no live/macro in the dump','found':sorted(docs)}));sys.exit(1)
 at=docs['macro'].get('at') or int(time.time()*1000)
