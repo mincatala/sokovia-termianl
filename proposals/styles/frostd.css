@@ -1,0 +1,41 @@
+/* STYLE H2 · FROST DARK — Frost's structure (floating rounded cards, pills, blue accent, airy rows) on a deep blue-grey night canvas. */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
+body.sty-frostd{--bg:#0a0e16;--pn:#111724;--hd:#151c2b;--ln:#212a3b;--band:#161d2c;--band2:#1a2232;--gr:#182031;--mid:#3d4960;--sea:#0d1320;--land:#1d2637;--ink:#e8edf6;--ink2:#aeb8ca;--mu:#7d899e;--amb:#3b82f6;--yel:#60a5fa;--sel:#172a4d;--up:#10c98f;--dn:#f43f5e;--bl:#60a5fa;--lv:#a78bfa;--hot:#2c1420;--brand:#b32d2f;color-scheme:dark;--fm:'JetBrains Mono',ui-monospace,monospace;--fs:'Inter',system-ui,sans-serif;--fb2:'Inter',sans-serif;font:400 13.5px/1.5 var(--fs)!important;font-feature-settings:"tnum" 1}
+body.sty-frostd .top{background:#0d121c!important;border-bottom:1px solid var(--ln)!important}
+body.sty-frostd .brand b{font:800 15px var(--fs)!important;letter-spacing:.14em!important;color:#e8edf6!important}
+body.sty-frostd .brand i{color:var(--mu)!important}
+body.sty-frostd .cmd{border-radius:10px!important;overflow:hidden}
+body.sty-frostd .cmd input{color:var(--ink)!important;font:500 13px var(--fs)!important;text-transform:none!important}
+body.sty-frostd .cmd input::placeholder{color:var(--mu)!important}
+body.sty-frostd .clk,body.sty-frostd .clk b{font-family:var(--fm)!important}
+body.sty-frostd button,body.sty-frostd select,body.sty-frostd input{border-radius:10px!important;font:600 12px var(--fs)!important;text-transform:none!important;background:var(--band)!important;border:1px solid var(--ln)!important;color:var(--ink)!important}
+body.sty-frostd button[aria-pressed=true]{background:#3b82f6!important;color:#fff!important;border-color:#3b82f6!important}
+body.sty-frostd #side,body.sty-frostd .sd-s{background:#0d121c!important;border-color:var(--ln)!important}
+body.sty-frostd #sd-q{border-radius:10px!important;background:var(--band)!important;border:1px solid var(--ln)!important;color:var(--ink)!important}
+body.sty-frostd #sd-nav details.sdg{border-bottom:0!important}
+body.sty-frostd #sd-nav details.sdg>summary{font:650 10.5px var(--fs)!important;letter-spacing:.1em!important;color:var(--mu)!important}
+body.sty-frostd #sd-nav a.sd1{font:500 13.5px var(--fs)!important;color:var(--ink2)!important;border-left:0!important;margin:0 6px}
+body.sty-frostd #sd-nav a.sd1 b{color:var(--mu)!important}
+body.sty-frostd #sd-nav a.sd1.on,body.sty-frostd #sd-nav .sd2 a.on{background:#172a4d!important;color:#93c5fd!important;border-radius:8px!important}
+body.sty-frostd .page>h2,body.sty-frostd .page .hd>h2,body.sty-frostd .page h2,body.sty-frostd .mxbar h2{font:700 24px var(--fs)!important;letter-spacing:-.02em!important;text-transform:none!important;color:#e8edf6!important}
+body.sty-frostd .lead,body.sty-frostd #mx-sub{font:400 13.5px var(--fs)!important;color:var(--mu)!important;text-transform:none!important}
+body.sty-frostd .page{padding:20px 26px 40px!important}
+body.sty-frostd .tdg{gap:18px!important}
+body.sty-frostd .card,body.sty-frostd .pnl{background:#111724!important;border:1px solid #212a3b!important;border-radius:14px!important;box-shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35)!important;overflow:hidden}
+body.sty-frostd .card .hdr,body.sty-frostd .pnl>header,body.sty-frostd .fig{background:transparent!important;font:650 14px var(--fs)!important;text-transform:none!important;color:#e8edf6!important;border:0!important;padding:10px 12px 6px!important}
+body.sty-frostd .tdk{border-radius:10px!important;padding:14px 18px!important;gap:10px 40px!important}
+body.sty-frostd .tdk>div>b{font:750 30px var(--fs)!important;letter-spacing:-.02em!important;color:var(--ink)!important}
+body.sty-frostd table.q th,body.sty-frostd table.ec th{background:transparent!important;font:550 11.5px var(--fs)!important;text-transform:none!important;color:var(--mu)!important;border-bottom:1px solid var(--ln)!important}
+body.sty-frostd table.q td,body.sty-frostd table.ec td{font:450 12.5px var(--fm)!important;color:var(--ink)!important;border-bottom:1px solid var(--band2)!important;height:30px!important}
+body.sty-frostd table.q td:first-child,body.sty-frostd table.ec td:first-child{font-family:var(--fs)!important}
+body.sty-frostd table.q tbody tr:hover td{background:var(--sel)!important}
+body.sty-frostd table.q td.up,body.sty-frostd table.ec td.up,body.sty-frostd table.q td .up,body.sty-frostd table.ec td .up,body.sty-frostd .up{color:var(--up)!important}
+body.sty-frostd table.q td.dn,body.sty-frostd table.ec td.dn,body.sty-frostd table.q td .dn,body.sty-frostd table.ec td .dn,body.sty-frostd .dn{color:var(--dn)!important}
+body.sty-frostd table.q td.am,body.sty-frostd table.ec td.am{color:var(--amb)!important}body.sty-frostd table.q td.mu,body.sty-frostd table.ec td.mu{color:var(--mu)!important}
+body.sty-frostd .rg{border-radius:10px!important;background:var(--band)!important;border:1px solid var(--ln)!important;color:var(--ink)!important}
+body.sty-frostd .sectabs,body.sty-frostd .mxtabs{background:transparent!important;border-bottom:1px solid var(--ln)!important}
+body.sty-frostd .sectabs a,body.sty-frostd .mxtabs button{background:transparent!important;border:0!important;color:var(--ink2)!important;border-radius:0!important}
+body.sty-frostd .sectabs a.on,body.sty-frostd .mxtabs button[aria-pressed=true]{color:var(--ink)!important;box-shadow:inset 0 -2px 0 var(--amb)}
+body.sty-frostd #sbar{background:#0d121c!important;color:var(--mu)!important;border-top:1px solid var(--ln)!important}
+body.sty-frostd #sbar span{border-color:var(--ln)!important}
+body.sty-frostd .tdk{background:#111724!important;border-radius:14px!important;box-shadow:0 8px 24px rgba(0,0,0,.35)}body.sty-frostd .cmd{border-radius:10px!important;background:#161d2c!important;border:1px solid var(--ln)!important}body.sty-frostd .cmd span{background:#3b82f6!important;color:#fff!important}body.sty-frostd table.ec td{background:transparent!important}body.sty-frostd table.ec tr.cur td{background:var(--sel)!important}body.sty-frostd .mx-chp,body.sty-frostd #dx,body.sty-frostd .mx-l{background:#111724!important}body.sty-frostd .rg{border-radius:10px!important;background:#161d2c!important}

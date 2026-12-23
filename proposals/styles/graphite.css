@@ -1,0 +1,45 @@
+/* STYLE A · GRAPHITE — institutional workspace. Calm graphite, one cobalt accent, soft cards.
+   Patterns borrowed (not branding): Koyfin / LSEG Workspace card dashboards, sentence-case headers, generous rows. */
+body.sty-graphite{--bg:#0e1014;--pn:#14171d;--hd:#181c23;--ln:#252a33;--band:#1a1e25;--band2:#1f242c;--gr:#1c2028;--mid:#3a414d;--sea:#0e1014;--land:#1c2028;
+ --ink:#e6e9ef;--ink2:#b3bac6;--mu:#7d8595;--amb:#6b93ff;--yel:#e6e9ef;--sel:#1c2a4d;--up:#2ecc8f;--dn:#f0566a;--bl:#6b93ff;--lv:#a68bff;--hot:#2a1820;--brand:#b32d2f;
+ --fm:"JetBrains Mono",ui-monospace,monospace;--fs:"Inter",system-ui,sans-serif;--fb2:"Inter",sans-serif;font:400 13px/1.45 var(--fs)!important;font-feature-settings:"tnum" 1,"cv11" 1}
+body.sty-graphite .top{background:#0b0d10!important;border-bottom:1px solid var(--ln)!important;gap:14px}
+body.sty-graphite .brand b{font:650 14px var(--fs)!important;letter-spacing:.18em!important;color:var(--ink)!important}
+body.sty-graphite .brand i{color:var(--mu)!important;font:500 8px var(--fs)!important}
+body.sty-graphite .cmd{border:1px solid var(--ln)!important;background:var(--pn)!important;border-radius:8px!important;overflow:hidden;max-width:560px}
+body.sty-graphite .cmd input{color:var(--ink)!important;font:500 13px var(--fs)!important;text-transform:none!important}
+body.sty-graphite .cmd input::placeholder{color:var(--mu)!important}
+body.sty-graphite .cmd span{background:var(--amb)!important;color:#fff!important;font:600 12px var(--fs)!important;padding:7px 12px!important}
+body.sty-graphite .clk{font:500 12px var(--fs)!important}
+body.sty-graphite button,body.sty-graphite select,body.sty-graphite input{border-radius:6px!important;font:500 12px var(--fs)!important;text-transform:none!important;background:var(--band)!important;border:1px solid var(--ln)!important;color:var(--ink)!important;min-height:26px!important}
+body.sty-graphite button[aria-pressed=true]{background:var(--amb)!important;border-color:var(--amb)!important;color:#fff!important}
+body.sty-graphite #side{background:#0b0d10!important;border-right:1px solid var(--ln)!important}
+body.sty-graphite #sd-q{border-radius:8px!important;background:var(--pn)!important;border:1px solid var(--ln)!important;color:var(--ink)!important;min-height:30px!important;padding:0 10px!important}
+body.sty-graphite .sd-s{background:#0b0d10!important;border-bottom:0!important;padding:10px!important}
+body.sty-graphite #sd-nav details.sdg{border-bottom:0!important}
+body.sty-graphite #sd-nav details.sdg>summary{color:var(--mu)!important;font:600 10.5px var(--fs)!important;letter-spacing:.12em!important;padding:12px 14px 4px!important}
+body.sty-graphite #sd-nav a.sd1{color:var(--ink2)!important;font:500 13px var(--fs)!important;padding:6px 12px!important;margin:1px 8px;border-radius:6px;border-left:0!important}
+body.sty-graphite #sd-nav a.sd1 b{color:var(--mu)!important;font:500 10.5px var(--fm)!important}
+body.sty-graphite #sd-nav a.sd1:hover{background:var(--band)!important}
+body.sty-graphite #sd-nav a.sd1.on,body.sty-graphite #sd-nav .sd2 a.on{background:var(--sel)!important;color:#fff!important}
+body.sty-graphite .page>h2,body.sty-graphite .mxbar h2{font:650 20px var(--fs)!important;color:var(--ink)!important;text-transform:none!important;letter-spacing:-.01em!important}
+body.sty-graphite .lead,body.sty-graphite #mx-sub{font:400 12.5px var(--fs)!important;color:var(--mu)!important;text-transform:none!important}
+body.sty-graphite .page{padding:16px 20px 40px!important}
+body.sty-graphite .card,body.sty-graphite .pnl{background:var(--pn)!important;border:1px solid var(--ln)!important;border-radius:10px!important;overflow:hidden}
+body.sty-graphite .tdg{gap:14px!important}
+body.sty-graphite .card .hdr,body.sty-graphite .pnl>header,body.sty-graphite .fig{background:transparent!important;color:var(--ink)!important;font:600 13px var(--fs)!important;text-transform:none!important;letter-spacing:0!important;padding:10px 12px 6px!important;border:0!important}
+body.sty-graphite .tdk{background:var(--pn)!important;border:1px solid var(--ln)!important;border-radius:10px!important;padding:14px 18px!important;gap:10px 36px!important}
+body.sty-graphite .tdk>div>b{font:600 26px var(--fs)!important;color:var(--ink)!important}
+body.sty-graphite table.q th,body.sty-graphite table.ec th{background:var(--pn)!important;color:var(--mu)!important;font:500 11px var(--fs)!important;text-transform:none!important;border-bottom:1px solid var(--ln)!important;padding:6px 10px!important}
+body.sty-graphite table.q td,body.sty-graphite table.ec td{font:400 12.5px var(--fm)!important;color:var(--ink)!important;border-bottom:1px solid #1b1f26!important;height:26px!important;padding:3px 10px!important}
+body.sty-graphite table.q td:first-child,body.sty-graphite table.ec td:first-child{font-family:var(--fs)!important}
+body.sty-graphite table.q tbody tr:hover td{background:var(--band)!important}
+body.sty-graphite .up,body.sty-graphite td.up{color:var(--up)!important}body.sty-graphite .dn,body.sty-graphite td.dn{color:var(--dn)!important}
+body.sty-graphite .rg{border-radius:8px!important;border:1px solid var(--ln)!important;background:var(--band)!important}
+body.sty-graphite .sectabs,body.sty-graphite .mxtabs{background:transparent!important;border-bottom:1px solid var(--ln)!important}
+body.sty-graphite .sectabs a,body.sty-graphite .mxtabs button{background:transparent!important;border:0!important;border-bottom:2px solid transparent!important;border-radius:0!important;color:var(--mu)!important;font:500 12.5px var(--fs)!important;text-transform:none!important}
+body.sty-graphite .sectabs a.on,body.sty-graphite .sectabs a[aria-current=page],body.sty-graphite .mxtabs button[aria-pressed=true]{color:var(--ink)!important;border-bottom-color:var(--amb)!important}
+body.sty-graphite #sbar{background:#0b0d10!important;font:500 11px var(--fs)!important;color:var(--mu)!important}
+body.sty-graphite .dxbar,body.sty-graphite .gcbar{background:transparent!important}
+body.sty-graphite .toast{border-radius:10px!important;border:0!important;background:#1c2a4d!important}
+body.sty-graphite table.q td.up,body.sty-graphite table.ec td.up,body.sty-graphite table.q td .up,body.sty-graphite table.ec td .up{color:var(--up)!important}body.sty-graphite table.q td.dn,body.sty-graphite table.ec td.dn,body.sty-graphite table.q td .dn,body.sty-graphite table.ec td .dn{color:var(--dn)!important}body.sty-graphite table.q td.am,body.sty-graphite table.ec td.am{color:var(--amb)!important}body.sty-graphite table.q td.mu,body.sty-graphite table.ec td.mu{color:var(--mu)!important}

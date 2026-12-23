@@ -1,0 +1,41 @@
+/* STYLE H · FROST — light SaaS workspace. Cool grey canvas, white floating cards with soft shadow, blue accent, rounded, airy. */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
+body.sty-frost{--bg:#f3f5f9;--pn:#ffffff;--hd:#f7f8fb;--ln:#e4e8ef;--band:#f1f3f7;--band2:#eceff4;--gr:#e9edf3;--mid:#a3adbd;--sea:#eef2f8;--land:#dfe5ee;--ink:#111827;--ink2:#4b5563;--mu:#8590a2;--amb:#2563eb;--yel:#2563eb;--sel:#e8efff;--up:#059669;--dn:#e11d48;--bl:#2563eb;--lv:#7c3aed;--hot:#ffe4ea;--brand:#b32d2f;color-scheme:light;--fm:'JetBrains Mono',ui-monospace,monospace;--fs:'Inter',system-ui,sans-serif;--fb2:'Inter',sans-serif;font:400 13.5px/1.5 var(--fs)!important;font-feature-settings:"tnum" 1}
+body.sty-frost .top{background:#ffffff!important;border-bottom:1px solid var(--ln)!important}
+body.sty-frost .brand b{font:800 15px var(--fs)!important;letter-spacing:.14em!important;color:#111827!important}
+body.sty-frost .brand i{color:var(--mu)!important}
+body.sty-frost .cmd{border-radius:10px!important;overflow:hidden}
+body.sty-frost .cmd input{color:var(--ink)!important;font:500 13px var(--fs)!important;text-transform:none!important}
+body.sty-frost .cmd input::placeholder{color:var(--mu)!important}
+body.sty-frost .clk,body.sty-frost .clk b{font-family:var(--fm)!important}
+body.sty-frost button,body.sty-frost select,body.sty-frost input{border-radius:10px!important;font:600 12px var(--fs)!important;text-transform:none!important;background:var(--band)!important;border:1px solid var(--ln)!important;color:var(--ink)!important}
+body.sty-frost button[aria-pressed=true]{background:#2563eb!important;color:#fff!important;border-color:#2563eb!important}
+body.sty-frost #side,body.sty-frost .sd-s{background:#fff!important;border-color:var(--ln)!important}
+body.sty-frost #sd-q{border-radius:10px!important;background:var(--band)!important;border:1px solid var(--ln)!important;color:var(--ink)!important}
+body.sty-frost #sd-nav details.sdg{border-bottom:0!important}
+body.sty-frost #sd-nav details.sdg>summary{font:650 10.5px var(--fs)!important;letter-spacing:.1em!important;color:var(--mu)!important}
+body.sty-frost #sd-nav a.sd1{font:500 13.5px var(--fs)!important;color:var(--ink2)!important;border-left:0!important;margin:0 6px}
+body.sty-frost #sd-nav a.sd1 b{color:var(--mu)!important}
+body.sty-frost #sd-nav a.sd1.on,body.sty-frost #sd-nav .sd2 a.on{background:#e8efff!important;color:#1d4ed8!important;border-radius:8px!important}
+body.sty-frost .page>h2,body.sty-frost .page .hd>h2,body.sty-frost .page h2,body.sty-frost .mxbar h2{font:700 24px var(--fs)!important;letter-spacing:-.02em!important;text-transform:none!important;color:#111827!important}
+body.sty-frost .lead,body.sty-frost #mx-sub{font:400 13.5px var(--fs)!important;color:var(--mu)!important;text-transform:none!important}
+body.sty-frost .page{padding:20px 26px 40px!important}
+body.sty-frost .tdg{gap:18px!important}
+body.sty-frost .card,body.sty-frost .pnl{background:#fff!important;border:1px solid var(--ln)!important;border-radius:14px!important;box-shadow:0 1px 2px rgba(16,24,40,.04),0 6px 20px rgba(16,24,40,.06)!important;overflow:hidden}
+body.sty-frost .card .hdr,body.sty-frost .pnl>header,body.sty-frost .fig{background:transparent!important;font:650 14px var(--fs)!important;text-transform:none!important;color:#111827!important;border:0!important;padding:10px 12px 6px!important}
+body.sty-frost .tdk{border-radius:10px!important;padding:14px 18px!important;gap:10px 40px!important}
+body.sty-frost .tdk>div>b{font:750 30px var(--fs)!important;letter-spacing:-.02em!important;color:var(--ink)!important}
+body.sty-frost table.q th,body.sty-frost table.ec th{background:transparent!important;font:550 11.5px var(--fs)!important;text-transform:none!important;color:var(--mu)!important;border-bottom:1px solid var(--ln)!important}
+body.sty-frost table.q td,body.sty-frost table.ec td{font:450 12.5px var(--fm)!important;color:var(--ink)!important;border-bottom:1px solid var(--band2)!important;height:30px!important}
+body.sty-frost table.q td:first-child,body.sty-frost table.ec td:first-child{font-family:var(--fs)!important}
+body.sty-frost table.q tbody tr:hover td{background:var(--sel)!important}
+body.sty-frost table.q td.up,body.sty-frost table.ec td.up,body.sty-frost table.q td .up,body.sty-frost table.ec td .up,body.sty-frost .up{color:var(--up)!important}
+body.sty-frost table.q td.dn,body.sty-frost table.ec td.dn,body.sty-frost table.q td .dn,body.sty-frost table.ec td .dn,body.sty-frost .dn{color:var(--dn)!important}
+body.sty-frost table.q td.am,body.sty-frost table.ec td.am{color:var(--amb)!important}body.sty-frost table.q td.mu,body.sty-frost table.ec td.mu{color:var(--mu)!important}
+body.sty-frost .rg{border-radius:10px!important;background:var(--band)!important;border:1px solid var(--ln)!important;color:var(--ink)!important}
+body.sty-frost .sectabs,body.sty-frost .mxtabs{background:transparent!important;border-bottom:1px solid var(--ln)!important}
+body.sty-frost .sectabs a,body.sty-frost .mxtabs button{background:transparent!important;border:0!important;color:var(--ink2)!important;border-radius:0!important}
+body.sty-frost .sectabs a.on,body.sty-frost .mxtabs button[aria-pressed=true]{color:var(--ink)!important;box-shadow:inset 0 -2px 0 var(--amb)}
+body.sty-frost #sbar{background:#ffffff!important;color:var(--mu)!important;border-top:1px solid var(--ln)!important}
+body.sty-frost #sbar span{border-color:var(--ln)!important}
+body.sty-frost .tdk{background:#fff!important;border-radius:14px!important;box-shadow:0 6px 20px rgba(16,24,40,.06)}body.sty-frost .cmd{border-radius:10px!important;background:#f3f5f9!important;border:1px solid var(--ln)!important}body.sty-frost .cmd span{background:#2563eb!important;color:#fff!important}body.sty-frost table.ec td{background:transparent!important}body.sty-frost table.ec tr.cur td{background:var(--sel)!important}body.sty-frost .mx-chp,body.sty-frost #dx,body.sty-frost .mx-l{background:#fff!important}body.sty-frost .rg{border-radius:10px!important;background:#f7f8fb!important}

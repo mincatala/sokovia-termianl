@@ -1,0 +1,47 @@
+/* STYLE C · LEDGER — research-house light. Warm paper, navy ink, Sokovia red as the only colour of the brand.
+   Patterns borrowed (not branding): printed research notes, rules instead of boxes, serif section titles. */
+@import url("https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap");
+body.sty-ledger{--bg:#f4f1ea;--pn:#fbf9f4;--hd:#efebe2;--ln:#d8d1c3;--band:#f0ece3;--band2:#e7e1d4;--gr:#e4ddd0;--mid:#a39a8a;--sea:#eef0f2;--land:#e2dccf;
+ --ink:#1a1e26;--ink2:#454b56;--mu:#7a7468;--amb:#1d3b6e;--yel:#1d3b6e;--sel:#dfe6f2;--up:#1f7a4d;--dn:#b32d2f;--bl:#1d3b6e;--lv:#5b4b8a;--hot:#f6dfdf;--brand:#b32d2f;color-scheme:light;
+ --fm:"IBM Plex Mono",ui-monospace,monospace;--fs:"Source Sans 3",system-ui,sans-serif;--fb2:"Source Serif 4",Georgia,serif;font:400 13.5px/1.45 var(--fs)!important}
+body.sty-ledger .top{background:var(--pn)!important;border-bottom:2px solid var(--ink)!important}
+body.sty-ledger .brand b{font:700 17px "Source Serif 4",Georgia,serif!important;letter-spacing:.06em!important;color:var(--brand)!important}
+body.sty-ledger .brand i{color:var(--mu)!important}
+body.sty-ledger .cmd{border:1px solid var(--ln)!important;background:#fff!important;border-radius:3px!important}
+body.sty-ledger .cmd input{color:var(--ink)!important;font:500 13px var(--fs)!important;text-transform:none!important}
+body.sty-ledger .cmd input::placeholder{color:var(--mu)!important}
+body.sty-ledger .cmd span{background:var(--ink)!important;color:#fff!important}
+body.sty-ledger .clk,body.sty-ledger .clk b{color:var(--ink2)!important}
+body.sty-ledger button,body.sty-ledger select,body.sty-ledger input{border-radius:3px!important;font:600 12px var(--fs)!important;text-transform:none!important;background:#fff!important;border:1px solid var(--ln)!important;color:var(--ink)!important}
+body.sty-ledger button[aria-pressed=true]{background:var(--ink)!important;color:#fff!important;border-color:var(--ink)!important}
+body.sty-ledger #side,body.sty-ledger .sd-s{background:var(--hd)!important;border-color:var(--ln)!important}
+body.sty-ledger #sd-q{background:#fff!important;border:1px solid var(--ln)!important;color:var(--ink)!important;border-radius:3px!important}
+body.sty-ledger #sd-nav details.sdg>summary{color:var(--brand)!important;font:700 10.5px var(--fs)!important;letter-spacing:.14em!important}
+body.sty-ledger #sd-nav a.sd1{color:var(--ink)!important;font:500 13px var(--fs)!important;border-left:3px solid transparent!important}
+body.sty-ledger #sd-nav a.sd1 b{color:var(--mu)!important}
+body.sty-ledger #sd-nav a.sd1.on{background:var(--pn)!important;border-left-color:var(--brand)!important;color:var(--ink)!important;font-weight:700!important}
+body.sty-ledger .page>h2,body.sty-ledger .mxbar h2{font:700 24px "Source Serif 4",Georgia,serif!important;color:var(--ink)!important;text-transform:none!important;letter-spacing:0!important}
+body.sty-ledger .lead,body.sty-ledger #mx-sub{font:italic 400 13px "Source Serif 4",Georgia,serif!important;color:var(--ink2)!important;text-transform:none!important}
+body.sty-ledger .page{padding:18px 26px 40px!important}
+body.sty-ledger .card,body.sty-ledger .pnl{background:transparent!important;border:0!important;border-top:2px solid var(--ink)!important;border-radius:0!important}
+body.sty-ledger .tdg{gap:22px 28px!important}
+body.sty-ledger .card .hdr,body.sty-ledger .pnl>header,body.sty-ledger .fig{background:transparent!important;color:var(--ink)!important;font:600 15px "Source Serif 4",Georgia,serif!important;text-transform:none!important;padding:6px 0 4px!important;border:0!important;letter-spacing:0!important}
+body.sty-ledger .tdk{background:transparent!important;border:0!important;border-top:1px solid var(--ln)!important;border-bottom:1px solid var(--ln)!important;padding:10px 0!important;gap:10px 44px!important}
+body.sty-ledger .tdk>div>b{font:600 28px "Source Serif 4",Georgia,serif!important;color:var(--ink)!important}
+body.sty-ledger table.q th,body.sty-ledger table.ec th{background:transparent!important;color:var(--ink2)!important;font:700 11px var(--fs)!important;text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid var(--ink)!important}
+body.sty-ledger table.q td,body.sty-ledger table.ec td{font:400 12.5px var(--fm)!important;color:var(--ink)!important;border-bottom:1px solid var(--band2)!important;height:24px!important}
+body.sty-ledger table.q td:first-child,body.sty-ledger table.ec td:first-child{font-family:var(--fs)!important}
+body.sty-ledger table.q tbody tr:hover td{background:var(--sel)!important}
+body.sty-ledger .up,body.sty-ledger td.up{color:var(--up)!important}body.sty-ledger .dn,body.sty-ledger td.dn{color:var(--dn)!important}
+body.sty-ledger .rg{background:var(--pn)!important;border:1px solid var(--ln)!important;color:var(--ink)!important}
+body.sty-ledger .sectabs,body.sty-ledger .mxtabs{background:transparent!important;border-bottom:1px solid var(--ink)!important}
+body.sty-ledger .sectabs a,body.sty-ledger .mxtabs button{background:transparent!important;border:0!important;color:var(--ink2)!important;font:600 12.5px var(--fs)!important;text-transform:none!important}
+body.sty-ledger .sectabs a.on,body.sty-ledger .mxtabs button[aria-pressed=true]{color:var(--brand)!important;box-shadow:inset 0 -3px 0 var(--brand)}
+body.sty-ledger #sbar,body.sty-ledger .fk{background:var(--hd)!important;color:var(--ink2)!important}
+body.sty-ledger .toast{background:var(--ink)!important;border:0!important;border-radius:3px!important}
+body.sty-ledger table.q td.up,body.sty-ledger table.ec td.up,body.sty-ledger table.q td .up,body.sty-ledger table.ec td .up{color:var(--up)!important}body.sty-ledger table.q td.dn,body.sty-ledger table.ec td.dn,body.sty-ledger table.q td .dn,body.sty-ledger table.ec td .dn{color:var(--dn)!important}body.sty-ledger table.q td.am,body.sty-ledger table.ec td.am{color:var(--amb)!important}body.sty-ledger table.q td.mu,body.sty-ledger table.ec td.mu{color:var(--mu)!important}
+/* the macro table and the chart area carry hard-coded dark colours in index.html: neutralised here, to be moved to tokens */
+body.sty-ledger table.ec td{background:transparent!important}
+body.sty-ledger table.ec tr.cur td{background:var(--sel)!important}
+body.sty-ledger table.ec tr.new td{background:#fbf3e4!important}
+body.sty-ledger .mx-chp,body.sty-ledger #dx,body.sty-ledger .mx-l{background:var(--pn)!important}
