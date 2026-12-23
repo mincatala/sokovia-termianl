@@ -1,0 +1,6 @@
+# Research side of the terminal (runs on the PC, not in the engine). Python 3.11+.
+numpy>=1.26
+pandas>=2.1
+scipy>=1.11
+pyarrow>=15
+duckdb>=1.0

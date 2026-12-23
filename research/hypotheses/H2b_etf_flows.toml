@@ -1,0 +1,14 @@
+id = "H2b_etf_flows"
+title = "US spot BTC ETF flows lead BTC"
+hypothesis = """Large net inflows into US spot BTC ETFs (5-day sum z-scored on the past 120 days) are followed by
+BTC outperformance over 1-5 days versus exposure-matched buy and hold, net of costs."""
+rationale = """Authorised participants buy BTC to create shares, often over the following sessions; the daily flow
+is published before that buying ends."""
+data = ["hist_etf_flows (engine chain.json, since Jan 2024)", "hist_coinmetrics (BTC close)"]
+universe = ["BTC"]
+bar = "1d"
+horizons_bars = [1, 5]
+costs = "hyperliquid: 6.5 bp a side"
+benchmark = "BTC buy and hold scaled by past average exposure"
+decision = "docs/RESEARCH.md gate thresholds; short history (2024+), so expect low power"
+registered = "2026-12-23"

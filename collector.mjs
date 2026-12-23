@@ -1,5 +1,6 @@
 // Terminal geomacro · motor en directo v3 (se ejecuta en tu ordenador con Node 22+)
 // Emite una línea JSON por evento en stdout. La app de escritorio la pinta al momento.
+// v45: + point-in-time recorder (db/raw) for the research database, see docs/RESEARCH.md.
 // v43: + official macro straight from BLS, BEA, ECB and Eurostat (FRED as fallback).
 // v43: + growth nowcasts (Atlanta Fed GDPNow, NY Fed Staff Nowcast) against a Sokovia bridge nowcast.
 // v43: + on-chain liquidity (DefiLlama stablecoins, TVL and Aave rates; Coin Metrics MVRV; spot ETF flows).
@@ -9,6 +10,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 
 process.stdout.on('error', () => process.exit(0));
 const DIR = path.join(os.homedir(), '.terminal-geomacro');
@@ -19,7 +21,62 @@ const DEMO = process.argv.includes('--demo');
 const LOG = path.join(DIR, 'wire.ndjson');
 const STATE = path.join(DIR, 'state.json');
 
-const out = (o) => { try { process.stdout.write(JSON.stringify({ ts: Date.now(), ...o }) + '\n'); } catch {} };
+const out = (o) => { const e = { ts: Date.now(), ...o }; try { process.stdout.write(JSON.stringify(e) + '\n'); } catch {} rec(e); };
+// v45: point-in-time recorder for the research database (docs/RESEARCH.md). Every event worth keeping is
+// appended, with the time we knew it (tk), to db/raw/<type>/<UTC day>.ndjson.gz under DIR. Append only:
+// each flush adds one gzip member (concatenated members are a valid .gz). Never leaves this PC.
+// CFG.rec === false turns it off. Per-type minimum gap and change detection keep it to a few MB a day.
+const RAW = path.join(DIR, 'db', 'raw');
+const REC_ON = CFG.rec !== false && !process.argv.includes('--demo');
+// type → [minimum gap per key in ms, key of the record, slim(o) → what to store or null]
+const REC_T = {
+  ctx: [5 * 60e3, (o) => o.k, (o) => ({ k: o.k, mark: o.mark, funding: o.funding, oi: o.oi, vol: o.vol, prev: o.prev })],
+  hluniv: [60 * 60e3, () => '', (o) => ({ list: (o.list || []).map((r) => [r.c, r.d, r.px, r.v, r.p, r.f ?? null, r.oi ?? null]) })],
+  cflow: [0, (o) => o.coin, (o) => ((o.liq || []).length ? { coin: o.coin, inc: o.inc, liq: o.liq } : null)],
+  lev: [15 * 60e3, () => '', (o) => o],
+  gex: [15 * 60e3, () => '', (o) => o],
+  poly: [15 * 60e3, () => '', (o) => o],
+  yq: [15 * 60e3, () => '', (o) => o],
+  treas: [60 * 60e3, () => '', (o) => o],
+  sect: [60 * 60e3, () => '', (o) => o],
+  chain: [60 * 60e3, () => '', (o) => o],
+  nowc: [0, () => '', (o) => o],
+  ecal: [60 * 60e3, () => '', (o) => o],
+  dots: [0, () => '', (o) => o],
+  mkt: [6 * 3600e3, () => '', (o) => o],
+  macro: [0, () => '', (o) => (o.cached ? null : o)],
+};
+const REC = { buf: {}, last: {}, hash: {}, bytes: 0 };
+const hashOf = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36) + s.length; };
+function rec(o) {
+  const spec = REC_ON && REC_T[o.t];
+  if (!spec) return;
+  try {
+    const [gap, keyOf, slim] = spec, key = o.t + ':' + keyOf(o), now = o.ts || Date.now();
+    if (gap && now - (REC.last[key] || 0) < gap) return;
+    const body = slim(o);
+    if (!body) return;
+    const { t: _t, ts: _ts, ...rest } = body;
+    const s = JSON.stringify(rest), h = hashOf(s);
+    if (REC.hash[key] === h) return; // unchanged since the last record: nothing new was learnt
+    REC.last[key] = now; REC.hash[key] = h;
+    (REC.buf[o.t] ||= []).push(`{"tk":${now},${s.slice(1)}`);
+    REC.bytes += s.length;
+    if (REC.bytes > 4e6) recFlush();
+  } catch {}
+}
+function recFlush() {
+  const day = new Date().toISOString().slice(0, 10), buf = REC.buf;
+  REC.buf = {}; REC.bytes = 0;
+  for (const t in buf) {
+    try {
+      const dir = path.join(RAW, t);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.appendFileSync(path.join(dir, day + '.ndjson.gz'), zlib.gzipSync(buf[t].join('\n') + '\n'));
+    } catch {}
+  }
+}
+if (REC_ON) { setInterval(recFlush, 60e3).unref?.(); process.on('exit', recFlush); for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { recFlush(); process.exit(0); }); }
 const status = (src, state, msg = '') => out({ t: 'status', src, state, msg: String(msg).slice(0, 180) });
 const logLine = (o) => { try { if (fs.existsSync(LOG) && fs.statSync(LOG).size > 8e6) fs.renameSync(LOG, LOG + '.old'); fs.appendFileSync(LOG, JSON.stringify(o) + '\n'); } catch {} };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
