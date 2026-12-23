@@ -130,7 +130,7 @@ body.nomura .fig{font:700 12.5px Arial,sans-serif;color:#1a1a1a}
 .gc-mtf button{display:flex;align-items:center;gap:6px;font:10.5px var(--fm);background:var(--pn);color:var(--ink);border:1px solid var(--ln);padding:2px 8px;cursor:pointer;white-space:nowrap}
 .gc-mtf button.on{border-color:var(--amb);box-shadow:inset 0 -2px 0 var(--amb)}.gc-mtf button b{color:var(--amb)}.gc-mtf i{font-style:normal}.gc-mtf .mtf-x{margin-left:auto;background:none;border:0;color:var(--mu)}
 .gc-ohlc{display:flex;gap:12px;align-items:center;padding:3px 8px;font:11px var(--fm)}.gc-ohlc span{color:var(--ink)}.gc-ohlc .mu{color:var(--mu)}
-.gcbox{position:relative;flex:1;min-width:0;min-height:0;overflow:hidden}#gc-cv{position:absolute;left:0;top:0;width:100%;height:100%}#gc-ov{position:absolute;left:0;top:0;width:100%;pointer-events:none}
+.gcbox{position:relative;flex:1;min-width:0;min-height:0;overflow:hidden;background:#000}#gc-cv{position:absolute;left:0;top:0;width:100%;height:100%}#gc-ov{position:absolute;left:0;top:0;width:100%;pointer-events:none}
 .gc-split{position:absolute;left:0;right:74px;height:7px;cursor:row-resize;z-index:5}.gc-split::after{content:'';position:absolute;left:50%;top:2px;width:40px;margin-left:-20px;height:3px;border-radius:2px;background:var(--ln)}.gc-split:hover::after,.gc-split.on::after{background:var(--amb)}.gc-split[hidden]{display:none}
 .gc-rz{width:5px;cursor:col-resize;background:var(--ln);flex:none}.gc-rz:hover,.gc-rz.on{background:var(--amb)}.gc-rz[hidden]{display:none}
 #gc-side{width:340px;flex:none;border-left:0;overflow:auto;background:var(--pn);font-size:11px;display:flex;flex-direction:column}
@@ -2911,14 +2911,14 @@ const niceStep=raw=>{if(!(raw>0))return 1;const e=Math.pow(10,Math.floor(Math.lo
 const stepDec=s=>{const t=String(+s.toPrecision(3));if(t.includes('e-')){const[m,x]=t.split('e-');return +x+(m.split('.')[1]||'').length}return(t.split('.')[1]||'').length};
 const fmtTick=(v,d)=>v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 // price-axis labels: round numbers at least 48 px apart; log puts 1×10^k first, then 5, 2 and 2.5
-function gcPriceTicks(sc,lo,hi,Y,top,PH,base){const MIN=48,span=PH-top;if(!(hi>lo)||span<=0)return[];
+function gcPriceTicks(sc,lo,hi,Y,top,PH,base){const MIN=34,span=PH-top;if(!(hi>lo)||span<=0)return[];
   const lin=(a,b,map,lab)=>{const st=niceStep(MIN*(b-a)/span),d=stepDec(st),out=[];for(let k=Math.ceil(a/st-1e-9);k*st<=b+st*1e-9;k++){const v=Math.abs(k*st)<st*1e-6?0:k*st;out.push({p:map(v),t:lab(v,d)})}return out};
   if(sc==='pct')return lin((lo/base-1)*100,(hi/base-1)*100,v=>base*(1+v/100),(v,d)=>(v>0?'+':'')+fmtTick(v,d)+'%');
   if(sc!=='log')return lin(lo,hi,v=>v,fmtTick);
   const cand=[];for(let k=Math.floor(Math.log10(lo))-1;k<=Math.ceil(Math.log10(hi));k++)[[1,4],[5,3],[2,2],[2.5,1]].forEach(([m,pr])=>{const v=m*Math.pow(10,k);if(v>=lo&&v<=hi)cand.push({p:v,t:fmtTick(v,Math.max(0,-k+(m===2.5?1:0))),pr})});
   const st=niceStep(MIN/(span/Math.log(hi/lo)/hi)),d=stepDec(st);for(let k=Math.ceil(lo/st);k*st<=hi;k++)cand.push({p:k*st,t:fmtTick(k*st,d),pr:0});
   cand.sort((a,b)=>b.pr-a.pr||a.p-b.p);const acc=[];for(const c of cand){const y=Y(c.p);if(acc.every(a=>Math.abs(a.y-y)>=MIN)){c.y=y;acc.push(c)}}return acc}
-// time-axis labels by hierarchy (year > month > week > day > hours), important ones first, at least 84 px apart
+// time-axis labels by hierarchy (year > month > week > day > hours), important ones first, at least 58 px apart
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function gcTimeLevels(all){const k=gcKey()+'|'+all.length+'|'+all[0][0]+'|'+all.at(-1)[0];if(GV.tlK===k)return GV.tl;const n=all.length,lv=new Uint8Array(n),tx=new Array(n);let p=null;
   for(let i=0;i<n;i++){const d=new Date(all[i][0]),m=d.getHours()*60+d.getMinutes();let l,t;
@@ -2927,7 +2927,7 @@ function gcTimeLevels(all){const k=gcKey()+'|'+all.length+'|'+all[0][0]+'|'+all.
     else{l=m%720===0?25:m%360===0?24:m%240===0?23:m%180===0?22:m%120===0?21:m%60===0?20:m%30===0?15:m%15===0?14:m%5===0?12:10;t=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');if(!p&&GCIVMS[GC.iv]>=864e5){l=10;t=String(d.getDate())}}
     lv[i]=l;tx[i]=t;p=d}
   GV.tlK=k;GV.tl={lv,tx};GV.tsK=null;return GV.tl}
-function gcTimeSel(all,sp){const T=gcTimeLevels(all),k=GV.tlK+'|'+sp.toFixed(4);if(GV.tsK===k)return GV.ts;const n=all.length,gap=84/sp,idx=Array.from({length:n},(_,i)=>i).sort((a,b)=>T.lv[b]-T.lv[a]||a-b),acc=[];
+function gcTimeSel(all,sp){const T=gcTimeLevels(all),k=GV.tlK+'|'+sp.toFixed(4);if(GV.tsK===k)return GV.ts;const n=all.length,gap=58/sp,idx=Array.from({length:n},(_,i)=>i).sort((a,b)=>T.lv[b]-T.lv[a]||a-b),acc=[];
   for(const i of idx){let lo=0,hi=acc.length;while(lo<hi){const m=(lo+hi)>>1;if(acc[m]<i)lo=m+1;else hi=m}if((lo>0&&i-acc[lo-1]<gap)||(lo<acc.length&&acc[lo]-i<gap))continue;acc.splice(lo,0,i)}
   GV.tsK=k;GV.ts={acc,lv:T.lv,tx:T.tx};return GV.ts}
 // US regular session (9:30–16:00 New York) for intraday 1m…1H on stocks, indices and commodities; not on crypto or FX
@@ -2994,10 +2994,10 @@ function gcDraw(){const cv=$('#gc-cv');if(!cv)return;const box=cv.parentElement,
   if(isOHLC){g.save();g.globalAlpha=.055;g.fillStyle=C.ink;g.font='bold '+Math.round(Math.max(28,Math.min(PW/9,96)))+'px '+FM();g.textAlign='center';g.fillText(gcCoin()+' · '+GC.iv.toUpperCase(),PW/2,PH/2+24);g.restore();g.font='11px '+FM();
     if(GC.hm&&CFC.includes(gcCoin()))gcHeat(g,C,ser,X,Y,step,PW,PH,lo,hi);if(GC.ind.vp)gcVP(g,C,ser,Y,PW,PH,lo,hi);if(GC.lm){gcLiqDraw(g,C,gcLiqMap(D.ohlc,lo,hi),Y,PW,PH,lo,hi)}else GV.liqm=null}
   // grid and axes
-  g.strokeStyle=C.grid;g.lineWidth=1;g.fillStyle=C.mu;g.textAlign='left';
+  g.strokeStyle=C.grid;g.lineWidth=1;g.fillStyle=C.ink;g.textAlign='left';
   g.lineWidth=L1;for(const t of gcPriceTicks(sc,lo,hi,Y,TOP,PH,base||1)){const y=sy(Y(t.p));if(y<TOP||y>PH)continue;g.beginPath();g.moveTo(0,y);g.lineTo(PW,y);g.stroke();g.fillText(t.t,PW+6,y+4)}
   g.textAlign='center';
-  if(isOHLC){const T=gcTimeSel(D.ohlc,sp);for(const i of T.acc){if(i<SKIP||i>last)continue;const x=sx(xg(i));if(x<0||x>PW)continue;g.beginPath();g.moveTo(x,TOP);g.lineTo(x,PH+volH+8);g.stroke();const big=T.lv[i]>=50,tw=T.tx[i].length*7;if(x-tw/2<0||x+tw/2>PW)continue;g.font=(big?'bold ':'')+'11px '+FM();g.fillStyle=big?C.ink:C.mu;g.fillText(T.tx[i],x,H-9)}g.font='11px '+FM()}
+  if(isOHLC){const T=gcTimeSel(D.ohlc,sp);for(const i of T.acc){if(i<SKIP||i>last)continue;const x=sx(xg(i));if(x<0||x>PW)continue;g.beginPath();g.moveTo(x,TOP);g.lineTo(x,PH+volH+8);g.stroke();const big=T.lv[i]>=50,tw=T.tx[i].length*7;if(x-tw/2<0||x+tw/2>PW)continue;g.font=(big?'bold ':'')+'11px '+FM();g.fillStyle=C.ink;g.fillText(T.tx[i],x,H-9)}g.font='11px '+FM()}
   else{d3.scaleTime([new Date(xs.t0),new Date(xs.t1)],[4,PW-4]).ticks(Math.max(3,Math.floor(PW/130))).forEach(t=>{const x=Math.round(X(+t))+.5;g.beginPath();g.moveTo(x,TOP);g.lineTo(x,PH);g.stroke();g.fillText(t.toLocaleDateString('en-US',{month:'short',year:'2-digit'}),x,H-9)})}
   g.strokeStyle=C.ln;g.beginPath();g.moveTo(sx(PW),0);g.lineTo(sx(PW),H);g.moveTo(0,sy(H-BA));g.lineTo(W,sy(H-BA));g.stroke();g.lineWidth=1;
   // series
@@ -3241,9 +3241,9 @@ function gcRsiPane(g,C,X,ser,rs,y0,hgt,PW){const yy=v=>y0+4+(100-v)/100*(hgt-8);
   g.beginPath();let st=0;rs.forEach((v,i)=>{if(v==null)return;st?g.lineTo(X(i),yy(v)):(g.moveTo(X(i),yy(v)),st=1)});g.strokeStyle='#c3a6ff';g.lineWidth=1.4;g.stroke();g.lineWidth=1;const L=rs.filter(v=>v!=null).at(-1);g.fillStyle=C.mu;g.textAlign='left';g.fillText('RSI 14 · '+(L==null?'—':nf(L,1)),8,y0+13)}
 // ---- side panel with collapsible sections
 // ===== v40 · WATCHLIST PRO: every Hyperliquid market by group, live US rates and bonds (Yahoo, through the engine), today's big movers
-// candle colours: neutral by default, editable in Look › Candles
-const GCCAND=[['classic','Classic',['#26a69a','#ef5350']],['tv','TradingView',['#089981','#f23645']],['mono','Mono',['#d1d4dc','#5d606b']],['blue','Blue / amber',['#2962ff','#ff9800']]];
-const gcCandle=()=>{const c=COLCFG.candle||{};return{up:c.up||'#26a69a',dn:c.dn||'#ef5350'}};
+// candle colours: green / red on a pure black chart by default, editable in Look › Candles
+const GCCAND=[['vivid','Green / red',['#16c784','#ea3943']],['classic','Classic',['#26a69a','#ef5350']],['tv','TradingView',['#089981','#f23645']],['mono','Mono',['#d1d4dc','#5d606b']],['blue','Blue / amber',['#2962ff','#ff9800']]];
+const gcCandle=()=>{const c=COLCFG.candle||{};return{up:c.up||'#16c784',dn:c.dn||'#ea3943',bg:'#000',grid:'#16181d'}};
 // market groups from the Hyperliquid catalogue (no dex prefix = crypto)
 const HLIDX=/^(SP500|US500|XYZ100|USTECH|NDX|NAS100|DJI|US30|RUSSELL|RUT|SMALL2000|US2000|NIKKEI|JP225|DAX|DE40|GER40|HSI|HK50|KOSPI|EU50|UK100|FTSE|CAC40|VIX)$/i,HLCMD=/^(GOLD|SILVER|CL|WTI|BRENTOIL|BRENT|OIL|COPPER|NATGAS|NG|PLATINUM|PALLADIUM|URANIUM|ALUMINIUM|CORN|WHEAT|SOYBEAN|COFFEE|COCOA|SUGAR)$/i,HLFX=/^(EUR|JPY|GBP|CHF|AUD|CAD|NZD|DXY|USD|CNH|CNY|MXN|KRW|INR|BRL|TRY|ZAR|SGD|HKD|SEK|NOK)/i;
 function hlGroup(c){const i=c.indexOf(':');if(i<0)return'crypto';const s=c.slice(i+1);return HLIDX.test(s)?'idx':HLCMD.test(s)?'cmd':HLFX.test(s)?'fx':'stk'}
