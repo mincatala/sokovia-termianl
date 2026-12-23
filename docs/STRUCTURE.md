@@ -198,3 +198,62 @@ Menu stays within limits: 6 groups, MARKETS 5 entries (6 once PROBABILITIES fold
 - EIA API v2 weekly (petroleum stocks and natural-gas storage routes), 5Y range from the same source; optional `eiaKey` entered only in the Sources form and saved in `config.json` (like `blsKey`), never in code.
 - CFTC: Disaggregated futures-only dataset on publicreporting.cftc.gov, same query style as the TFF `cot` job; contract codes verified against the dataset before shipping (WTI, Brent last-day, Henry Hub, gold, silver, copper, corn, soybeans, SRW wheat).
 - Texts: scenarios and readings only, «Not investment advice» in every HOW TO READ.
+
+## (f) Brain redesign (v48)
+
+Owner's complaint: Brain does not say what each block answers or how far to trust it ("is my forecast good? what did I forecast for today's print? what history do we have?"). Answer: one map that explains, one scorecard that proves, nothing shown twice. No new view; Brain stays ANALYSIS › Brain (`B`). Plan step 4 (MODELS out, SCANNER into MOVES) is folded in here; it was not yet applied (`SECT.brain` still has `scan` and `mods`).
+
+### Tabs (`SECT.brain`, 7)
+`net` NETWORK (default; not «MAP», which is F1 Monitor) · `tri` TRIANGLE · `track` TRACK RECORD · `regime` REGIME · `xasset` CROSS-ASSET · `risk` RISK · `moves` MOVES & CAUSES.
+
+Every tab opens with one line `What this answers` and one `How valid` badge, from a single helper `brQ(sec)`:
+
+| Tab | What this answers | How valid (badge) |
+|---|---|---|
+| NETWORK | What is happening in each part of the macro machine and how the parts connect | per node: the grade of its model, or «Data only» |
+| TRIANGLE | What comes next: upcoming releases, policy and GDP nowcasts vs consensus and market | grade per row (same `fcGrade`) |
+| TRACK RECORD | Has the Sokovia view been right, and on which prints | sample size + DM p per model |
+| REGIME | Which growth × inflation phase we are in and how likely it is to change | «Fitted in sample, not a forecast test» |
+| CROSS-ASSET | What drives markets together and which links have broken | «Descriptive statistics» |
+| RISK | What a portfolio would have lost in past stresses and by regime | «Historical replay, not a forecast» |
+| MOVES | What moved most and the candidate causes | «Timing only, not causality» |
+
+One grading function `fcGrade(fc)` replaces the ad-hoc mix of `fcSig`/`fcTest` wording everywhere (TRIANGLE, NETWORK, TRACK, Today `tdFcLine`): **A** beats naive, DM p < 0.05 · **B** better than naive, not significant · **C** no better than naive · **–** untested / not enough history. Plain text next to the letter ("beats the naive guess on 140 months, p 0.01"). Limits sentence (revised data, not first-print vintages; vs naive, not consensus) lives once, in TRACK RECORD.
+
+### NETWORK (new section, `brNetHTML`, `brNode(k)`)
+- Fixed-layout SVG graph (no force simulation, stable positions), 14 nodes: regime, growth, inflation, labour, Fed/policy, long rates & term premium, credit, liquidity, dollar, equities, commodities, crypto, volatility, recession risk. Nodes are `<button>`-like `role=button` groups, arrow keys walk edges, Enter opens. Edges come from one constant `BRN` (`{from,to,sign,why}`: e.g. inflation→Fed «higher inflation, tighter path», Fed→long rates, long rates→equities, liquidity→crypto, dollar→commodities, credit→recession).
+- Node fill = state of its headline series (z vs 10 y, theme colours, no new palette); a ring marks nodes with an active divergence (`rulesEval`) or a model grade A.
+- Click → side panel, five fixed rows, all from data already in `S.*`/`macro.*`: (1) **What it is**: 2 plain sentences (reuse `macro-lectura.json` / `SPH_TEO` texts where they exist); (2) **Now**: level, change over the header horizon, and the `rulesEval`/`tenYearSplit` lines that concern this node (this is where the old Conclusions card and TRIANGLE Fig. 4 go); (3) **History**: one 10-year chart of the headline series with recessions shaded (existing SVG line helper, watermark via `wmTag`); (4) **Sokovia forecast**: next value, consensus, gap, grade, link «track record →» `#brain/track` filtered to that model; nodes without a model say «No Sokovia model: data only»; (5) **Drivers**: chips for connected nodes (click walks the graph) + one «Full screen →» link to the home screen (inflation → `#macro/infl`, long rates → `#bonds/curve`, credit → `#macro/cred`, liquidity → `#flow/chain` / Macro liq, dollar → `#fx/regime`, commodities → `#cmdty/curve`, crypto → `#flow/chain`, vol → `#flow/vc`, recession → `#macro/rec`, regime → `#brain/regime`, growth → `#brain/tri`).
+- A «Now» strip above the graph: the 3 highest-severity lines (what the Conclusions card used to show), each clickable to its node.
+- Selected node is memory only (`BR.node`), no new localStorage key and no third hash segment.
+
+### TRACK RECORD (new section, `trackHTML`)
+1. Scorecard: one row per Sokovia model (cpi, core, pce bridge, payrolls, unemployment, claims, retail, gdp bridge, fed path, infl5, recession): grade, n, since, RMSE vs naive, skill, DM p, hit rate.
+2. Chart for the selected model: OOS forecast vs actual vs naive (last 10 y) + rolling 24-month RMSE ratio below.
+3. «Latest prints»: Sokovia (frozen before release) · consensus · actual · who was closer, today's print first. Summary line: «closer than consensus on w of n» (replaces the live-record sentence in TRIANGLE's footnote and `fcRecord` there).
+4. The limits paragraph (moved from TRIANGLE Fig. 1 source note, which keeps only the method names).
+
+### Removals and moves
+- `#br-concl-w` Conclusions card: removed (its lines → NETWORK «Now» strip and nodes).
+- TRIANGLE Fig. 4 divergences: removed (→ NETWORK nodes). Today's alert links (`todayRender`, «active divergences → Brain · Triangle», KPI link) → `#brain/net`. `tdFcLine` stays → `#brain/tri`.
+- TRIANGLE footnote live-record sentence and `rk=fcRecord()` use → TRACK.
+- `scan` SCANNER: `runScan` output (factor model, background forces, anomalies) becomes the top of MOVES; header `⟳ SCAN` button removed (MOVES runs it on open, a small ⟳ inside MOVES reruns). Header chips 1W/1M/… shown only on NETWORK and MOVES.
+- `mods` MODELS: `modsHTML('cerebro')` → Macro › Fed cell `mod` (plan step 4). Dead `if(0)` blocks in `brainRender` deleted.
+- Header: h2 «BRAIN · Models, track record and risk», lead = one sentence; side label «Brain · models & risk».
+- `localStorage.trifc`: kept only as fallback when `fchist` is missing (engine off and no public copy); not shown separately.
+
+### Navigation literals to change (nav_check must pass)
+- `SECT.brain` literal (line ~694) as above.
+- `route()` redirect map: `scan` → `brain/moves` (was `brain/scan`); inside brain: `#brain/scan` → `#brain/moves`, `#brain/mods` → `#macro/fed`; `#brain` with no section → `#brain/net`.
+- `CMDS0`: `MAP` stays `monitor` (F1 MAP & NEWS owns the word, so the tab is called NETWORK, not MAP); add `NET`, `NETWORK`, `BRAIN`, `BMAP` → `brain/net`; `TRACK`, `RECORD`, `VALID`, `SCORE` → `brain/track`; `SCAN`, `ESC` → `brain/moves`. Keep `TRI/NOWC/GDPNOW`, `REGIME`, `XA`, `RISK`, `MOVES`.
+- `CMDFN` none. Search index (line ~1533 list): add «Brain map», «Track record / forecast accuracy», drop «Scanner» and «Models (brain)» entries or repoint them.
+- `SIDE` ANALYSIS › Brain uses `SUBS('brain')`, so it follows `SECT` automatically. F-bar unchanged (`B`). `keysSheet` text: no change. `$('#br-go')` handler removed with the button.
+- Menu limits unchanged (ANALYSIS 3 entries).
+
+### Engine and data (for whoever implements; run `tools/stamp.py`)
+- `buildForecasts` already computes every OOS error but sends only aggregates. Add per model the OOS path `[ref, forecast, actual, naive]`, last 120 months (quarterly for gdp, overlapping windows flagged for infl5).
+- Persistent log `fclog.json` in `~/.terminal-geomacro`: on each macro run, for every calendar release in the next 48 h freeze `{key, ref, t, sv, rmse, cons}`; when the print lands add `act`. Append only, never rewritten (same rule as `official.json`).
+- One message `{t:'fchist'}` = `{oos:{model:[…]}, log:[…last 200]}` → `S.fchist`, `live/fchist` (< 120 KB, own doc: `macro` is near 256 KiB) and `snapshot.json` via `build_snap.py`. Also a `rec` event type so the research DB keeps it.
+- `tools/brain_smoke.js`: add a synthetic `fchist` and assert NETWORK renders 14 nodes, each panel has the five rows, TRACK scorecard non-empty.
+
+What the user notices: Brain opens on a clickable network that says, node by node, what is going on, how it connects and whether to trust the Sokovia number; TRACK RECORD answers «was my forecast good, what did it say for today, since when»; the Conclusions card, Fig. 4, SCANNER and MODELS tabs disappear; nothing new outside Brain. Not investment advice.

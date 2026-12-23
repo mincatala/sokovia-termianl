@@ -51,6 +51,7 @@ const REC_T = {
   dots: [0, () => '', (o) => o],
   mkt: [6 * 3600e3, () => '', (o) => o],
   macro: [0, () => '', (o) => (o.cached ? null : o)],
+  fchist: [0, () => '', (o) => o],
 };
 const REC = { buf: {}, last: {}, hash: {}, bytes: 0 };
 const hashOf = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36) + s.length; };
@@ -1311,7 +1312,7 @@ const FX = {
   mon(obs, how = 'last') { const m = new Map(); for (const [d, v] of obs || []) { const k = d.slice(0, 7); if (how === 'avg') { const a = m.get(k) || [0, 0]; a[0] += v; a[1]++; m.set(k, a); } else m.set(k, v); } if (how === 'avg') for (const [k, a] of m) m.set(k, a[0] / a[1]); return m; },
   pct(m) { const o = new Map(); for (const [k, v] of m) { const p = m.get(FX.mk(k, -1)); if (p) o.set(k, (v / p - 1) * 100); } return o; },
   dif(m) { const o = new Map(); for (const [k, v] of m) { const p = m.get(FX.mk(k, -1)); if (p != null) o.set(k, v - p); } return o; },
-  avgPrev(m, k, n) { let s = 0; for (let i = 1; i <= n; i++) { const x = m.get(FX.mk(k, -i)); if (x == null) return null; s += x; } return s / n; },
+  avgPrev(m, k, n) { let s = 0, c = 0; for (let i = 1; i <= n; i++) { const x = m.get(FX.mk(k, -i)); if (x != null) { s += x; c++; } } return c && n - c <= Math.floor(n / 6) ? s / c : null; }, // tolerates a missing month (e.g. Oct 2025, never published)
   mean: (a) => a.reduce((x, y) => x + y, 0) / a.length,
   sd(a) { const m = FX.mean(a); return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / Math.max(1, a.length - 1)); },
   ncdf(x) { const t = 1 / (1 + .2316419 * Math.abs(x)), d = .3989423 * Math.exp(-x * x / 2), p = d * t * (.3193815 + t * (-.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x > 0 ? 1 - p : p; },
@@ -1337,12 +1338,12 @@ const FC_SKIP = (k) => k >= '2020-03' && k <= '2021-06'; // pandemic months: exc
 function fcRun(rows, xNow, o) {
   rows = rows.filter((r) => !FC_SKIP(r.k) && r.x.every(Number.isFinite) && Number.isFinite(r.y) && Number.isFinite(r.nv));
   const minT = o.minTrain || 60; if (rows.length < minT + 24 || !xNow || !xNow.every(Number.isFinite)) return null;
-  const em = [], en = [];
-  for (let i = minT; i < rows.length; i++) { const tr = rows.slice(0, i); const b = FX.ols(tr.map((r) => r.x), tr.map((r) => r.y)); if (!b) continue; em.push(rows[i].y - FX.pred(b, rows[i].x)); en.push(rows[i].y - rows[i].nv); }
+  const em = [], en = [], oos = [];
+  for (let i = minT; i < rows.length; i++) { const tr = rows.slice(0, i); const b = FX.ols(tr.map((r) => r.x), tr.map((r) => r.y)); if (!b) continue; const ph = FX.pred(b, rows[i].x); em.push(rows[i].y - ph); en.push(rows[i].y - rows[i].nv); const ad = (o.addOf && o.addOf(rows[i])) || 0; oos.push([rows[i].d || rows[i].k, FX.r(rows[i].y + ad, 3), FX.r(ph + ad, 3), FX.r(rows[i].nv + ad, 3)]); } // [period, actual, forecast, naive]
   const b = FX.ols(rows.map((r) => r.x), rows.map((r) => r.y)); if (!b || em.length < 24) return null;
   const rm = Math.sqrt(FX.mean(em.map((e) => e * e))), rn = Math.sqrt(FX.mean(en.map((e) => e * e))), t = FX.dm(em, en, 1);
   const hit = em.filter((e, i) => Math.abs(e) < Math.abs(en[i])).length / em.length;
-  return { f: FX.r(FX.pred(b, xNow) + (o.add || 0), 3), se: FX.r(rm, 3), n: em.length, from: rows[minT].k, rmse: FX.r(rm, 3), rmseN: FX.r(rn, 3), skill: FX.r(1 - rm / rn, 3), dm: FX.r(t.stat, 2), p: FX.r(t.p, 3), hit: FX.r(hit, 2), coef: b.map((x) => FX.r(x, 4)), target: o.target, unit: o.unit, method: o.method, naive: o.naive, src: o.src };
+  return { f: FX.r(FX.pred(b, xNow) + (o.add || 0), 3), se: FX.r(rm, 3), n: em.length, from: rows[minT].k, rmse: FX.r(rm, 3), rmseN: FX.r(rn, 3), skill: FX.r(1 - rm / rn, 3), dm: FX.r(t.stat, 2), p: FX.r(t.p, 3), hit: FX.r(hit, 2), coef: b.map((x) => FX.r(x, 4)), target: o.target, unit: o.unit, method: o.method, naive: o.naive, src: o.src, oos: oos.slice(-(o.keep || 120)) };
 }
 /* =====================================================================
    MACRO REGIME (v41): 4-state Gaussian hidden Markov model (Hamilton 1989; Baum-Welch EM)
@@ -1447,9 +1448,12 @@ function buildForecasts(raw) {
   safe('corecpi', () => { const rows = []; for (const [k, y] of core) { const x = [FX.avgPrev(core, k, 12), FX.avgPrev(core, k, 3)]; if (x.every((v) => v != null)) rows.push({ k, x, y, nv: core.get(FX.mk(k, -1)) }); }
     rows.sort((a, b) => a.k < b.k ? -1 : 1); const T = FX.mk(lastK(core), 1);
     return fcRun(rows, [FX.avgPrev(core, T, 12), FX.avgPrev(core, T, 3)], { target: T, unit: '%', method: 'Core trend: 12-month and 3-month averages', naive: 'last print', src: 'Knotek & Zaman: core is hard to beat; consensus is competitive' }); });
-  for (const [key, Y, X, nm] of [['corepce', pcec, core, 'core '], ['pce', pce, cpi, '']]) safe(key, () => { const rows = []; for (const [k, y] of Y) { const x = [X.get(k), FX.avgPrev(Y, k, 12)]; if (x.every((v) => v != null)) rows.push({ k, x, y, nv: Y.get(FX.mk(k, -1)) }); }
-    rows.sort((a, b) => a.k < b.k ? -1 : 1); const T = FX.mk(lastK(Y), 1);
-    return fcRun(rows, [X.get(T), FX.avgPrev(Y, T, 12)], { target: T, unit: '%', method: `Same month’s ${nm}CPI (published first) + PCE 12-month trend`, naive: 'last print', src: 'CPI→PCE bridge (standard sell-side practice)' }); });
+  // when that month's CPI is not out yet, the bridge runs on the Sokovia CPI forecast for it (flagged, wider band)
+  for (const [key, Y, X, nm, ck] of [['corepce', pcec, core, 'core ', 'corecpi'], ['pce', pce, cpi, '', 'cpi']]) safe(key, () => { const rows = []; for (const [k, y] of Y) { const x = [X.get(k), FX.avgPrev(Y, k, 12)]; if (x.every((v) => v != null)) rows.push({ k, x, y, nv: Y.get(FX.mk(k, -1)) }); }
+    rows.sort((a, b) => a.k < b.k ? -1 : 1); const T = FX.mk(lastK(Y), 1), cf = out[ck], chain = !X.has(T) && cf?.target === T && cf.f != null;
+    const r = fcRun(rows, [chain ? cf.f : X.get(T), FX.avgPrev(Y, T, 12)], { target: T, unit: '%', method: chain ? `${nm}CPI for this month is not out yet: bridge run on the Sokovia ${nm}CPI forecast + PCE 12-month trend` : `Same month’s ${nm}CPI (published first) + PCE 12-month trend`, naive: 'last print', src: 'CPI→PCE bridge (standard sell-side practice)' });
+    if (r && chain) { r.chain = ck; r.se = FX.r(Math.sqrt(r.se ** 2 + (r.coef[1] * cf.rmse) ** 2), 3); }
+    return r; });
   // payrolls (thousands)
   const nfp = FX.dif(M('PAYEMS')), ic = M('ICSA', 'avg'), icK = new Map([...ic].map(([k, v]) => [k, v / 1000])), adp = FX.dif(new Map([...M('ADPMNUSNERSA')].map(([k, v]) => [k, v / 1000])));
   safe('nfp', () => { const T = FX.mk(lastK(nfp), 1), useA = adp.has(T); const rows = [];
@@ -1473,9 +1477,9 @@ function buildForecasts(raw) {
   // unemployment rate (change, then level)
   const ur = M('UNRATE'), cc = M('CCSA', 'avg'), dur = FX.dif(ur), ccp = FX.pct(cc), icp = FX.pct(ic);
   safe('ur', () => { const rows = []; for (const [k, y] of dur) rows.push({ k, x: [ccp.get(k) ?? NaN, icp.get(k) ?? NaN], y, nv: 0 }); rows.sort((a, b) => a.k < b.k ? -1 : 1);
-    const L = lastK(ur), T = FX.mk(L, 1); return fcRun(rows, [FX.now(ccp, T), FX.now(icp, T)], { target: T, unit: '%', add: ur.get(L), method: 'Flows: change in the rate on the change in continuing and initial claims', naive: 'no change', src: 'Chicago Fed flow approach (simplified)' }); });
+    const L = lastK(ur), T = FX.mk(L, 1); return fcRun(rows, [FX.now(ccp, T), FX.now(icp, T)], { target: T, unit: '%', add: ur.get(L), addOf: (r) => ur.get(FX.mk(r.k, -1)), method: 'Flows: change in the rate on the change in continuing and initial claims', naive: 'no change', src: 'Chicago Fed flow approach (simplified)' }); });
   // weekly initial claims (thousands)
-  safe('claims', () => { const r = (raw.ICSA || []).map((x) => [x[0], x[1] / 1000]); const rows = []; for (let i = 5; i < r.length; i++) rows.push({ k: r[i][0].slice(0, 7), x: [FX.mean(r.slice(i - 4, i).map((q) => q[1])), r[i - 1][1]], y: r[i][1], nv: r[i - 1][1] });
+  safe('claims', () => { const r = (raw.ICSA || []).map((x) => [x[0], x[1] / 1000]); const rows = []; for (let i = 5; i < r.length; i++) rows.push({ k: r[i][0].slice(0, 7), d: r[i][0], x: [FX.mean(r.slice(i - 4, i).map((q) => q[1])), r[i - 1][1]], y: r[i][1], nv: r[i - 1][1] });
     const d = new Date(r.at(-1)[0]); d.setUTCDate(d.getUTCDate() + 7); return fcRun(rows, [FX.mean(r.slice(-4).map((q) => q[1])), r.at(-1)[1]], { target: d.toISOString().slice(0, 10), unit: 'K', method: 'Blend of the 4-week average and last week', naive: 'last week', src: 'time-series benchmark', minTrain: 260 }); });
   // retail sales
   for (const [key, id] of [['retail', 'RSAFS'], ['coreretail', 'RSXFS']]) safe(key, () => { const Y = FX.pct(M(id)); const rows = []; for (const [k, y] of Y) { const x = [FX.avgPrev(Y, k, 3), gas.get(k)]; if (x.every((v) => v != null)) rows.push({ k, x, y, nv: Y.get(FX.mk(k, -1)) }); }
@@ -1484,24 +1488,24 @@ function buildForecasts(raw) {
   // ---------- policy: horse races on realised outcomes ----------
   const ff = M('DFF', 'avg'), y2 = M('DGS2', 'avg'), tp2 = M('THREEFYTP2', 'avg'), be5 = M('T5YIE', 'avg'), e5 = M('EXPINF5YR'), cpiL = M('CPIAUCSL');
   safe('fed', () => { // average funds rate over the next 24 months
-    const keys = [...ff.keys()].sort(); const eM = [], eA = [], eN = []; let from = null;
+    const keys = [...ff.keys()].sort(); const eM = [], eA = [], eN = [], oos = []; let from = null;
     for (const k of keys) { if (k < '1999-06') continue; const fut = []; for (let i = 1; i <= 24; i++) { const v = ff.get(FX.mk(k, i)); if (v == null) break; fut.push(v); } if (fut.length < 24) continue;
-      const a = FX.mean(fut), y = y2.get(k), t = tp2.get(k), f0 = ff.get(k); if ([y, t, f0].some((v) => v == null)) continue; from ||= k; eM.push(a - y); eA.push(a - (y - t)); eN.push(a - f0); }
+      const a = FX.mean(fut), y = y2.get(k), t = tp2.get(k), f0 = ff.get(k); if ([y, t, f0].some((v) => v == null)) continue; from ||= k; eM.push(a - y); eA.push(a - (y - t)); eN.push(a - f0); oos.push([k, FX.r(a, 3), FX.r(y - t, 3), FX.r(f0, 3), FX.r(y, 3)]); }
     if (eA.length < 60) return null; const rm = (e) => Math.sqrt(FX.mean(e.map((x) => x * x)));
     const tA = FX.dm(eA, eM, 24), tN = FX.dm(eA, eN, 24); const L = lastK(y2);
-    return { kind: 'path', from, n: eA.length, h: '24 m', rmseAdj: FX.r(rm(eA), 3), rmseRaw: FX.r(rm(eM), 3), rmseNo: FX.r(rm(eN), 3), biasRaw: FX.r(-FX.mean(eM), 3), biasAdj: FX.r(-FX.mean(eA), 3), pRaw: FX.r(tA.p, 3), pNo: FX.r(tN.p, 3), dmRaw: FX.r(tA.stat, 2), y2: FX.r(y2.get(L), 3), tp2: FX.r(tp2.get(lastK(tp2)), 3), tpAt: lastK(tp2), src: 'Kim-Wright term premium (Fed Board, FRED THREEFYTP2); Piazzesi-Swanson (2008)' }; });
+    return { kind: 'path', from, n: eA.length, h: '24 m', rmseAdj: FX.r(rm(eA), 3), rmseRaw: FX.r(rm(eM), 3), rmseNo: FX.r(rm(eN), 3), biasRaw: FX.r(-FX.mean(eM), 3), biasAdj: FX.r(-FX.mean(eA), 3), pRaw: FX.r(tA.p, 3), pNo: FX.r(tN.p, 3), dmRaw: FX.r(tA.stat, 2), y2: FX.r(y2.get(L), 3), tp2: FX.r(tp2.get(lastK(tp2)), 3), tpAt: lastK(tp2), oos: oos.slice(-120), src: 'Kim-Wright term premium (Fed Board, FRED THREEFYTP2); Piazzesi-Swanson (2008)' }; });
   safe('infl5', () => { // realised CPI inflation over the next 5 years (annualised)
-    const eB = [], eE = [], eT = []; let from = null;
-    for (const [k, c0] of cpiL) { const c5 = cpiL.get(FX.mk(k, 60)); if (c5 == null) continue; const real = ((c5 / c0) ** (1 / 5) - 1) * 100; const b = be5.get(k), e = e5.get(k); if (b == null || e == null) continue; from ||= k; eB.push(real - b); eE.push(real - e); eT.push(real - 2.3); }
+    const eB = [], eE = [], eT = [], oos = []; let from = null;
+    for (const [k, c0] of cpiL) { const c5 = cpiL.get(FX.mk(k, 60)); if (c5 == null) continue; const real = ((c5 / c0) ** (1 / 5) - 1) * 100; const b = be5.get(k), e = e5.get(k); if (b == null || e == null) continue; from ||= k; eB.push(real - b); eE.push(real - e); eT.push(real - 2.3); oos.push([k, FX.r(real, 3), FX.r(e, 3), FX.r(b, 3)]); }
     if (eB.length < 36) return null; const rm = (e) => Math.sqrt(FX.mean(e.map((x) => x * x))); const t = FX.dm(eE, eB, 60);
-    return { kind: 'infl5', from, n: eB.length, rmseModel: FX.r(rm(eE), 3), rmseBE: FX.r(rm(eB), 3), rmseTarget: FX.r(rm(eT), 3), p: FX.r(t.p, 3), note: 'Overlapping 5-year windows: few independent observations, so read the p-value with care.', src: 'Cleveland Fed inflation expectations model (FRED EXPINF5YR)' }; });
+    return { kind: 'infl5', from, n: eB.length, rmseModel: FX.r(rm(eE), 3), rmseBE: FX.r(rm(eB), 3), rmseTarget: FX.r(rm(eT), 3), p: FX.r(t.p, 3), oos: oos.slice(-120), note: 'Overlapping 5-year windows: few independent observations, so read the p-value with care.', src: 'Cleveland Fed inflation expectations model (FRED EXPINF5YR)' }; });
   safe('rec', () => { // NY Fed probit (10y−3m) vs NBER recession within 12 months
-    const sp = M('T10Y3M', 'avg'), rec = M('USREC'); const P = [], Y = []; let from = null;
-    for (const [k, s] of sp) { if (k < '1999-01') continue; let any = 0, ok = 1; for (let i = 1; i <= 12; i++) { const r = rec.get(FX.mk(k, i)); if (r == null) { ok = 0; break; } if (r > 0) any = 1; } if (!ok) continue; from ||= k; P.push(FX.ncdf(-0.5333 - 0.6330 * s)); Y.push(any); }
+    const sp = M('T10Y3M', 'avg'), rec = M('USREC'); const P = [], Y = [], oos = []; let from = null;
+    for (const [k, s] of sp) { if (k < '1999-01') continue; let any = 0, ok = 1; for (let i = 1; i <= 12; i++) { const r = rec.get(FX.mk(k, i)); if (r == null) { ok = 0; break; } if (r > 0) any = 1; } if (!ok) continue; from ||= k; P.push(FX.ncdf(-0.5333 - 0.6330 * s)); Y.push(any); oos.push([k, any, FX.r(P.at(-1), 3)]); }
     if (P.length < 60) return null; const base = FX.mean(Y); const br = FX.mean(P.map((p, i) => (p - Y[i]) ** 2)), bb = FX.mean(Y.map((y) => (base - y) ** 2));
     // hit table at 30%
     let tp = 0, fp = 0, fn = 0; P.forEach((p, i) => { if (p >= .3 && Y[i]) tp++; else if (p >= .3) fp++; else if (Y[i]) fn++; });
-    return { kind: 'rec', from, n: P.length, brier: FX.r(br, 4), brierBase: FX.r(bb, 4), bss: FX.r(1 - br / bb, 3), base: FX.r(base, 3), tp, fp, fn, note: 'Few recessions in the sample (2001, 2008, 2020): a skill score, not a guarantee.', src: 'Estrella & Mishkin; NY Fed yield-curve model' }; });
+    return { kind: 'rec', from, n: P.length, brier: FX.r(br, 4), brierBase: FX.r(bb, 4), bss: FX.r(1 - br / bb, 3), base: FX.r(base, 3), tp, fp, fn, oos: oos.slice(-240), note: 'Few recessions in the sample (2001, 2008, 2020): a skill score, not a guarantee.', src: 'Estrella & Mishkin; NY Fed yield-curve model' }; });
   return { at: Date.now(), m: out, errs };
 }
 /* =====================================================================
@@ -1789,12 +1793,52 @@ function startNowcasts() {
     nwSave(); nwEmit();
   });
 }
+/* =====================================================================
+   FORECAST HISTORY (v48): what the Sokovia view said, and how it did.
+   - oos: per model, the expanding-window out-of-sample path [period, actual, forecast, naive, …]
+     (last 120 periods; revised data). Sent apart from macro (that doc is near the 256 KiB limit).
+   - log (fclog.json): the live record. For every US release in the ForexFactory calendar that a model
+     covers, the last Sokovia value before the release time is frozen next to the consensus; the first
+     print (FF actual) and later the revised value (FRED) are added. Entries are never rewritten after the print.
+   ===================================================================== */
+const FCL_FILE = path.join(DIR, 'fclog.json'), FCH_FILE = path.join(DIR, 'fchist.json');
+const FCL = { e: {} }; try { Object.assign(FCL, JSON.parse(fs.readFileSync(FCL_FILE, 'utf8'))); } catch {}
+const FC_TT = { cpi: /^CPI m\/m$/, corecpi: /^Core CPI m\/m$/, corepce: /^Core PCE Price Index m\/m$/, pce: /^PCE Price Index m\/m$/, nfp: /^Non-Farm Employment Change$/, ur: /^Unemployment Rate$/, claims: /^Unemployment Claims$/, retail: /^Retail Sales m\/m$/, coreretail: /^Core Retail Sales m\/m$/ };
+const FC_COLS = { fed: ['actual', 'forecast', 'naive', 'raw'], infl5: ['actual', 'forecast', 'naive'], rec: ['actual', 'forecast'] };
+let FCH = null; try { FCH = JSON.parse(fs.readFileSync(FCH_FILE, 'utf8')); } catch {}
+function fcLogTick() {
+  const m = FCH?.cur || {}; let items = []; try { items = JSON.parse(fs.readFileSync(ECAL, 'utf8')).items || []; } catch {}
+  const now = Date.now(); let ch = 0;
+  for (const x of items) {
+    if (x.c !== 'USD') continue; const k = Object.keys(FC_TT).find((q) => FC_TT[q].test(x.t)); if (!k) continue;
+    const at = +new Date(x.d); if (!isFinite(at)) continue; const id = k + '|' + String(x.d).slice(0, 10); let e = FCL.e[id]; const fc = m[k];
+    if (at > now && at - now < 8 * 864e5 && fc?.f != null && (!e || e.a == null)) {
+      e ||= (FCL.e[id] = { k, rel: x.d, first: now });
+      if (e.f !== fc.f || e.cons !== x.f) ch = 1;
+      Object.assign(e, { f: fc.f, se: fc.se, T: fc.target, lt: now, cons: x.f || '', prior: x.p || '', skill: fc.skill, p: fc.p });
+    }
+    if (e && at <= now && e.a == null && x.a) { e.a = x.a; e.at = now; ch = 1; }
+  }
+  for (const id in FCL.e) { const e = FCL.e[id]; const o = FCH?.oos?.[e.k]; if (e.ar == null && e.T && o) { const r = o.d.find((q) => q[0] === e.T); if (r) { e.ar = r[1]; ch = 1; } } }
+  if (ch) { const ks = Object.keys(FCL.e).sort((a, b) => String(FCL.e[b].rel).localeCompare(String(FCL.e[a].rel))); for (const k of ks.slice(600)) delete FCL.e[k]; try { fs.writeFileSync(FCL_FILE, JSON.stringify(FCL)); } catch {} }
+  return ch;
+}
+const fchEmit = () => { if (!FCH?.oos) return; const log = Object.entries(FCL.e).map(([id, e]) => ({ id, ...e })).sort((a, b) => String(b.rel).localeCompare(String(a.rel))).slice(0, 200); out({ t: 'fchist', at: FCH.at, oos: FCH.oos, log }); };
+// split the out-of-sample paths off the macro build (kept in fchist.json), then update the live record
+function fchFrom(fcst) {
+  if (!fcst?.m) return; const oos = {}, cur = {};
+  for (const [k, r] of Object.entries(fcst.m)) { if (r.oos?.length) oos[k] = { cols: FC_COLS[k] || ['actual', 'forecast', 'naive'], d: r.oos }; delete r.oos; cur[k] = { f: r.f, se: r.se, target: r.target, skill: r.skill, p: r.p }; }
+  FCH = { at: fcst.at || Date.now(), oos, cur }; try { fs.writeFileSync(FCH_FILE, JSON.stringify(FCH)); } catch {}
+  fcLogTick(); fchEmit();
+}
 const MACRO_FILE = path.join(DIR, 'macro.json');
 function startMacro() {
   let prev = null;
   try { prev = JSON.parse(fs.readFileSync(MACRO_FILE, 'utf8')); if (prev?.v === 2) out({ t: 'macro', data: prev, cached: true }); } catch {}
+  if (FCH?.oos) fchEmit();
   every(2 * 3600e3, async () => {
     const data = await buildMacroV2(prev);
+    try { fchFrom(data.fcst); } catch (e) { (data.fcst ||= {}).errs?.push?.('fchist: ' + e.message); }
     const n = Object.keys(data.series).length;
     if (n < 60) { status('FRED (Reserva Federal)', 'error', `only ${n} series · ${data.errors.slice(0, 3).join(' · ')}`); return; }
     prev = data;
@@ -2491,6 +2535,7 @@ async function ecalLoad() {
     }
   }
   out({ t: 'ecal', at, items });
+  try { if (fcLogTick()) fchEmit(); } catch {}
   status('Calendario económico', 'ok', `${items.length} data points this week · ${items.filter((x) => x.i === 'High').length} high impact${note}`);
 }
 
