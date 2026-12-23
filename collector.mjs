@@ -2328,11 +2328,20 @@ const ymDiff = (a, b) => { const [ya, ma] = a.split('-').map(Number), [yb, mb] =
 const EIA = { crude: ['PET.WCESTUS1.W', 'US crude ex-SPR', 'mb'], cush: ['PET.W_EPC0_SAX_YCUOK_MBBL.W', 'Cushing crude', 'mb'], gaso: ['PET.WGTSTUS1.W', 'Gasoline', 'mb'],
   dist: ['PET.WDISTUS1.W', 'Distillates', 'mb'], spr: ['PET.WCSSTUS1.W', 'Strategic reserve (SPR)', 'mb'], gas: ['NG.NW2_EPG0_SWO_R48_BCF.W', 'Natural gas storage (L48)', 'bcf'] };
 // EIA API v2. The documented /data routes with a series facet come first (one request per route); the
-// v1-compatible /seriesid/ route is the fallback. Errors carry EIA's own message, never the key.
-async function eiaGet(u) {
-  const r = await nfetch(u, { headers: UA, signal: AbortSignal.timeout(30000) }); const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch {}
-  const em = j?.error?.message || j?.error || j?.response?.error || (typeof j?.message === 'string' ? j.message : '');
-  if (!r.ok || em) { const m = String(em || t.slice(0, 120)).replace(new RegExp(CFG.eiaKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '***'); throw new Error(`HTTP ${r.status}${m ? ': ' + m : ''}`); }
+// v1-compatible /seriesid/ route is the fallback. EIA sits behind Akamai, which answers an HTML «Access Denied»
+// to a browser User-Agent sent from Node (the TLS fingerprint does not match): ask with an honest client name,
+// then Node's default, then the system curl (built into Windows 10+). Errors carry EIA's message, never the key.
+const EIA_HDR = [{ 'User-Agent': 'sokovia-terminal/1.0 (+https://github.com/mincatala/sokovia-termianl)', Accept: 'application/json' }, { Accept: 'application/json' }];
+const akamai = (t) => /<title>\s*Access Denied/i.test(t);
+const curlGet = (u) => new Promise((res, rej) => { import('node:child_process').then(({ execFile }) => execFile(process.platform === 'win32' ? 'curl.exe' : 'curl', ['-s', '-m', '30', '-w', '\n%{http_code}', u], { maxBuffer: 2e7, windowsHide: true }, (e, out) => { if (e) return rej(new Error('curl ' + (e.code || e.message))); const k = out.lastIndexOf('\n'); res({ status: +out.slice(k + 1), text: out.slice(0, k) }); })).catch(rej); });
+async function eiaGet(u0) {
+  const u = u0.replace(/\[/g, '%5B').replace(/\]/g, '%5D'); let st = 0, t = '';
+  for (const h of EIA_HDR) { const r = await fetch(u, { headers: h, signal: AbortSignal.timeout(30000) }).catch((e) => { throw netErr(e); }); st = r.status; t = await r.text(); if (!akamai(t)) break; }
+  if (akamai(t)) { try { ({ status: st, text: t } = await curlGet(u)); } catch {} }
+  let j = null; try { j = JSON.parse(t); } catch {}
+  if (akamai(t)) throw new Error('HTTP ' + st + ': EIA firewall (Akamai) blocked the request from this PC, not the key');
+  const em = j?.error?.message || j?.error?.code || (typeof j?.error === 'string' ? j.error : '') || j?.response?.error || (typeof j?.message === 'string' ? j.message : '');
+  if (st >= 400 || em) { const m = String(em || t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120)).split(String(CFG.eiaKey).trim()).join('***'); throw new Error(`HTTP ${st}${m ? ': ' + m : ''}`); }
   return j; }
 async function eiaLoad() {
   if (!CFG.eiaKey) throw new Error('add the free EIA key in Sources');
@@ -2342,7 +2351,7 @@ async function eiaLoad() {
     const f = ks.map((k) => '&facets[series][]=' + EIA[k][0].split('.')[1]).join('');
     try { const j = await eiaGet(`https://api.eia.gov/v2/${rt}/data/?api_key=${key}&frequency=weekly&data[0]=value${f}&start=${since}&sort[0][column]=period&sort[0][direction]=asc&offset=0&length=5000`);
       for (const k of ks) { const sid = EIA[k][0].split('.')[1]; const rows = (j?.response?.data || []).filter((x) => x.series === sid).map((x) => [String(x.period).slice(0, 10), +x.value]).filter((x) => x[0] >= since && isFinite(x[1])).sort((a, b) => (a[0] < b[0] ? -1 : 1)); if (rows.length) got[k] = rows; }
-    } catch (e) { errs.push(rt + ' ' + e.message); if (/HTTP 40[13]/.test(e.message)) throw new Error('EIA refused the key (' + e.message + '): check it in Sources'); }
+    } catch (e) { errs.push(rt + ' ' + e.message); if (/Akamai/.test(e.message)) throw e; if (/HTTP 40[13]/.test(e.message) && /key/i.test(e.message)) throw new Error('EIA refused the key (' + e.message + '): check it in Sources'); }
     await sleep(400); }
   for (const k of Object.keys(EIA)) { if (got[k]) continue;
     try { const j = await eiaGet(`https://api.eia.gov/v2/seriesid/${EIA[k][0]}?api_key=${key}`);
