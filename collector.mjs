@@ -1,6 +1,7 @@
 // Terminal geomacro · motor en directo v3 (se ejecuta en tu ordenador con Node 22+)
 // Emite una línea JSON por evento en stdout. La app de escritorio la pinta al momento.
 // v43: + official macro straight from BLS, BEA, ECB and Eurostat (FRED as fallback).
+// v43: + growth nowcasts (Atlanta Fed GDPNow, NY Fed Staff Nowcast) against a Sokovia bridge nowcast.
 // v4: + manual macro (FRED), históricos de Polymarket, resultados (Nasdaq + Polymarket), SEC EDGAR.
 // Fuentes: Hyperliquid (precios 24/7, bloques, flujo), Polymarket (ballenas en cadena, probabilidades),
 // bancos centrales y oficiales (RSS), Telegram público, Google News, GDELT, NASA FIRMS, aisstream.io, USGS, Ollama.
@@ -1367,6 +1368,20 @@ function buildForecasts(raw) {
     for (const [k, y] of nfp) { const x = [FX.avgPrev(nfp, k, 3), (icK.get(k) ?? NaN) - (icK.get(FX.mk(k, -1)) ?? NaN)]; if (useA) x.push(adp.get(k) ?? NaN); rows.push({ k, x, y, nv: FX.avgPrev(nfp, k, 3) ?? NaN }); }
     rows.sort((a, b) => a.k < b.k ? -1 : 1); const icT = FX.now(icK, T), icT1 = icK.get(FX.mk(T, -1)); const xN = [FX.avgPrev(nfp, T, 3), icT != null && icT1 != null ? icT - icT1 : NaN]; if (useA) xN.push(adp.get(T));
     return fcRun(rows, xN, { target: T, unit: 'K', method: useA ? 'Bridge: 3-month trend + Δ initial claims + ADP private payrolls' : 'Bridge: 3-month trend + Δ initial claims (ADP for this month not out yet)', naive: '3-month average', src: 'Cajner et al. (Fed): ADP improves current-month accuracy', minTrain: 60 }); });
+  // real GDP (v43): quarterly bridge equation on real PCE, industrial production and payrolls (quarterly averages,
+  // q/q annualised). The quarter in progress uses the months published so far, the rest held at the last value
+  // (Baffigi, Golinelli & Parigi; the same family as GDPNow's bridge block). Naive benchmark: last quarter's GDP.
+  safe('gdp', () => {
+    const gdp = new Map((raw.A191RL1Q225SBEA || []).map(([d, v]) => [d.slice(0, 7), v])); if (gdp.size < 60) return null;
+    const ser = ['PCEC96', 'INDPRO', 'PAYEMS'].map((id) => M(id)); if (ser.some((m) => m.size < 60)) return null;
+    const qAvg = (m, q, fill) => { let s = 0, n = 0, last = null; for (let i = 0; i < 3; i++) { const k = FX.mk(q, i); let v = m.get(k); if (v == null && fill) { const ks = [...m.keys()].filter((x) => x < k).sort(); v = last ?? (ks.length ? m.get(ks.at(-1)) : null); } if (v == null) return null; last = v; s += v; n++; } return s / n; };
+    const qg = (m, q, fill) => { const a = qAvg(m, q, fill), b = qAvg(m, FX.mk(q, -3), false); return a && b ? ((a / b) ** 4 - 1) * 100 : null; };
+    const qs = [...gdp.keys()].sort(), rows = [];
+    for (let i = 1; i < qs.length; i++) { const q = qs[i]; if (q < '1999-04') continue; const x = ser.map((m) => qg(m, q, false)); if (x.every((v) => v != null)) rows.push({ k: q, x, y: gdp.get(q), nv: gdp.get(qs[i - 1]) }); }
+    const T = FX.mk(qs.at(-1), 3), have = Math.max(...ser.map((m) => [0, 1, 2].filter((i) => m.has(FX.mk(T, i))).length));
+    const r = fcRun(rows, ser.map((m) => qg(m, T, true)), { target: T, unit: '% SAAR', method: `Bridge: real PCE, industrial production and payrolls (quarterly averages, q/q annualised); ${have} of 3 months published, the rest held at the last value`, naive: 'last quarter', src: 'Bridge equations (Baffigi, Golinelli & Parigi 2004), as in GDPNow’s bridge block', minTrain: 40 });
+    if (r) { r.q = `${T.slice(0, 4)}Q${Math.ceil(+T.slice(5, 7) / 3)}`; r.months = have; }
+    return r; });
   // unemployment rate (change, then level)
   const ur = M('UNRATE'), cc = M('CCSA', 'avg'), dur = FX.dif(ur), ccp = FX.pct(cc), icp = FX.pct(ic);
   safe('ur', () => { const rows = []; for (const [k, y] of dur) rows.push({ k, x: [ccp.get(k) ?? NaN, icp.get(k) ?? NaN], y, nv: 0 }); rows.sort((a, b) => a.k < b.k ? -1 : 1);
@@ -1575,6 +1590,111 @@ async function buildMacroV2(prev) {
   let regime = null; try { regime = buildRegime(raw); } catch (e) { regime = { err: e.message }; }
   return { v: 2, at: Date.now(), series, errors, fcst, regime, rec: rec || prev?.rec || [['2001-04', '2001-12'], ['2008-01', '2009-07'], ['2020-03', '2020-05']] };
 }
+/* =====================================================================
+   GROWTH NOWCASTS (v43): Atlanta Fed GDPNow and the NY Fed Staff Nowcast, each with its
+   update history, next to the Sokovia bridge nowcast (macro.fcst.gdp, tested out of sample).
+   - GDPNow: the RSS feed says when there is a new estimate; only then the engine downloads the
+     workbook (≈11 MB) and reads TrackingArchives (every update since 2014: date, quarter, nowcast).
+   - NY Fed: nowcast-history-meta-data.csv (quarters, final nowcast vs BEA advance) and one csv per
+     quarter (weekly updates with the 50–80 % bands).
+   - Sokovia: every engine run records the bridge value, so its own history builds up over time.
+   Sent as {t:'nowc'} and shared as live/nowc.
+   ===================================================================== */
+const NWC_FILE = path.join(DIR, 'nowcast.json');
+const NWC = { gdpnow: {}, nyfed: {}, soko: {}, gtr: null, nytr: null, gn: null, at: {} };
+try { Object.assign(NWC, JSON.parse(fs.readFileSync(NWC_FILE, 'utf8'))); } catch {}
+const nwSave = () => { try { fs.writeFileSync(NWC_FILE, JSON.stringify(NWC)); } catch {} };
+const qOfDate = (d) => { const y = +d.slice(0, 4), m = +d.slice(5, 7); return `${y}Q${Math.ceil(m / 3)}`; };
+const xlDate = (n) => new Date(Math.round((+n - 25569) * 864e5)).toISOString().slice(0, 10);
+// minimal .xlsx reader (zip central directory + raw deflate): only what GDPNow needs, no dependencies
+async function unzipEntries(buf, want) {
+  const zlib = await import('node:zlib');
+  let e = buf.length - 22; while (e >= 0 && buf.readUInt32LE(e) !== 0x06054b50) e--; if (e < 0) throw new Error('not a zip');
+  const n = buf.readUInt16LE(e + 10); let p = buf.readUInt32LE(e + 16); const out = {};
+  for (let i = 0; i < n; i++) {
+    const meth = buf.readUInt16LE(p + 10), csz = buf.readUInt32LE(p + 20), nl = buf.readUInt16LE(p + 28), xl = buf.readUInt16LE(p + 30), cl = buf.readUInt16LE(p + 32), off = buf.readUInt32LE(p + 42);
+    const name = buf.toString('utf8', p + 46, p + 46 + nl); p += 46 + nl + xl + cl;
+    if (!want(name)) continue;
+    const ln = buf.readUInt16LE(off + 26), lx = buf.readUInt16LE(off + 28), d = buf.subarray(off + 30 + ln + lx, off + 30 + ln + lx + csz);
+    out[name] = (meth === 8 ? zlib.inflateRawSync(d) : d).toString('utf8');
+  }
+  return out;
+}
+async function xlsxSheet(buf, sheetName, cols) {
+  const meta = await unzipEntries(buf, (f) => f === 'xl/workbook.xml' || f === 'xl/_rels/workbook.xml.rels');
+  const rid = new RegExp(`<sheet [^>]*name="${sheetName}"[^>]*r:id="([^"]+)"`).exec(meta['xl/workbook.xml'])?.[1]; if (!rid) throw new Error('no sheet ' + sheetName);
+  const rel = [...meta['xl/_rels/workbook.xml.rels'].matchAll(/<Relationship [^>]*>/g)].map((m) => m[0]).find((r) => r.includes(`Id="${rid}"`));
+  const target = 'xl/' + /Target="([^"]+)"/.exec(rel)[1].replace(/^\/?xl\//, '');
+  const xml = (await unzipEntries(buf, (f) => f === target))[target]; if (!xml) throw new Error('sheet not found');
+  const rows = [];
+  for (const m of xml.matchAll(/<row [^>]*>([\s\S]*?)<\/row>/g)) {
+    const r = {}; for (const c of m[1].matchAll(/<c r="([A-Z]+)\d+"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) { if (!cols.includes(c[1]) || /t="s"/.test(c[2])) continue; const v = /<v>([^<]*)<\/v>/.exec(c[3] || ''); if (v) r[c[1]] = +v[1]; }
+    rows.push(r);
+  }
+  return rows;
+}
+async function gdpnowLoad() {
+  const rss = await getText('https://www.atlantafed.org/en/rss/GDPNow', { timeout: 30000 });
+  const item = /<item>([\s\S]*?)<\/item>/.exec(rss)?.[1] || '', pub = Date.parse((/<pubDate>([^<]+)<\/pubDate>/.exec(item) || [])[1] || '');
+  const desc = ((/<description>([\s\S]*?)<\/description>/.exec(item) || [])[1] || '').replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const nx = /next GDPNow update is ([A-Za-z]+, [A-Za-z]+ \d+)/.exec(desc)?.[1] || null;
+  NWC.gn = { pub: pub || null, note: desc.split('. ').slice(0, 2).join('. ').slice(0, 400), next: nx };
+  if (pub && NWC.at.gdpnowX && NWC.at.gdpnowX >= pub && Object.keys(NWC.gdpnow).length) return 'no new estimate';
+  const buf = Buffer.from(await (await req('https://www.atlantafed.org/-/media/Project/Atlanta/FRBA/Documents/research-and-data/data/gdpnow/GDPTrackingModelDataAndForecasts.xlsx', { timeout: 120000 })).arrayBuffer());
+  const rows = await xlsxSheet(buf, 'TrackingArchives', ['A', 'B', 'AB']); const by = {};
+  for (const r of rows) if (r.A > 40000 && r.B > 40000 && isFinite(r.AB)) { const q = qOfDate(xlDate(r.B)); (by[q] ||= []).push([xlDate(r.A), Math.round(r.AB * 100) / 100]); }
+  // the quarter in progress lives in CurrentQtrEvolution, in two side-by-side blocks (A–C and D–F)
+  try { const cur = await xlsxSheet(buf, 'CurrentQtrEvolution', ['A', 'C', 'D', 'F']); const last = Object.keys(by).sort().at(-1); if (last) { const y = +last.slice(0, 4), k = +last.slice(5), q = k === 4 ? `${y + 1}Q1` : `${y}Q${k + 1}`; const pts = new Map();
+    for (const r of cur) for (const [dc, vc] of [['A', 'C'], ['D', 'F']]) if (r[dc] > 40000 && isFinite(r[vc])) pts.set(xlDate(r[dc]), Math.round(r[vc] * 100) / 100);
+    if (pts.size) by[q] = [...pts.entries()]; } } catch {}
+  const qs = Object.keys(by).sort().slice(-12); if (!qs.length) throw new Error('TrackingArchives empty');
+  NWC.gdpnow = Object.fromEntries(qs.map((q) => [q, by[q].sort((a, b) => a[0] < b[0] ? -1 : 1)]));
+  try { const tr = await xlsxSheet(buf, 'TrackRecord', ['A', 'B', 'C']); NWC.gtr = tr.filter((r) => r.A > 40000 && isFinite(r.B) && isFinite(r.C)).map((r) => [qOfDate(xlDate(r.A)), Math.round(r.B * 100) / 100, Math.round(r.C * 100) / 100]).sort((a, b) => a[0] < b[0] ? -1 : 1); } catch {}
+  NWC.at.gdpnowX = pub || Date.now();
+  return `${qs.at(-1)}: ${NWC.gdpnow[qs.at(-1)].at(-1)[1]} %`;
+}
+const MON3 = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
+function csvRows(t) { // small RFC-4180 parser (the NY Fed csv quotes its descriptions)
+  const out = []; let row = [], f = '', q = false; t = t.replace(/^\uFEFF/, '');
+  for (let i = 0; i < t.length; i++) { const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === ',') { row.push(f); f = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(f); out.push(row); row = []; f = ''; } else f += c; }
+  if (f || row.length) { row.push(f); out.push(row); }
+  const h = out.shift() || []; return out.filter((r) => r.length > 1).map((r) => Object.fromEntries(h.map((k, i) => [k.trim(), r[i]])));
+}
+async function nyfedLoad() {
+  const B = 'https://www.newyorkfed.org/medialibrary/Research/Interactives/Data/NowCast/data/';
+  const meta = csvRows(await getText(B + 'nowcast-history-meta-data.csv', { timeout: 30000 }));
+  NWC.nytr = meta.filter((m) => m.concluded === '1' && isFinite(parseFloat(m.finalNowcast)) && isFinite(parseFloat(m.advancedGDP))).map((m) => [m.year + m.quarter, +m.finalNowcast, +m.advancedGDP]);
+  const qs = meta.map((m) => m.year + m.quarter); const now = qOfDate(new Date().toISOString().slice(0, 10));
+  const want = [...new Set([...qs.filter((q) => q >= qOfDate(isoAgo(200))), now])].sort().slice(-3); let n = 0;
+  const nxt = (q) => { const y = +q.slice(0, 4), k = +q.slice(5); return k === 4 ? `${y + 1}Q1` : `${y}Q${k + 1}`; };
+  for (const q of [...new Set([...want, nxt(now)])]) {
+    let rows; try { rows = csvRows(await getText(B + q + '.csv', { timeout: 30000 })); } catch { continue; }
+    const pts = new Map();
+    for (const r of rows) { const v = parseFloat(r.Nowcast); const m = /^(\d{1,2})-([A-Za-z]{3})$/.exec(r.Update || ''); if (!m || !isFinite(v) || !MON3[m[2]]) continue;
+      const d = `${r.Year || q.slice(0, 4)}-${String(MON3[m[2]]).padStart(2, '0')}-${m[1].padStart(2, '0')}`; pts.set(d, [d, v, +r['80_lb'] || null, +r['80_ub'] || null]); }
+    if (pts.size) { NWC.nyfed[q] = [...pts.values()].sort((a, b) => a[0] < b[0] ? -1 : 1); n++; } await sleep(400);
+  }
+  for (const q of Object.keys(NWC.nyfed).sort().slice(0, -8)) delete NWC.nyfed[q];
+  const L = Object.keys(NWC.nyfed).sort().filter((q) => NWC.nyfed[q].length).at(-1);
+  return L ? `${L}: ${NWC.nyfed[L].at(-1)[1]} %` : 'no data';
+}
+// record the Sokovia bridge value from each macro build (history accumulates from here on)
+function nwSoko(fc) {
+  if (!fc?.f || !fc.q) return; const d = new Date().toISOString().slice(0, 10), L = (NWC.soko[fc.q] ||= []);
+  if (L.length && L.at(-1)[0] === d) L[L.length - 1] = [d, fc.f, fc.se]; else L.push([d, fc.f, fc.se]);
+  for (const q of Object.keys(NWC.soko).sort().slice(0, -8)) delete NWC.soko[q]; nwSave(); nwEmit();
+}
+const nwEmit = () => out({ t: 'nowc', at: Date.now(), gdpnow: NWC.gdpnow, nyfed: NWC.nyfed, soko: NWC.soko, gtr: NWC.gtr, nytr: NWC.nytr, gn: NWC.gn });
+function startNowcasts() {
+  if (Object.keys(NWC.gdpnow).length || Object.keys(NWC.nyfed).length) nwEmit();
+  every(2 * 3600e3, async () => {
+    try { status('GDPNow (Atlanta Fed)', 'ok', await gdpnowLoad()); } catch (e) { status('GDPNow (Atlanta Fed)', 'error', e.message); }
+    try { status('Staff Nowcast (NY Fed)', 'ok', await nyfedLoad()); } catch (e) { status('Staff Nowcast (NY Fed)', 'error', e.message); }
+    nwSave(); nwEmit();
+  });
+}
 const MACRO_FILE = path.join(DIR, 'macro.json');
 function startMacro() {
   let prev = null;
@@ -1586,6 +1706,7 @@ function startMacro() {
     prev = data;
     try { fs.writeFileSync(MACRO_FILE, JSON.stringify(data)); } catch {}
     out({ t: 'macro', data });
+    nwSoko(data.fcst?.m?.gdp); // the bridge value joins the nowcast history
     status('FRED (Reserva Federal)', data.errors.length ? 'error' : 'ok', `${n} series${data.errors.length ? ' · failing ' + data.errors.slice(0, 4).join(', ') : ''}`);
   });
 }
@@ -2252,7 +2373,7 @@ else {
     for (const l of lines) { try { const o = JSON.parse(l); if (o.t === 'news') recent.push({ ...o, tk: tokens(o.title || '') }); out({ ...o, old: true, replay: true }); } catch {} }
   } catch {}
   startHyperliquid(); startPolymarket(); startFeeds(); startTelegram(); startGdelt(); startFirms(); startAis(); startUsgs();
-  startMacro(); startPmHistory(); startMarket(); startCryptoFlow();
+  startMacro(); startNowcasts(); startPmHistory(); startMarket(); startCryptoFlow();
   setTimeout(hlUniverse, 8000); setInterval(hlUniverse, 5 * 60000);
   setInterval(scan, 60000); setTimeout(scan, 25000);
   detectOllama().then(aiLoop);
