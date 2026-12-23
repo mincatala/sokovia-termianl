@@ -58,7 +58,7 @@ body.nomura .fig{font:700 12.5px Arial,sans-serif;color:#1a1a1a}
 .cgrip{height:7px;margin:-2px 0 2px;cursor:ns-resize;background:linear-gradient(var(--ln),var(--ln)) center/40px 2px no-repeat;opacity:.5}.cgrip:hover{opacity:1;background-color:var(--hd)}
 
 .rs{display:grid;grid-template-columns:minmax(300px,330px) minmax(0,1fr);gap:6px;align-items:start}
-.rs-side{display:flex;flex-direction:column;gap:6px;position:sticky;top:calc(var(--hb) + 4px);max-height:calc(100vh - var(--hb) - var(--fb) - 12px);overflow:auto}
+.rs-side{display:flex;flex-direction:column;gap:6px;position:sticky;top:calc(var(--hb) + 4px);max-height:calc(calc(var(--VH,1vh)*100) - var(--hb) - var(--fb) - 12px);overflow:auto}
 .rs-blk{border:1px solid var(--ln);background:var(--pn,var(--hd));padding:6px}
 .rs-blk select,.rs-blk input,.rs-blk textarea{font:11px var(--fm);background:var(--bg);color:var(--ink);border:1px solid var(--ln);padding:3px 4px}
 .rs-blk textarea{width:100%;box-sizing:border-box;resize:vertical}
@@ -79,7 +79,7 @@ body.nomura .fig{font:700 12.5px Arial,sans-serif;color:#1a1a1a}
 .rs-kpi>div{border:1px solid var(--ln);background:var(--hd);padding:5px 7px;display:flex;flex-direction:column;gap:2px}.rs-kpi small{font:600 9.5px var(--fm);color:var(--amb);letter-spacing:.04em}.rs-kpi b{font:600 15px var(--fm)}.rs-kpi .mu{font-size:10px}
 .rs-grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px}
 .rs-cm td{text-align:center;cursor:pointer;font-variant-numeric:tabular-nums}.rs-cm th{white-space:nowrap;text-align:left}
-.rs-data{max-height:calc(100vh - var(--hb) - var(--fb) - 170px);overflow:auto}.rs-data th{position:sticky;top:0;background:var(--hd)}
+.rs-data{max-height:calc(calc(var(--VH,1vh)*100) - var(--hb) - var(--fb) - 170px);overflow:auto}.rs-data th{position:sticky;top:0;background:var(--hd)}
 #lab-old .lab{margin-top:4px}
 @media(max-width:1000px){.rs{grid-template-columns:minmax(0,1fr)}.rs-side{position:static;max-height:none}.rs-grid2{grid-template-columns:minmax(0,1fr)}}
 
@@ -120,7 +120,7 @@ body.nomura .fig{font:700 12.5px Arial,sans-serif;color:#1a1a1a}
 .gcbar .tfg{display:flex;gap:1px}.gcbar .tfb{padding:0 6px;color:var(--mu)}.gcbar .tfb[aria-pressed=true]{color:var(--amb);border-color:var(--amb);background:color-mix(in srgb,var(--amb) 12%,transparent)}
 .gdd-b i{font-style:normal;color:var(--mu);font-size:9px;margin-left:2px}.gdd-b b{background:var(--amb);color:#000;border-radius:7px;padding:0 4px;font-size:9.5px}.gdd-b.act{color:var(--amb)}.gdd-b[aria-expanded=true]{border-color:var(--amb);background:var(--band2)}
 .gcic{color:var(--mu)}.gcic.on{color:var(--amb)}
-.gdd{position:absolute;z-index:80;min-width:250px;max-height:70vh;overflow:auto;background:var(--pn);border:1px solid var(--amb);box-shadow:0 10px 30px rgba(0,0,0,.55);padding:4px 0}
+.gdd{position:absolute;z-index:80;min-width:250px;max-height:calc(var(--VH,1vh)*70);overflow:auto;background:var(--pn);border:1px solid var(--amb);box-shadow:0 10px 30px rgba(0,0,0,.55);padding:4px 0}
 .gdd-h{font:700 9.5px var(--fm);letter-spacing:.08em;color:var(--amb);padding:6px 10px 3px}.gdd-h em{font-weight:400;color:var(--mu);letter-spacing:0;margin-left:6px;font-style:normal}
 .gdd .gdd-i{display:flex;align-items:center;gap:6px;width:100%;text-align:left;padding:4px 10px;min-height:24px;border:0;border-radius:0;font:11.5px var(--fm);color:var(--ink)}
 .gdd .gdd-i:hover{background:var(--band2);border:0}.gdd .gdd-i em{margin-left:auto;padding-left:12px;font-style:normal;color:var(--mu);font-size:10px}.gdd .ck{width:12px;color:var(--amb);flex:none}
@@ -200,8 +200,9 @@ section.gs.dim{opacity:.55}section.gs.dim .gs-b{display:none}section.gs.max{flex
 .fk a[aria-current=page]{background:var(--amb);color:#000}
 @media(max-width:1100px){.clk{display:none}}
 @media(max-width:700px){.top{flex-wrap:wrap;height:auto;padding:6px}.cmd{order:5;max-width:none;flex-basis:100%}.fk{top:0;position:relative}}
-.toast{position:fixed;left:50%;top:calc(var(--hb) + var(--fb) + 8px);transform:translate(-50%,-14px);opacity:0;z-index:50;background:var(--dn);color:#fff;padding:8px 14px;max-width:min(660px,94vw);font:600 14px var(--fs);transition:all .2s;cursor:pointer;border:1px solid #fff}
-.toast.show{opacity:1;transform:translate(-50%,0)}
+/* bottom right and click-through while hidden: a hidden toast used to sit over the Charts toolbar and swallow clicks */
+.toast{position:fixed;right:14px;bottom:calc(var(--fb) + 14px);transform:translateY(14px);opacity:0;pointer-events:none;z-index:50;background:var(--dn);color:#fff;padding:8px 14px;max-width:min(660px,94vw);font:600 14px var(--fs);transition:all .2s;cursor:pointer;border:1px solid #fff}
+.toast.show{opacity:1;transform:none;pointer-events:auto}
 .toast small{display:block;font:500 11px var(--fm);opacity:.85}
 .banner{display:none;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 10px;background:#1a1200;border-bottom:1px solid var(--amb);color:var(--amb)}
 .banner.show{display:flex}
@@ -221,7 +222,7 @@ section.gs.dim{opacity:.55}section.gs.dim .gs-b{display:none}section.gs.max{flex
 <div class="toast" id="toast" role="status"></div>
 
 <style>
-#v-monitor{display:grid;grid-template-columns:330px minmax(0,1fr) 420px;gap:2px;height:calc(100dvh - var(--hb) - var(--fb));min-height:640px;padding:2px;background:var(--bg)}
+#v-monitor{display:grid;grid-template-columns:330px minmax(0,1fr) 420px;gap:2px;height:calc(calc(var(--VH,1vh)*100) - var(--hb) - var(--fb));min-height:640px;padding:2px;background:var(--bg)}
 .col{display:flex;flex-direction:column;gap:2px;min-height:0}
 .pnl{background:var(--pn);border:1px solid var(--ln);display:flex;flex-direction:column;min-height:0}
 .pnl>header{display:flex;align-items:center;gap:7px;padding:3px 7px;background:var(--hd);border-bottom:1px solid var(--ln);font:600 12px var(--fs);color:var(--amb);letter-spacing:.04em;white-space:nowrap;text-transform:uppercase}
@@ -273,9 +274,9 @@ ul.w .rx{display:block;font:11px var(--fm);margin-top:1px}
 @media(max-width:1150px){
   #v-monitor{display:flex;flex-direction:column;height:auto;min-height:0}
   .col{display:contents}
-  .pnl{max-height:none}.mapw{height:60vh;min-height:360px;flex:none}
-  #p-mkt .body,#p-scan .body,#p-top .body,#p-alr .body{max-height:52vh}
-  .split{grid-template-columns:minmax(0,1fr)}.split .pnl .body{max-height:44vh}
+  .pnl{max-height:none}.mapw{height:calc(var(--VH,1vh)*60);min-height:360px;flex:none}
+  #p-mkt .body,#p-scan .body,#p-top .body,#p-alr .body{max-height:calc(var(--VH,1vh)*52)}
+  .split{grid-template-columns:minmax(0,1fr)}.split .pnl .body{max-height:calc(var(--VH,1vh)*44)}
   .ficha{left:6px;right:6px;width:auto;top:auto;bottom:6px;max-height:60%}
   .lay{flex-wrap:nowrap;overflow-x:auto}.lay>*{flex:none}.hl{display:none}
 }
@@ -394,7 +395,7 @@ tr.xp td{background:#0a0a0a;padding:8px}
 .cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
 .prob{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:2px;align-items:start}
 .pgrp{background:var(--band);color:var(--amb);font:600 11.5px var(--fm);padding:4px 8px;cursor:pointer;display:flex;justify-content:space-between;position:sticky;top:0}
-#plist{max-height:calc(100dvh - 160px);overflow:auto;border:1px solid var(--ln)}
+#plist{max-height:calc(calc(var(--VH,1vh)*100) - 160px);overflow:auto;border:1px solid var(--ln)}
 #plist table.q td{white-space:normal;vertical-align:middle}
 #plist tr.sel td{background:#1c1300}
 .spark{width:80px;height:18px;display:block}
@@ -458,7 +459,7 @@ table.l12{width:100%;border-collapse:collapse;font:12px var(--fm)}table.l12 td,t
 .mxtabs button:hover,.sectabs a:hover{color:var(--ink)}
 .mxtabs .sp{flex:1}
 .sectabs{display:flex;flex-wrap:wrap;align-items:center;border-bottom:2px solid var(--ink);margin:6px 0 10px;position:sticky;top:calc(var(--hb) + var(--fb));background:var(--bg);z-index:5}
-#mx-pane{min-height:60vh}
+#mx-pane{min-height:calc(var(--VH,1vh)*60)}
 .chipbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 8px 4px}
 .chipbar .sp{flex:1}
 .schip{border:1px solid;padding:2px 6px;font:600 12px var(--fm);display:inline-flex;gap:4px;align-items:center}
@@ -525,7 +526,7 @@ body.nomura .stx{color:#1a1a1a}
   <p class="mu sm" style="margin-top:14px">Not investment advice.</p>
 </section>
 <section class="page wide gcpage" id="v-studio" data-view="studio" hidden>
-  <div class="pnl gcp"><div class="gcbar" id="gc-bar"></div><div class="gc-mtf" id="gc-mtf"></div><div class="gc-ohlc" id="gc-ohlc"></div><div class="gcwrap"><div class="gc-tools" id="gc-tools" role="toolbar" aria-label="Drawing tools"></div><div class="gcbox"><canvas id="gc-cv" aria-label="Chart"></canvas><canvas id="gc-ov" aria-hidden="true"></canvas><div class="gc-leg" id="gc-leg"></div><button id="gc-golive" hidden title="Back to the latest candle">LIVE »</button><div class="gc-scl" id="gc-scl" hidden></div><div class="gc-split" id="gc-split" title="Drag to resize the lower pane · double click resets"></div></div><div class="gc-rz" id="gc-rz" title="Drag to resize the panel · double click resets"></div><aside id="gc-side"></aside><aside id="gc-wal" hidden></aside></div></div>
+  <div class="pnl gcp"><div class="gcbar" id="gc-bar"></div><div class="gc-mtf" id="gc-mtf"></div><div class="gc-ohlc" id="gc-ohlc"></div><div class="gcwrap"><div class="gc-tools" id="gc-tools" role="toolbar" aria-label="Drawing tools"></div><div class="gcbox"><canvas id="gc-cv" aria-label="Chart"></canvas><canvas id="gc-ov" aria-hidden="true"></canvas><div class="gc-leg" id="gc-leg"></div><button id="gc-golive" hidden title="Back to the latest candle">LIVE »</button><div class="gc-scl" id="gc-scl" hidden></div><div class="gc-split" id="gc-split" title="Drag to resize the lower pane · double click resets"></div></div><div class="gc-rz" id="gc-rz" title="Drag to resize the panel · double click resets"></div><aside id="gc-side"></aside></div></div>
   <div class="keys"><b>/</b>search symbol or formula <b>[ ]</b>timeframe <b>+ −</b>zoom (or wheel) <b>← →</b>pan (or drag) <b>0</b>fit (or double click) <b>axes</b>drag the price axis = free scale, the time axis = horizontal zoom · <b>↑ ↓</b>watchlist · formulas: <code>HL:xyz:GOLD / HL:xyz:SILVER</code>, <code>DGS10 ; DFII10</code>, <code>yoy(CPILFESL)</code></div>
 </section>
 <section class="page wide" id="v-prob" data-view="prob" hidden>
@@ -684,7 +685,7 @@ $('#sq').setAttribute('aria-pressed',squawk);
 $('#sq').onclick=()=>{squawk=!squawk;$('#sq').setAttribute('aria-pressed',squawk);try{localStorage.setItem('sq',squawk?'1':'0')}catch(e){};if(squawk)say('Voice on','en')};
 function say(t,lang){if(!squawk||!window.speechSynthesis)return;try{if(speechSynthesis.speaking&&speechSynthesis.pending)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith(lang));if(v)u.voice=v;u.lang=lang==='es'?'en-US':'en-US';u.rate=1.1;speechSynthesis.speak(u)}catch(e){}}
 function toast(head,body,fn){const t=$('#toast');t.innerHTML=`<small>${esc(head)}</small>${esc(body)}`;t.classList.add('show');t.onclick=()=>{t.classList.remove('show');fn&&fn()};clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),9000)}
-const COLLECTOR_SHA='3084cbaedeb6f17095ced41abfdbc8a169710d0c13ab2382bd6d2c38911254a2';let DK=null;const notify=b=>{try{DK?.notification?.show({body:String(b).slice(0,290)}).catch(()=>{})}catch(e){}};
+const COLLECTOR_SHA='0ac10771a2e85ba186e22215d47cd14d8c5ad961a6f89b00f0b9e80c3eca7906';let DK=null;const notify=b=>{try{DK?.notification?.show({body:String(b).slice(0,290)}).catch(()=>{})}catch(e){}};
 
 /* ---------- precios ---------- */
 const px=k=>S.px[k]||(S.px[k]={hist:[],px:null});
@@ -848,7 +849,7 @@ function handle(m){switch(m.t){
   case 'hist':{const p=px(m.k);const pts=m.pts.filter(x=>!p.hist.length||x[0]<p.hist[0][0]);p.hist=[...pts,...p.hist].slice(-3000);if(!p.px&&pts.length){p.px=pts[pts.length-1][1];mktRow(m.k)}break}
   case 'news':onNews(m);break;case 'confirm':onConfirm(m);break;case 'ai':onAi(m);break;
   case 'poly':onPoly(m.items);break;case 'pmscan':S.pmscan=m.rows;if(!$('#v-prob').hidden)ballPage();break;
-  case 'macro':onMacro(m.data,'motor');break;case 'mhist':onMhist(m);stQueue();break;case 'hlk':onHlk(m);break;case 'cflow':onCflow(m);break;case 'wallets':onWallets(m);break;case 'wfills':onWfills(m);break;case 'wfill':onWfill(m);break;case 'mkt':onMkt(m);break;case 'xhist':onXhist(m);break;case 'sect':onSect(m);break;case 'ecal':onEcal(m);break;case 'lev':onLev(m);break;case 'gex':onGex(m);break;case 'treas':onTreas(m);break;case 'dots':S.dots={at:m.at,list:m.list||[]};if(S.live)dbPut('dots',S.dots);if(!$('#v-macro').hidden&&MX.scr==='fed')paneRender();break;case 'llm':akOnLlm(m);break;case 'hlc':onHlc(m);if(!$('#v-brain').hidden){clearTimeout(S._br);S._br=setTimeout(brainRender,400)}break;case 'hluniv':onHluniv(m);break;case 'yq':S.yq=m;if(!$('#v-studio')?.hidden)gcSideSoon();break;case 'pmhist':onPmhist(m);break;
+  case 'macro':onMacro(m.data,'motor');break;case 'mhist':onMhist(m);stQueue();break;case 'hlk':onHlk(m);break;case 'cflow':onCflow(m);break;case 'mkt':onMkt(m);break;case 'xhist':onXhist(m);break;case 'sect':onSect(m);break;case 'ecal':onEcal(m);break;case 'lev':onLev(m);break;case 'gex':onGex(m);break;case 'treas':onTreas(m);break;case 'dots':S.dots={at:m.at,list:m.list||[]};if(S.live)dbPut('dots',S.dots);if(!$('#v-macro').hidden&&MX.scr==='fed')paneRender();break;case 'llm':akOnLlm(m);break;case 'hlc':onHlc(m);if(!$('#v-brain').hidden){clearTimeout(S._br);S._br=setTimeout(brainRender,400)}break;case 'hluniv':onHluniv(m);break;case 'yq':S.yq=m;if(!$('#v-studio')?.hidden)gcSideSoon();break;case 'pmhist':onPmhist(m);break;
   case 'earn':S.earn=m.rows;S.earnAt=Date.now();qProb();empMini();break;case 'pmearn':S.pmearn=m.pm;qProb();break;case 'sec':S.sec=m.items;qProb();empMini();break;
   case 'whale':if(m.replay&&Date.now()-(m.ts||0)>36*3600e3)break;onWhale(m);break;case 'block':if(m.replay&&Date.now()-(m.ts||0)>36*3600e3)break;onBlock(m);break;
   case 'scan':onScan(m.rows);break;
@@ -2374,9 +2375,11 @@ let COLCFG={vars:{},series:{},pal:null,ema:null,candle:null};try{Object.assign(C
 const FM=()=>(getComputedStyle(document.body).getPropertyValue('--fm')||'"JetBrains Mono",monospace').trim();
 const THEMES=[['bbg','BLOOMBERG','Pure black, amber labels, white figures and blue selection. Default.',['#000','#fb8b1e','#ffffff','#ffd800','#0d3a8c','#00d26a']],['sok','SOKOVIA','Blue-black and steel blue; red only in the brand.',['#0a0d13','#6ea8fe','#c9ced8','#26b5a0','#b32d2f']],['nomura','LIGHT REPORT','White background and Sokovia red, like a research document. For printing and daytime.',['#fff','#b32d2f','#1f4e9c','#1a7f37','#8a8f98']]];
 const FONTS=[['sys','MARKET','Segoe UI with tabular figures (default)','Segoe UI'],['inst','INSTITUTIONAL','IBM Plex Sans + Mono + Condensed','IBM Plex Sans'],['mrp','GEOMETRIC','Manrope + Roboto Mono','Manrope'],['src','SERIOUS','Source Sans + Source Code Pro','Source Sans 3'],['inter','MODERN','Inter + JetBrains Mono','Inter'],['plex','TERMINAL','IBM Plex Condensed (the original)','IBM Plex Sans Condensed'],['grot','EDITORIAL','Space Grotesk + JetBrains Mono','Space Grotesk']];
+// 1vh in local px: with Look › Size the page is zoomed and plain vh would overflow the window
+function setVH(){document.documentElement.style.setProperty('--VH',innerHeight/GZ()/100+'px')}addEventListener('resize',()=>setVH());
 let UIP={thm:'bbg',font:'sys',zoom:100};try{const t2=localStorage.getItem('thm2'),t=localStorage.getItem('thm');const u=JSON.parse(localStorage.getItem('uip')||'{}');UIP.font=u.f40?(u.font||'sys'):(u.font&&!['inter','inst'].includes(u.font)?u.font:'sys');if(!u.f40){u.f40=1;u.font=UIP.font;localStorage.setItem('uip',JSON.stringify(u))}UIP.zoom=u.zoom||100;UIP.cvd=!!u.cvd;UIP.thm=localStorage.getItem('thm3')||'bbg'}catch(e){}
 function applyUI(){const b=document.body.classList;b.toggle('nomura',UIP.thm==='nomura');b.toggle('bbg',UIP.thm==='bbg');FONTS.forEach(([k])=>b.toggle('f-'+k,UIP.font===k&&!(UIP.thm==='bbg'&&k==='inst')));
-  b.toggle('cvd',!!UIP.cvd);document.documentElement.style.zoom=UIP.zoom!==100?UIP.zoom/100:'';try{localStorage.setItem('thm3',UIP.thm);localStorage.setItem('uip',JSON.stringify({font:UIP.font,zoom:UIP.zoom,cvd:UIP.cvd,f40:1}))}catch(e){}}
+  b.toggle('cvd',!!UIP.cvd);document.documentElement.style.zoom=UIP.zoom!==100?UIP.zoom/100:'';setVH();try{localStorage.setItem('thm3',UIP.thm);localStorage.setItem('uip',JSON.stringify({font:UIP.font,zoom:UIP.zoom,cvd:UIP.cvd,f40:1}))}catch(e){}}
 applyUI();
 const colSave=()=>{try{localStorage.setItem('colcfg',JSON.stringify(COLCFG))}catch(e){}};
 const PAL0S=['#6ea8fe','#c9ced8','#26b5a0','#e2474d','#8467e8','#d8b56d','#7fd6f5','#c93d73'],PAL0B=['#ffa028','#4a9dff','#2fb39a','#c3a6ff','#ff6fae','#ffd60a','#7fdbff','#ff4136'];let PAL0=PAL0S;
@@ -2403,7 +2406,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal'))closeModal()});
 const CTB=document.createElement('div');CTB.id='ctb';CTB.hidden=true;document.body.appendChild(CTB);let CTB_T=null;
 document.addEventListener('mouseover',e=>{const t=e.target.closest?.('svg,canvas#gc-cv');if(t&&t!==CTB_T&&!t.closest('#modal,#ctb,.sbar,#side')&&(t.id==='gc-cv'||t.getBoundingClientRect().width>220&&t.getBoundingClientRect().height>90)){CTB_T=t;ctbShow()}});
 addEventListener('scroll',()=>{if(CTB_T)ctbPos()},true);
-function ctbPos(){const r=CTB_T.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight){CTB.hidden=true;return}CTB.hidden=false;CTB.style.top=Math.max(4,r.top+2)+'px';CTB.style.left=(r.right-CTB.offsetWidth-4)+'px'}
+function ctbPos(){const r=CTB_T.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight){CTB.hidden=true;return}CTB.hidden=false;const z=GZ(),ax=CTB_T.id==='gc-cv'?78:4;CTB.style.top=Math.max(4,r.top/z+2)+'px';CTB.style.left=(r.right/z-CTB.offsetWidth-ax)+'px'}
 function ctbShow(){const t=CTB_T,sp=t._spec,gc=t.id==='gc-cv';CTB.innerHTML=`<button data-a="max" title="Open in viewer">⛶ EXPAND</button>${sp&&!sp.cat||gc?'<button data-a="cmp" title="Compare with another series or market">＋ COMPARE</button>':''}<button data-a="col" title="Colores">🎨</button><button data-a="png" title="Descargar imagen">PNG</button>${sp?'<button data-a="csv" title="Download data">CSV</button>':''}`;ctbPos()}
 CTB.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!CTB_T)return;const a=b.dataset.a,t=CTB_T,sp=t._spec;
   if(t.id==='gc-cv'){if(a==='max'){$('.gcp').classList.toggle('gcfull');document.body.classList.toggle('noscroll');setTimeout(gcDrawSoon,30)}else if(a==='cmp'){vizOpen({key:'gc|'+GC.sym,title:GC.sym,series:[{n:GC.sym,id:'HL:'+gcCoin()}]},true)}else if(a==='col')colorsModal();else if(a==='png')dlCanvas(t,GC.sym);return}
@@ -2835,16 +2838,11 @@ function evalPanel(P){const hd=HZS[P.h]||365,t0=Date.now()-hd*864e5;const exprs=
   const ctx={t0,hd,iv,n,monthly:hasMacro,wait:[],err};const out=parsed.map(p=>({src:p.src,s:evalNode(p.ast,ctx)}));return{out,ctx,hasMacro}}
 const SCOL=['var(--ink)','var(--amb)','#4a9dff','#2fb39a','#c98b2b','#9b7bd9'];
 // ===== GRÁFICOS cripto: liquidaciones, flujo por exchange (CVD), muros del libro y operaciones de carteras seguidas
-S.cf={};S.wal={list:[],custom:[]};S.wfills={};
-let WFOL=new Set();try{WFOL=new Set(JSON.parse(localStorage.getItem('wfol')||'[]'))}catch(e){}
-const wfSave=()=>{try{localStorage.setItem('wfol',JSON.stringify([...WFOL]))}catch(e){}};
+S.cf={};
 const gcCoin=()=>normCoin(GC.sym.replace(/^HL:/i,''));
 const CFC=['BTC','ETH','SOL'];
 const VCOL={'Binance spot':'#f0b90b','Coinbase spot':'#4a9dff','Binance futures':'#ff9f43','Bybit futures':'#c3a6ff','Hyperliquid':'#2fb39a'};
 function onCflow(m){if(m.inc&&S.cf[m.coin]){const o=S.cf[m.coin];const mg=(a,b)=>{const mp=new Map((a||[]).map(r=>[r[0],r]));(b||[]).forEach(r=>mp.set(r[0],r));return[...mp.values()].sort((x,y)=>x[0]-y[0])};for(const v in m.venues)o.venues[v]=mg(o.venues[v],m.venues[v]);o.liq=mg(o.liq,m.liq);o.walls=m.walls||o.walls}else S.cf[m.coin]=m;if(!$('#v-studio').hidden&&gcCoin()===m.coin)gcDrawSoon()}
-function onWallets(m){S.wal={list:m.list||[],custom:m.custom||[]};if(!WFOL.size){(m.list||[]).slice(0,10).forEach(w=>WFOL.add(w.a));wfSave()}walRender()}
-function onWfills(m){S.wfills=m.fills||{};walRender();gcDrawSoon()}
-function onWfill(m){const a=m.a;(S.wfills[a]||=[]).push(...m.fills);if(WFOL.has(a))m.fills.slice(-3).forEach(f=>{if(f.usd>=50000)toast('Wallet '+a.slice(0,6)+'…',`${f.d||(f.s==='B'?'Buy':'Sell')} ${f.c} · ${usd(f.usd)} a ${fv(f.px)}${f.pnl?` · realised PnL ${usd(f.pnl)}`:''}`)});walRender();gcDrawSoon()}
 // agrupa minutos en velas visibles
 function bucket(ser,arr,cols){const out=ser.map(()=>cols.map(()=>0));if(!arr?.length||!ser.length)return out;const iv=GCIVMS[GC.iv];let j=0;for(const r of arr){while(j<ser.length-1&&r[0]>=ser[j+1][0])j++;if(r[0]<ser[0][0]||r[0]>=ser[ser.length-1][0]+iv)continue;cols.forEach((c,k)=>out[j][k]+=r[c])}return out}
 function gcSub(g,C,ser,X,bw,y0,hgt,PW){const cf=S.cf[gcCoin()];g.textAlign='left';g.fillStyle=C.mu;
@@ -2862,21 +2860,8 @@ function gcSub(g,C,ser,X,bw,y0,hgt,PW){const cf=S.cf[gcCoin()];g.textAlign='left
 function gcWalls(g,C,Y,lo,hi,PW,PH){const w=S.cf[gcCoin()]?.walls;if(!w?.lv)return;const lv=w.lv.filter(([p])=>p>=lo&&p<=hi);if(!lv.length)return;const mx=Math.max(...lv.map(x=>Math.max(x[1],x[2])));const W=Math.min(160,PW*.18);
   lv.forEach(([p,b,a])=>{const y=Y(p);if(b>0){g.fillStyle=C.up;g.globalAlpha=.18+.5*b/mx;g.fillRect(PW-b/mx*W,y-1.5,b/mx*W,3)}if(a>0){g.fillStyle=C.dn;g.globalAlpha=.18+.5*a/mx;g.fillRect(PW-a/mx*W,y-1.5,a/mx*W,3)}});g.globalAlpha=1;
   const top=[...lv].sort((x,y)=>Math.max(y[1],y[2])-Math.max(x[1],x[2])).slice(0,4);g.setLineDash([6,4]);top.forEach(([p,b,a])=>{const y=Y(p),bid=b>=a;g.strokeStyle=bid?C.up:C.dn;g.globalAlpha=.6;g.beginPath();g.moveTo(0,y);g.lineTo(PW,y);g.stroke();g.globalAlpha=1;g.fillStyle=bid?C.up:C.dn;g.textAlign='left';g.fillText(`WALL ${bid?'BUY':'SELL'} ${usd(Math.max(b,a))} @ ${fv(p)}`,8,y-3)});g.setLineDash([])}
-function gcFills(g,C,ser,X,Y,step){const coin=gcCoin();if(!ser.length)return;const iv=GCIVMS[GC.iv],t0=ser[0][0],t1=ser[ser.length-1][0]+iv;GV.fh=[];
-  for(const a of WFOL){for(const f of S.wfills[a]||[]){if(f.c!==coin||f.t<t0||f.t>=t1)continue;let j=0;while(j<ser.length-1&&f.t>=ser[j+1][0])j++;const x=X(j),y=Y(f.px),r=Math.max(3,Math.min(9,Math.log10(f.usd)*1.6-3));const buy=f.s==='B';
-    g.fillStyle=buy?C.up:C.dn;g.strokeStyle='#000';g.beginPath();if(buy){g.moveTo(x,y+r*1.4);g.lineTo(x-r,y+r*2.6);g.lineTo(x+r,y+r*2.6)}else{g.moveTo(x,y-r*1.4);g.lineTo(x-r,y-r*2.6);g.lineTo(x+r,y-r*2.6)}g.closePath();g.fill();g.stroke();GV.fh.push({j,f,a})}}}
-function gcInfo(c){if(!GC.wal||!GV.fh)return'';const j=GV.hv?null:null;const L=(GV.fh||[]).filter(x=>x.f.t>=c[0]&&x.f.t<c[0]+GCIVMS[GC.iv]);return L.length?` · <span class="am">${L.length} wallet trade(s): ${L.slice(0,3).map(x=>`${x.a.slice(0,6)} ${x.f.d||x.f.s} ${usd(x.f.usd)}`).join(' · ')}</span>`:''}
-function walRender(){const el=$('#gc-wal');if(!el||el.hidden)return;const L=S.wal.list||[];const feed=[...WFOL].flatMap(a=>(S.wfills[a]||[]).map(f=>({...f,a}))).sort((x,y)=>y.t-x.t).slice(0,40);
-  el.innerHTML=`<header>FOLLOWED WALLETS <span class="mu">(filtered Hyperliquid public leaderboard)</span><button id="wal-x" title="Close">✕</button></header>
-    <div class="wl"><table class="q"><thead><tr><th></th><th>Wallet</th><th>Capital</th><th>PnL month</th><th>ROI month</th><th>ROI total</th></tr></thead><tbody>${[...L,...(S.wal.custom||[]).filter(a=>!L.some(w=>w.a===a)).map(a=>({a,n:'(added)'}))].map(w=>`<tr><td><input type="checkbox" data-a="${w.a}" ${WFOL.has(w.a)?'checked':''} aria-label="Follow"></td><td title="${w.a}"><a href="https://app.hyperliquid.xyz/explorer/address/${w.a}" target="_blank" rel="noopener">${esc(w.n||w.a.slice(0,6)+'…'+w.a.slice(-4))}</a></td><td>${w.av?usd(w.av):'—'}</td><td class="${cls(w.pm)}">${w.pm!=null?usd(w.pm):'—'}</td><td class="${cls(w.rm)}">${w.rm!=null?pc(w.rm*100,0):'—'}</td><td>${w.ra!=null?pc(w.ra*100,0):'—'}</td></tr>`).join('')||'<tr><td colspan="6" class="mu">Arrives with the app connected.</td></tr>'}</tbody></table></div>
-    <div class="row"><input id="wal-add" placeholder="Add 0x… address" spellcheck="false"><button id="wal-go">FOLLOW</button></div>
-    <header>LATEST TRADES (≥ $5,000)</header><ul class="wf">${feed.map(f=>`<li><span class="mu">${new Date(f.t).toLocaleString('en-US',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</span> <b class="${f.s==='B'?'up':'dn'}">${esc(f.d||(f.s==='B'?'Buy':'Sell'))}</b> <b>${esc(f.c)}</b> ${usd(f.usd)} @ ${fv(f.px)}${f.pnl?` <span class="${cls(f.pnl)}">PnL ${usd(f.pnl)}</span>`:''} <span class="mu">${f.a.slice(0,6)}</span></li>`).join('')||'<li class="mu">No recent trades.</li>'}</ul>
-    <p class="src">Selection: capital ≥ $300,000, cumulative return ≥ 30%, positive month and low volume relative to capital (to exclude market makers). Past wins do not guarantee the next call.</p>`;
-  el.querySelectorAll('input[type=checkbox]').forEach(x=>x.onchange=()=>{x.checked?WFOL.add(x.dataset.a):WFOL.delete(x.dataset.a);wfSave();walRender();gcDrawSoon()});
-  $('#wal-x').onclick=()=>{el.hidden=true;GC.walp=0;gcSave();gcDrawSoon()};$('#wal-go').onclick=()=>{const a=$('#wal-add').value.trim().toLowerCase();if(!/^0x[0-9a-f]{40}$/.test(a)){toast('Wallets','Invalid address');return}WFOL.add(a);wfSave();try{proc.stdin.write(JSON.stringify({cmd:'wadd',addr:a})+'\n')}catch(e){toast('Wallets','Needs the app connected')}walRender()}}
-
 // ---- GRÁFICO ÚNICO: velas de Hyperliquid en directo, o series macro / fórmulas
-let GC={sym:'BTC',iv:'1h',type:'c',ema:{20:1,50:1,200:0},vol:1,log:0,h:'5Y'};try{Object.assign(GC,JSON.parse(localStorage.getItem('gc')||'{}'))}catch(e){}
+let GC={sym:'BTC',iv:'1h',type:'c',ema:{20:1,50:1,200:0},vol:1,log:0,h:'5Y'};try{Object.assign(GC,JSON.parse(localStorage.getItem('gc')||'{}'))}catch(e){}GC.wal=0;GC.walp=0;// followed wallets removed in v41
 const gcSave=()=>{try{localStorage.setItem('gc',JSON.stringify(GC))}catch(e){}};
 const GCIV=['1m','3m','5m','15m','30m','1h','2h','4h','8h','12h','1d','3d','1w','1M'],GCIVMS={'1m':6e4,'3m':18e4,'5m':3e5,'15m':9e5,'30m':18e5,'1h':3.6e6,'2h':7.2e6,'4h':1.44e7,'8h':2.88e7,'12h':4.32e7,'1d':8.64e7,'3d':2.592e8,'1w':6.048e8,'1M':2.592e9};
 const GV={right:null,sp:null,ys:null,mx:null,my:null,live:0,lastK:0,sub:''};
@@ -2890,7 +2875,7 @@ function onHlk(m){alertCheck(m.coin,m.k[4]);const k='GC|'+m.coin+'|'+m.interval;
   if(L&&L[0]===m.k[0])c[c.length-1]=m.k;else if(!L||m.k[0]>L[0])c.push(m.k);GV.lastK=Date.now();if(!$('#v-studio').hidden&&gcKey()===k)gcDrawSoon()}
 let gcRaf=0;const gcDrawSoon=()=>{if(gcRaf)return;gcRaf=requestAnimationFrame(()=>{gcRaf=0;gcDraw()})};
 const stQueue=()=>{if(!$('#v-studio').hidden){gcHead();gcDrawSoon();try{gcMtf();gcSideSoon()}catch(e){}}};
-function studioRender(){if(proc?.stdin?.write&&(!S.yq||Date.now()-S.yq.at>60000))try{proc.stdin.write(JSON.stringify({cmd:'yq'})+'\n')}catch(e){}gcLoad();gcHead();gcTools();const w=$('#gc-wal');if(w){w.hidden=!GC.wal;walRender()}gcMtf();gcSide();gcLayout();gcDraw()}
+function studioRender(){if(proc?.stdin?.write&&(!S.yq||Date.now()-S.yq.at>60000))try{proc.stdin.write(JSON.stringify({cmd:'yq'})+'\n')}catch(e){}gcLoad();gcHead();gcTools();gcMtf();gcSide();gcLayout();gcDraw()}
 function hlList(){gcSuggest()}
 function onHluniv(m){HLU.list=m.list;HLU.at=Date.now();if(!$('#v-studio').hidden)gcSuggest()}
 function addPanel(f,t,h){GC.sym=f.replace(/^HL:/i,'');if(h)GC.h=h;gvReset();gcSave();if(location.hash!=='#studio')location.hash='#studio';else studioRender()}
@@ -2920,7 +2905,7 @@ const niceStep=raw=>{if(!(raw>0))return 1;const e=Math.pow(10,Math.floor(Math.lo
 const stepDec=s=>{const t=String(+s.toPrecision(3));if(t.includes('e-')){const[m,x]=t.split('e-');return +x+(m.split('.')[1]||'').length}return(t.split('.')[1]||'').length};
 const fmtTick=(v,d)=>v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 // price-axis labels: round numbers at least 48 px apart; log puts 1×10^k first, then 5, 2 and 2.5
-function gcPriceTicks(sc,lo,hi,Y,top,PH,base){const MIN=34,span=PH-top;if(!(hi>lo)||span<=0)return[];
+function gcPriceTicks(sc,lo,hi,Y,top,PH,base){const MIN=30,span=PH-top;if(!(hi>lo)||span<=0)return[];
   const lin=(a,b,map,lab)=>{const st=niceStep(MIN*(b-a)/span),d=stepDec(st),out=[];for(let k=Math.ceil(a/st-1e-9);k*st<=b+st*1e-9;k++){const v=Math.abs(k*st)<st*1e-6?0:k*st;out.push({p:map(v),t:lab(v,d)})}return out};
   if(sc==='pct')return lin((lo/base-1)*100,(hi/base-1)*100,v=>base*(1+v/100),(v,d)=>(v>0?'+':'')+fmtTick(v,d)+'%');
   if(sc!=='log')return lin(lo,hi,v=>v,fmtTick);
@@ -2950,11 +2935,15 @@ function gIdxOfT(t){const A=GV.all,n=A?.length,iv=GCIVMS[GC.iv];if(!n)return 0;i
 function tOfGIdx(f){const A=GV.all,n=A?.length,iv=GCIVMS[GC.iv];if(!n)return Date.now();if(f<=0)return A[0][0]+f*iv;if(f>=n-1)return A[n-1][0]+(f-n+1)*iv;const i=Math.floor(f);return A[i][0]+(f-i)*(A[i+1][0]-A[i][0])}
 // candles, hollow candles and bars in device pixels: pixel-aligned, no antialiasing
 // size a chart canvas to its box on whole device pixels: returns the css size and the css→device scale
-function gcFit(cv,H){const dpr=devicePixelRatio||1,pr=cv.parentElement.getBoundingClientRect(),Hc=H||pr.height;
+// Look › Size zooms <html>: rects and pointer coordinates come zoomed, styles and offsets don't. GZ() is that factor.
+function GZ(el){el=el||document.body;const w=el.offsetWidth;return w?el.getBoundingClientRect().width/w||1:1}
+// line widths in whole device pixels, so indicators stay sharp at 125 % / 150 %
+function gLW(g,w){const d=g.getTransform().a||1;return Math.max(1,Math.round(w*d))/d}
+function gcFit(cv,H){const z=GZ(cv.parentElement),dpr=(devicePixelRatio||1)*z,pr0=cv.parentElement.getBoundingClientRect(),pr={width:pr0.width/z,height:pr0.height/z},Hc=H||pr.height;
   // whole device pixels in size and position: at 125 % / 150 % the box is often x.5 px wide or starts at x.75 and the browser would resample (blur) the bitmap
   const fit=v=>{let k=Math.max(1,Math.floor(v));for(let i=0;i<64&&k>1;i++,k--){const c=k/dpr*64;if(Math.abs(c-Math.round(c))<1e-6)return k}return Math.max(1,Math.floor(v))};// layout works in 1/64 px: pick sizes it can hold exactly
   const cw=fit(pr.width*dpr),ch=fit(Hc*dpr+.5),W=cw/dpr,Hh=ch/dpr;cv.style.width=W+'px';cv.style.height=Hh+'px';
-  const r=cv.getBoundingClientRect(),sh=cv._sh||[0,0],l0=(r.left-sh[0])*dpr,t0=(r.top-sh[1])*dpr,nx=(Math.round(l0)-l0)/dpr,ny=(Math.round(t0)-t0)/dpr;if(Math.abs(nx-sh[0])>1e-3||Math.abs(ny-sh[1])>1e-3){cv._sh=[nx,ny];cv.style.transform=nx||ny?`translate(${nx}px,${ny}px)`:''}
+  const r=cv.getBoundingClientRect(),sh=cv._sh||[0,0],l0=(r.left/z-sh[0])*dpr,t0=(r.top/z-sh[1])*dpr,nx=(Math.round(l0)-l0)/dpr,ny=(Math.round(t0)-t0)/dpr;if(Math.abs(nx-sh[0])>1e-3||Math.abs(ny-sh[1])>1e-3){cv._sh=[nx,ny];cv.style.transform=nx||ny?`translate(${nx}px,${ny}px)`:''}
   if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch}return{W,H:Hh,kx:dpr,ky:dpr}}
 function gcBarsPaint(g,C,B,Y,spd,type,dpr,ky){ky=ky||dpr;g.save();g.setTransform(1,0,0,1,0,0);const wd=Math.max(1,Math.floor(dpr)),px=spd*dpr;let bw=px>=4?Math.floor(px*.72):Math.max(wd,Math.floor(px*.9));if((bw-wd)%2)bw=Math.max(wd,bw-1);const half=(bw-wd)/2,yd=v=>Math.round(Y(v)*ky);
   const P={up:new Path2D(),dn:new Path2D()};
@@ -2963,8 +2952,8 @@ function gcBarsPaint(g,C,B,Y,spd,type,dpr,ky){ky=ky||dpr;g.save();g.setTransform
     if(type==='hc'){const p=P[b.c>=b.pc?'up':'dn'];if(b.c>=b.o&&bw>=wd*3){p.rect(xl,yh,wd,Math.max(0,yt-yh));p.rect(xl,yb,wd,Math.max(0,yl-yb));const x0=xl-half,h=Math.max(wd,yb-yt);p.rect(x0,yt,bw,wd);p.rect(x0,yt+h-wd,bw,wd);p.rect(x0,yt,wd,h);p.rect(x0+bw-wd,yt,wd,h)}else{p.rect(xl,yh,wd,Math.max(wd,yl-yh));p.rect(xl-half,yt,bw,Math.max(wd,yb-yt))}continue}
     const p=P[b.c>=b.o?'up':'dn'];p.rect(xl,yh,wd,Math.max(wd,yl-yh));if(bw>wd)p.rect(xl-half,yt,bw,Math.max(wd,yb-yt))}
   g.fillStyle=C.up;g.fill(P.up);g.fillStyle=C.dn;g.fill(P.dn);g.restore()}
-function gcDraw(){const cv=$('#gc-cv');if(!cv)return;const box=cv.parentElement,bh=box.getBoundingClientRect().height,H0=Math.max(300,bh||innerHeight-cv.getBoundingClientRect().top-30);
-  const F=gcFit(cv,H0),W=Math.max(300,F.W),H=F.H,dpr=F.kx,ky=F.ky;const g=cv.getContext('2d');g.setTransform(dpr,0,0,ky,0,0);g.imageSmoothingEnabled=false;
+function gcDraw(){const cv=$('#gc-cv');if(!cv)return;const box=cv.parentElement,gz=GZ(box),bh=box.getBoundingClientRect().height/gz,H0=Math.max(300,bh||(innerHeight-cv.getBoundingClientRect().top)/gz-30);
+  const F=gcFit(cv,H0),W=Math.max(300,F.W),H=F.H,dpr=F.kx,ky=F.ky;const g=cv.getContext('2d');g.setTransform(dpr,0,0,ky,0,0);g.imageSmoothingEnabled=false;g.lineJoin='round';
   // 1-device-pixel lines on exact pixel centres
   const sx=v=>(Math.floor(v*dpr)+.5)/dpr,sy=v=>(Math.floor(v*ky)+.5)/ky,L1=1/Math.min(dpr,ky);
   const C={bg:cssv('--bg'),ln:cssv('--ln'),mu:cssv('--mu'),ink:cssv('--ink'),up:cssv('--up'),dn:cssv('--dn'),amb:cssv('--amb'),yel:cssv('--yel'),grid:cssv('--band2')};
@@ -2980,7 +2969,7 @@ function gcDraw(){const cv=$('#gc-cv');if(!cv)return;const box=cv.parentElement,
     if(GC.type==='h'){const hk=n+'|'+all.at(-1)[0]+'|'+all.at(-1)[4];if(GV.haK!==hk){GV.haK=hk;GV.ha=haOf(all)}dser=GV.ha.slice(SKIP,last+1)}
     GV.lastVis=last===n-1&&xg(n-1)<=PW;const mk=gcKey()+'|'+n+'|'+all[0][0];if(GV.mlK!==mk){GV.mlK=mk;GV.minLow=Math.min(...all.map(c=>c[3]))}GV.logOff=GV.minLow<=0}
   else{ser=D.lines;GV.lastVis=true}
-  GC.sub=GC.sub||'vol';const volH=isOHLC&&GC.sub!=='none'?Math.round((H-BA)*(GC.subr||.2)):0,PH=H-BA-volH-8;
+  GC.sub=GC.sub||'vol';const volH=isOHLC&&GC.sub!=='none'?Math.round(Math.max(Math.min(70,(H-BA)*.3),Math.min((H-BA)*(GC.subr||.2),(H-BA)*.45))):0,PH=H-BA-volH-8;
   // price range of what is visible
   let lo=Infinity,hi=-Infinity;const emas={};
   if(isOHLC){for(const c of dser){if(c[3]<lo)lo=c[3];if(c[2]>hi)hi=c[2]}const allC=D.ohlc.map(c=>c[4]);
@@ -3003,38 +2992,38 @@ function gcDraw(){const cv=$('#gc-cv');if(!cv)return;const box=cv.parentElement,
   if(isOHLC){g.save();g.globalAlpha=.055;g.fillStyle=C.ink;g.font='bold '+Math.round(Math.max(28,Math.min(PW/9,96)))+'px '+FM();g.textAlign='center';g.fillText(gcCoin()+' · '+GC.iv.toUpperCase(),PW/2,PH/2+24);g.restore();g.font='11px '+FM();
     if(GC.hm&&CFC.includes(gcCoin()))gcHeat(g,C,ser,X,Y,step,PW,PH,lo,hi);if(GC.ind.vp)gcVP(g,C,ser,Y,PW,PH,lo,hi);if(GC.lm){gcLiqDraw(g,C,gcLiqMap(D.ohlc,lo,hi),Y,PW,PH,lo,hi)}else GV.liqm=null}
   // grid and axes
-  g.strokeStyle=C.grid;g.lineWidth=1;g.fillStyle=C.ink;g.textAlign='left';
+  g.strokeStyle=C.grid;g.lineWidth=gLW(g,1);g.fillStyle=C.ink;g.textAlign='left';
   g.lineWidth=L1;for(const t of gcPriceTicks(sc,lo,hi,Y,TOP,PH,base||1)){const y=sy(Y(t.p));if(y<TOP||y>PH)continue;g.beginPath();g.moveTo(0,y);g.lineTo(PW,y);g.stroke();g.fillText(t.t,PW+6,y+4)}
   g.textAlign='center';
   if(isOHLC){const T=gcTimeSel(D.ohlc,sp);for(const i of T.acc){if(i<SKIP||i>last)continue;const x=sx(xg(i));if(x<0||x>PW)continue;g.beginPath();g.moveTo(x,TOP);g.lineTo(x,PH+volH+8);g.stroke();const big=T.lv[i]>=50,tw=T.tx[i].length*7;if(x-tw/2<0||x+tw/2>PW)continue;g.font=(big?'bold ':'')+'11px '+FM();g.fillStyle=C.ink;g.fillText(T.tx[i],x,H-9)}g.font='11px '+FM()}
   else{d3.scaleTime([new Date(xs.t0),new Date(xs.t1)],[4,PW-4]).ticks(Math.max(3,Math.floor(PW/130))).forEach(t=>{const x=Math.round(X(+t))+.5;g.beginPath();g.moveTo(x,TOP);g.lineTo(x,PH);g.stroke();g.fillText(t.toLocaleDateString('en-US',{month:'short',year:'2-digit'}),x,H-9)})}
-  g.strokeStyle=C.ln;g.beginPath();g.moveTo(sx(PW),0);g.lineTo(sx(PW),H);g.moveTo(0,sy(H-BA));g.lineTo(W,sy(H-BA));g.stroke();g.lineWidth=1;
+  g.strokeStyle=C.ln;g.beginPath();g.moveTo(sx(PW),0);g.lineTo(sx(PW),H);g.moveTo(0,sy(H-BA));g.lineTo(W,sy(H-BA));g.stroke();g.lineWidth=gLW(g,1);
   // series
   if(isOHLC){const all=GC.type==='h'?GV.ha:D.ohlc,B=[];let spd=sp;
     // under 1.5 px per bar, group candles in blocks aligned to multiples of k so they do not flicker while panning
     if(sp<1.5){const k=Math.ceil(1.5/sp);spd=sp*k;for(let m=Math.floor(SKIP/k)*k;m<=last;m+=k){const e=Math.min(n-1,m+k-1);let h=-Infinity,l=Infinity,v=0;for(let i=m;i<=e;i++){const c=all[i];if(c[2]>h)h=c[2];if(c[3]<l)l=c[3];v+=c[5]||0}B.push({x:(xg(m)+xg(e))/2,o:all[m][1],h,l,c:all[e][4],v,pc:m>0?all[m-1][4]:all[m][1]})}}
     else for(let i=SKIP;i<=last;i++){const c=all[i];B.push({x:xg(i),o:c[1],h:c[2],l:c[3],c:c[4],v:c[5]||0,pc:i>0?all[i-1][4]:c[1]})}
     g.save();g.beginPath();g.rect(0,0,PW,PH+volH+8);g.clip();
-    if(GC.type==='l'||GC.type==='a'){g.beginPath();B.forEach((b,i)=>i?g.lineTo(b.x,Y(b.c)):g.moveTo(b.x,Y(b.c)));g.strokeStyle=C.amb;g.lineWidth=1.6;g.lineJoin='round';g.stroke();if(GC.type==='a'&&B.length){g.lineTo(B.at(-1).x,PH);g.lineTo(B[0].x,PH);g.closePath();const gr=g.createLinearGradient(0,TOP,0,PH);gr.addColorStop(0,'rgba(255,159,28,.28)');gr.addColorStop(1,'rgba(255,159,28,.02)');g.fillStyle=gr;g.fill()}g.lineWidth=1}
+    if(GC.type==='l'||GC.type==='a'){g.beginPath();B.forEach((b,i)=>i?g.lineTo(b.x,Y(b.c)):g.moveTo(b.x,Y(b.c)));g.strokeStyle=C.amb;g.lineWidth=gLW(g,1.5);g.lineJoin='round';g.stroke();if(GC.type==='a'&&B.length){g.lineTo(B.at(-1).x,PH);g.lineTo(B[0].x,PH);g.closePath();const gr=g.createLinearGradient(0,TOP,0,PH);gr.addColorStop(0,'rgba(255,159,28,.28)');gr.addColorStop(1,'rgba(255,159,28,.02)');g.fillStyle=gr;g.fill()}g.lineWidth=gLW(g,1)}
     else{g.save();g.beginPath();g.rect(0,0,PW,PH);g.clip();gcBarsPaint(g,C,B,Y,spd,GC.type==='h'?'c':GC.type,dpr,ky);g.restore()}
-    const ec={20:'#4a9dff',50:C.amb,200:'#c3a6ff',...(COLCFG.ema||{})};for(const k in emas){g.beginPath();let st=0;emas[k].forEach((v,i)=>{if(v==null)return;st?g.lineTo(X(i),Y(v)):(g.moveTo(X(i),Y(v)),st=1)});g.strokeStyle=ec[k];g.lineWidth=1.2;g.stroke();g.lineWidth=1}
+    const ec={20:'#4a9dff',50:C.amb,200:'#c3a6ff',...(COLCFG.ema||{})};for(const k in emas){g.beginPath();let st=0;emas[k].forEach((v,i)=>{if(v==null)return;st?g.lineTo(X(i),Y(v)):(g.moveTo(X(i),Y(v)),st=1)});g.strokeStyle=ec[k];g.lineWidth=gLW(g,1.5);g.stroke();g.lineWidth=gLW(g,1)}
     if(GV.bb){const Bb=GV.bb;g.beginPath();let st=0,lst=-1;Bb.forEach((b,i)=>{if(!b)return;st?g.lineTo(X(i),Y(b[2])):(g.moveTo(X(i),Y(b[2])),st=1);lst=i});for(let i=lst;i>=0;i--){const b=Bb[i];if(!b)break;g.lineTo(X(i),Y(b[0]))}g.closePath();g.fillStyle='rgba(110,168,254,.07)';g.fill();[0,1,2].forEach(q=>{g.beginPath();let s2=0;Bb.forEach((b,i)=>{if(!b)return;s2?g.lineTo(X(i),Y(b[q])):(g.moveTo(X(i),Y(b[q])),s2=1)});g.strokeStyle=q===1?'rgba(110,168,254,.5)':'rgba(110,168,254,.8)';g.setLineDash(q===1?[3,3]:[]);g.stroke();g.setLineDash([])})}
-    if(GV.vw){g.beginPath();GV.vw.forEach((v,i)=>i?g.lineTo(X(i),Y(v)):g.moveTo(X(i),Y(v)));g.strokeStyle='#f472b6';g.lineWidth=1.4;g.stroke();g.lineWidth=1}
+    if(GV.vw){g.beginPath();GV.vw.forEach((v,i)=>i?g.lineTo(X(i),Y(v)):g.moveTo(X(i),Y(v)));g.strokeStyle='#f472b6';g.lineWidth=gLW(g,1.5);g.stroke();g.lineWidth=gLW(g,1)}
     const bw=Math.max(1,Math.min(14,sp*.7));
     if(GC.lb&&CFC.includes(gcCoin()))gcLiqBubbles(g,C,ser,X,Y,step,PW,PH);if(GC.sig&&GV.flow)gcSigDraw(g,C,ser,X,Y,{sig:GV.flow.sig.slice(SKIP,SKIP+ser.length)});if(GC.mc&&GV.mcr&&GV.lastVis)gcMCDraw(g,C,ser,X,Y,PW,PH,GV.mcr);
     if(volH&&GC.sub==='rsi'){g.strokeStyle=C.ln;g.beginPath();g.moveTo(0,PH+7.5);g.lineTo(PW,PH+7.5);g.stroke();gcRsiPane(g,C,X,ser,rsiOf(D.ohlc.map(c=>c[4])).slice(SKIP,SKIP+ser.length),PH+8,volH,PW)}else if(volH&&GC.sub!=='vol'){gcSub(g,C,ser,X,bw,PH+8,volH,PW)}
     const jAt=mx=>Math.round(R+.5-(PW-mx)/sp)-SKIP;
-    GV.map={PW,PH,X,step,Yinv,ser,last:D.ohlc.at(-1)[4],jAt,xOfT:t=>xg(gIdxOfT(t)),tOfX:mx=>tOfGIdx(R+.5-(PW-mx)/sp)};gcDrawings(g,C,ser,X,Y,step,PW,PH,Yinv);if(GC.walls)gcWalls(g,C,Y,lo,hi,PW,PH);if(GC.wal)gcFills(g,C,ser,X,Y,step);
+    GV.map={PW,PH,X,step,Yinv,ser,last:D.ohlc.at(-1)[4],jAt,xOfT:t=>xg(gIdxOfT(t)),tOfX:mx=>tOfGIdx(R+.5-(PW-mx)/sp)};gcDrawings(g,C,ser,X,Y,step,PW,PH,Yinv);if(GC.walls)gcWalls(g,C,Y,lo,hi,PW,PH);
     if(volH&&GC.sub==='vol'){const vs=B.map(b=>b.v).filter(v=>v>0).sort((a,b)=>a-b),vtop=vs.at(-1)||1,p97=vs[Math.floor(vs.length*.95)]||vtop;
       // scale to the 95th percentile (×1.25) so one spike does not flatten every other bar; taller bars are clipped at the top
       const vmax=Math.min(vtop,Math.max(p97*1.25,vtop*.02))||1,y0=PH+8;g.save();g.setTransform(1,0,0,1,0,0);g.globalAlpha=.5;const wd=Math.max(1,Math.floor(dpr)),pxw=spd*dpr;let vw=pxw>=4?Math.floor(pxw*.72):Math.max(wd,Math.floor(pxw*.9));const P={up:new Path2D(),dn:new Path2D()},yb=Math.round((y0+volH)*ky);
       for(const b of B){const h=Math.round(Math.min(1,b.v/vmax)*(volH-6)*ky);if(h<=0)continue;P[b.c>=b.o?'up':'dn'].rect(Math.round(b.x*dpr-vw/2),yb-h,vw,h)}g.fillStyle=C.up;g.fill(P.up);g.fillStyle=C.dn;g.fill(P.dn);g.restore();
       // 20-bar volume average
-      const vma=[];let acc=0;B.forEach((b,i)=>{acc+=b.v;if(i>=20)acc-=B[i-20].v;vma.push(i>=19?acc/20:null)});g.beginPath();let st=0;vma.forEach((v,i)=>{if(v==null)return;const y=y0+volH-Math.min(1,v/vmax)*(volH-6);st?g.lineTo(B[i].x,y):(g.moveTo(B[i].x,y),st=1)});g.strokeStyle=C.mu;g.globalAlpha=.8;g.lineWidth=1;g.stroke();g.globalAlpha=1;
+      const vma=[];let acc=0;B.forEach((b,i)=>{acc+=b.v;if(i>=20)acc-=B[i-20].v;vma.push(i>=19?acc/20:null)});g.beginPath();let st=0;vma.forEach((v,i)=>{if(v==null)return;const y=y0+volH-Math.min(1,v/vmax)*(volH-6);st?g.lineTo(B[i].x,y):(g.moveTo(B[i].x,y),st=1)});g.strokeStyle=C.mu;g.globalAlpha=.8;g.lineWidth=gLW(g,1);g.stroke();g.globalAlpha=1;
       g.strokeStyle=C.ln;g.beginPath();g.moveTo(0,sy(y0));g.lineTo(PW,sy(y0));g.stroke();GV.vmax=vmax;GV.vlast=B.at(-1)?.v;GV.vma=vma.filter(v=>v!=null).at(-1)}
-    g.restore();if(volH&&GC.sub==='vol'){g.fillStyle=C.mu;g.textAlign='left';g.fillText('Vol '+usd(GV.vlast||0)+(GV.vma?'  ·  MA 20 '+usd(GV.vma):''),8,PH+21);g.fillText(usd(GV.vmax),PW+6,PH+21)}}
+    g.restore();GV.rsiAx&&volH&&GC.sub==='rsi'&&gcRsiAxis(g,PW);GV.rsiAx=null;if(volH&&GC.sub==='vol'){g.fillStyle=C.mu;g.textAlign='left';g.fillText('Vol '+usd(GV.vlast||0)+(GV.vma?'  ·  MA 20 '+usd(GV.vma):''),8,PH+21);g.fillText(usd(GV.vmax),PW+6,PH+21)}}
   else{const cols=[C.amb,'#4a9dff','#2fb39a','#c3a6ff',C.ink];ser.forEach((l,i)=>{let ly=Y,llo=Infinity,lhi=-Infinity;if(i>0&&ser.length>1){l.pts.forEach(p=>{llo=Math.min(llo,p[1]);lhi=Math.max(lhi,p[1])});const pd2=(lhi-llo)*.06||1;ly=v=>8+((lhi+pd2)-v)/((lhi-llo)+2*pd2)*(PH-8)}
-      g.beginPath();l.pts.forEach((p,j)=>j?g.lineTo(X(p[0]),ly(p[1])):g.moveTo(X(p[0]),ly(p[1])));g.strokeStyle=cols[i%cols.length];g.lineWidth=1.6;g.stroke();g.lineWidth=1;g.fillStyle=cols[i%cols.length];g.textAlign='left';g.fillText('━ '+l.src+'  '+fmtP(l.pts.at(-1)[1])+(i>0?'  (own scale)':''),8,22+i*15)})}
+      g.beginPath();l.pts.forEach((p,j)=>j?g.lineTo(X(p[0]),ly(p[1])):g.moveTo(X(p[0]),ly(p[1])));g.strokeStyle=cols[i%cols.length];g.lineWidth=gLW(g,1.5);g.stroke();g.lineWidth=gLW(g,1);g.fillStyle=cols[i%cols.length];g.textAlign='left';g.fillText('━ '+l.src+'  '+fmtP(l.pts.at(-1)[1])+(i>0?'  (own scale)':''),8,22+i*15)})}
   if(GV.ys){g.fillStyle=C.amb;g.textAlign='left';g.fillText('FREE SCALE · DOUBLE-CLICK THE PRICE AXIS = AUTO',8,PH-6)}
   const lastBar=isOHLC?D.ohlc.at(-1):null;
   GV.q={W,H,PW,PH,BA,RA,TOP,volH,step,ser,isOHLC,xs,X,Y,Yinv,fmtP,emas:isOHLC?emas:{},C,vw:GV.vw,sc,base,fa,fb,spMin,lastBar,jAt:isOHLC?GV.map.jAt:null,first:SKIP};
@@ -3051,18 +3040,18 @@ document.addEventListener('click',e=>{const b=e.target.closest('#gc-scl button')
   const zoomAt=(k,mx)=>{const Q=GV.q;if(!Q?.isOHLC||GV.right==null)return;const PW=Q.PW,n=GV.all?.length||0;let ax=mx==null||mx>PW?PW:mx;if(GV.lastVis&&n)ax=Math.min(PW,PW-(GV.right-(n-1)+.5)*GV.sp);const gi=GV.right+.5-(PW-ax)/GV.sp;GV.sp=Math.max(Q.spMin,Math.min(GVSPMAX,GV.sp*k));GV.right=gi-.5+(PW-ax)/GV.sp;gcDrawSoon()};
   cv.addEventListener('wheel',e=>{if(gcMode()!=='hl'||!GV.q)return;e.preventDefault();const r=cv.getBoundingClientRect();
     if(Math.abs(e.deltaX)>Math.abs(e.deltaY)||e.shiftKey){GV.right+=(e.deltaX||e.deltaY)/GV.sp;gcDrawSoon();return}
-    zoomAt(Math.exp(-Math.max(-300,Math.min(300,e.deltaY*(e.deltaMode?33:1)))*.0018),e.clientX-r.left)},{passive:false});
-  cv.addEventListener('pointerdown',e=>{if(gcToolClick(e,cv))return;if(GV.meas){GV.meas=null;crossSoon()}const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,Q=GV.q;
+    zoomAt(Math.exp(-Math.max(-300,Math.min(300,e.deltaY*(e.deltaMode?33:1)))*.0018),(e.clientX-r.left)/GZ(cv))},{passive:false});
+  cv.addEventListener('pointerdown',e=>{if(gcToolClick(e,cv))return;if(GV.meas){GV.meas=null;crossSoon()}const r=cv.getBoundingClientRect(),mx=(e.clientX-r.left)/GZ(cv),my=(e.clientY-r.top)/GZ(cv),Q=GV.q;
     drag={x:e.clientX,y:e.clientY,R:GV.right,sp:GV.sp,z:zone(mx,my),a:Q?.fa,b:Q?.fb,sc:Q?.sc,ph:Q?Q.PH-Q.TOP:300,free:!!GV.ys};cv.setPointerCapture(e.pointerId)});
-  cv.addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();GV.mx=e.clientX-r.left;GV.my=e.clientY-r.top;
+  cv.addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();GV.mx=(e.clientX-r.left)/GZ(cv);GV.my=(e.clientY-r.top)/GZ(cv);
     if(!drag){const z=zone(GV.mx,GV.my);cv.style.cursor=gcMode()!=='hl'?'crosshair':z==='y'?'ns-resize':z==='x'?'ew-resize':GV.tool?'crosshair':'crosshair';crossSoon();return}
-    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(gcMode()!=='hl'||drag.a==null)return;
+    const dx=(e.clientX-drag.x)/GZ(cv),dy=(e.clientY-drag.y)/GZ(cv);if(gcMode()!=='hl'||drag.a==null)return;
     if(drag.z==='y'){const k=Math.exp(dy/120),c=(drag.a+drag.b)/2,h=(drag.b-drag.a)/2*k;GV.ys={sc:drag.sc,a:c-h,b:c+h}}
     else if(drag.z==='x'){GV.sp=Math.max(GV.q.spMin,Math.min(GVSPMAX,drag.sp*Math.exp(dx/150)))}
     else{GV.right=drag.R-dx/drag.sp;if(drag.free){const s=dy/drag.ph*(drag.b-drag.a);GV.ys={sc:drag.sc,a:drag.a+s,b:drag.b+s}}}
     gcDrawSoon()});
   cv.addEventListener('pointerup',()=>drag=null);cv.addEventListener('pointerleave',()=>{GV.mx=null;drag=null;crossSoon()});
-  cv.addEventListener('dblclick',e=>{const r=cv.getBoundingClientRect(),z=zone(e.clientX-r.left,e.clientY-r.top);if(z==='y')GV.ys=null;else if(z==='x')GV.sp=null;else gvReset();gcDrawSoon()});
+  cv.addEventListener('dblclick',e=>{const r=cv.getBoundingClientRect(),z=zone((e.clientX-r.left)/GZ(cv),(e.clientY-r.top)/GZ(cv));if(z==='y')GV.ys=null;else if(z==='x')GV.sp=null;else gvReset();gcDrawSoon()});
   addEventListener('resize',()=>{if(!$('#v-studio').hidden){gcLayout();gcDrawSoon()}});
   addEventListener('keydown',e=>{if($('#v-studio').hidden||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key;
     if(k==='/'){e.preventDefault();$('#gc-in')?.focus();return}
@@ -3117,7 +3106,7 @@ function gcLiqBubbles(g,C,ser,X,Y,step,PW,PH){const cf=S.cf[gcCoin()];if(!cf?.li
   const mx=Math.max(1,...B.map(b=>Math.max(b[0],b[1])));const thr=Math.max(mx*.06,20000);const lab=[];
   g.save();g.beginPath();g.rect(0,8,PW,PH-8);g.clip();
   B.forEach((b,j)=>{const c=ser[j];[[0,2,C.dn,c[3]],[1,3,C.up,c[2]]].forEach(([u,pp,col,fb])=>{const v=b[u];if(v<thr)return;const px=b[pp]?b[pp]/v:fb,r=2.5+14*Math.sqrt(v/mx);const x=X(j),y=Y(px);
-    g.globalAlpha=.28;g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill();g.globalAlpha=.95;g.strokeStyle=col;g.lineWidth=1.2;g.stroke();g.lineWidth=1;lab.push([v,x,y,r,u])})});g.globalAlpha=1;
+    g.globalAlpha=.28;g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill();g.globalAlpha=.95;g.strokeStyle=col;g.lineWidth=gLW(g,1.5);g.stroke();g.lineWidth=gLW(g,1);lab.push([v,x,y,r,u])})});g.globalAlpha=1;
   lab.sort((a,b)=>b[0]-a[0]).slice(0,5).forEach(([v,x,y,r,u])=>{g.fillStyle=u?C.up:C.dn;g.textAlign='center';g.font='10px '+FM();g.fillText((u?'shorts ':'longs ')+usd(v),x,u?y-r-3:y+r+10)});g.font='11px '+FM();g.restore()}
 // ---- 4 · flow by exchange per candle → signals
 function gcFlow(ser){const cf=S.cf[gcCoin()];if(!cf?.venues||!ser.length)return null;const V=Object.keys(cf.venues);if(!V.length)return null;
@@ -3149,7 +3138,7 @@ function gcMC(all,F){const H=GC.mch,N=1500;const c=all.map(x=>x[4]);if(c.length<
 function gcMCDraw(g,C,ser,X,Y,PW,PH,M){if(!M)return;const i0=ser.length-1,xs=h=>X(i0+h);if(xs(1)>PW)return;
   g.save();g.beginPath();g.rect(0,8,PW,PH-8);g.clip();
   const area=(a,b,al)=>{g.beginPath();g.moveTo(xs(0),Y(M.P0));M.band.forEach((q,h)=>g.lineTo(xs(h+1),Y(q[a])));for(let h=M.H-1;h>=0;h--)g.lineTo(xs(h+1),Y(M.band[h][b]));g.lineTo(xs(0),Y(M.P0));g.closePath();g.fillStyle='rgba(74,157,255,'+al+')';g.fill()};
-  area(0,4,.13);area(1,3,.22);g.beginPath();g.moveTo(xs(0),Y(M.P0));M.band.forEach((q,h)=>g.lineTo(xs(h+1),Y(q[2])));g.strokeStyle='#4a9dff';g.setLineDash([4,3]);g.lineWidth=1.4;g.stroke();g.setLineDash([]);g.lineWidth=1;
+  area(0,4,.13);area(1,3,.22);g.beginPath();g.moveTo(xs(0),Y(M.P0));M.band.forEach((q,h)=>g.lineTo(xs(h+1),Y(q[2])));g.strokeStyle='#4a9dff';g.setLineDash([4,3]);g.lineWidth=gLW(g,1.5);g.stroke();g.setLineDash([]);g.lineWidth=gLW(g,1);
   const e=M.band[M.H-1],xe=xs(M.H);g.font='10px '+FM();g.textAlign='left';[[4,'95%'],[2,'50%'],[0,'5%']].forEach(([q,t])=>{g.fillStyle='#8cc2ff';g.fillText(`${t} ${fv(e[q])}`,Math.min(xe+4,PW-90),Y(e[q])+3)});
   g.fillStyle='#8cc2ff';{const lt=`MONTE CARLO · ${M.H} candles · P(up) ${Math.round(M.pUp*100)}%`;g.fillText(lt,Math.max(4,Math.min(xs(1),PW-g.measureText(lt).width-6)),34)}g.font='11px '+FM();g.restore()}
 // ---- 6 · all timeframes strip
@@ -3172,20 +3161,20 @@ function gcMenu(k){const crypto=CFC.includes(gcCoin());
   if(k==='tf')return `<div class="gdd-h">TIMEFRAME <em>☆ = show in the bar</em></div><div class="gdd-g">${GCIV.map(i=>`<div class="gdd-r"><button class="gdd-i" data-iv="${i}" aria-checked="${GC.iv===i}"><span class="ck">${GC.iv===i?'●':''}</span>${i.toUpperCase()}</button><button class="gdd-st" data-fav="${i}" title="Favourite">${GC.favs.includes(i)?'★':'☆'}</button></div>`).join('')}</div><div class="gdd-s"></div>${ddChk('data-o','mtf',GC.mtf,'All-timeframes strip')}`;
   if(k==='ty')return `<div class="gdd-h">CHART TYPE</div>`+Object.entries(GCTY).map(([v,n])=>ddRad('data-ty',v,GC.type===v,n,v==='h'?'legend and last price stay real':'')).join('')+`<div class="gdd-s"></div><div class="gdd-h">PRICE SCALE</div>`+[['lin','Linear'],['log','Log',GV.logOff?'off: prices ≤ 0':''],['pct','Percent','from the first visible close']].map(([v,n,h])=>ddRad('data-scl',v,gcScale()===v,n,h)).join('')+ddChk('data-o','auto',!GV.ys,'Auto (fit to visible)','double click the axis');
   if(k==='ind')return `<div class="gdd-h">ON THE PRICE</div>${[20,50,200].map(n=>ddChk('data-ema',n,GC.ema[n],'EMA '+n)).join('')}${ddChk('data-ind','vwap',GC.ind.vwap,'VWAP','session, resets 00:00 UTC')}${ddChk('data-ind','bb',GC.ind.bb,'Bollinger bands','20, 2σ')}${ddChk('data-ind','vp',GC.ind.vp,'Volume profile','visible range · POC · value area')}<div class="gdd-s"></div><div class="gdd-h">LOWER PANE</div>${[['vol','Volume'],['rsi','RSI (14)'],['liq','Liquidations by candle'],['cvd','Flow by exchange (CVD)'],['none','Hidden']].map(([v,n])=>ddRad('data-sub',v,(GC.sub||'vol')===v,n,(v==='liq'||v==='cvd')&&!crypto?'BTC · ETH · SOL':'')).join('')}`;
-  if(k==='of')return `<div class="gdd-h">ORDER FLOW ${crypto?'':'<em>BTC, ETH and SOL only</em>'}</div>${ddChk('data-o','hm',GC.hm,'Order-book heatmap','Binance futures + Hyperliquid')}${ddChk('data-o','walls',GC.walls,'Book walls','largest resting orders')}${ddChk('data-o','lb',GC.lb,'Liquidations at price','Binance + Bybit')}${ddChk('data-o','lm',GC.lm,'Liquidation map (estimate)','volume × leverage model')}${ddChk('data-o','sig',GC.sig,'Flow signals ▲▼◆','2σ taker flow')}<div class="gdd-s"></div>${ddChk('data-o','wal',GC.wal,'Followed wallets (Hyperliquid)')}`;
+  if(k==='of')return `<div class="gdd-h">ORDER FLOW ${crypto?'':'<em>BTC, ETH and SOL only</em>'}</div>${ddChk('data-o','hm',GC.hm,'Order-book heatmap','Binance futures + Hyperliquid')}${ddChk('data-o','walls',GC.walls,'Book walls','largest resting orders')}${ddChk('data-o','lb',GC.lb,'Liquidations at price','Binance + Bybit')}${ddChk('data-o','lm',GC.lm,'Liquidation map (estimate)','volume × leverage model')}${ddChk('data-o','sig',GC.sig,'Flow signals ▲▼◆','2σ taker flow')}`;
   if(k==='mc')return `${ddChk('data-o','mc',GC.mc,'Show Monte Carlo cone')}<div class="gdd-s"></div><div class="gdd-h">HORIZON (CANDLES)</div>${[10,30,60,120].map(h=>ddRad('data-mch',h,GC.mch===h,h+' candles')).join('')}<div class="gdd-s"></div><div class="gdd-h">DRIFT</div>${ddRad('data-mcd','0',GC.mcd==='0','Zero','spread only')}${ddRad('data-mcd','flow',GC.mcd==='flow','Conditioned on flow','shrunk historical mean')}`;
   if(k==='dr')return `${ddRad('data-tool','h',GV.tool==='h','Horizontal line')}${ddRad('data-tool','t',GV.tool==='t','Trend line','2 clicks')}${ddRad('data-tool','x',GV.tool==='x','Rectangle','2 clicks')}${ddRad('data-tool','f',GV.tool==='f','Fibonacci retracement','2 clicks')}${ddRad('data-tool','m',GV.tool==='m','Measure','price · % · candles')}${ddRad('data-tool','a',GV.tool==='a','Price alert','notice + voice on cross')}${ddRad('data-tool','e',GV.tool==='e','Eraser')}<div class="gdd-s"></div><button class="gdd-i" data-o="clr"><span class="ck"></span>Clear drawings on ${esc(gcCoin())}</button>`;
   return ''}
 function gcHead(){const mode=gcMode();const B=$('#gc-bar');if(!B)return;const hl=mode==='hl';const crypto=CFC.includes(gcCoin());const inWl=(GCWL.lists[GCWL.cur]||[]).some(x=>x.toUpperCase()===GC.sym.toUpperCase());
   const favs=GCIV.filter(i=>GC.favs.includes(i));const ivb=hl?favs.map(i=>`<button class="tfb" data-iv="${i}" aria-pressed="${GC.iv===i}">${i.toUpperCase()}</button>`).join('')+(!GC.favs.includes(GC.iv)?`<button class="tfb" data-iv="${GC.iv}" aria-pressed="true">${GC.iv.toUpperCase()}</button>`:'')+ddBtn('tf','','')
     :['1Y','3Y','5Y','10Y','MAX'].map(h=>`<button class="tfb" data-h="${h}" aria-pressed="${GC.h===h}">${h}</button>`).join('');
-  const tyN=GCTY[GC.type]||'Candles';const nInd=[20,50,200].filter(n=>GC.ema[n]).length+(GC.ind.vwap?1:0)+(GC.ind.bb?1:0)+(GC.ind.vp?1:0);const nOf=['hm','walls','lb','lm','sig','wal'].filter(k=>GC[k]).length;
+  const tyN=GCTY[GC.type]||'Candles';const nInd=[20,50,200].filter(n=>GC.ema[n]).length+(GC.ind.vwap?1:0)+(GC.ind.bb?1:0)+(GC.ind.vp?1:0);const nOf=['hm','walls','lb','lm','sig'].filter(k=>GC[k]).length;
   const live=!hl?'':!proc?.stdin?.write?'<span class="gc-st off">NO ENGINE</span>':Date.now()-GV.live<15000?'<span class="gc-st on">● LIVE</span>':'<span class="gc-st wait">○ CONNECTING</span>';
   B.innerHTML=`<div class="gc-sym"><input id="gc-in" value="${esc(GC.sym)}" spellcheck="false" autocomplete="off" aria-label="Symbol or formula"><div id="gc-sg" hidden></div></div>${hl?`<button class="gcic${inWl?' on':''}" data-o="wl" title="${inWl?'Remove from':'Add to'} watchlist «${esc(GCWL.cur)}»">${inWl?'★':'☆'}</button>`:''}<span class="gsep"></span><div class="tfg">${ivb}</div><span class="gsep"></span>
     ${hl?`${ddBtn('ty',tyN)}${ddBtn('ind','Indicators'+(nInd?` <b>${nInd}</b>`:''))}${ddBtn('of','Order flow'+(nOf?` <b>${nOf}</b>`:''),crypto&&nOf)}${ddBtn('mc','Monte Carlo',GC.mc)}${ddBtn('dr',GV.tool?'Drawing…':'Draw',!!GV.tool)}`:''}
     <span class="sp"></span>${live}<button class="gcic" data-o="fit" title="Fit (0 or double click)">⤢ FIT</button><button class="gcic" data-o="full" title="Full screen (F)">${$('.gcp')?.classList.contains('gcfull')?'🗗 EXIT':'⛶ FULL'}</button><button class="gcic${GC.side?' on':''}" data-o="side" title="Side panel">▥ PANEL</button>
     ${GDD?`<div class="gdd" id="gdd" role="menu" data-k="${GDD}">${gcMenu(GDD)}</div>`:''}`;
-  if(GDD){const b=B.querySelector(`[data-dd="${GDD}"]`),m=$('#gdd');if(b&&m){const r=b.getBoundingClientRect(),R=B.getBoundingClientRect();m.style.left=Math.max(0,Math.min(r.left-R.left,R.width-m.offsetWidth-4))+'px';m.style.top=(r.bottom-R.top+2)+'px'}}
+  if(GDD){const b=B.querySelector(`[data-dd="${GDD}"]`),m=$('#gdd');if(b&&m){const r=b.getBoundingClientRect(),R=B.getBoundingClientRect();const z=GZ(B);m.style.left=Math.max(0,Math.min((r.left-R.left)/z,R.width/z-m.offsetWidth-4))+'px';m.style.top=((r.bottom-R.top)/z+2)+'px'}}
   $('#gc-in').onfocus=e=>{e.target.select();gcSuggest()};$('#gc-in').oninput=gcSuggest;
   $('#gc-in').onkeydown=e=>{const sg=$('#gc-sg'),it=[...sg.querySelectorAll('[data-s]')],i=it.findIndex(x=>x.classList.contains('cur'));
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const n=it[Math.max(0,Math.min(it.length-1,i+(e.key==='ArrowDown'?1:-1)))];it.forEach(x=>x.classList.toggle('cur',x===n));n?.scrollIntoView({block:'nearest'});return}
@@ -3202,7 +3191,6 @@ document.addEventListener('click',e=>{const bar=e.target.closest('#gc-bar');if(!
   if(b.dataset.tool){GV.tool=GV.tool===b.dataset.tool?null:b.dataset.tool;GV.tp=null;GDD=null;gcTools()}
   const o=b.dataset.o;
   if(['hm','lb','lm','sig','walls','mtf'].includes(o))GC[o]=GC[o]?0:1;
-  if(o==='wal'){GC.wal=GC.wal?0:1;const w=$('#gc-wal');if(w){w.hidden=!GC.wal;walRender()}}
   if(o==='auto')GV.ys=null;if(o==='mc'){GC.mc=GC.mc?0:1;if(GC.mc){gvFuture()}}
   if(o==='clr'){delete GDRAW[gcCoin()];gdSave();GDD=null}if(o==='fit')gvReset();
   if(o==='wl'){wlToggle();return}if(o==='full'){gcFull();return}if(o==='side'){GC.side=GC.side?0:1;gcSave();gcHead();gcSide();gcLayout();gcDrawSoon();return}
@@ -3215,13 +3203,13 @@ function gcLayout(){const p=$('.gcp'),box=$('#gc-cv')?.parentElement,side=$('#gc
   if(side){side.hidden=!GC.side;side.style.width=mob?'':GC.sw+'px'}if(rz)rz.hidden=!GC.side||mob;const mtf=$('#gc-mtf');if(mtf)mtf.hidden=!GC.mtf||gcMode()!=='hl';
   box.style.height=mob?Math.round(Math.max(360,innerHeight*.62))+'px':''}
 (()=>{const rz=$('#gc-rz');if(rz){let d=null;rz.addEventListener('pointerdown',e=>{d={x:e.clientX,w:GC.sw};rz.setPointerCapture(e.pointerId);rz.classList.add('on')});
-    rz.addEventListener('pointermove',e=>{if(!d)return;GC.sw=Math.max(240,Math.min(620,d.w-(e.clientX-d.x)));gcLayout();gcDrawSoon()});rz.addEventListener('pointerup',()=>{d=null;rz.classList.remove('on');gcSave()});rz.addEventListener('dblclick',()=>{GC.sw=340;gcSave();gcLayout();gcDrawSoon()})}
+    rz.addEventListener('pointermove',e=>{if(!d)return;GC.sw=Math.max(240,Math.min(620,d.w-(e.clientX-d.x)/GZ()));gcLayout();gcDrawSoon()});rz.addEventListener('pointerup',()=>{d=null;rz.classList.remove('on');gcSave()});rz.addEventListener('dblclick',()=>{GC.sw=340;gcSave();gcLayout();gcDrawSoon()})}
   const sp=$('#gc-split');if(sp){let d=null;sp.addEventListener('pointerdown',e=>{const H=sp.parentElement.clientHeight;d={y:e.clientY,r:GC.subr,H};sp.setPointerCapture(e.pointerId);sp.classList.add('on')});
-    sp.addEventListener('pointermove',e=>{if(!d)return;GC.subr=Math.max(.08,Math.min(.6,d.r-(e.clientY-d.y)/d.H));gcDrawSoon()});sp.addEventListener('pointerup',()=>{d=null;sp.classList.remove('on');gcSave()});sp.addEventListener('dblclick',()=>{GC.subr=.2;gcSave();gcDrawSoon()})}})();
+    sp.addEventListener('pointermove',e=>{if(!d)return;GC.subr=Math.max(.08,Math.min(.6,d.r-(e.clientY-d.y)/GZ()/d.H));gcDrawSoon()});sp.addEventListener('pointerup',()=>{d=null;sp.classList.remove('on');gcSave()});sp.addEventListener('dblclick',()=>{GC.subr=.2;gcSave();gcDrawSoon()})}})();
 // ---- crosshair on its own layer (moving the mouse no longer redraws the heatmap)
 let crRaf=0;const crossSoon=()=>{if(crRaf)return;crRaf=requestAnimationFrame(()=>{crRaf=0;gcCross()})};
 function gcCross(){const ov=$('#gc-ov'),Q=GV.q;if(!ov||!Q)return;const F=gcFit(ov,Q.H),dpr=F.kx,ky=F.ky;
-  const g=ov.getContext('2d');g.setTransform(dpr,0,0,ky,0,0);g.clearRect(0,0,Q.W,Q.H);const sx=v=>(Math.floor(v*dpr)+.5)/dpr,sy=v=>(Math.floor(v*ky)+.5)/ky;g.lineWidth=1/Math.min(dpr,ky);g.font='11px '+FM();const{C,PW,PH,H,BA,RA,TOP,volH,step,ser,isOHLC,xs,Yinv,fmtP}=Q;let hv=null;
+  const g=ov.getContext('2d');g.setTransform(dpr,0,0,ky,0,0);g.clearRect(0,0,Q.W,Q.H);const sx=v=>(Math.floor(v*dpr)+.5)/dpr,sy=v=>(Math.floor(v*ky)+.5)/ky;g.lineWidth=gLW(g,1)/Math.min(dpr,ky);g.font='11px '+FM();const{C,PW,PH,H,BA,RA,TOP,volH,step,ser,isOHLC,xs,Yinv,fmtP}=Q;let hv=null;
   const tag=(y,bg,fg,l1,l2)=>{const h=l2?30:18,y0=Math.max(0,Math.min(PH+volH+8-h,y-9));g.fillStyle=bg;g.fillRect(PW+1,y0,RA-1,h);g.fillStyle=fg;g.textAlign='left';g.font='bold 11px '+FM();g.fillText(l1,PW+5,y0+13);if(l2){g.font='10px '+FM();g.fillText(l2,PW+5,y0+25)}g.font='11px '+FM()};
   const pctTxt=(p,ref)=>ref?((p/ref-1)*100>=0?'+':'')+nf((p/ref-1)*100,2)+'%':'';
   // last price: dotted line and coloured axis tag, with the countdown to the candle close on intraday (empty when the market is not trading)
@@ -3247,7 +3235,10 @@ function vwapOf(all){let d=-1,pv=0,v=0;return all.map(c=>{const day=Math.floor(c
 function bbOf(cl,n=20,k=2){return cl.map((_,i)=>{if(i<n-1)return null;const w=cl.slice(i-n+1,i+1),m=mean(w),s=sdv(w);return[m-k*s,m,m+k*s]})}
 function rsiOf(cl,n=14){const out=Array(cl.length).fill(null);let g=0,l=0;for(let i=1;i<cl.length;i++){const d=cl[i]-cl[i-1];if(i<=n){g+=Math.max(d,0);l+=Math.max(-d,0);if(i===n){g/=n;l/=n;out[i]=l?100-100/(1+g/l):100}}else{g=(g*(n-1)+Math.max(d,0))/n;l=(l*(n-1)+Math.max(-d,0))/n;out[i]=l?100-100/(1+g/l):100}}return out}
 function gcRsiPane(g,C,X,ser,rs,y0,hgt,PW){const yy=v=>y0+4+(100-v)/100*(hgt-8);g.fillStyle='rgba(195,166,255,.07)';g.fillRect(0,yy(70),PW,yy(30)-yy(70));g.strokeStyle=C.ln;g.setLineDash([3,3]);[30,50,70].forEach(v=>{g.beginPath();g.moveTo(0,yy(v)+.5);g.lineTo(PW,yy(v)+.5);g.stroke()});g.setLineDash([]);
-  g.beginPath();let st=0;rs.forEach((v,i)=>{if(v==null)return;st?g.lineTo(X(i),yy(v)):(g.moveTo(X(i),yy(v)),st=1)});g.strokeStyle='#c3a6ff';g.lineWidth=1.4;g.stroke();g.lineWidth=1;const L=rs.filter(v=>v!=null).at(-1);g.fillStyle=C.mu;g.textAlign='left';g.fillText('RSI 14 · '+(L==null?'—':nf(L,1)),8,y0+13)}
+  g.beginPath();let st=0;rs.forEach((v,i)=>{if(v==null)return;st?g.lineTo(X(i),yy(v)):(g.moveTo(X(i),yy(v)),st=1)});g.strokeStyle='#c3a6ff';g.lineWidth=gLW(g,1.5);g.stroke();g.lineWidth=gLW(g,1);const L=rs.filter(v=>v!=null).at(-1);g.fillStyle=C.mu;g.textAlign='left';g.fillText('RSI 14 · '+(L==null?'—':nf(L,1)),8,y0+13);GV.rsiAx={L,y30:yy(30),y70:yy(70),y0,hgt,yl:L==null?null:yy(L)}}
+// RSI scale and value on the price axis (drawn after the plot clip)
+function gcRsiAxis(g,PW){const A=GV.rsiAx;if(!A)return;g.textAlign='left';g.fillStyle=cssv('--mu');if(A.hgt>50){g.fillText('70',PW+6,A.y70+4);g.fillText('30',PW+6,A.y30+4)}
+  if(A.L!=null){const y=Math.max(A.y0+2,Math.min(A.y0+A.hgt-16,A.yl-8));g.fillStyle='#c3a6ff';g.fillRect(PW+1,y,46,16);g.fillStyle='#000';g.font='bold 11px '+FM();g.fillText(nf(A.L,1),PW+5,y+12);g.font='11px '+FM()}}
 // ---- side panel with collapsible sections
 // ===== v40 · WATCHLIST PRO: every Hyperliquid market by group, live US rates and bonds (Yahoo, through the engine), today's big movers
 // candle colours: green / red on a pure black chart by default, editable in Look › Candles
@@ -3354,7 +3345,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('#gc-tools [data-
 // snap to the nearest OHLC value of the candle under the cursor
 function gcSnap(mx,my){const M=GV.map,Q=GV.q;if(!M||!Q)return{p:M?.Yinv(my),j:null};let p=M.Yinv(my);const j=M.jAt(mx);if(GC.mag&&j>=0&&j<M.ser.length){const c=M.ser[j];let best=null;for(const v of [c[1],c[2],c[3],c[4]]){const d=Math.abs(Q.Y(v)-my);if(d<18&&(!best||d<best[0]))best=[d,v]}if(best)p=best[1]}return{p,j}}
 const tOf=(mx)=>GV.map.tOfX(mx);
-function gcToolClick(e,cv){if(!GV.tool)return false;const r=cv.getBoundingClientRect();const mx=e.clientX-r.left,my=e.clientY-r.top;const M=GV.map;if(!M||mx>M.PW||my>M.PH)return true;const{p}=gcSnap(mx,my),t=tOf(mx);const L=(GDRAW[gcCoin()]||=[]);
+function gcToolClick(e,cv){if(!GV.tool)return false;const r=cv.getBoundingClientRect();const mx=(e.clientX-r.left)/GZ(cv),my=(e.clientY-r.top)/GZ(cv);const M=GV.map;if(!M||mx>M.PW||my>M.PH)return true;const{p}=gcSnap(mx,my),t=tOf(mx);const L=(GDRAW[gcCoin()]||=[]);
   if(GV.tool==='e'){let best=null;L.forEach((d,i)=>{const dd=drDist(d,mx,my);if(dd<8&&(!best||dd<best[0]))best=[dd,i]});if(best){L.splice(best[1],1);gdSave()}gcDraw();return true}
   if(GV.tool==='h'||GV.tool==='a'){L.push({k:'h',p,al:GV.tool==='a',dir:p>(M.last??p)?1:-1});GV.tool=null}
   else if(['t','x','f','m'].includes(GV.tool)){if(!GV.tp)GV.tp={t,p};else{if(GV.tool==='m'){GV.meas={t1:GV.tp.t,p1:GV.tp.p,t2:t,p2:p}}else L.push({k:GV.tool,t1:GV.tp.t,p1:GV.tp.p,t2:t,p2:p});GV.tp=null;GV.tool=null}}
@@ -3365,13 +3356,13 @@ function drDist(d,mx,my){const P=drPix(d);if(d.k==='h')return Math.abs(P.y1-my);
 const FIB=[0,.236,.382,.5,.618,.786,1];
 function gcDrawings(g,C,ser,X,Y,step,PW,PH,Yinv){if(GC.hidedr)return;const L=GDRAW[gcCoin()]||[];if(!ser.length||!GV.map)return;const tx=GV.map.xOfT;
   g.save();g.beginPath();g.rect(0,8,PW,PH-8);g.clip();g.font='10px '+FM();
-  L.forEach(d=>{g.lineWidth=1.4;
+  L.forEach(d=>{g.lineWidth=gLW(g,1.5);
     if(d.k==='h'){const y=Y(d.p);g.strokeStyle=d.al?C.yel:C.amb;g.setLineDash(d.al?[]:[8,4]);g.beginPath();g.moveTo(0,y);g.lineTo(PW,y);g.stroke();g.setLineDash([]);g.fillStyle=d.al?C.yel:C.amb;g.textAlign='left';g.fillText((d.al?'🔔 ALERT ':'')+fv(d.p),PW-150,y-3)}
     else if(d.k==='t'){const x1=tx(d.t1),x2=tx(d.t2),y1=Y(d.p1),y2=Y(d.p2);const ext=x=>y1+(y2-y1)*(x-x1)/((x2-x1)||1);g.strokeStyle='#c3a6ff';g.beginPath();g.moveTo(x1,y1);g.lineTo(PW,ext(PW));g.stroke();[[x1,y1],[x2,y2]].forEach(([x,y])=>{g.fillStyle='#c3a6ff';g.fillRect(x-2.5,y-2.5,5,5)})}
     else if(d.k==='x'){const x1=tx(d.t1),x2=tx(d.t2),y1=Y(d.p1),y2=Y(d.p2);g.fillStyle='rgba(74,157,255,.12)';g.fillRect(Math.min(x1,x2),Math.min(y1,y2),Math.abs(x2-x1),Math.abs(y2-y1));g.strokeStyle='#4a9dff';g.strokeRect(Math.min(x1,x2),Math.min(y1,y2),Math.abs(x2-x1),Math.abs(y2-y1));g.fillStyle='#8cc2ff';g.textAlign='left';g.fillText(`${fv(Math.max(d.p1,d.p2))} – ${fv(Math.min(d.p1,d.p2))} · ${pc((Math.max(d.p1,d.p2)/Math.min(d.p1,d.p2)-1)*100,2)}`,Math.min(x1,x2)+4,Math.min(y1,y2)+12)}
     else if(d.k==='f'){const x1=tx(d.t1),x2=Math.max(tx(d.t2),x1+40);FIB.forEach(f=>{const p=d.p2+(d.p1-d.p2)*f,y=Y(p);g.strokeStyle=f===.618||f===.5?'#ffb347':'rgba(255,179,71,.6)';g.setLineDash(f===0||f===1?[]:[4,3]);g.beginPath();g.moveTo(Math.min(x1,x2),y);g.lineTo(PW,y);g.stroke();g.setLineDash([]);g.fillStyle='#ffb347';g.textAlign='left';g.fillText(`${f.toFixed(3)} · ${fv(p)}`,Math.min(x1,x2)+3,y-3)});
       g.fillStyle='rgba(255,179,71,.05)';g.fillRect(Math.min(x1,x2),Math.min(Y(d.p1),Y(d.p2)),PW-Math.min(x1,x2),Math.abs(Y(d.p1)-Y(d.p2)))}});
-  g.lineWidth=1;g.restore();g.font='11px '+FM()}
+  g.lineWidth=gLW(g,1);g.restore();g.font='11px '+FM()}
 // measure (overlay) and drawing previews
 function gcOvTools(g,Q){const C=Q.C;const M=GV.map;if(!M)return;const tx=M.xOfT;
   const box=(t1,p1,t2,p2,kind)=>{const x1=tx(t1),x2=tx(t2),y1=Q.Y(p1),y2=Q.Y(p2);
@@ -3379,7 +3370,7 @@ function gcOvTools(g,Q){const C=Q.C;const M=GV.map;if(!M)return;const tx=M.xOfT;
       const bars=Math.round((t2-t1)/GCIVMS[GC.iv]);const ms=Math.abs(t2-t1);const dur=ms>=864e5?nf(ms/864e5,1)+'d':ms>=36e5?nf(ms/36e5,1)+'h':Math.round(ms/6e4)+'m';const tl=`${up?'+':''}${fv(p2-p1)} (${pc((p2/p1-1)*100,2)}) · ${bars} candles · ${dur}`;
       g.font='bold 11px '+FM();const w=g.measureText(tl).width+14;const lx=Math.min(Math.max(4,(x1+x2)/2-w/2),Q.PW-w-4),ly=up?Math.min(y1,y2)-26:Math.max(y1,y2)+6;g.fillStyle=up?'#1fd16f':'#ff4136';g.fillRect(lx,ly,w,20);g.fillStyle='#000';g.textAlign='left';g.fillText(tl,lx+7,ly+14);g.font='11px '+FM()}
     else if(kind==='x'){g.strokeStyle='#4a9dff';g.setLineDash([4,3]);g.strokeRect(Math.min(x1,x2),Math.min(y1,y2),Math.abs(x2-x1),Math.abs(y2-y1));g.setLineDash([])}
-    else if(kind==='t'){g.strokeStyle='#c3a6ff';g.lineWidth=1.4;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.lineWidth=1}
+    else if(kind==='t'){g.strokeStyle='#c3a6ff';g.lineWidth=gLW(g,1.5);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.lineWidth=gLW(g,1)}
     else if(kind==='f'){FIB.forEach(f=>{const y=Q.Y(p2+(p1-p2)*f);g.strokeStyle='rgba(255,179,71,.7)';g.setLineDash([4,3]);g.beginPath();g.moveTo(Math.min(x1,x2),y);g.lineTo(Q.PW,y);g.stroke();g.setLineDash([])})}};
   if(GV.tp&&GV.mx!=null&&GV.mx<Q.PW){const{p}=gcSnap(GV.mx,GV.my);box(GV.tp.t,GV.tp.p,tOf(GV.mx),p,GV.tool)}
   if(GV.meas)box(GV.meas.t1,GV.meas.p1,GV.meas.t2,GV.meas.p2,'m');
@@ -3390,7 +3381,7 @@ function gcVP(g,C,ser,Y,PW,PH,lo,hi){if(ser.length<10)return;const n=72,bs=(hi-l
   const tot=Array.from(up,(x,i)=>x+dn[i]);const mx=Math.max(...tot);if(!mx)return;const poc=tot.indexOf(mx);const sum=tot.reduce((a,b)=>a+b,0);let va=tot[poc],a=poc,b=poc;while(va<sum*.7&&(a>0||b<n-1)){const L=a>0?tot[a-1]:-1,R=b<n-1?tot[b+1]:-1;if(R>=L){b++;va+=tot[b]}else{a--;va+=tot[a]}}
   const W=Math.min(220,PW*.24);g.save();g.beginPath();g.rect(0,8,PW,PH-8);g.clip();
   for(let i=0;i<n;i++){if(!tot[i])continue;const y0=Y(lo+(i+1)*bs),h=Math.max(1,Y(lo+i*bs)-y0-1),inVA=i>=a&&i<=b;const wu=up[i]/mx*W,wd=dn[i]/mx*W;g.globalAlpha=inVA?.55:.28;g.fillStyle='#26a69a';g.fillRect(PW-wu-wd,y0,wu,h);g.fillStyle='#ef5350';g.fillRect(PW-wd,y0,wd,h)}
-  g.globalAlpha=1;const yp=Y(lo+(poc+.5)*bs);g.strokeStyle=C.amb;g.lineWidth=1.2;g.beginPath();g.moveTo(0,yp);g.lineTo(PW,yp);g.stroke();g.lineWidth=1;g.fillStyle=C.amb;g.textAlign='right';g.font='10px '+FM();g.fillText('POC '+fv(lo+(poc+.5)*bs),PW-W-6,yp-3);
+  g.globalAlpha=1;const yp=Y(lo+(poc+.5)*bs);g.strokeStyle=C.amb;g.lineWidth=gLW(g,1.5);g.beginPath();g.moveTo(0,yp);g.lineTo(PW,yp);g.stroke();g.lineWidth=gLW(g,1);g.fillStyle=C.amb;g.textAlign='right';g.font='10px '+FM();g.fillText('POC '+fv(lo+(poc+.5)*bs),PW-W-6,yp-3);
   g.fillStyle=C.mu;g.fillText('VAH '+fv(lo+(b+1)*bs),PW-W-6,Y(lo+(b+1)*bs)-2);g.fillText('VAL '+fv(lo+a*bs),PW-W-6,Y(lo+a*bs)+10);g.font='11px '+FM();g.restore()}
 // ---- coloured tags on the price axis for the indicators
 function gcAxisTags(g,C,Q,emas,lastIdx,priceY){const tags=[];const ec={20:'#4a9dff',50:C.amb,200:'#c3a6ff'};for(const n in emas){const v=emas[n]?.[lastIdx];if(v!=null)tags.push([v,ec[n]])}if(GV.vw?.[lastIdx]!=null)tags.push([GV.vw[lastIdx],'#f472b6']);
@@ -3971,7 +3962,7 @@ body.nomura #sbar{background:#f3f3f3}
 .strip .card b{font:600 14px var(--fm);display:inline;margin-right:6px}
 .strip .card span{font-size:10px}
 .strip .card.on{box-shadow:inset 0 2px 0 var(--yel);background:var(--hd)}
-.mxg{display:grid;grid-template-columns:minmax(360px,40fr) minmax(0,60fr);gap:4px;height:calc(100vh - var(--hb) - var(--fb) - 104px);min-height:520px}
+.mxg{display:grid;grid-template-columns:minmax(360px,40fr) minmax(0,60fr);gap:4px;height:calc(calc(var(--VH,1vh)*100) - var(--hb) - var(--fb) - 104px);min-height:520px}
 .mx-l{overflow:hidden}.mx-l #mx-tbl{overflow:auto;flex:1}
 .mx-l table.ec{width:100%}
 .mx-r{display:grid;grid-template-rows:minmax(0,1fr);gap:4px;min-height:0}
@@ -3993,22 +3984,22 @@ body.nomura #sbar{background:#f3f3f3}
 ul.notes{list-style:none;margin:0;padding:4px}ul.notes li{padding:3px 4px;border-bottom:1px solid var(--band2);cursor:pointer;font-size:11.5px}ul.notes li:hover{background:var(--hd)}ul.notes i{font-style:normal;margin-right:8px}
 .how2{font-size:11px;color:var(--mu);padding:4px 6px}.how2 b{color:var(--amb);margin-right:6px}
 #mx-keys{margin-top:4px}
-@media(max-width:1000px){.mxg{grid-template-columns:minmax(0,1fr);height:auto}.mx-l #mx-tbl{max-height:46vh}.mx-r{grid-template-rows:auto auto}.mx-chp #dx{height:auto}.mx-chp{height:62vh}.mx-sp{max-height:60vh}.dat2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1000px){.mxg{grid-template-columns:minmax(0,1fr);height:auto}.mx-l #mx-tbl{max-height:calc(var(--VH,1vh)*46)}.mx-r{grid-template-rows:auto auto}.mx-chp #dx{height:auto}.mx-chp{height:calc(var(--VH,1vh)*62)}.mx-sp{max-height:calc(var(--VH,1vh)*60)}.dat2{grid-template-columns:minmax(0,1fr)}}
 /* GRÁFICOS: un solo gráfico */
 .gcpage{padding-top:6px}
-.gcp{height:calc(100vh - var(--hb) - var(--fb) - 60px);min-height:420px}
+.gcp{height:calc(calc(var(--VH,1vh)*100) - var(--hb) - var(--fb) - 60px);min-height:420px}
 .gcbar{display:flex;flex-wrap:wrap;gap:2px;align-items:center;padding:3px 4px;background:var(--hd);border-bottom:1px solid var(--ln)}
 .gcbar button{min-height:20px;padding:0 6px;font-size:10.5px}
 .gc-sym{position:relative}
 #gc-in{width:230px;min-height:22px;font:600 13px var(--fm);color:var(--yel);background:var(--bg);border:1px solid var(--amb);text-transform:none}
 body.nomura #gc-in{background:#fff;color:#1a1a1a}
-#gc-sg{position:absolute;top:24px;left:0;z-index:50;width:460px;max-height:60vh;overflow:auto;background:var(--pn);border:1px solid var(--amb)}
+#gc-sg{position:absolute;top:24px;left:0;z-index:50;width:460px;max-height:calc(var(--VH,1vh)*60);overflow:auto;background:var(--pn);border:1px solid var(--amb)}
 #gc-sg div[data-s]{display:grid;grid-template-columns:120px 70px minmax(0,1fr) 64px;gap:6px;padding:2px 6px;cursor:pointer;font-size:11px;white-space:nowrap;overflow:hidden}
 #gc-sg div[data-s]:hover,#gc-sg div.cur{background:var(--hd);box-shadow:inset 2px 0 0 var(--yel)}
 .gc-ohlc{font:11px var(--fm);padding:2px 6px;border-bottom:1px solid var(--ln);min-height:19px;white-space:nowrap;overflow:hidden}.gc-ohlc span{color:var(--mu)}
 .gcbox{flex:1;min-height:0;position:relative}#gc-cv{display:block;width:100%;cursor:crosshair;touch-action:none}
 .gc-st{font:600 10.5px var(--fm);padding:0 6px}.gc-st.on{color:var(--up)}.gc-st.wait{color:var(--amb)}.gc-st.off{color:var(--mu)}
-@media(max-width:700px){#gc-in{width:150px}#gc-sg{width:92vw}.gcp{height:calc(100vh - 200px)}}
+@media(max-width:700px){#gc-in{width:150px}#gc-sg{width:92vw}.gcp{height:calc(calc(var(--VH,1vh)*100) - 200px)}}
 /* pestañas de sección */
 .sectabs{margin:4px 0 6px;border-bottom:1px solid var(--ln);background:var(--hd)}
 .sectabs a{min-height:22px;font-size:10.5px}
@@ -4019,7 +4010,7 @@ body.side{--fb:0px}body.side nav.fk{display:none}body.side #mx-nav{display:none}
 body.side .page,body.side #v-monitor{margin-left:206px}
 .sd-s{position:sticky;top:0;background:var(--pn);padding:5px;border-bottom:1px solid var(--ln);z-index:2}
 #sd-q{width:100%;min-height:24px;font:500 12px var(--fm);background:var(--bg);color:var(--yel);border:1px solid var(--amb);padding:0 6px}
-#sd-r{position:absolute;left:5px;top:31px;width:min(440px,90vw);max-height:70vh;overflow:auto;background:var(--pn);border:1px solid var(--amb);z-index:60;box-shadow:0 8px 24px #000}
+#sd-r{position:absolute;left:5px;top:31px;width:min(440px,90vw);max-height:calc(var(--VH,1vh)*70);overflow:auto;background:var(--pn);border:1px solid var(--amb);z-index:60;box-shadow:0 8px 24px #000}
 #sd-r div{display:flex;flex-direction:column;padding:4px 8px;cursor:pointer;border-bottom:1px solid var(--band2)}#sd-r div b{font-size:12px}#sd-r div span{font-size:10px;color:var(--mu)}#sd-r div.cur,#sd-r div:hover{background:var(--hd);box-shadow:inset 2px 0 0 var(--yel)}
 #sd-nav{display:flex;flex-direction:column;padding:4px 0}
 #sd-nav details.sdg{border-bottom:1px solid var(--ln)}#sd-nav details.sdg>summary{list-style:none;cursor:pointer;display:flex;gap:6px;align-items:center;font:700 10.5px var(--fm);letter-spacing:.08em;color:var(--mu);padding:7px 10px 4px}#sd-nav details.sdg>summary::-webkit-details-marker{display:none}#sd-nav details.sdg>summary .tw{transition:transform .15s;display:inline-block}#sd-nav details.sdg[open]>summary .tw{transform:rotate(90deg)}#sd-nav details.sdg>summary .sm{margin-left:auto;font-weight:400}#sd-nav details.sdg>summary:hover{color:var(--ink)}#sd-nav .sdc{margin-left:auto;color:var(--mu);font-size:10px}
@@ -4045,14 +4036,14 @@ details.grp>summary::-webkit-details-marker{display:none}details.grp>summary .tw
 .msec.cellmax{position:fixed;left:0;right:0;top:var(--hb);bottom:20px;z-index:55;height:auto!important;background:var(--bg);margin:0}
 body.noscroll{overflow:hidden}
 #mx-addc{min-height:20px;font-size:10.5px;background:var(--amb);color:#000;border:0;margin-right:8px}
-.cmenu{position:fixed;z-index:70;width:320px;background:var(--pn);border:1px solid var(--amb);padding:6px;display:flex;flex-direction:column;gap:4px;box-shadow:0 10px 30px #000;max-height:70vh;overflow:auto}
+.cmenu{position:fixed;z-index:70;width:320px;background:var(--pn);border:1px solid var(--amb);padding:6px;display:flex;flex-direction:column;gap:4px;box-shadow:0 10px 30px #000;max-height:calc(var(--VH,1vh)*70);overflow:auto}
 .cmenu b{font:600 10px var(--fm);color:var(--amb);margin-top:4px}.cmenu a{cursor:pointer;font-size:11.5px;padding:2px 4px}.cmenu a:hover{background:var(--hd);color:var(--yel)}
 .cmenu .row{display:flex;gap:4px;align-items:center}.cmenu .row select,.cmenu .row input{flex:1;min-width:0}.cmenu .row a{flex:1}
 @media(max-width:900px){#mx-secs{grid-template-columns:minmax(0,1fr)}.msec.half{grid-column:span 2}}
 
 /* MACRO todo a la vista */
 #mx-nav a{font-size:11.5px;padding:2px 10px}#mx-nav a b{color:var(--amb);margin-right:2px}#mx-nav a.on b{color:#000}
-.mxg{height:auto;min-height:0;grid-template-rows:minmax(0,min(66vh,620px))}
+.mxg{height:auto;min-height:0;grid-template-rows:minmax(0,min(calc(var(--VH,1vh)*66),620px))}
 .mxidx{display:flex;flex-wrap:wrap;gap:2px;align-items:center;margin:6px 0 4px;padding:3px 4px;border:1px solid var(--ln);background:var(--hd);position:sticky;top:calc(var(--hb) + var(--fb) + 24px);z-index:6}
 .mxidx>span{font:600 10px var(--fm);margin-right:6px}
 .mxidx a{font:600 10.5px var(--fm);padding:2px 8px;border:1px solid var(--ln);color:var(--ink);text-decoration:none;background:var(--pn)}.mxidx a:hover{border-color:var(--amb);color:var(--amb)}
@@ -4104,25 +4095,22 @@ ul.cal2 li.hot{background:linear-gradient(90deg,rgba(255,65,54,.10),transparent 
 ul.bgf li{cursor:pointer}
 
 .gcp{display:flex;flex-direction:column}.gcwrap{flex:1;min-height:0;display:flex}.gcwrap .gcbox{flex:1;min-width:0}
-#gc-wal{width:380px;border-left:1px solid var(--ln);overflow:auto;background:var(--pn);font-size:11px}
-#gc-wal header{display:flex;align-items:center;gap:6px;font:600 10.5px var(--fm);color:var(--amb);padding:3px 6px;background:var(--hd);border-bottom:1px solid var(--ln)}#gc-wal header button{margin-left:auto;min-height:18px}
-#gc-wal .wl{max-height:42%;overflow:auto}#gc-wal table td,#gc-wal table th{font-size:10.5px;padding:1px 4px}#gc-wal .row{display:flex;gap:4px;padding:4px}#gc-wal .row input{flex:1;min-width:0}
 ul.wf{list-style:none;margin:0;padding:0}ul.wf li{padding:2px 6px;border-bottom:1px solid var(--band2);font-size:10.5px}
-@media(max-width:900px){.gcwrap{flex-direction:column}#gc-wal{width:auto;max-height:45vh;border-left:0;border-top:1px solid var(--ln)}}
+@media(max-width:900px){.gcwrap{flex-direction:column}}
 .sfich{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:6px;margin-top:8px}.sfich .card p{font-size:11px;margin:3px 0}.sfich .card p b{color:var(--amb)}
 
 /* visor, barra de gráfico, modal, colores */
 #ctb{position:fixed;z-index:48;display:flex;gap:2px;opacity:.25;transition:opacity .15s}#ctb:hover{opacity:1}
 #ctb button{min-height:18px;padding:0 6px;font:600 10px var(--fm);background:var(--band);border:1px solid var(--ln);color:var(--ink)}#ctb button:hover{border-color:var(--amb);color:var(--amb)}
 svg:hover~#ctb,#ctb.on{opacity:1}
-#modal{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.72);display:flex;align-items:flex-start;justify-content:center;padding:3vh 1vw}
-#modal .mbox{background:var(--bg);border:1px solid var(--amb);width:min(720px,98vw);max-height:94vh;display:flex;flex-direction:column}#modal .mbox.wide{width:98vw}
+#modal{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.72);display:flex;align-items:flex-start;justify-content:center;padding:calc(var(--VH,1vh)*3) 1vw}
+#modal .mbox{background:var(--bg);border:1px solid var(--amb);width:min(720px,98vw);max-height:calc(var(--VH,1vh)*94);display:flex;flex-direction:column}#modal .mbox.wide{width:98vw}
 #modal .mbox>header{display:flex;align-items:center;font:600 11px var(--fm);color:var(--amb);padding:4px 8px;background:var(--hd);border-bottom:1px solid var(--ln)}#modal .mbox>header button{margin-left:auto}
 #modal .mcont{overflow:auto;padding:8px}
 .cfgc{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 10px;margin:6px 0 10px}.cfgc label{display:flex;gap:6px;align-items:center;font-size:11.5px}.cfgc input[type=color]{width:34px;height:20px;padding:0;border:1px solid var(--ln);background:none}
 .vz{display:grid;grid-template-columns:270px minmax(0,1fr);gap:8px}.vz aside{display:flex;flex-direction:column;gap:4px;position:relative}.vz aside b{margin-top:6px;font-size:10px}
 #vz-q{min-height:24px;font:500 12px var(--fm);background:var(--bg);color:var(--yel);border:1px solid var(--amb);padding:0 6px}
-#vz-r{position:absolute;top:28px;left:0;right:0;z-index:5;max-height:50vh;overflow:auto;background:var(--pn);border:1px solid var(--amb)}#vz-r div{padding:3px 6px;cursor:pointer;display:flex;flex-direction:column;border-bottom:1px solid var(--band2)}#vz-r div span{font-size:10px;color:var(--mu)}#vz-r div.cur,#vz-r div:hover{background:var(--hd)}
+#vz-r{position:absolute;top:28px;left:0;right:0;z-index:5;max-height:calc(var(--VH,1vh)*50);overflow:auto;background:var(--pn);border:1px solid var(--amb)}#vz-r div{padding:3px 6px;cursor:pointer;display:flex;flex-direction:column;border-bottom:1px solid var(--band2)}#vz-r div span{font-size:10px;color:var(--mu)}#vz-r div.cur,#vz-r div:hover{background:var(--hd)}
 .vzs{display:flex;gap:4px;align-items:center;font-size:11px}.vzs span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.vzs input[type=color]{width:22px;height:18px;padding:0;border:0;background:none}.vzs button{min-height:16px;padding:0 4px;font-size:10px}
 .vz .chips{display:flex;flex-wrap:wrap;gap:2px}.vz .chips button{min-height:18px;font-size:10px;padding:0 5px}
 table.seas td{text-align:right;font-size:10.5px;padding:1px 4px}table.seas tr.avg td{border-bottom:1px solid var(--amb)}
