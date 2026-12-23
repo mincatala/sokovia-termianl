@@ -1,5 +1,6 @@
 // Terminal geomacro · motor en directo v3 (se ejecuta en tu ordenador con Node 22+)
 // Emite una línea JSON por evento en stdout. La app de escritorio la pinta al momento.
+// v43: + official macro straight from BLS, BEA, ECB and Eurostat (FRED as fallback).
 // v43: + growth nowcasts (Atlanta Fed GDPNow, NY Fed Staff Nowcast) against a Sokovia bridge nowcast.
 // v4: + manual macro (FRED), históricos de Polymarket, resultados (Nasdaq + Polymarket), SEC EDGAR.
 // Fuentes: Hyperliquid (precios 24/7, bloques, flujo), Polymarket (ballenas en cadena, probabilidades),
@@ -1415,9 +1416,161 @@ function buildForecasts(raw) {
     return { kind: 'rec', from, n: P.length, brier: FX.r(br, 4), brierBase: FX.r(bb, 4), bss: FX.r(1 - br / bb, 3), base: FX.r(base, 3), tp, fp, fn, note: 'Few recessions in the sample (2001, 2008, 2020): a skill score, not a guarantee.', src: 'Estrella & Mishkin; NY Fed yield-curve model' }; });
   return { at: Date.now(), m: out, errs };
 }
+/* =====================================================================
+   OFFICIAL MACRO (v43): BLS, BEA, ECB Data Portal and Eurostat, straight from the source.
+   One schema for every observation: id, rg (us | ea), src, f (D/W/M/Q), u, ref (reference
+   period, YYYY-MM-DD), pub (source update time, or first time the engine saw the value), v,
+   prev (previous period) and rev (earlier value for the same period when it was revised).
+   Vintages are kept in official.json (never overwritten), so revisions stay visible.
+   Precedence: when a series exists in both, the official source wins for every period it has
+   and FRED only fills the gaps (older history, missed runs). BEA needs a free key (Sources).
+   ===================================================================== */
+const OFF_FILE = path.join(DIR, 'official.json');
+const OFF = { s: {}, at: {} };   // s[id] = { id, rg, src, f, u, obs: [[ref, v]], vint: { ref: [[pub, v, prel?]] }, upd }
+try { Object.assign(OFF, JSON.parse(fs.readFileSync(OFF_FILE, 'utf8'))); } catch {}
+const offSave = () => { try { fs.writeFileSync(OFF_FILE, JSON.stringify(OFF)); } catch {} };
+// BLS ids for the FRED series the terminal already shows (FRED re-publishes BLS under these names)
+const BLS_MAP = { CPIAUCSL: 'CUSR0000SA0', CPIUFDSL: 'CUSR0000SAF1', CPIENGSL: 'CUSR0000SA0E', CPILFESL: 'CUSR0000SA0L1E', CPIAPPSL: 'CUSR0000SAA',
+  PAYEMS: 'CES0000000001', USPRIV: 'CES0500000001', MANEMP: 'CES3000000001', USCONS: 'CES2000000001', USLAH: 'CES7000000001', USGOVT: 'CES9000000001', AWHAETP: 'CES0500000002',
+  UNRATE: 'LNS14000000', U6RATE: 'LNS13327709', CIVPART: 'LNS11300000', UNEMPLOY: 'LNS13000000',
+  JTSJOL: 'JTS000000000000000JOL', JTSHIL: 'JTS000000000000000HIL', JTSQUR: 'JTS000000000000000QUR', JTSLDL: 'JTS000000000000000LDL' };
+const blsIdOf = (id) => BLS_MAP[id] || (/^(CUSR|CES|LNS|JTS)\w+$/.test(id) ? id : null);
+// BEA NIPA lines (matched by description, so a renumbered table does not map the wrong line)
+const BEA_MAP = [['T10101', 'Q', /^Gross domestic product$/i, 'A191RL1Q225SBEA'], ['T20804', 'M', /^Personal consumption expenditures \(PCE\)$/i, 'PCEPI'],
+  ['T20804', 'M', /^PCE excluding food and energy$/i, 'PCEPILFE'], ['T20806', 'M', /^Personal consumption expenditures \(PCE\)$/i, 'PCEC96']];
+// Euro area: ECB Data Portal (SDMX csv) and Eurostat (JSON-stat). HICP uses Eurostat's own annual rates (RCH_A), so the number is the published one. PMIs are S&P Global property (not public), so the
+// Commission's Economic Sentiment Indicator stands in as the survey gauge.
+const EA_DEF = [
+  ['EA_HICP', 'HICP, headline', 'infl', 'estat', 'prc_hicp_minr?geo=EA&coicop18=TOTAL&unit=RCH_A', { u: '% YoY', r: 1, h: 1 }],
+  ['EA_HICPX', 'HICP core (ex energy, food, alcohol, tobacco)', 'infl', 'estat', 'prc_hicp_minr?geo=EA&coicop18=TOT_X_NRG_FOOD&unit=RCH_A', { u: '% YoY', r: 1, h: 1 }],
+  ['EA_HICPS', 'HICP services', 'infl', 'estat', 'prc_hicp_minr?geo=EA&coicop18=SERV&unit=RCH_A', { u: '% YoY', r: 1 }],
+  ['EA_UNR', 'Unemployment rate', 'labr', 'estat', 'une_rt_m?geo={EA}&s_adj=SA&age=TOTAL&sex=T&unit=PC_ACT', { u: '%', r: -1, h: 1 }],
+  ['EA_GDP', 'Real GDP, q/q', 'grow', 'estat', 'namq_10_gdp?geo={EA}&unit=CLV_PCH_PRE&s_adj=SCA&na_item=B1GQ', { u: '% q/q', r: 1, f: 'Q', h: 1 }],
+  ['EA_IP', 'Industrial production', 'grow', 'estat', 'sts_inpr_m?geo={EA}&indic_bt=PRD&nace_r2=B-D&s_adj=SCA&unit=I21', { t: 'yoy', u: '% YoY', r: 1 }],
+  ['EA_ESI', 'Economic sentiment (EC survey)', 'grow', 'estat', 'ei_bssi_m_r2?geo={EA}&indic=BS-ESI-I&s_adj=SA', { u: 'index', r: 1, h: 1 }],
+  ['EA_DFR', 'ECB deposit facility rate', 'fed', 'ecb', 'FM/B.U2.EUR.4F.KR.DFR.LEV', { u: '%', r: 0, f: 'D', ff: 1, h: 1 }],
+  ['EA_ESTR', '€STR overnight rate', 'fed', 'ecb', 'EST/B.EU000A2X2A25.WT', { u: '%', r: 0, f: 'D' }],
+  ['EA_2Y', 'AAA euro govt 2-year yield', 'fed', 'ecb', 'YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_2Y', { u: '%', r: 0, f: 'D' }],
+  ['EA_10Y', 'AAA euro govt 10-year yield', 'fed', 'ecb', 'YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_10Y', { u: '%', r: 0, f: 'D', h: 1 }],
+  ['EA_M3', 'M3 money supply, annual growth', 'liq', 'ecb', 'BSI/M.U2.Y.V.M30.X.I.U2.2300.Z01.A', { u: '% YoY', r: 1, h: 1 }],
+  ['EA_BS', 'Eurosystem balance sheet', 'liq', 'ecb', 'ILM/W.U2.C.T000000.Z5.Z01', { u: '€ tn', k: 1e-6, r: 1, f: 'W', h: 1 }],
+];
+const EA_SRC = { estat: 'Eurostat', ecb: 'ECB' };
+const isoWeek = (y, w) => { const d = new Date(Date.UTC(y, 0, 4)); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) + (w - 1) * 7 + 4); return d.toISOString().slice(0, 10); }; // Friday of ISO week
+const refOf = (p) => { let m;
+  if ((m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(p))) return p;
+  if ((m = /^(\d{4})-?M?(\d{2})$/.exec(p))) return `${m[1]}-${m[2]}-01`;
+  if ((m = /^(\d{4})-?Q(\d)$/.exec(p))) return `${m[1]}-${String(m[2] * 3 - 2).padStart(2, '0')}-01`;
+  if ((m = /^(\d{4})-W(\d{2})$/.exec(p))) return isoWeek(+m[1], +m[2]);
+  return null; };
+// store one source's observations for a series; record a vintage whenever a value is new or changed
+function offPut(id, meta, obs, pub) {
+  const o = (OFF.s[id] ||= { id, vint: {} }); Object.assign(o, meta); o.vint ||= {};
+  const old = new Map(o.obs || []), nowIso = new Date().toISOString();
+  for (const [ref, v, prel] of obs) { const p = old.get(ref); if (p == null || Math.abs(p - v) > 1e-9) { const vv = (o.vint[ref] ||= []); vv.push([pub || nowIso, v, prel ? 1 : 0]); } }
+  const keep = new Set(obs.slice(-36).map((x) => x[0])); for (const r in o.vint) if (!keep.has(r)) delete o.vint[r]; // vintages for the last 36 periods
+  const mrg = new Map(o.obs || []); for (const [ref, v] of obs) mrg.set(ref, v); o.obs = [...mrg.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1); o.upd = nowIso;
+}
+// the unified record for the latest period (what the page shows)
+function offLast(o) {
+  const L = o.obs?.at(-1); if (!L) return null; const P = o.obs.at(-2), V = o.vint?.[L[0]] || [], PV = P ? o.vint?.[P[0]] || [] : [];
+  const rev = PV.length > 1 ? { ref: P[0], from: PV.at(-2)[1], to: PV.at(-1)[1], at: PV.at(-1)[0] } : V.length > 1 ? { ref: L[0], from: V.at(-2)[1], to: V.at(-1)[1], at: V.at(-1)[0] } : null;
+  return { id: o.id, rg: o.rg, src: o.src, f: o.f, u: o.u, ref: L[0], pub: V[0]?.[0] || o.upd, v: L[1], prev: P ? P[1] : null, rev, prel: V.at(-1)?.[2] ? 1 : 0 };
+}
+async function blsLoad() {
+  const ids = [...new Set(MACRO_CAT.map((c) => c.id).filter(blsIdOf))], key = CFG.blsKey, y1 = new Date().getUTCFullYear(), y0 = y1 - (key ? 19 : 9), errs = [];
+  for (let i = 0; i < ids.length; i += key ? 50 : 25) {
+    const part = ids.slice(i, i + (key ? 50 : 25)), body = { seriesid: part.map(blsIdOf), startyear: String(y0), endyear: String(y1), ...(key ? { registrationkey: key } : {}) };
+    const j = await (await politeReq('https://api.bls.gov/publicAPI/v2/timeseries/data/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), timeout: 45000, cool: 60 })).json();
+    if (j.status !== 'REQUEST_SUCCEEDED') throw new Error((j.message || [j.status]).join(' ').slice(0, 120));
+    for (const s of j.Results?.series || []) {
+      const fid = part.find((x) => blsIdOf(x) === s.seriesID); if (!fid) continue;
+      const obs = (s.data || []).filter((d) => /^M(0[1-9]|1[0-2])$/.test(d.period) && isFinite(+d.value)).map((d) => [`${d.year}-${d.period.slice(1)}-01`, +d.value, (d.footnotes || []).some((f) => f?.code === 'P')]).sort((a, b) => a[0] < b[0] ? -1 : 1);
+      if (!obs.length) { errs.push(s.seriesID); continue; } const def = MACRO_CAT.find((c) => c.id === fid);
+      offPut(fid, { rg: 'us', src: 'BLS', sid: s.seriesID, f: 'M', u: def?.t === 'yoy' ? 'index' : def?.u || '' }, obs);
+    }
+    await sleep(1500);
+  }
+  return `${ids.length} series${errs.length ? ' · no data ' + errs.slice(0, 3).join(', ') : ''}${key ? '' : ' · no key: 10 years, 25 requests/day'}`;
+}
+async function beaLoad() {
+  if (!CFG.beaKey) return null; const y1 = new Date().getUTCFullYear(), years = Array.from({ length: 6 }, (_, i) => y1 - 5 + i).join(','); let n = 0;
+  for (const [tb, fq] of [...new Set(BEA_MAP.map((x) => x[0] + '|' + x[1]))].map((x) => x.split('|'))) {
+    const u = `https://apps.bea.gov/api/data?UserID=${encodeURIComponent(CFG.beaKey)}&method=GetData&datasetname=NIPA&TableName=${tb}&Frequency=${fq}&Year=${years}&ResultFormat=JSON`;
+    const j = await (await politeReq(u, { timeout: 45000, cool: 30 })).json(), R = j?.BEAAPI?.Results, err = R?.Error || j?.BEAAPI?.Error;
+    if (err) throw new Error(String(err.APIErrorDescription || err.ErrorDetail?.Description || JSON.stringify(err)).slice(0, 120));
+    const rows = Array.isArray(R?.Data) ? R.Data : (R?.[0]?.Data || []);
+    for (const [, , rx, fid] of BEA_MAP.filter((x) => x[0] === tb && x[1] === fq)) {
+      const ln = rows.find((r) => rx.test(String(r.LineDescription || '').trim()))?.LineNumber; if (!ln) continue;
+      const obs = rows.filter((r) => r.LineNumber === ln).map((r) => [refOf(r.TimePeriod), +String(r.DataValue).replace(/,/g, '')]).filter((x) => x[0] && isFinite(x[1])).sort((a, b) => a[0] < b[0] ? -1 : 1);
+      if (obs.length) { const def = MACRO_CAT.find((c) => c.id === fid); offPut(fid, { rg: 'us', src: 'BEA', sid: tb + ':' + ln, f: fq, u: def?.t === 'yoy' ? 'index' : def?.u || '' }, obs); n++; }
+    }
+    await sleep(1200);
+  }
+  return `${n} series (GDP, PCE prices, real PCE)`;
+}
+function jsonStat(j) { // single-series JSON-stat 2.0 → [[period, value]]
+  const t = j?.dimension?.time?.category?.index; if (!t || !j.value) return [];
+  const pos = Object.entries(t).sort((a, b) => a[1] - b[1]).map((x) => x[0]); const st = j.size.at(-1);
+  return Object.entries(j.value).map(([i, v]) => [pos[+i % st], +v]).filter((x) => x[0] && isFinite(x[1])).sort((a, b) => a[0] < b[0] ? -1 : 1);
+}
+async function estatLoad(q) {
+  const base = 'https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/';
+  for (const g of q.includes('{EA}') ? ['EA21', 'EA20', 'EA'] : ['']) { // current euro-area composition first (EA21 since Bulgaria, 2026)
+    const j = await getJSON(base + q.replace('{EA}', g) + '&sinceTimePeriod=1999-01', { timeout: 40000 }); const obs = jsonStat(j);
+    if (obs.length > 12) return { obs, pub: j.updated ? new Date(j.updated).toISOString() : null };
+  }
+  throw new Error('empty');
+}
+async function ecbLoad(key) {
+  const t = await getText(`https://data-api.ecb.europa.eu/service/data/${key}?format=csvdata&detail=dataonly&startPeriod=1999-01-01`, { timeout: 90000, headers: { Accept: 'text/csv' } });
+  const L = t.trim().split('\n'), h = L[0].split(','), it = h.indexOf('TIME_PERIOD'), iv = h.indexOf('OBS_VALUE');
+  if (it < 0 || iv < 0) throw new Error('bad csv');
+  return { obs: L.slice(1).map((l) => l.split(',')).map((c) => [c[it], +c[iv]]).filter((x) => x[0] && x[1] !== '' && isFinite(x[1])).sort((a, b) => a[0] < b[0] ? -1 : 1), pub: null };
+}
+const ffDaily = (obs) => { if (!obs.length) return obs; const out = [], m = new Map(obs); let v = obs[0][1]; const d = new Date(obs[0][0] + 'T00:00:00Z'), end = new Date();
+  for (; d <= end; d.setUTCDate(d.getUTCDate() + 1)) { const k = d.toISOString().slice(0, 10); if (m.has(k)) v = m.get(k); const w = d.getUTCDay(); if (w > 0 && w < 6) out.push([k, v]); } return out; };
+async function eaLoad() {
+  const bad = { ecb: [], estat: [] }, ok = { ecb: 0, estat: 0 };
+  for (const [id, n, a, src, q, o] of EA_DEF) {
+    try { const { obs, pub } = src === 'ecb' ? await ecbLoad(q) : await estatLoad(q);
+      const ob = obs.map(([p, v]) => [refOf(p), v * (o.k || 1)]).filter((x) => x[0]);
+      offPut(id, { rg: 'ea', src: EA_SRC[src], sid: q.split('?')[0], f: o.f || (/namq/.test(q) ? 'Q' : 'M'), u: o.t === 'yoy' ? 'index' : o.u, n, a }, o.ff ? ffDaily(ob) : ob, pub); ok[src]++; }
+    catch (e) { bad[src].push(id.slice(3) + ': ' + e.message); }
+    await sleep(500);
+  }
+  return { ok, bad };
+}
+const OFF_EVERY = { bls: 8 * 3600e3, bea: 12 * 3600e3, ea: 6 * 3600e3 }; // BLS without a key allows 25 requests a day
+async function offRefresh() {
+  const due = (k) => Date.now() - (OFF.at[k] || 0) > OFF_EVERY[k];
+  if (due('bls')) { try { const m = await blsLoad(); OFF.at.bls = Date.now(); status('BLS (official)', 'ok', m); } catch (e) { OFF.at.bls = Date.now() - OFF_EVERY.bls + 3600e3; status('BLS (official)', 'error', e.message + ' · FRED fills in'); } }
+  if (due('bea')) { if (!CFG.beaKey) status('BEA (official)', 'off', 'add the free BEA key in Sources · FRED fills in'); else try { const m = await beaLoad(); OFF.at.bea = Date.now(); status('BEA (official)', 'ok', m); } catch (e) { OFF.at.bea = Date.now() - OFF_EVERY.bea + 3600e3; status('BEA (official)', 'error', e.message + ' · FRED fills in'); } }
+  if (due('ea')) { const { ok, bad } = await eaLoad(); OFF.at.ea = Date.now();
+    status('ECB Data Portal', bad.ecb.length && !ok.ecb ? 'error' : 'ok', `${ok.ecb} series (rates, €STR, yields, M3, balance sheet)${bad.ecb.length ? ' · failing ' + bad.ecb.join(', ') : ''}`);
+    status('Eurostat', bad.estat.length && !ok.estat ? 'error' : 'ok', `${ok.estat} series (HICP, unemployment, GDP, industry, sentiment)${bad.estat.length ? ' · failing ' + bad.estat.join(', ') : ''}`); }
+  offSave();
+}
+// official first, FRED fills the gaps: raw[id] = FRED observations replaced by the official ones for every period they cover
+function offMerge(raw) {
+  const src = {};
+  for (const id in OFF.s) { const o = OFF.s[id]; if (o.rg !== 'us' || !o.obs?.length) continue;
+    const m = new Map((raw[id] || []).map((x) => [x[0], x[1]])); for (const [r, v] of o.obs) m.set(r, v);
+    raw[id] = [...m.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1); src[id] = offLast(o); }
+  return src;
+}
+function eaSeries() {
+  const out = {};
+  for (const [id, n, a, , , o] of EA_DEF) { const s = OFF.s[id]; if (!s?.obs?.length) continue;
+    const def = C(id, n, a, { ...o, k: 1 }); /* k already applied when stored */ const st = stats(def, s.obs); if (!st) continue; const L = levels(def, s.obs); MRAW[id] = L;
+    out[id] = { ...st, n, a, rg: 'ea', u: def.u, r: def.r, f: def.f, t: def.t, h: def.h, src: s.src, off: offLast(s), L0: L.length > 132 ? L[L.length - 132][0] : L[0][0], L: L.slice(-132).map((x) => r42(x[1])) }; }
+  return out;
+}
 async function buildMacroV2(prev) {
   const ids = [...new Set([...MACRO_CAT.filter((c) => !c.der).map((c) => c.id), 'USREC', 'A091RC1Q027SBEA', 'W006RC1Q027SBEA'])];
   const { raw, errors } = await fetchFredThrottled(ids);
+  try { await offRefresh(); } catch (e) { status('BLS (official)', 'error', e.message); }
+  const offSrc = offMerge(raw); // BLS / BEA replace FRED wherever they have the period; FRED keeps the older history
   const series = {};
   if (raw.CUSR0000SASLE && raw.CUSR0000SAH1) raw.SUPERCORE = deriveSupercore(raw.CUSR0000SASLE, raw.CUSR0000SAH1);
   for (const def of MACRO_CAT) {
@@ -1426,8 +1579,9 @@ async function buildMacroV2(prev) {
     const st = stats(def, r); if (!st) continue;
     const L = levels(def, r); MRAW[def.id] = L;
     const { id, n, a, p, lv, u, r: rr, w, f, t, g, c, h, m_ } = def;
-    series[def.id] = { ...st, n, a, p, lv, u, r: rr, w, f, t, g, c, h, m_, L0: L.length > 132 ? L[L.length - 132][0] : L[0][0], L: L.slice(-132).map((x) => r42(x[1])) };
+    series[def.id] = { ...st, n, a, p, lv, u, r: rr, w, f, t, g, c, h, m_, L0: L.length > 132 ? L[L.length - 132][0] : L[0][0], L: L.slice(-132).map((x) => r42(x[1])), ...(offSrc[def.id] ? { src: offSrc[def.id].src, off: offSrc[def.id] } : {}) };
   }
+  Object.assign(series, eaSeries()); // euro area (ECB, Eurostat): rg 'ea', shown with the US / Euro area switch in Macro
   // derivadas del termómetro (prob. recesión NY Fed, liquidez neta, intereses/ingresos) y recesiones NBER
   const dv = derived(raw, { months: 120 }); const rec = dv.__rec; delete dv.__rec;
   const meta = { RECNYF: { n: '12-month recession prob. (NY Fed model)', a: 'grow', u: '%', r: 1, f: 'M', h: 1 }, NETLIQ: { n: 'Net liquidity (balance sheet − TGA − reverse repo)', a: 'liq', u: '$tn', r: -1, f: 'W', h: 1 }, INTREC: { n: 'Federal interest / receipts', a: 'fisc', u: '%', r: 1, f: 'Q', h: 1 } };
