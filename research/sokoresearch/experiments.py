@@ -634,3 +634,95 @@ def h9_fx_carry():
 
 EXPERIMENTS.update({"H7_trend_multiasset": h7_trend_multiasset, "H8_xs_momentum_screener": h8_xs_momentum_screener,
                     "H9_fx_carry": h9_fx_carry})
+
+
+# ---------------------------------------------------------------- H40: WTI day direction (Pau's oil model)
+OIL_FEATS = {"mkt": ["crack_chg", "dxy_chg", "wti_ret"], "mkt_cush": ["crack_chg", "dxy_chg", "wti_ret", "cush_chg"]}
+
+
+def oil_panel():
+    """One row per WTI trading day, indexed by the close (tk). Features only from what is known before that day's
+    open (23:00 UTC the evening before): yesterday's closes and the last EIA Cushing report out by then."""
+    e = _hist("energy_daily")
+    px = {s: e[e.sym == s].set_index("ts").sort_index() for s in ("CL=F", "RB=F", "HO=F", "DX-Y.NYB")}
+    cl = px["CL=F"]
+    cl = cl[(cl.o > 0) & (cl.c > 0) & ((cl.c / cl.o - 1).abs() < 0.3)]   # April 2020 negative prints out
+    d = pd.DataFrame({"o": cl.o, "c": cl.c, "tk": cl.tk, "tk_open": cl.tk_open})
+    for s, k in (("RB=F", "rb"), ("HO=F", "ho"), ("DX-Y.NYB", "dxy")):
+        d[k] = px[s].c.reindex(d.index).ffill(limit=3)
+    crack = (2 * d.rb * 42 + d.ho * 42 - 3 * d.c) / 3                    # 3:2:1, $/bbl
+    raw = pd.DataFrame({"crack_chg": crack.diff() / d.c, "dxy_chg": d.dxy.pct_change(), "wti_ret": d.c.pct_change()})
+    d = d.join(raw.shift(1))                                              # yesterday's values only
+    w = _hist("eia_weekly")
+    w = w[w.sid == "cushing"].sort_values("ts")
+    w = w.assign(cush_chg=w.v.pct_change())[["tk", "cush_chg"]]
+    d["cush_chg"] = bt.asof(pd.DatetimeIndex(d.tk_open), w, ["cush_chg"])["cush_chg"].to_numpy()
+    d["y"] = (d.c > d.o).astype(float)
+    d["r"] = d.c / d.o - 1
+    d = d[d.index >= pd.Timestamp("2004-06-01", tz="UTC")].dropna(subset=OIL_FEATS["mkt_cush"] + ["r"])
+    return d.set_index(pd.DatetimeIndex(d.tk)).drop(columns=["tk"])
+
+
+def oil_model(kind):
+    if kind == "lgbm":
+        import lightgbm as lgb   # Pau's parameters
+        return lgb.LGBMClassifier(n_estimators=150, learning_rate=0.03, max_depth=4, num_leaves=15, subsample=0.8,
+                                  subsample_freq=1, random_state=42, verbose=-1)
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+    return make_pipeline(StandardScaler(), LogisticRegression(C=0.1, max_iter=500))
+
+
+def oil_probs(d, feats, kind, min_train=750, refit=63):
+    """Expanding-window probability that the day closes green: the model used on day t was fitted on days whose
+    outcome was known before t (all earlier rows), refitted every `refit` days."""
+    X, y = d[feats].to_numpy(), d.y.to_numpy()
+    p = np.full(len(d), np.nan)
+    for a in range(min_train, len(d), refit):
+        m = oil_model(kind).fit(X[:a], y[:a])
+        p[a:a + refit] = m.predict_proba(X[a:a + refit])[:, 1]
+    return pd.Series(p, index=d.index)
+
+
+def oil_result(prob, d, thr, cost):
+    pos = pd.Series(np.where(prob > thr, 1.0, np.where(prob < 1 - thr, -1.0, 0.0)), index=d.index)
+    pos[prob.isna()] = 0.0
+    gross = pos * d.r
+    cst = pos.abs() * 2 * cost / 1e4
+    ok = prob.notna()
+    return bt.Result((gross - cst)[ok], gross[ok], cst[ok], gross[ok] * 0, pos[ok], 252, pos)
+
+
+def h40_oil_direction():
+    d = oil_panel()
+    cost = bt.COSTS_BPS["cme"]
+    bh = d.r
+    results, probs, notes = {}, {}, []
+    for fs, feats in OIL_FEATS.items():
+        for kind in ("lgbm", "logit"):
+            pr = oil_probs(d, feats, kind)
+            probs[(fs, kind)] = pr
+            ok = pr.notna()
+            auc_ok = d.y[ok]
+            from sklearn.metrics import roc_auc_score
+            notes.append(f"{fs}/{kind}: AUC {roc_auc_score(auc_ok, pr[ok]):.3f}")
+            for thr in (0.55, 0.60):
+                k = f"{fs}_{kind}_thr{thr:.2f}"
+                res = oil_result(pr, d, thr, cost)
+                act = res.held != 0
+                hit = float((np.sign(res.held[act]) == np.sign(d.r.reindex(res.held.index)[act])).mean()) if act.any() else float("nan")
+                notes.append(f"{k}: {int(act.sum())} signal days, hit {hit:.1%}")
+                results[k] = _excess(res, bh)
+
+    def placebo(name):
+        fs, kind, thr = name.split("_thr")[0].rsplit("_", 1)[0], name.split("_thr")[0].rsplit("_", 1)[1], float(name.split("_thr")[1])
+        return (lambda s: stats.sharpe(_excess(oil_result(s, d, thr, cost), bh).pnl)), probs[(fs, kind)]
+
+    base = float(d.y.mean())
+    txt = (f"Sample {d.index[0]:%Y-%m-%d} to {d.index[-1]:%Y-%m-%d}, {len(d)} days; green days {base:.1%}. "
+           "Hit = share of signal days whose open-to-close move had the predicted sign (Pau's «winrate»). " + " · ".join(notes))
+    return gate.evaluate("H40_oil_direction", results, ppy=252, placebo_fn=placebo, horizon=1, holdout_days=365, notes=txt)
+
+
+EXPERIMENTS["H40_oil_direction"] = h40_oil_direction

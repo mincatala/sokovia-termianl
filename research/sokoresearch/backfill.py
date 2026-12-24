@@ -358,10 +358,63 @@ def rates_3m(ids=OECD_3M):
     return _save("rates_3m", df[["ts", "ccy", "v", "tk"]], ("ccy", "ts"))
 
 
+ENERGY = ("CL=F", "BZ=F", "RB=F", "HO=F", "DX-Y.NYB")
+
+
+def energy_daily(symbols=ENERGY):
+    """Yahoo daily OHLC of the front WTI, Brent, RBOB and heating oil futures and the dollar index (H40). The CME
+    session opens at 23:00 UTC the evening before and settles at 19:30 UTC; ICE's DXY closes at 22:00 UTC. Close
+    taken as known at 22:00 UTC (`tk`), open at 23:00 UTC the day before (`tk_open`)."""
+    rows = []
+    for s in symbols:
+        j = json.loads(_text(f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(s)}?period1=0&period2={int(time.time())}&interval=1d", UA_WEB))
+        r = j["chart"]["result"][0]
+        q = r["indicators"]["quote"][0]
+        for t, o, h, l, c in zip(r["timestamp"], q["open"], q["high"], q["low"], q["close"]):
+            if None in (o, h, l, c):
+                continue
+            rows.append({"sym": s, "ts": pd.Timestamp(t, unit="s", tz="UTC").normalize(), "o": o, "h": h, "l": l, "c": c})
+        time.sleep(1.0)
+    df = pd.DataFrame(rows)
+    df["tk_open"] = df.ts - pd.Timedelta(hours=1)
+    df["tk"] = df.ts + pd.Timedelta(hours=22)
+    df = df[df.tk <= pd.Timestamp.now(tz="UTC")]  # today's bar is not final until the close
+    return _save("energy_daily", df, ("sym", "ts"))
+
+
+EIA_WEEKLY = {"cushing": "W_EPC0_SAX_YCUOK_MBBL", "us_crude": "WCESTUS1"}
+
+
+def eia_weekly(ids=EIA_WEEKLY):
+    """EIA weekly petroleum stocks (thousand barrels): Cushing crude (2004+) and US commercial crude ex-SPR.
+    The week ends on Friday; the report comes out on Wednesday 10:30 New York, Thursday in holiday weeks: taken as
+    known on Thursday 18:00 UTC."""
+    out = []
+    for name, sid in ids.items():
+        t = [x for x in pd.read_html(io.StringIO(_curl(f"https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s={sid}&f=W")))
+             if x.shape[1] >= 11 and x.shape[0] > 100][0]
+        for _, r in t.iterrows():
+            ym = str(r.iloc[0])
+            if not re.match(r"\d{4}-\w{3}$", ym):
+                continue
+            y = int(ym[:4])
+            for k in range(5):
+                d, v = r.iloc[1 + 2 * k], pd.to_numeric(r.iloc[2 + 2 * k], errors="coerce")
+                if isinstance(d, str) and "/" in d and pd.notna(v):
+                    m, dd = map(int, d.split("/"))
+                    yy = y - 1 if (m == 12 and ym[5:] == "Jan") else y
+                    out.append({"sid": name, "ts": pd.Timestamp(yy, m, dd, tz="UTC"), "v": float(v)})
+        time.sleep(0.5)
+    df = pd.DataFrame(out)
+    df["tk"] = df.ts + pd.Timedelta(days=6, hours=18)
+    return _save("eia_weekly", df, ("sid", "ts"))
+
+
 SOURCES = {"stablecoins": stablecoins, "coinmetrics": coinmetrics, "hl_funding": hl_funding, "hl_candles": hl_candles,
            "binance_funding": binance_funding, "binance_klines": binance_klines, "etf_flows": etf_flows,
            "fred_daily": fred_daily, "alfred_releases": alfred_releases, "eia_futures": eia_futures,
-           "cftc_legacy": cftc_legacy, "squeeze_gex": squeeze_gex, "yahoo_daily": yahoo_daily, "rates_3m": rates_3m}
+           "cftc_legacy": cftc_legacy, "squeeze_gex": squeeze_gex, "yahoo_daily": yahoo_daily, "rates_3m": rates_3m,
+           "energy_daily": energy_daily, "eia_weekly": eia_weekly}
 
 
 def run(names):

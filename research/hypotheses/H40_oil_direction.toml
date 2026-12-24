@@ -1,0 +1,21 @@
+id = "H40_oil_direction"
+title = "WTI day direction (open to close) from crack spread, dollar, momentum and Cushing stocks"
+hypothesis = """A classifier fed with what is known before the CME open (yesterday's change in the 3:2:1 crack spread,
+yesterday's change in the dollar index, yesterday's WTI return and the latest weekly change in Cushing crude stocks)
+predicts whether the front WTI future closes above its open. Trading only the high-conviction days (probability above
+a threshold long, below one minus it short), open to close, earns money net of costs out of sample. Proposed by Pau
+(LightGBM, TimeSeriesSplit, threshold 0.60); a logistic regression is run as the simple benchmark."""
+rationale = """Refiners' margins pull crude demand (a wider crack means refiners bid for barrels), the dollar moves the
+price of a dollar-priced commodity, and Cushing is the delivery point of the contract: a draw there tightens the
+front. Who pays: hedgers and slower traders who move the price during the day on news the model already has.
+Satellite tank shadows and AIS tanker draught (also in the proposal) try to see Cushing and exports before the EIA:
+they have no free history, so the EIA figure itself stands in for them here. Hyperliquid xyz:CL funding exists only
+since 6 Jan 2026 (under the 365-day holdout), so it cannot be tested yet."""
+data = ["hist_energy_daily (Yahoo CL=F, RB=F, HO=F, DX-Y.NYB daily OHLC)", "hist_eia_weekly (EIA Cushing crude stocks, weekly since 2004)"]
+universe = ["WTI front future (CL=F)"]
+bar = "1d (open to close)"
+horizons_bars = [1]
+costs = "CME 2 bp a side, two sides every traded day (in at the open, out at the close)"
+benchmark = "zero, measured as excess over the open-to-close drift scaled by the strategy's past exposure"
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-24"
