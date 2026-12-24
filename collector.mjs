@@ -1930,6 +1930,7 @@ process.stdin.on('data', async (ch) => {
       if (c.cmd === 'hlc') { try { await hlCandles(c); } catch (e) { out({ t: 'hlc', rid: c.rid, coin: c.coin, error: e.message }); } }
       if (c.cmd === 'hluniv') await hlUniverse();
       if (c.cmd === 'yq') yqLoad().catch(() => {});
+      if (c.cmd === 'oil') oilEmit(true);
       if (c.cmd === 'llm') llmChat(c);
       if (c.cmd === 'llmStop') LLMC.get(c.id)?.abort();
       if (c.cmd === 'hlsub') { hlLive(c.coin, c.interval); if (CF_COINS.includes(c.coin) && CF.sel !== c.coin) { CF.sel = c.coin; cfWalls(c.coin).then(cfEmit); } }
@@ -2461,6 +2462,57 @@ function startCmdty() {
   job('inv', 6 * 3600e3, 'EIA inventories', eiaLoad);
   job('cot', 12 * 3600e3, 'CFTC commodities (disaggregated)', ccotLoad);
 }
+/* ---------- OIL MODEL · PAPER (v51): Pau's oil-quant-satellite pipeline (Python, oil-quant-satellite/ in the repo).
+   The page writes the .py files into DIR/oil-quant-satellite (SHA-256 checked, OIL_SHA). Here: install its Python
+   packages once per requirements.txt, keep run_paper.py running 24/7 (paper mode, no keys, no orders), and relay its
+   oil_state.json as {t:'oil'} (the page shares it as live/oil). "oil": false in config.json turns it off. ---------- */
+const OIL = { dir: path.join(DIR, 'oil-quant-satellite'), proc: null, fails: 0, py: null, last: '' };
+const oilExec = (cmd, args, ms) => new Promise((res) => import('node:child_process').then(({ execFile }) => execFile(cmd, args, { cwd: OIL.dir, timeout: ms, maxBuffer: 2e7, windowsHide: true }, (e, so, se) => res({ ok: !e, out: String(so || '') + String(se || '') }))));
+async function oilPython() {
+  const c = CFG.python ? [CFG.python] : process.platform === 'win32' ? ['py', 'python', 'python3'] : ['python3', 'python'];
+  for (const p of c) { const r = await oilExec(p, ['-c', 'import sys;print(sys.version_info[:2]>=(3,10))'], 20000); if (r.ok && r.out.includes('True')) return p; }
+  return null;
+}
+async function oilDeps(py) {
+  const req = path.join(OIL.dir, 'requirements.txt');
+  const h = createHash('sha256').update(fs.readFileSync(req)).digest('hex').slice(0, 12), mark = path.join(OIL.dir, 'data', '.deps-' + h);
+  if (fs.existsSync(mark)) return true;
+  status('Oil model (Python)', 'warn', 'installing Python packages (first run, a few minutes)…');
+  const r = await oilExec(py, ['-m', 'pip', 'install', '--user', '--disable-pip-version-check', '-q', '-r', 'requirements.txt'], 30 * 60e3);
+  if (!r.ok) { status('Oil model (Python)', 'error', 'pip install failed: ' + r.out.slice(-150)); return false; }
+  fs.mkdirSync(path.dirname(mark), { recursive: true }); fs.writeFileSync(mark, new Date().toISOString());
+  return true;
+}
+async function oilSpawn() {
+  if (OIL.proc) return;
+  if (!fs.existsSync(path.join(OIL.dir, 'run_paper.py'))) { status('Oil model (Python)', 'off', 'not installed yet: reconnect the engine from the page'); return; }
+  OIL.py = OIL.py || await oilPython();
+  if (!OIL.py) { status('Oil model (Python)', 'error', 'Python 3.10+ not found (install it from python.org, or set "python" in config.json)'); return; }
+  if (!await oilDeps(OIL.py)) { setTimeout(oilSpawn, 6 * 3600e3); return; }
+  const { spawn } = await import('node:child_process');
+  const env = { ...process.env, OIL_WATCH_STDIN: '1', OIL_BOT_MODE: 'paper', PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8', EIA_API_KEY: CFG.eiaKey || '' };
+  const p = spawn(OIL.py, ['run_paper.py'], { cwd: OIL.dir, env, windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] }); // stdin stays open: when the engine dies the pipe closes and Python exits
+  OIL.proc = p; let err = '';
+  p.stderr.on('data', (d) => { err = (err + d).slice(-2000); });
+  p.on('exit', (code) => { OIL.proc = null; OIL.fails++; const tail = err.trim().split('\n').filter((l) => / ERROR |Traceback|Error:/.test(l)).slice(-1)[0] || ''; status('Oil model (Python)', 'error', `stopped (${code}) ${tail}`.slice(0, 180)); setTimeout(oilSpawn, Math.min(60e3 * 2 ** Math.min(OIL.fails, 6), 3600e3)); });
+  status('Oil model (Python)', 'ok', 'paper pipeline running · ' + OIL.py);
+  setTimeout(() => { if (OIL.proc === p) OIL.fails = 0; }, 30 * 60e3);
+}
+function oilEmit(force) {
+  try {
+    const txt = fs.readFileSync(path.join(OIL.dir, 'data', 'processed', 'oil_state.json'), 'utf8');
+    if (!force && txt === OIL.last) return; OIL.last = txt;
+    out({ t: 'oil', at: Date.now(), st: JSON.parse(txt) });
+  } catch {}
+}
+function startOil() {
+  if (CFG.oil === false) { status('Oil model (Python)', 'off', 'turned off in config.json'); return; }
+  setTimeout(oilSpawn, 15000);
+  setInterval(oilEmit, 60000); setTimeout(() => oilEmit(true), 20000);
+  const stop = () => { try { OIL.proc?.kill(); } catch {} };
+  process.on('exit', stop); process.on('SIGTERM', () => { stop(); process.exit(0); }); process.on('SIGINT', () => { stop(); process.exit(0); });
+}
+
 /* ---------- FLUJOS MECÁNICOS (ingeniería inversa de las notas de Nomura Cross-Asset) ----------
    1) ETF apalancados: reequilibrio al cierre = AUM · (L−1) · rentabilidad del ETF en el día  (≡ AUM · L(L−1) · r subyacente)
    2) Gamma de los dealers en opciones del S&P 500 con la cadena retrasada 15 min de Cboe (gratuita) */
@@ -2743,7 +2795,7 @@ else {
     for (const l of lines) { try { const o = JSON.parse(l); if (o.t === 'news') recent.push({ ...o, tk: tokens(o.title || '') }); out({ ...o, old: true, replay: true }); } catch {} }
   } catch {}
   startHyperliquid(); startPolymarket(); startFeeds(); startTelegram(); startGdelt(); startFirms(); startAis(); startUsgs();
-  startMacro(); startNowcasts(); startPmHistory(); startMarket(); startCryptoFlow(); startChain(); startCmdty();
+  startMacro(); startNowcasts(); startPmHistory(); startMarket(); startCryptoFlow(); startChain(); startCmdty(); startOil();
   setTimeout(hlUniverse, 8000); setInterval(hlUniverse, 5 * 60000);
   setInterval(scan, 60000); setTimeout(scan, 25000);
   detectOllama().then(aiLoop);

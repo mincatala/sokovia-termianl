@@ -1,0 +1,14 @@
+# oil-quant-satellite (Python 3.10+). All free and public sources.
+duckdb>=1.0
+pandas>=2.1
+numpy>=1.26
+requests>=2.31
+yfinance>=0.2.40
+lightgbm>=4.0
+scikit-learn>=1.4
+pyais>=2.6
+paho-mqtt>=2.0
+openeo>=0.30
+opencv-python-headless>=4.8
+hyperliquid-python-sdk>=0.10
+lxml>=5.0

@@ -1,0 +1,215 @@
+"""Module 2 · AIS tanker collector (asynchronous, runs 24/7).
+
+  * Norway: the Norwegian Coastal Administration's open raw AIS stream over TCP (socket + pyais). Host 153.44.253.27;
+    ports tried in order from AIS_NO_PORTS (default 4712, then 5631, the one Kystverket documents).
+  * Finland: Fintraffic Digitraffic marine MQTT (paho-mqtt over websockets, meri.digitraffic.fi:443, topics
+    vessels-v2/+/location and vessels-v2/+/metadata). Override the host with AIS_FI_HOST.
+
+Only tankers (AIS ship type 80-89). Every change of draught is saved with the previous draught, position, speed and the
+nearest oil terminal within TERMINAL_KM; tanker positions near a terminal are saved at most every 30 minutes per ship.
+A rising draught at a loading terminal = a cargo leaving. 04_train_model.py turns this into north_sea_draught_delta.
+
+Run alone: python 02_ais_collector.py [seconds]. Not investment advice."""
+import asyncio
+import json
+import math
+import os
+import sys
+import time
+
+from oq_common import connect, log, now_utc, update_state
+
+L = log("02_ais_collector")
+NO_HOST = os.environ.get("AIS_NO_HOST", "153.44.253.27")
+NO_PORTS = [int(p) for p in os.environ.get("AIS_NO_PORTS", "4712,5631").split(",") if p.strip()]
+FI_HOST = os.environ.get("AIS_FI_HOST", "meri.digitraffic.fi")
+TERMINAL_KM = 10.0
+TERMINALS = {  # crude and product terminals in reach of the two feeds (lat, lon)
+    "Mongstad": (60.81, 5.03), "Sture": (60.62, 4.85), "Kollsnes": (60.55, 4.84), "Karsto": (59.27, 5.52),
+    "Slagentangen": (59.33, 10.53), "Rafnes": (59.09, 9.60), "Melkoya": (70.69, 23.60), "Statfjord-Gullfaks": (61.20, 2.20),
+    "Porvoo-Skoldvik": (60.30, 25.55), "Naantali": (60.45, 22.03), "Hamina-Kotka": (60.50, 27.05),
+    "Primorsk": (60.35, 28.65), "Ust-Luga": (59.68, 28.40),
+}
+
+
+def is_tanker(t):
+    return t is not None and 80 <= int(t) <= 89
+
+
+def km(a, b):
+    la1, lo1, la2, lo2 = map(math.radians, (a[0], a[1], b[0], b[1]))
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 6371 * 2 * math.asin(math.sqrt(h))
+
+
+def nearest_terminal(lat, lon):
+    if lat is None or lon is None or abs(lat) > 90 or abs(lon) > 180:
+        return None
+    name, d = min(((n, km((lat, lon), p)) for n, p in TERMINALS.items()), key=lambda x: x[1])
+    return name if d <= TERMINAL_KM else None
+
+
+class Fleet:
+    """Last known state per ship, and the rows waiting to be written."""
+
+    def __init__(self):
+        self.ships, self.rows, self.count = {}, [], {"no": 0, "fi": 0, "events": 0}
+        self.last_pos_row = {}
+
+    def static(self, src, mmsi, ship_type=None, draught=None):
+        s = self.ships.setdefault(mmsi, {})
+        if ship_type is not None:
+            s["type"] = int(ship_type)
+        if draught is None or not is_tanker(s.get("type")) or draught <= 0:
+            return
+        prev = s.get("draught")
+        s["draught"] = float(draught)
+        if prev is not None and abs(prev - draught) >= 0.1:
+            self.count["events"] += 1
+            self.rows.append((src, now_utc().replace(tzinfo=None), mmsi, s["type"], s.get("lat"), s.get("lon"), s.get("sog"),
+                              float(draught), float(prev), nearest_terminal(s.get("lat"), s.get("lon"))))
+
+    def position(self, src, mmsi, lat, lon, sog):
+        s = self.ships.setdefault(mmsi, {})
+        s.update(lat=lat, lon=lon, sog=sog)
+        if not is_tanker(s.get("type")):
+            return
+        term = nearest_terminal(lat, lon)
+        if term and time.time() - self.last_pos_row.get(mmsi, 0) > 1800:
+            self.last_pos_row[mmsi] = time.time()
+            self.rows.append((src, now_utc().replace(tzinfo=None), mmsi, s["type"], lat, lon, sog, s.get("draught"), None, term))
+
+
+# ------------------------------------------------------------------ Norway: TCP + pyais
+def _decode_no(fleet, parts):
+    from pyais import decode
+    try:
+        m = decode(*parts).asdict()
+    except Exception:
+        return
+    mmsi, t = m.get("mmsi"), m.get("msg_type")
+    if not mmsi:
+        return
+    if t == 5:
+        fleet.static("no", mmsi, m.get("ship_type"), m.get("draught"))
+    elif t == 24 and m.get("ship_type") is not None:
+        fleet.static("no", mmsi, m.get("ship_type"))
+    elif t in (1, 2, 3, 18, 19):
+        fleet.position("no", mmsi, m.get("lat"), m.get("lon"), m.get("speed"))
+
+
+async def norway(fleet, stop):
+    frag = {}
+    while not stop.is_set():
+        for port in NO_PORTS:
+            try:
+                reader, writer = await asyncio.wait_for(asyncio.open_connection(NO_HOST, port), 15)
+            except Exception as e:
+                L.info("Norway %s:%s: %s", NO_HOST, port, e)
+                continue
+            L.info("Norway stream connected on port %s", port)
+            update_state(ais={"no_port": port, "no_connected": True})
+            try:
+                while not stop.is_set():
+                    line = await asyncio.wait_for(reader.readline(), 120)
+                    if not line:
+                        break
+                    s = line.decode("ascii", "ignore").strip()
+                    i = s.find("!")                      # drop the tag block (\s:...,c:...*hh\) if present
+                    if i < 0:
+                        continue
+                    s = s[i:]
+                    f = s.split(",")
+                    if len(f) < 7 or not f[0].endswith("VDM"):
+                        continue
+                    fleet.count["no"] += 1
+                    n, k, seq = int(f[1] or 1), int(f[2] or 1), f[3]
+                    if n == 1:
+                        _decode_no(fleet, [s.encode()])
+                    else:
+                        frag.setdefault(seq, {})[k] = s.encode()
+                        if len(frag[seq]) == n:
+                            _decode_no(fleet, [frag.pop(seq)[j] for j in range(1, n + 1)])
+                        if len(frag) > 500:
+                            frag.clear()
+            except Exception as e:
+                L.info("Norway stream dropped: %s", e)
+            finally:
+                writer.close()
+                update_state(ais={"no_connected": False})
+        await asyncio.sleep(30)
+
+
+# ------------------------------------------------------------------ Finland: Digitraffic MQTT
+def finland(fleet, loop, stop):
+    import paho.mqtt.client as mqtt
+    try:
+        cli = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"oil-quant-{os.getpid()}", transport="websockets")
+    except AttributeError:  # paho-mqtt 1.x
+        cli = mqtt.Client(client_id=f"oil-quant-{os.getpid()}", transport="websockets")
+    cli.ws_set_options(path="/mqtt")
+    cli.tls_set()
+
+    def on_connect(c, u, flags, rc, props=None):
+        L.info("Finland MQTT connected (%s)", rc)
+        update_state(ais={"fi_connected": True})
+        c.subscribe([("vessels-v2/+/location", 0), ("vessels-v2/+/metadata", 0)])
+
+    def on_disconnect(c, u, *a):
+        update_state(ais={"fi_connected": False})
+
+    def on_message(c, u, msg):
+        try:
+            mmsi = int(msg.topic.split("/")[1])
+            d = json.loads(msg.payload)
+        except Exception:
+            return
+        fleet.count["fi"] += 1
+        if msg.topic.endswith("/metadata"):
+            dr = d.get("draught")
+            loop.call_soon_threadsafe(fleet.static, "fi", mmsi, d.get("type"), dr / 10 if dr else None)  # decimetres
+        else:
+            loop.call_soon_threadsafe(fleet.position, "fi", mmsi, d.get("lat"), d.get("lon"), d.get("sog"))
+
+    cli.on_connect, cli.on_message, cli.on_disconnect = on_connect, on_message, on_disconnect
+    cli.reconnect_delay_set(5, 300)
+    try:
+        cli.connect_async(FI_HOST, 443, keepalive=60)
+        cli.loop_start()
+    except Exception as e:
+        L.warning("Finland MQTT: %s", e)
+    return cli
+
+
+# ------------------------------------------------------------------ writer
+async def flush_loop(fleet, con, stop, every=30):
+    while not stop.is_set():
+        await asyncio.sleep(every)
+        rows, fleet.rows = fleet.rows, []
+        if rows:
+            cur = con.cursor()
+            cur.executemany("insert into ais_tanker values (?,?,?,?,?,?,?,?,?,?)", rows)
+            cur.close()
+        tankers = sum(1 for s in fleet.ships.values() if is_tanker(s.get("type")))
+        update_state(ais={"msgs_no": fleet.count["no"], "msgs_fi": fleet.count["fi"], "draught_events": fleet.count["events"],
+                          "tankers_known": tankers, "last_flush": now_utc().isoformat(timespec="seconds")})
+
+
+async def main(con, stop=None, seconds=None):
+    stop = stop or asyncio.Event()
+    fleet = Fleet()
+    loop = asyncio.get_running_loop()
+    cli = finland(fleet, loop, stop)
+    tasks = [asyncio.create_task(norway(fleet, stop)), asyncio.create_task(flush_loop(fleet, con, stop))]
+    try:
+        if seconds:
+            await asyncio.sleep(seconds)
+            stop.set()
+        await asyncio.gather(*tasks, return_exceptions=True)
+    finally:
+        cli.loop_stop()
+
+
+if __name__ == "__main__":
+    secs = float(sys.argv[1]) if len(sys.argv) > 1 else None
+    asyncio.run(main(connect(), seconds=secs))
