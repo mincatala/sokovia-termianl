@@ -1,0 +1,19 @@
+id = "H20_crypto_funding_carry"
+title = "Cross-sectional funding carry across Hyperliquid perps"
+hypothesis = """Among the same point-in-time top 30 Hyperliquid perps, shorting the 6 with the highest trailing
+average funding and buying the 6 with the lowest (window 3, 7 or 14 days), equal weight, dollar neutral, rebalanced
+every 1 or 7 days, earns a positive return net of taker costs, with the funding received counted, out of sample.
+H1 tested extreme funding on BTC, ETH and SOL one coin at a time and was rejected; this is the carry trade across
+coins (Koijen et al. 2018 carry; crypto basis studies)."""
+rationale = """Leveraged longs in hyped coins pay a high funding rate to keep their position; the carry trader is
+paid for taking the other side and providing leverage. The risk is that the hyped coins keep rising faster than the
+funding they pay, which the test measures."""
+data = ["hist_hl_daily", "hist_hl_funding_all (hourly funding, known at each hour)"]
+universe = ["Hyperliquid perps, top 30 by trailing 30-day dollar volume, point in time"]
+bar = "1d"
+horizons_bars = [1, 7]
+costs = "hyperliquid perp taker + slippage 6.5 bp a side on every change of weight; funding summed per day on each leg"
+grid = "funding window 3/7/14 days x rebalance 1/7 days (6 configs)"
+benchmark = "zero (dollar-neutral long-short): raw net return"
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-24"
