@@ -1107,3 +1107,54 @@ def h21b_liq_magnets_oi():
 
 
 EXPERIMENTS.update({"H21_liq_magnets": h21_liq_magnets, "H21b_liq_magnets_oi": h21b_liq_magnets_oi})
+
+
+# ---------------------------------------------------------------- H22: GEX and the opening gap (edge board, 24 Dec)
+def h22_gex_gap():
+    y = _hist("yahoo_daily")
+    sp = y[y.sym == "SPY"].sort_values("ts")   # tradable open; ^GSPC's official open is stale (void run 12:47:36)
+    sp = sp[sp.ts >= pd.Timestamp("2011-01-01", tz="UTC")].dropna(subset=["o", "c", "tk_open", "tk"])
+    o = bt.bars_from(sp.assign(tk=sp.tk_open), price="o")
+    c = bt.bars_from(sp, price="c")
+    px = pd.concat([o, c]).sort_index()                      # open and close bars interleaved
+    px = px[~px.index.duplicated(keep="last")]
+    is_open = pd.Series(px.index.isin(o.index), index=px.index)
+    prev_close = c.reindex(px.index, method="ffill")          # at an open bar: the latest close, i.e. the previous day
+    prev_close[~is_open] = np.nan
+    gap = (px / prev_close - 1).where(is_open)
+    g = _hist("squeeze_gex")
+    cost = bt.COSTS_BPS["cme"]
+    results, sigs = {}, {}
+
+    def positions(z, thr):
+        p = pd.Series(0.0, index=px.index)
+        big = is_open & (gap.abs() >= thr) & z.notna()
+        side = np.sign(gap) * np.where(z > 0, -1.0, 1.0)     # long gamma: fade; short gamma: follow
+        p[big] = side[big]
+        return p                                             # 0 at every close bar: flat overnight
+
+    for win in (252, 504):
+        zg = _z(g.set_index("tk")["gex"], win, win // 2).rename("z").reset_index()
+        z = bt.asof(px.index, zg, ["z"])["z"].where(is_open)
+        for thr in (0.0025, 0.005):
+            k = f"win{win}_gap{thr * 100:.2f}"
+            sigs[k] = (z, thr)
+            results[k] = bt.backtest(positions(z, thr), px, cost, ppy=504)
+
+    def placebo(name):
+        z, thr = sigs[name]
+        return (lambda s: stats.sharpe(bt.backtest(positions(s, thr), px, cost, ppy=504).pnl)), z
+
+    # descriptive context (not part of the decision): open-to-close return after big gaps by GEX sign
+    oc = (px.shift(-1) / px - 1).where(is_open)
+    z0 = sigs["win252_gap0.25"][0]
+    d = pd.DataFrame({"gap": gap, "oc": oc, "z": z0}).dropna()
+    d = d[d.gap.abs() >= 0.0025]
+    cont = np.sign(d.gap) * d.oc
+    notes = (f"{len(d)} days with |gap| >= 0.25 % since 2011. Mean open-to-close move in the gap's direction (bp): "
+             f"GEX z > 0 {cont[d.z > 0].mean() * 1e4:.1f} (n {(d.z > 0).sum()}), GEX z <= 0 {cont[d.z <= 0].mean() * 1e4:.1f} "
+             f"(n {(d.z <= 0).sum()}). Positive = the gap extends. Two bars per day, so ppy = 504.")
+    return gate.evaluate("H22_gex_gap", results, ppy=504, placebo_fn=placebo, horizon=1, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["H22_gex_gap"] = h22_gex_gap

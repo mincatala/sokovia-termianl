@@ -132,6 +132,7 @@ Nothing has passed. Every line is out of sample, net of costs; details in `resea
 | H20 | Funding carry across the same perps: short the highest funding, long the lowest | -0.13 | 0.07 | 0.56 | 0.53 | rejected: funding pays ~0.3-0.4 a year, the crowded coins' price moves take 0.45-0.9 back (it is anti-momentum) |
 | H21 | BTC toward liquidation magnets, volume model of the Charts heatmap (Binance 1 h, 2020+) | -0.29 | 0.01 | 0.11 | 0.71 | rejected: the magnet runs the other way |
 | H21b | Same with the open-interest model (Binance OI, Sep 2020+) | 0.13 | 0.02 | 0.11 | 0.40 | rejected: same sign as H21 |
+| H22 | GEX decides the S&P opening gap: fade if long gamma, follow if short (edge board, `docs/edge-board/`) | -0.39 | 0.00 | 0.82 | 0.88 | rejected on SPY. A first run on ^GSPC nearly passed (0.80, DSR 0.92) but was the stale official open of the cash index: voided |
 
 Reading: the textbook premia (trend, carry, momentum, positioning) are weak or gone in liquid ETFs and futures
 since 2000 once costs, out-of-sample selection and every trial are counted. H2 and H7 are the only ones near the

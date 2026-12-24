@@ -219,3 +219,12 @@
 {"hid":"H21b_liq_magnets_oi","run":"2026-12-24T11:53:35+00:00","cfg":"d3_R2_H24","sr":-0.002749333809676414,"T":45838}
 {"hid":"H21b_liq_magnets_oi","run":"2026-12-24T11:53:35+00:00","cfg":"d3_R4_H6","sr":-0.016424332298148454,"T":45838}
 {"hid":"H21b_liq_magnets_oi","run":"2026-12-24T11:53:35+00:00","cfg":"d3_R4_H24","sr":-0.00871828452259346,"T":45838}
+{"hid":"H22_gex_gap","run":"2026-12-24T12:47:36+00:00","cfg":"win252_gap0.25","sr":0.022252166876158424,"T":7532}
+{"hid":"H22_gex_gap","run":"2026-12-24T12:47:36+00:00","cfg":"win252_gap0.50","sr":0.038481432536168196,"T":7532}
+{"hid":"H22_gex_gap","run":"2026-12-24T12:47:36+00:00","cfg":"win504_gap0.25","sr":0.026492054044845642,"T":7532}
+{"hid":"H22_gex_gap","run":"2026-12-24T12:47:36+00:00","cfg":"win504_gap0.50","sr":0.03306989994229921,"T":7532}
+{"hid": "H22_gex_gap", "void_run": "2026-12-24T12:47:36+00:00", "reason": "^GSPC official open is stale (stocks not yet traded print the previous close), so the measured gap is too small and the open-to-close move mechanically continues it; on SPY opens the continuation is 2-4 bp, at cost. Not tradable with ES. Rerun on SPY open/close."}
+{"hid":"H22_gex_gap","run":"2026-12-24T12:48:13+00:00","cfg":"win252_gap0.25","sr":0.002039347250166563,"T":7532}
+{"hid":"H22_gex_gap","run":"2026-12-24T12:48:13+00:00","cfg":"win252_gap0.50","sr":0.0014177115983885818,"T":7532}
+{"hid":"H22_gex_gap","run":"2026-12-24T12:48:13+00:00","cfg":"win504_gap0.25","sr":-0.0006165560796462193,"T":7532}
+{"hid":"H22_gex_gap","run":"2026-12-24T12:48:13+00:00","cfg":"win504_gap0.50","sr":-0.0030853292873350997,"T":7532}
