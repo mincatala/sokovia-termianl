@@ -1508,3 +1508,65 @@ def h33_svxy_premium_managed():
 
 
 EXPERIMENTS["H33_svxy_premium_managed"] = h33_svxy_premium_managed
+
+
+# ---------------------------------------------------------------- H34: SVXY with a Markov regime exit (Pau, 24 Dec)
+def _tails(res):
+    p = res.pnl.dropna()
+    wk = (1 + p).resample("W").prod() - 1
+    q = p.quantile(0.01)
+    m = res.metrics()
+    def ep(a, b):
+        x = p[(p.index >= pd.Timestamp(a, tz="UTC")) & (p.index <= pd.Timestamp(b, tz="UTC"))]
+        return (1 + x).prod() - 1
+    return (f"return {m['ret_ann']:.1%}/yr, Sharpe {m['sharpe_ann']:.2f}, max DD {m['max_dd']:.0%}, worst day {p.min():.1%}, "
+            f"worst week {wk.min():.1%}, CVaR 1 % {p[p <= q].mean():.1%}, skew {p.skew():.1f}, time in {(res.held > 0).mean():.0%}; "
+            f"Feb 2018 {ep('2018-02-01', '2018-02-28'):.0%}, Mar 2020 {ep('2020-02-20', '2020-03-31'):.0%}, Aug 2024 {ep('2024-07-25', '2024-08-15'):.0%}, "
+            f"Apr 2025 {ep('2025-04-01', '2025-04-30'):.0%}")
+
+
+def h34_svxy_markov_exit():
+    from . import regime
+    v = _hist("yahoo_vol")
+    px = bt.bars_from(v[v.sym == "SVXY"], price="ac")
+    vix_all = bt.bars_from(v[v.sym == "^VIX"], price="c")
+    ph, params = regime.p_high_tomorrow(vix_all)
+    ph = ph.reindex(px.index).ffill()
+    vix = vix_all.reindex(px.index).ffill()
+    vix3 = bt.bars_from(v[v.sym == "^VIX3M"], price="c").reindex(px.index).ffill()
+    inverted = vix >= vix3
+    rv = px.pct_change().rolling(21).std() * np.sqrt(252)
+    cost = 5.0
+    base = (0.35 / rv).clip(upper=1.0)
+
+    def pos_from(p, thr, curve):
+        w = base.where(~(p > thr), 0.0)
+        if curve:
+            w = w.where(~inverted, 0.0)
+        w[p.isna()] = 0.0
+        return w.fillna(0.0)
+
+    results, sigs = {}, {}
+    for thr in (0.5, 0.3):
+        for curve in (False, True):
+            k = f"mk{int(thr * 100)}{'_curve' if curve else ''}"
+            sigs[k] = (thr, curve)
+            results[k] = bt.backtest(pos_from(ph, thr, curve), px, cost, ppy=252)
+
+    def placebo(name):
+        thr, curve = sigs[name]
+        return (lambda s: stats.sharpe(bt.backtest(pos_from(s, thr, curve), px, cost, ppy=252).pnl)), ph
+
+    h33 = bt.backtest(base.where(~inverted, 0.0).fillna(0.0), px, cost, ppy=252)
+    hold = bt.backtest(pd.Series(1.0, index=px.index), px, cost, ppy=252)
+    hit = pd.DataFrame({"p": ph, "next": px.pct_change().shift(-1)}).dropna()
+    worst = hit.next.nsmallest(20)
+    lines = [f"- {k}: {_tails(r)}" for k, r in results.items()] + [f"- H33 tv35 + curve: {_tails(h33)}", f"- SVXY held: {_tails(hold)}"]
+    notes = ("Raw (absolute) results and tails, full sample:\n\n" + "\n".join(lines) +
+             f"\n\nMarkov model: P(high tomorrow) > 0.5 on {(ph > 0.5).mean():.0%} of days; before the 20 worst SVXY days it was above 0.5 "
+             f"on {(hit.p[worst.index] > 0.5).sum()} and above 0.3 on {(hit.p[worst.index] > 0.3).sum()}. Fitted VIX levels by state "
+             f"(calm, high) in {max(params)}: {params[max(params)]['mu_vix']}; transition matrix {params[max(params)]['A']}.")
+    return gate.evaluate("H34_svxy_markov_exit", results, ppy=252, placebo_fn=placebo, horizon=1, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["H34_svxy_markov_exit"] = h34_svxy_markov_exit
