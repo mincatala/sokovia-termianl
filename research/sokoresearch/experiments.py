@@ -1815,3 +1815,12 @@ def h38_svxy_vix_calls():
 
 
 EXPERIMENTS["H38_svxy_vix_calls"] = h38_svxy_vix_calls
+
+
+# ---------------------------------------------------------------- H39: the volatility traffic light (edge board 21-22)
+def h39_vol_light():
+    from . import semaforo
+    return semaforo.h39_vol_light()
+
+
+EXPERIMENTS["H39_vol_light"] = h39_vol_light
