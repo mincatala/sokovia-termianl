@@ -1,0 +1,94 @@
+{
+ "hid": "H10_polymarket_macro",
+ "title": "Sokovia release forecasts beat Polymarket's US macro bucket prices",
+ "run": "2026-12-24T11:00:59+00:00",
+ "configs": 8,
+ "trials_total": 8,
+ "research_end": "2026-06-13 00:00:00",
+ "chosen": [
+  [
+   "2025-02-07 00:00:00",
+   "h24_edge0.05_empirical",
+   0.220628
+  ],
+  [
+   "2025-05-13 00:00:00",
+   "h24_edge0.05_empirical",
+   0.227215
+  ],
+  [
+   "2025-09-11 00:00:00",
+   "h24_edge0.05_empirical",
+   0.100446
+  ],
+  [
+   "2026-03-06 00:00:00",
+   "h24_edge0.05_empirical",
+   0.080579
+  ]
+ ],
+ "best_cfg": "h24_edge0.05_empirical",
+ "oos": {
+  "sharpe_ann": -0.505183,
+  "ret_ann": -0.315683,
+  "vol_ann": 0.624888,
+  "sortino_ann": -2.161354,
+  "max_dd": -0.601937,
+  "turnover_ann": 0.0,
+  "hit": 0.266667,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.673284,
+  "T": 30
+ },
+ "dsr": {
+  "dsr": 0.038281,
+  "sr": -0.10653,
+  "sr0": 0.267133,
+  "n_trials": 8,
+  "T": 30,
+  "skew": 2.497195,
+  "kurt": 9.800822
+ },
+ "pbo": {
+  "pbo": 0.485714,
+  "n_comb": 70,
+  "logit_median": 0.223144
+ },
+ "subperiods_sharpe": [
+  -0.757745,
+  -0.196065,
+  -0.856738
+ ],
+ "boot_p": 0.814186,
+ "placebo": {
+  "obs": 0.082768,
+  "p": 0.043189,
+  "null_mean": -0.107587,
+  "null_p95": 0.078444
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.392498,
+  "ret_ann": 0.308845,
+  "vol_ann": 0.78687,
+  "sortino_ann": 2.145559,
+  "max_dd": -0.601937,
+  "turnover_ann": 1.450844,
+  "hit": 0.316667,
+  "exposure": 0.967742,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.728715,
+  "T": 62
+ },
+ "notes": "Buckets priced at the decision (h 24): 721 markets, 62 release days, 08 Mar 2024 → 10 Dec 2026.\nBrier Sokovia 0.1099 vs Polymarket 0.0933; log loss 0.356 vs 0.301 (lower is better).\nBy family (Brier Sokovia, Brier market, n): core_mom (0.086, 0.079, 45); core_yoy (0.0741, 0.0775, 60); cpi_mom (0.1272, 0.0739, 147); cpi_yoy (0.0877, 0.0577, 168); nfp (0.1394, 0.1475, 151); ur (0.1094, 0.108, 150).\n\n$200 simulated, compounding, quarter Kelly, 2 cents cost per share (whole sample, research + holdout):\n\n| Config | Bets | Hit | Final $ | Max DD |\n|---|---|---|---|---|\n| `h24_edge0.05_normal` | 397 | 39% | 106 | -64% |\n| `h24_edge0.05_empirical` | 371 | 43% | 246 | -60% |\n| `h24_edge0.10_normal` | 259 | 39% | 134 | -69% |\n| `h24_edge0.10_empirical` | 242 | 40% | 170 | -68% |\n| `h72_edge0.05_normal` | 296 | 37% | 107 | -59% |\n| `h72_edge0.05_empirical` | 272 | 42% | 135 | -63% |\n| `h72_edge0.10_normal` | 182 | 40% | 153 | -54% |\n| `h72_edge0.10_empirical` | 178 | 39% | 122 | -60% |\n\nCaveats: claims and pre-2022 ADP are today's vintage (small seasonal revisions); prices are 12-hour buckets (the only resolution Polymarket keeps for old markets), counted only once their bucket ended; a 2-cent cost is optimistic for thin buckets.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.04 < 0.95",
+  "PBO 0.49 > 0.3",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.814 > 0.05"
+ ]
+}

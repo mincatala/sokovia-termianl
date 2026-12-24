@@ -1,0 +1,88 @@
+{
+ "hid": "H11_polymarket_blend",
+ "title": "Sokovia, recalibrated and pooled with the Polymarket price, beats the price alone",
+ "run": "2026-12-24T11:11:21+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2026-06-13 00:00:00",
+ "chosen": [
+  [
+   "2025-02-07 00:00:00",
+   "edge0.03_linear",
+   -0.267261
+  ],
+  [
+   "2025-05-13 00:00:00",
+   "edge0.05_logit",
+   -0.128991
+  ],
+  [
+   "2025-09-11 00:00:00",
+   "edge0.05_logit",
+   -0.110256
+  ],
+  [
+   "2026-03-06 00:00:00",
+   "edge0.05_logit",
+   -0.049043
+  ]
+ ],
+ "best_cfg": "edge0.05_logit",
+ "oos": {
+  "sharpe_ann": -0.252232,
+  "ret_ann": -0.014496,
+  "vol_ann": 0.05747,
+  "sortino_ann": -0.182571,
+  "max_dd": -0.062398,
+  "turnover_ann": 1.474245,
+  "hit": 1.0,
+  "exposure": 0.032258,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.350714,
+  "T": 31
+ },
+ "dsr": {
+  "dsr": 0.087388,
+  "sr": -0.052766,
+  "sr0": 0.189098,
+  "n_trials": 4,
+  "T": 31,
+  "skew": -0.966348,
+  "kurt": 6.738632
+ },
+ "pbo": {
+  "pbo": 0.257143,
+  "n_comb": 70,
+  "logit_median": 1.386294
+ },
+ "subperiods_sharpe": [
+  -0.925714,
+  1.511648,
+  0.0
+ ],
+ "boot_p": 0.681319,
+ "placebo": null,
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.646588,
+  "ret_ann": -0.040763,
+  "vol_ann": 0.063043,
+  "sortino_ann": -0.479637,
+  "max_dd": -0.122859,
+  "turnover_ann": 2.901688,
+  "hit": 0.4,
+  "exposure": 0.15873,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -1.045279,
+  "T": 63
+ },
+ "notes": "Brier on 721 buckets: market 0.0933, Sokovia (all errors) 0.1099, Sokovia (last 24 errors) 0.1093. linear: weight on Sokovia at the last day 0.15, mean 0.12; logit: weight on Sokovia at the last day 0.10, mean 0.10.\n\n$200 simulated over the whole sample (research + holdout):\n\n| Config | Bets | Hit | Final $ | Max DD |\n|---|---|---|---|---|\n| `edge0.03_linear` | 72 | 26% | 132 | -34% |\n| `edge0.03_logit` | 38 | 42% | 168 | -17% |\n| `edge0.05_linear` | 34 | 32% | 147 | -27% |\n| `edge0.05_logit` | 17 | 41% | 178 | -12% |\n\nThe table covers the holdout too, so the holdout is spent once read. No placebo for these rules (they have no signal series to shift); the other checks apply. Prices are the last traded 12-hour price, not an executable quote.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.09 < 0.95",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.681 > 0.05"
+ ]
+}

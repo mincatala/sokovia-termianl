@@ -1,0 +1,19 @@
+id = "H19_crypto_xs_momentum"
+title = "Cross-sectional momentum across Hyperliquid perps, market neutral"
+hypothesis = """Among the 30 Hyperliquid perps with the highest trailing 30-day dollar volume (decided each day from
+data known then, delisted coins included, at least 60 days listed), going long the 6 with the best past L-day return
+and short the 6 with the worst (L = 7, 14, 28), equal weight, dollar neutral, rebalanced every 1 or 7 days, earns a
+positive return net of taker costs and of the funding each leg pays or receives, out of sample.
+Liu, Tsyvinski & Wu (2022) find 1-4 week momentum among the main crypto factors."""
+rationale = """Attention moves slowly across coins: a narrative (L2s, memes, AI, RWA) lifts the leaders first and
+the followers later, while capital leaves losers in steps. Late chasers and holders who are slow to cut pay for it.
+Against it: the longs usually pay high funding, which the test charges."""
+data = ["hist_hl_daily (every listed and delisted perp, daily OHLCV since May 2023)", "hist_hl_funding_all (hourly funding for every coin ever in the top 30)"]
+universe = ["Hyperliquid perps, top 30 by trailing 30-day dollar volume, point in time"]
+bar = "1d"
+horizons_bars = [1, 7]
+costs = "hyperliquid perp taker + slippage 6.5 bp a side on every change of weight; funding summed per day on each leg"
+grid = "lookback 7/14/28 x rebalance 1/7 days (6 configs)"
+benchmark = "zero (dollar-neutral long-short): raw net return"
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-24"
