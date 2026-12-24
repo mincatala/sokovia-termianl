@@ -1,0 +1,23 @@
+id = "H37_svxy_vrp_rule"
+title = "The video's VRP rule traded with SVXY: hold when VIX exceeds the forecast of realised volatility"
+hypothesis = """Pau: apply the Quant Guild rule (sell volatility when implied exceeds the forecast of realised) by buying SVXY
+instead of selling options. Each day at the close, forecast SPY's realised volatility over the next 21 trading days with
+a HAR model (daily, weekly, monthly realised variance; OLS on an expanding window, refit every month end using only
+targets already complete). Expected premium = VIX - forecast (vol points). Hold SVXY the next day when it is above
+thr = 0, 3 or 6 points, else cash; sizing either full weight or H33's 35 % vol target. Net of costs it has a positive
+out-of-sample Sharpe (absolute, benchmark zero)."""
+rationale = """H27 tested this as timing over always-short (excess return) with a fixed/expanding/rolling mean of realised vol;
+here the forecast is the HAR of F1 (valid relationship: VIX and HAR forecast realised variance) and the test is the
+absolute strategy Pau would run. Vol target from H33, chosen after seeing it: the DSR counts those trials."""
+payer = "crash-insurance buyers (risk premium)"
+euro_value_if_true = "guess: the premium with fewer bad months"
+data = ["hist_yahoo_vol SVXY, SPY, ^VIX"]
+universe = ["SVXY"]
+bar = "1d"
+horizons_bars = [1]
+grid = "Fixed: thr 0 / 3 / 6 vol points x full weight or vol target 35 % (6 configs)."
+costs = "ETF 5 bp a side"
+benchmark = "zero (absolute return); SVXY held reported"
+kill = "OOS net Sharpe <= 0, or wrong sign in 2 of 3 subperiods: rejected, no variants."
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-24"

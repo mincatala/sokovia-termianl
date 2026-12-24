@@ -1,0 +1,87 @@
+{
+ "hid": "H16_polymarket_favourites",
+ "title": "Polymarket underprices the favourite the day before a scheduled macro outcome",
+ "run": "2026-12-24T11:25:15+00:00",
+ "configs": 2,
+ "trials_total": 2,
+ "research_end": "2026-06-25 00:00:00",
+ "chosen": [
+  [
+   "2026-02-05 00:00:00",
+   "lo0.75",
+   0.503494
+  ],
+  [
+   "2026-03-17 00:00:00",
+   "lo0.75",
+   0.561494
+  ],
+  [
+   "2026-04-13 00:00:00",
+   "lo0.75",
+   0.540397
+  ],
+  [
+   "2026-05-18 00:00:00",
+   "lo0.75",
+   0.512762
+  ]
+ ],
+ "best_cfg": "lo0.75",
+ "oos": {
+  "sharpe_ann": -0.156823,
+  "ret_ann": -0.006189,
+  "vol_ann": 0.039463,
+  "sortino_ann": 0.0,
+  "max_dd": -0.028815,
+  "turnover_ann": 23.127038,
+  "hit": 0.923077,
+  "exposure": 0.351351,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.129355,
+  "T": 37
+ },
+ "dsr": {
+  "dsr": 0.252361,
+  "sr": -0.020059,
+  "sr0": 0.085456,
+  "n_trials": 2,
+  "T": 37,
+  "skew": -5.096154,
+  "kurt": 29.974193
+ },
+ "pbo": {
+  "pbo": 0.028571,
+  "n_comb": 70,
+  "logit_median": 0.693147
+ },
+ "subperiods_sharpe": [
+  4.402974,
+  -2.042082,
+  4.102696
+ ],
+ "boot_p": 0.626374,
+ "placebo": null,
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.999067,
+  "ret_ann": -0.059996,
+  "vol_ann": 0.060052,
+  "sortino_ann": -4.112815,
+  "max_dd": -0.158416,
+  "turnover_ann": 28.096154,
+  "hit": 0.826087,
+  "exposure": 0.370968,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -1.269003,
+  "T": 124
+ },
+ "notes": "176 events, 821 buckets, 27 series, 11 Dec 2024 → 22 Dec 2026.\n\n| Yes price | Buckets | Mean price | Won |\n|---|---|---|---|\n| 0.00-0.05 | 468 | 0.008 | 0.013 |\n| 0.05-0.15 | 86 | 0.094 | 0.081 |\n| 0.15-0.30 | 56 | 0.220 | 0.250 |\n| 0.30-0.60 | 77 | 0.427 | 0.390 |\n| 0.60-0.75 | 22 | 0.667 | 0.455 |\n| 0.75-0.90 | 24 | 0.837 | 0.750 |\n| 0.90-0.97 | 24 | 0.944 | 0.958 |\n| 0.97-1.01 | 64 | 0.988 | 0.984 |\n\n| Config | Bets | Hit | Final $ | Max DD |\n|---|---|---|---|---|\n| `lo0.60` | 71 | 72% | 139 | -34% |\n| `lo0.75` | 49 | 84% | 176 | -16% |\n\nThe tables cover the holdout too. Prices are last-trade 12-hour buckets: an executable check on live books is needed before anything else.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.25 < 0.95",
+  "OOS Sharpe <= 0",
+  "bootstrap p 0.626 > 0.05"
+ ]
+}

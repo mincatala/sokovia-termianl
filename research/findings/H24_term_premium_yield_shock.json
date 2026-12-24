@@ -1,0 +1,97 @@
+{
+ "hid": "H24_term_premium_yield_shock",
+ "title": "A sharp 10y rise driven by term premium hurts stocks over the next month (Morgan Stanley framework)",
+ "run": "2026-12-24T13:22:28+00:00",
+ "configs": 2,
+ "trials_total": 2,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2006-03-27 21:00:00",
+   "k1.5",
+   -0.010401
+  ],
+  [
+   "2010-03-08 21:00:00",
+   "k1.5",
+   -0.000743
+  ],
+  [
+   "2014-02-18 21:00:00",
+   "k1.5",
+   -0.000187
+  ],
+  [
+   "2018-01-29 21:00:00",
+   "k1.5",
+   6.3e-05
+  ],
+  [
+   "2022-01-07 21:00:00",
+   "k1.5",
+   -0.00157
+  ]
+ ],
+ "best_cfg": "k1.5",
+ "oos": {
+  "sharpe_ann": 0.108831,
+  "ret_ann": 0.004163,
+  "vol_ann": 0.038248,
+  "sortino_ann": 0.108616,
+  "max_dd": -0.100161,
+  "turnover_ann": 1.166432,
+  "hit": 0.542564,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.552612,
+  "T": 4969
+ },
+ "dsr": {
+  "dsr": 0.485537,
+  "sr": 0.006856,
+  "sr0": 0.007373,
+  "n_trials": 2,
+  "T": 4969,
+  "skew": -1.686685,
+  "kurt": 92.823354
+ },
+ "pbo": {
+  "pbo": 0.165,
+  "n_comb": 2000,
+  "logit_median": 0.693147
+ },
+ "subperiods_sharpe": [
+  0.11589,
+  0.181789,
+  0.108618
+ ],
+ "boot_p": 0.244755,
+ "placebo": {
+  "obs": 0.002078,
+  "p": 0.375415,
+  "null_mean": -0.000905,
+  "null_p95": 0.01168
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.03299,
+  "ret_ann": 0.001079,
+  "vol_ann": 0.032694,
+  "sortino_ann": 0.032095,
+  "max_dd": -0.100161,
+  "turnover_ann": 1.033876,
+  "hit": 0.492322,
+  "exposure": 1.0,
+  "cost_ann": 0.000207,
+  "carry_ann": 0.0,
+  "nw_t": 0.218465,
+  "T": 8531
+ },
+ "notes": "Trigger episodes (starts): k1.5 64, k2.0 29. Term premium assumed known 7 days after its date.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.49 < 0.95",
+  "bootstrap p 0.245 > 0.05",
+  "placebo p 0.375 > 0.05"
+ ]
+}

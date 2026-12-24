@@ -1,0 +1,18 @@
+id = "H18_crypto_trend"
+title = "Trend on BTC and ETH: hold only above the moving average"
+hypothesis = """Holding BTC or ETH only while its daily close is above its n-day simple moving average (n = 20, 50,
+100, 200), flat otherwise, beats holding the coin with the same average exposure, net of spot costs, out of sample.
+Time-series momentum is the most cited crypto anomaly (Liu & Tsyvinski 2021); this asks whether it survives the
+house benchmark, which takes away the market's drift."""
+rationale = """Crypto investors under-react to news and then chase: flows arrive in waves (retail, then funds), so a
+move tends to continue for weeks. Late buyers in the wave pay the early ones; the trend follower also sidesteps part
+of the 70-80 % drawdowns, which leveraged holders are forced to sell into."""
+data = ["hist_coinmetrics (BTC since 2010, ETH since 2015, daily close known at 02:00 UTC the next day)"]
+universe = ["BTC (from 2015-01-01)", "ETH (from 2016-06-01)"]
+bar = "1d"
+horizons_bars = [20, 50]
+costs = "crypto spot taker + slippage: 10 bp a side (bt.COSTS_BPS['crypto_spot']); long or flat only, so no funding"
+grid = "2 coins x SMA 20/50/100/200, long or flat (8 configs)"
+benchmark = "the coin's buy and hold scaled by the strategy's own past average exposure (timing skill only)"
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-24"

@@ -34,7 +34,7 @@ How navigation works: `route()` shows `[data-view]` from `VIEWS`. Sections are `
 | Bonds `#bonds` (T) | res, curve, priced, real, cycle, supply, guide | `bondsRender` → `bd*` |
 | FX `#fx` (F7) | res DASHBOARD (9 pairs: spot, 1W/1M/3M, vol, z, trend, CTA, 3M carry, carry/vol; DXY, regime, strongest KPIs), rates RATES & CARRY (OECD 3M/10Y via FRED, €STR/EA 10Y for EZ; 5y regression «fair value» on the 10Y differential), pos POSITIONING (CFTC TFF, `S.treas.cot` FX keys), regime DOLLAR REGIME (`fxSmile`, DXY–SPX 63d), seas SEASONALITY (9 pairs + DXY + gold), corr CORRELATIONS | `fxRender` → `fxRes`/`fxRates`/`fxPos`/`fxRegime`/`fxSeas`; `corr` = `heat()`+`roll()`+`#rp` on **`D.corr` from the 16-Dec seed** (to remove, step 6) |
 | Sectors `#sect` (F4) | res, teo, ciclo, rot, val, tip, disp | `sectRender` |
-| Commodities `#cmdty` (F6) | curve CURVES & CARRY, inv INVENTORIES, pos POSITIONING (CFTC), oil OIL MODEL · PAPER (v51), supply WHO SUPPLIES | `cmdtyRender` → `cmRender` per section (`S.cmdty` ← `live/cmdty`); oil → `#cm-oil` from `S.oil` ← `{t:'oil'}` / `live/oil`. supply = `mat()` «Who controls what» (`#msel`, 9 `D.cuotas` seed tables, top-3, HHI, bars) + `chokes()` (`D.chokepoints` mb/d, EIA 2023, + `S.ais`); same `D.cuotas` also feeds the Monitor map choropleth (`choro`, map layer: kept) |
+| Commodities `#cmdty` (F6) | curve CURVES & CARRY, inv INVENTORIES, pos POSITIONING (CFTC), oil OIL MODEL · PAPER (v53), supply WHO SUPPLIES | `cmdtyRender` → `cmRender` per section (`S.cmdty` ← `live/cmdty`); oil → `#cm-oil` from `S.oil` ← `{t:'oil'}` / `live/oil`. supply = `mat()` «Who controls what» (`#msel`, 9 `D.cuotas` seed tables, top-3, HHI, bars) + `chokes()` (`D.chokepoints` mb/d, EIA 2023, + `S.ais`); same `D.cuotas` also feeds the Monitor map choropleth (`choro`, map layer: kept) |
 
 ### PROBABILITIES (1)
 `#prob` (F3): merc, ball (Polymarket whales), anom · `probPage`.
@@ -160,11 +160,11 @@ Checked against `index.html` / `collector.mjs` on 23 Dec 2026. Filter: official 
 - Gold stays in `fx/seas` (it already sits next to DXY there and has no seasonality home in cmdty); no gold seasonality is added to cmdty.
 
 ### Final section lists
-**COMMODITIES `#cmdty` (F6)** — `SECT.cmdty`, 5 tabs (4 + `oil` in v51), render `cmdtyRender` → `cmRender` per section:
+**COMMODITIES `#cmdty` (F6)** — `SECT.cmdty`, 5 tabs (4 + `oil` in v53), render `cmdtyRender` → `cmRender` per section:
 1. `curve` CURVES & CARRY — table, 9 contracts: front price, 1W/1M %, front−12M spread %, annualised roll yield, state (backwardation / contango), 3Y percentile of the spread; click a row → term-structure chart (today, 1M ago, 1Y ago). Under it: gold block (fair value from DFII10 + DXY, gap, z; link to the Charts template). HOW TO READ.
 2. `inv` INVENTORIES — 6 EIA series: level, Δ week, vs 5Y average (%), position in 5Y min–max range; selected series chart with the 5Y seasonal band. Next release time (Wed crude, Thu gas). Needs `eiaKey`.
 3. `pos` POSITIONING (CFTC) — managed money net % OI, 3Y pctl, Δ wk; producer/merchant and swap dealer net % OI; reading column (same thresholds as `cellCot`); Friday release.
-4. `oil` OIL MODEL · PAPER (v51, owner's request) — container `#cm-oil`, data `S.oil` (`{t:'oil'}` → `live/oil`, pipeline `oil-quant-satellite/` started by `collector.mjs`). Top: badge «Historical test rejected (H41) · forward paper test only» + «Not investment advice». Blocks: today's frozen prediction for WTI `xyz:CL` and Brent `xyz:BRENTOIL` on Hyperliquid (P(green UTC day), paper signal LONG > 0.60 / SHORT < 0.40 / FLAT, frozen time); paper account (200 USDC, open positions with entry / SL / TP, equity curve, trades); forward record (prediction vs outcome, hit rate vs base rate, n); features (value + «collecting, n days» for Sentinel-1 Cushing shadow index, AIS tanker draught Norway/Finland, HL funding, crack spread, DXY: values only, each linked to its home, no second chart); one source-status line per input. No H41 backtest numbers shown.
+4. `oil` OIL MODEL · PAPER (v53, owner's request) — container `#cm-oil`, data `S.oil` (`{t:'oil'}` → `live/oil`, pipeline `oil-quant-satellite/` started by `collector.mjs`). Top: badge «Historical test rejected (H41) · forward paper test only» + «Not investment advice». Blocks: today's frozen prediction for WTI `xyz:CL` and Brent `xyz:BRENTOIL` on Hyperliquid (P(green UTC day), paper signal LONG > 0.60 / SHORT < 0.40 / FLAT, frozen time); paper account (200 USDC, open positions with entry / SL / TP, equity curve, trades); forward record (prediction vs outcome, hit rate vs base rate, n); features (value + «collecting, n days» for Sentinel-1 Cushing shadow index, AIS tanker draught Norway/Finland, HL funding, crack spread, DXY: values only, each linked to its home, no second chart); one source-status line per input. No H41 backtest numbers shown.
 5. `supply` WHO SUPPLIES — current `mat()` (`#msel`, top-3, HHI, bars) and `chokes()` (chokepoints mb/d + AIS), with source year in the header.
 Old hash `#cmdty` → `cmdty/curve` (default first tab).
 
@@ -185,14 +185,14 @@ Old hash `#cmdty` → `cmdty/curve` (default first tab).
 | Gold block | (inside curves) | — | `GOLD`, `XAU` → `cmdty/curve` |
 | Inventories | … › INVENTORIES | — | `INV`, `EIA`, `CUSHING`, `STOR` → `cmdty/inv` |
 | Commodity COT | … › POSITIONING (CFTC) | — | `CCOT`, `MMPOS` → `cmdty/pos` |
-| Oil model (v51) | … › OIL MODEL · PAPER (between POSITIONING and WHO SUPPLIES) | — | `OIL`, `OILM`, `PAPER` → `cmdty/oil` (checked free); search entry «Oil model · paper trading» |
+| Oil model (v53) | … › OIL MODEL · PAPER (between POSITIONING and WHO SUPPLIES) | — | `OIL`, `OILM`, `PAPER` → `cmdty/oil` (checked free); search entry «Oil model · paper trading» |
 | Supply | … › WHO SUPPLIES | — | `CHOKE`, `SUPPLY` → `cmdty/supply` |
 | REER | MARKETS › FX › CARRY & VALUE | — | `REER`, `PPP` → `fx/rates` |
 | FX COT | MARKETS › FX › POSITIONING | — | `FXCOT` → `fx/pos` |
 | Custody | MARKETS › Bonds › SUPPLY & POSITIONING | — | `CUSTODY`, `FOREIGN` → `bonds/supply`; `COT` → `bonds/supply` |
 Also fix the duplicate `FX` and `ECO` keys in `CMDS0` (step 1) and the stale `COT:'macro/liq'`, `SUBASTAS/AUC:'macro/fisc'` in `CMDS` (step 3). Search index: add the four cmdty sections and the REER/custody blocks.
 
-Menu stays within limits: 6 groups, MARKETS 5 entries (6 once PROBABILITIES folds in, step 8); `SECT.cmdty` 4, `SECT.fx` 5. v51: `SECT.cmdty` 5 (oil added); no new side entry (`SUBS('cmdty')` follows `SECT`), no new F-key.
+Menu stays within limits: 6 groups, MARKETS 5 entries (6 once PROBABILITIES folds in, step 8); `SECT.cmdty` 4, `SECT.fx` 5. v53: `SECT.cmdty` 5 (oil added); no new side entry (`SUBS('cmdty')` follows `SECT`), no new F-key.
 
 ### Engine and data (for whoever implements)
 - One message `{t:'cmdty'}` → `S.cmdty` = `{curves, inv, cot, ts}`, shared as `live/cmdty` (slim, < 235 KB) and included in `snapshot.json` / `tools/build_snap.py`. REER ids (`RBUSBIS` … `RBCNBIS`) and `WMTSECL1` are plain FRED series → add to the FRED list (`macro.*`), no new message. Run `tools/stamp.py`.
@@ -260,7 +260,28 @@ One grading function `fcGrade(fc)` replaces the ad-hoc mix of `fcSig`/`fcTest` w
 
 What the user notices: Brain opens on a clickable network that says, node by node, what is going on, how it connects and whether to trust the Sokovia number; TRACK RECORD answers «was my forecast good, what did it say for today, since when»; the Conclusions card, Fig. 4, SCANNER and MODELS tabs disappear; nothing new outside Brain. Not investment advice.
 
-## (g) Oil model · paper (v51, owner's request)
+## (g) Edge research in the terminal, 24 Dec 2026
+
+Input: `docs/RESEARCH.md` §7 (H1-H24, all rejected), `docs/edge-board/14`, `15`, `16`. Nothing passed the gate, so Brain gets nothing and no screen, side entry, F-key or mnemonic is added. What the research does change is how far to trust panels that already exist. Each tested panel gets one validity line, and sentences our own tests contradict are removed.
+
+| # | Candidate | Decision |
+|---|---|---|
+| 1 | CTA validity | **Yes.** Machines › TREND CTA (`flowCta`): `brQ('flow/cta')` at the top (new `BRQ` key; the `flow/` prefix avoids clashes with Brain keys). *Answers:* «Where a trend-following model would be long or short, and the prices that flip it tomorrow.» *How valid:* «Daily returns track the DBMF managed-futures replicator (corr 0.54, 2019-26). Not validated as a measure of real CTA positions (0.08 against CFTC leveraged-fund S&P net). Re-checked on 2027 data.» In its HOW TO READ, «which is where real CTAs start selling or buying in size» → «where the model changes sign». The `mechSummary` row, FX CTA column and Today KPI are unchanged: the line has one home |
+| 2 | Research ledger | **No.** It is not a signal and changes no decision. Showing it would break «rejected findings are never shown». It lives in `docs/RESEARCH.md` §7 (stop 30 Jun 2027) |
+| 3a | Dealer gamma (H4, H22, H23) | **Yes.** Machines › DEALER GAMMA (`flowGam`): `brQ('flow/gam')`, *How valid:* «Tested 2011-26: gamma tracks the size of the day's range (rank corr −0.52), but adds nothing to the VIX for the next 5 days and does not tell whether a move continues or reverses.» |
+| 3b | HOW TO READ claims our tests refuted | **Remove, add nothing.** `fxRates` (~l.2273): drop «carry/vol above ~0.3 has historically made carry trades attractive» (H9). FX › POSITIONING (~l.2308) and Commodities › POSITIONING (~l.2383): «crowded trades whose unwind accelerates / unwind violently» → «crowded positioning» (H6). Commodities › CURVES (~l.2351): keep the roll description, drop wording that the roll can be harvested (H5) |
+| 3c | Liquidation map (H21, H21b) | **Yes, via `charts-specialist`.** Tooltip on the liquidation-map toggle: «Where forced orders sit, not where price goes next (tested on BTC 2020-26).» Same words in SOKO's `get_chart` description (~l.3918) |
+| 3d | Stale cash-index open | **No.** No screen uses the ^GSPC open. It is a data rule and stays in RESEARCH.md |
+| 3e | Term-premium share of 10y moves (H24) | **No.** Bonds › REAL (`bdReal`) already splits the 10y move into real, breakeven and Kim-Wright term premium. The stock rule was rejected |
+| 3f | H18, H19, H10/H14 readings | **No.** These were rejected or need more history: re-test them in 2027 |
+
+Plan (navigation unchanged):
+1. **Add** `BRQ['flow/cta']` and `BRQ['flow/gam']`, prepended in `flowCta` and `flowGam`. *User: one «How valid» line on two Machines tabs.*
+2. **Edit** the four sentences in 3b and the CTA one. *User: no promises our tests refuted.*
+3. **Hand off** 3c to `charts-specialist`.
+4. **Checks:** `node --check`, `nav_check.js`, and `qa_sweep.js` on flow/cta, flow/gam, fx/rates, fx/pos, cmdty/pos and cmdty/curve.
+5. **Future promoted finding:** a row in Brain › TRIANGLE or a badge in its Machines tab, with its frozen `signals` record, through this agent.
+## (h) Oil model · paper (v53, owner's request)
 
 Checked against `docs/STRUCTURE.md` and `index.html` on 24 Dec 2026. Section of an existing view (`cmdty/oil`), not a new view; no F-key; side entry via `SUBS('cmdty')`.
 

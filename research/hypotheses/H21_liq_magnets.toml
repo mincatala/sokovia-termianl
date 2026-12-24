@@ -1,0 +1,24 @@
+id = "H21_liq_magnets"
+title = "BTC toward liquidation magnets (volume model of the Charts heatmap)"
+hypothesis = """Rebuild, point in time, the Liquidation Fuel estimate of Charts (v51): every hour's volume opens
+positions split 50/50 long/short over leverage 5-100x (weights 12/28/30/18/12 %), placed at the bar's typical price
+± 1/leverage (minus 0.5 % maintenance), each removed once price trades through it, and dropped after 30 days. When the
+estimated short liquidations within ±d % above price outweigh the long liquidations below by a ratio R (or the
+reverse), go with the side that has more fuel, toward the biggest cluster inside ±d %: exit when price reaches that
+cluster or after H hours. The trade earns a positive return net of costs and funding, out of sample.
+Grid: d = 1 / 3 %, R = 2 / 4, H = 6 / 24 h (8 configs)."""
+rationale = """Liquidations are forced market orders: when price nears a dense cluster of stops and liquidation
+prices, crossing it triggers more forced buying (shorts) or selling (longs), which pushes price further. Market
+makers and informed traders hunt those levels; the forced sellers pay for it. Against it: everybody sees the same
+heatmaps, and the estimate is a model, not the venues' real books."""
+data = ["hist_binance_btc_1h (Binance BTCUSDT perp hourly OHLCV, quote volume, taker buy volume and funding since 2020, from data.binance.vision; bar known at its close)"]
+universe = ["BTC"]
+bar = "1h"
+horizons_bars = [6, 24]
+costs = "binance perp taker + slippage 7 bp a side (bt.COSTS_BPS['binance_perp']); Binance 8-hourly funding on the held position"
+benchmark = "zero (long or short timing): raw net return"
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses; holdout = last 365 days"
+notes = """Amended before any test ran (24 Dec): the first data choice, Yahoo BTC-USD 1 h, reports zero volume in half
+of the hours, which breaks a volume model; Binance perp klines replace it. This is the volume fallback of the heatmap. The open-interest version (OI changes per venue, which the
+terminal uses when the engine has them) is H21b."""
+registered = "2026-12-24"

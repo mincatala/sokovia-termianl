@@ -1,0 +1,99 @@
+{
+ "hid": "H29_bond_hedge_corr",
+ "title": "Hold the bond hedge only while stocks and bonds have been moving opposite",
+ "run": "2026-12-24T14:28:58+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2011-12-06 21:00:00",
+   "win126_thr+0.2",
+   0.02389
+  ],
+  [
+   "2014-09-29 21:00:00",
+   "win126_thr+0.2",
+   0.022647
+  ],
+  [
+   "2017-07-20 21:00:00",
+   "win126_thr+0.2",
+   0.021577
+  ],
+  [
+   "2020-05-11 21:00:00",
+   "win126_thr+0.2",
+   0.021207
+  ],
+  [
+   "2023-03-02 21:00:00",
+   "win126_thr+0.2",
+   0.003045
+  ]
+ ],
+ "best_cfg": "win63_thr+0.0",
+ "oos": {
+  "sharpe_ann": -0.316903,
+  "ret_ann": -0.006208,
+  "vol_ann": 0.019589,
+  "sortino_ann": -0.308495,
+  "max_dd": -0.11163,
+  "turnover_ann": 2.567789,
+  "hit": 0.519601,
+  "exposure": 0.765355,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -1.213058,
+  "T": 3533
+ },
+ "dsr": {
+  "dsr": 0.011694,
+  "sr": -0.019963,
+  "sr0": 0.017703,
+  "n_trials": 4,
+  "T": 3533,
+  "skew": -1.429246,
+  "kurt": 36.202968
+ },
+ "pbo": {
+  "pbo": 0.6535,
+  "n_comb": 2000,
+  "logit_median": -0.405465
+ },
+ "subperiods_sharpe": [
+  0.541354,
+  0.120148,
+  -0.602163
+ ],
+ "boot_p": 0.925075,
+ "placebo": {
+  "obs": 0.002521,
+  "p": 0.282392,
+  "null_mean": -0.005076,
+  "null_p95": 0.01874
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.040026,
+  "ret_ann": 0.001026,
+  "vol_ann": 0.025642,
+  "sortino_ann": 0.049971,
+  "max_dd": -0.120463,
+  "turnover_ann": 3.325513,
+  "hit": 0.520018,
+  "exposure": 0.744705,
+  "cost_ann": 0.000665,
+  "carry_ann": 0.0,
+  "nw_t": 0.214065,
+  "T": 6138
+ },
+ "notes": "Context (raw, win126 thr 0): 60/40 with the rule: Sharpe 0.79, max DD -31%, 2022 -14%; static 60/40: Sharpe 0.81, max DD -31%, 2022 -16%. Share of days in IEF: 77%.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.01 < 0.95",
+  "PBO 0.65 > 0.3",
+  "OOS Sharpe <= 0",
+  "bootstrap p 0.925 > 0.05",
+  "placebo p 0.282 > 0.05"
+ ]
+}

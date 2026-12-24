@@ -1,0 +1,23 @@
+id = "H38_svxy_vix_calls"
+title = "SVXY held with a monthly budget of OTM VIX calls (60-90 days) as a convex hedge"
+hypothesis = """Pau: hold SVXY and spend a small slice of capital on out-of-the-money VIX calls 60-90 days out, rolled. Every
+month (first trading day) sell the calls held and buy new 75-day calls with b = 0.5 % or 1 % of equity, strike K = 1.3x
+or 1.8x the forward; the rest is SVXY. Net of option spreads and ETF costs it has a positive out-of-sample Sharpe and a
+much smaller max drawdown than SVXY held."""
+rationale = """Convex hedge against the jump-from-calm days that no signal catches (H33/H34). WARNING, model prices: we have no
+VIX option prices. Calls are priced with Black-76 on a forward F(T) = VIX3M + (VIX - VIX3M) exp(-T/45) (spot VIX at
+expiry, VIX3M for long tenors), implied vol = VVIX x (30/T)^0.25 with skew +0.4 x ln(K/F), and 10 % of premium
+round-trip spread (5 % each side). Real VIX futures moved less than our forward in some spikes and real skew varies,
+so results are an approximation; a promotion would need real option data (Cboe DataShop or OptionMetrics)."""
+payer = "crash-insurance buyers (risk premium); the calls pay back part of it"
+euro_value_if_true = "guess: premium kept, crash capped"
+data = ["hist_yahoo_vol SVXY, ^VIX, ^VIX3M, ^VVIX"]
+universe = ["SVXY", "VIX calls (model)"]
+bar = "1d"
+horizons_bars = [1]
+grid = "Fixed: b 0.5 % or 1 % a month x K/F 1.3 or 1.8 (4 configs)."
+costs = "SVXY 5 bp a side; options 5 % of premium each side"
+benchmark = "zero (absolute return); SVXY held reported"
+kill = "OOS net Sharpe <= 0, or wrong sign in 2 of 3 subperiods: rejected, no variants."
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-24"

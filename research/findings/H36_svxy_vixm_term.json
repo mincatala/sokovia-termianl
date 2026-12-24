@@ -1,0 +1,97 @@
+{
+ "hid": "H36_svxy_vixm_term",
+ "title": "Term-structure spread in spot VIX ETPs: long SVXY (short front futures) + long VIXM (long months 4-7)",
+ "run": "2026-12-24T15:17:46+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2017-06-14 21:00:00",
+   "h50",
+   0.049112
+  ],
+  [
+   "2019-02-28 21:00:00",
+   "h50_curve",
+   0.035301
+  ],
+  [
+   "2020-11-09 21:00:00",
+   "h50_curve",
+   0.035035
+  ],
+  [
+   "2022-07-26 21:00:00",
+   "h50_curve",
+   0.038535
+  ],
+  [
+   "2024-04-10 21:00:00",
+   "h50_curve",
+   0.046425
+  ]
+ ],
+ "best_cfg": "h50_curve",
+ "oos": {
+  "sharpe_ann": 0.412074,
+  "ret_ann": 0.060744,
+  "vol_ann": 0.147411,
+  "sortino_ann": 0.346161,
+  "max_dd": -0.412395,
+  "turnover_ann": 10.377367,
+  "hit": 0.612887,
+  "exposure": 0.918881,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 1.051256,
+  "T": 2145
+ },
+ "dsr": {
+  "dsr": 0.554597,
+  "sr": 0.025958,
+  "sr0": 0.022721,
+  "n_trials": 4,
+  "T": 2145,
+  "skew": -6.637816,
+  "kurt": 119.26592
+ },
+ "pbo": {
+  "pbo": 0.5845,
+  "n_comb": 2000,
+  "logit_median": -0.405465
+ },
+ "subperiods_sharpe": [
+  -0.410393,
+  1.00397,
+  1.153504
+ ],
+ "boot_p": 0.127872,
+ "placebo": {
+  "obs": 0.039379,
+  "p": 0.046512,
+  "null_mean": 0.028849,
+  "null_p95": 0.03908
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.625125,
+  "ret_ann": 0.084163,
+  "vol_ann": 0.134634,
+  "sortino_ann": 0.636987,
+  "max_dd": -0.197346,
+  "turnover_ann": 9.534885,
+  "hit": 0.596291,
+  "exposure": 0.9161,
+  "cost_ann": 0.004767,
+  "carry_ann": 0.0,
+  "nw_t": 2.601801,
+  "T": 3826
+ },
+ "notes": "Raw (absolute) results and tails, full sample since 2011:\n\n- h50: return 8.0%/yr, Sharpe 0.50, max DD -41%, worst day -20.2%, worst week -29.0%, CVaR 1 % -5.0%, skew -3.8, time in 98%; Feb 2018 -32%, Mar 2020 -20%, Aug 2024 -6%, Apr 2025 -7%\n- h50_curve: return 8.4%/yr, Sharpe 0.63, max DD -20%, worst day -8.0%, worst week -9.1%, CVaR 1 % -4.1%, skew -1.7, time in 92%; Feb 2018 -5%, Mar 2020 -7%, Aug 2024 -2%, Apr 2025 1%\n- h100: return 5.5%/yr, Sharpe 0.41, max DD -40%, worst day -26.9%, worst week -33.8%, CVaR 1 % -4.2%, skew -9.4, time in 98%; Feb 2018 -36%, Mar 2020 -1%, Aug 2024 -2%, Apr 2025 -1%\n- h100_curve: return 5.5%/yr, Sharpe 0.53, max DD -19%, worst day -6.6%, worst week -7.1%, CVaR 1 % -3.3%, skew -1.7, time in 92%; Feb 2018 -4%, Mar 2020 -4%, Aug 2024 -2%, Apr 2025 0%",
+ "status": "rejected",
+ "why": [
+  "DSR 0.55 < 0.95",
+  "PBO 0.58 > 0.3",
+  "bootstrap p 0.128 > 0.05"
+ ]
+}

@@ -1,0 +1,26 @@
+id = "H22_gex_gap"
+title = "Dealer gamma decides the S&P opening gap: fade it when dealers are long gamma, follow it when short"
+hypothesis = """When the S&P 500 opens with a gap of at least a fixed size against the previous close, the open-to-close move
+depends on dealer gamma known before the open (SqueezeMetrics GEX of the previous day, z-scored on its own past):
+with GEX above its rolling mean the gap tends to close (fade it), with GEX below it the gap tends to extend (follow it).
+Trading that rule open to close, flat overnight, earns money net of costs out of sample."""
+rationale = """Option dealers delta-hedge mechanically. Long gamma, they sell rallies and buy dips, damping the day's move and
+pulling price back toward where the gap started; short gamma, they hedge with the move. The one fact that already
+held here (H4): GEX predicts the day's range (rank corr -0.52). H4 traded the previous day's direction open to open;
+this trades the gap the market shows at the open, inside the day, which is where H4 says the effect lives.
+Payer: the dealer hedging book and late intraday momentum or reversal traders."""
+payer = "option dealers' mechanical delta hedging"
+euro_value_if_true = "guess: a few hundred to ~2,000 EUR a year on one CME micro ES contract"
+data = ["hist_squeeze_gex (GEX daily since 2011, known 13:00 UTC next day, before the 14:30 UTC open)",
+        "hist_yahoo_daily SPY open and close (a traded open; the ^GSPC official open is stale, see the void run)"]
+universe = ["S&P 500 via SPY open/close (CME micro ES in practice)"]
+bar = "intraday: decided at the open, closed at the close, flat overnight"
+horizons_bars = [1]
+grid = """Fixed before looking: gap threshold 0.25 % or 0.50 % x GEX z window 252 or 504 days (4 configs, same sign logic,
+z > 0 fade, z <= 0 follow). Four configs only because the gate cannot score a single one (PBO undefined)."""
+costs = "CME futures 2 bp a side (entry at the open, exit at the close: 4 bp a trade day)"
+benchmark = "zero (long-short timing)"
+caveats = "Fills assumed at the official open and close prints (ES trades around them; slight optimism). Yahoo ^GSPC opens before ~2015 can equal the previous close on some days; days with a zero gap are flat by construction."
+kill = "OOS net Sharpe < 0.2, or wrong sign in 2 of 3 subperiods, or fewer than 300 trade days: rejected, no variants."
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-24"
