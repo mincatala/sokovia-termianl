@@ -216,13 +216,33 @@ async def main():
     live = {}
     journal("start", f"Pipeline {VERSION} started in {M5.MODE} mode: AIS feeds, Hyperliquid every minute, retrain and freeze at 00:03 UTC, Sentinel-1 every 6 h.")
 
+    try:   # PC was off: fetch the missed 1h candles and book what happened meanwhile (stops, targets, variant entries)
+        cur = con.cursor()
+        gap0 = run(cur, "select max(t) from hl_candles where coin='xyz:CL' and interval='1h'")[0][0]
+        if gap0 is not None:
+            days = min(30, max(2, (now_utc().replace(tzinfo=None) - pd.Timestamp(gap0)).days + 2))
+            M1.load_hl_candles(cur, "1h", days, M1.HL_COINS)
+            M1.load_hl_funding(cur)
+            M5.catch_up(cur, pd.Timestamp(gap0))
+    except Exception as e:
+        L.warning("catch-up: %s", e)
+        update_state(errors={"catch_up": f"{now_utc():%Y-%m-%d %H:%M} {e}"[:200]})
     try:
         views(con.cursor())
     except Exception as e:
         L.warning("views: %s", e)
 
+    last_tick = [time.time()]
+
     def bot_tick():
         cur = con.cursor()
+        if time.time() - last_tick[0] > 600:     # woke from sleep: same catch-up as at start
+            try:
+                M1.load_hl_candles(cur, "1h", 2 + int((time.time() - last_tick[0]) // 86400), M1.HL_COINS)
+                M5.catch_up(cur, pd.Timestamp(now_utc().replace(tzinfo=None)) - pd.Timedelta(seconds=time.time() - last_tick[0]))
+            except Exception as e:
+                update_state(errors={"catch_up": f"{now_utc():%Y-%m-%d %H:%M} {e}"[:200]})
+        last_tick[0] = time.time()
         mids = M1.load_hl_live(cur)
         f = {r[0]: r[1] for r in run(cur, "select coin, funding_rate from hl_live where t = (select max(t) from hl_live)")}
         live.update(mids)
