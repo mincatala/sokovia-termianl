@@ -557,3 +557,62 @@ def rule_overround(P_, cost, n_listed, frac=0.10):
 def rule_longshot(P_, thr, cost=0.02, frac=0.02):
     """H14: buy No on every bucket priced below thr."""
     return pd.DataFrame([_bet(r, "no", frac, cost) for r in P_.itertuples() if r.p < thr and 1 - r.p + cost < 1])
+
+
+# ------------------------------------------------------------------ H15: FOMC decisions, fed funds futures vs Polymarket
+FOMC = [pd.Timestamp(d, tz="UTC") for d in (  # decision days, published by the Fed a year ahead
+    "2024-01-31", "2024-03-20", "2024-05-01", "2024-06-12", "2024-07-31", "2024-09-18", "2024-11-07", "2024-12-18",
+    "2025-01-29", "2025-03-19", "2025-05-07", "2025-06-18", "2025-07-30", "2025-09-17", "2025-10-29", "2025-12-10",
+    "2026-01-28", "2026-03-18", "2026-04-29", "2026-06-17", "2026-07-29", "2026-09-16", "2026-10-28", "2026-12-09")]
+
+
+def fed_panel(min_post_days=8):
+    """One row per Polymarket Fed bucket: futures-implied probability (q), Polymarket price (p) at 12:00 UTC on decision
+    day, outcome. Meetings with fewer than min_post_days left in the month are dropped (the front contract can't see them)."""
+    mk, px = _hist("pm_fed_markets"), _hist("pm_fed_prices")
+    zq, w = _hist("zq_daily").sort_values("tk"), _hist("fred_weekly")
+    dff = w[w.sid == "DFF"].sort_values("tk")
+    pxs = {t: g.sort_values("tk") for t, g in px.groupby("token")}
+    rows = []
+    for ev, g in mk.groupby("event"):
+        end = pd.Timestamp(g.end.max())
+        day = min(FOMC, key=lambda d: abs((d - end).total_seconds()))
+        if abs((day - end).days) > 3:
+            continue
+        tau = day + pd.Timedelta(hours=12)
+        N = day.days_in_month
+        d = day.day  # the new rate is effective the day after the decision
+        if N - d < min_post_days:
+            continue
+        z = zq[zq.tk <= tau]
+        r = dff[dff.tk <= tau]
+        if not len(z) or not len(r) or z.ts.iloc[-1].month != day.month:
+            continue
+        F, r0 = 100 - float(z.c.iloc[-1]), float(r.v.iloc[-1])
+        r1 = (F - d / N * r0) / (1 - d / N)
+        k = (r1 - r0) / 0.25  # expected change in 25 bp steps
+        lo = math.floor(k)
+        prob_step = {lo: 1 - (k - lo), lo + 1: k - lo}
+        for m in g.itertuples():
+            p = price_at(pxs.get(m.token), tau, max_age_h=24)
+            if p is None or m.yes_won not in (0.0, 1.0):
+                continue
+            if abs(m.step) == 2:  # «50+ bp» buckets collect everything at or beyond two steps
+                q = sum(v for s_, v in prob_step.items() if (s_ >= 2 if m.step > 0 else s_ <= -2))
+            else:
+                q = prob_step.get(m.step, 0.0)
+            rows.append({"event": ev, "day": day, "g": m.g, "q": min(max(q, 0.005), 0.995), "p": p, "y": m.yes_won,
+                         "implied_bp": round((r1 - r0) * 100, 1), "fam": "fed", "m": str(day.date())})
+    return pd.DataFrame(rows)
+
+
+def rule_fed(F_, edge, cost=0.01, kelly=0.25, cap=0.05):
+    out = []
+    for r in F_.itertuples():
+        for side, qs, ps in (("yes", r.q, r.p), ("no", 1 - r.q, 1 - r.p)):
+            c = ps + cost
+            if qs - ps > edge and c < 1:
+                won = (r.y == 1.0) if side == "yes" else (r.y == 0.0)
+                out.append({"day": r.day, "fam": "fed", "m": r.m, "event": r.event, "side": side, "price": c,
+                            "frac": min(cap, kelly * max(0.0, (qs - c) / (1 - c))), "won": won, "p_mkt": r.p, "g": r.g})
+    return pd.DataFrame(out)

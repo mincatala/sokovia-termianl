@@ -1,0 +1,18 @@
+id = "H16_polymarket_favourites"
+title = "Polymarket underprices the favourite the day before a scheduled macro outcome"
+hypothesis = """On scheduled, objectively resolved macro markets, the leading outcome is priced below its true probability
+the day before resolution: buying Yes on every bucket priced between a lower bound and 0.97 at 12:00 UTC the day
+before (decision day for central banks) earns money net of costs. Tested only on markets never used in H10-H15:
+non-US central bank decisions (ECB, Bank of England, Bank of Japan, Bank of Canada, RBA, RBNZ, Banxico, Brazil,
+Colombia, Korea, Israel, Russia, India, South Africa, PBoC) and non-US inflation and GDP markets."""
+rationale = """Capital is locked until resolution and a favourite pays little, so few bettors bid it up to fair value; a
+near-certain contract at 0.92 the day before pays 8 % in a day. Seen after the fact in H10's data (favourites > 0.6 won
+0.87 vs 0.78 priced, 23 cases) and in H15 (the futures were more certain than Polymarket on all three bets): that is why
+it is tested only on markets not looked at before."""
+configs = "lower bound {0.60, 0.75}: 2 configurations; 3 % of bankroll per bet, 15 % per day, 2 cents per share"
+data = ["Polymarket gamma-api closed events in the series listed (tag economy), data-api v2 12-hour prices"]
+universe = ["non-US central bank decisions and non-US inflation / GDP markets, all buckets"]
+costs = "2 cents per share on entry"
+benchmark = "zero; diagnostic: calibration of the price by bin"
+decision = "docs/RESEARCH.md gate, holdout 180 days"
+registered = "2026-12-24"

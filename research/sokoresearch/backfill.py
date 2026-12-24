@@ -378,6 +378,7 @@ FRED_WEEKLY = {  # id: lag from the date FRED gives the observation to when it w
     "ICSA": pd.Timedelta(days=5, hours=12, minutes=30),  # week ending Saturday, out Thursday 08:30 New York
     "CCSA": pd.Timedelta(days=12, hours=12, minutes=30),  # continuing claims come one week later
     "ADPMNUSNERSA": None,                              # monthly; known two days before payrolls (see polymacro)
+    "DFF": pd.Timedelta(days=3, hours=14),             # effective fed funds rate: next business day; weekends roll to Monday
 }
 
 
@@ -469,11 +470,54 @@ def polymarket_macro():
     return _save("pm_macro_prices", px[["token", "ts", "p", "tk"]], ("token", "ts"))
 
 
+def polymarket_fed():
+    """FOMC decision markets on Polymarket since Dec 2023 (bucket format: No change, 25 bp cut / hike, 50+ bp), with their
+    12-hour price history, and the front fed funds future ZQ=F from Yahoo (expired contracts are not served).
+    Datasets pm_fed_markets, pm_fed_prices, zq_daily."""
+    ev = {}
+    for s in ("fed-interest-rates", "fomc"):
+        off = 0
+        while True:
+            d = _curl_json(f"https://gamma-api.polymarket.com/events?closed=true&limit=50&offset={off}&series_slug={s}")
+            for e in d:
+                ev[e["id"]] = e
+            if len(d) < 50:
+                break
+            off += 50
+    mk, rows = [], []
+    for e in ev.values():
+        for m in e.get("markets") or []:
+            g = (m.get("groupItemTitle") or "").lower()
+            step = {"no change": 0, "25 bps decrease": -1, "25 bps increase": 1, "50+ bps decrease": -2, "50+ bps increase": 2}.get(g)
+            if step is None:
+                continue
+            res = json.loads(m.get("outcomePrices") or "[]")
+            mk.append({"event": str(e["id"]), "title": e.get("title"), "g": g, "step": step, "token": json.loads(m["clobTokenIds"])[0],
+                       "yes_won": float(res[0]) if res else float("nan"), "end": m.get("endDate")})
+    mk = pd.DataFrame(mk)
+    for t in mk.token:
+        d = _curl_json(f"https://data-api.polymarket.com/v2/prices-history?token_id={t}&interval=max")
+        rows += [(t, x["timestamp"], float(x["price"]), int(x.get("resolution_seconds") or 43200)) for x in d.get("data", [])]
+        time.sleep(0.15)
+    px = pd.DataFrame(rows, columns=["token", "t", "p", "res"]).drop_duplicates(["token", "t"])
+    px["ts"] = pd.to_datetime(px.t, unit="s", utc=True)
+    px["tk"] = px.ts + pd.to_timedelta(px.res, unit="s")
+    mk["ts"] = pd.to_datetime(mk.end, utc=True, errors="coerce")
+    _save("pm_fed_markets", mk, ("token",))
+    _save("pm_fed_prices", px[["token", "ts", "p", "tk"]], ("token", "ts"))
+    j = json.loads(_text(f"https://query1.finance.yahoo.com/v8/finance/chart/ZQ%3DF?period1=1672531200&period2={int(time.time())}&interval=1d", UA_WEB))
+    r = j["chart"]["result"][0]
+    z = pd.DataFrame({"ts": pd.to_datetime(r["timestamp"], unit="s", utc=True).normalize(), "c": r["indicators"]["quote"][0]["close"]}).dropna()
+    z["tk"] = z.ts + pd.Timedelta(hours=21)  # CBOT settles 14:00 Chicago
+    return _save("zq_daily", z, ("ts",))
+
+
 SOURCES = {"stablecoins": stablecoins, "coinmetrics": coinmetrics, "hl_funding": hl_funding, "hl_candles": hl_candles,
            "binance_funding": binance_funding, "binance_klines": binance_klines, "etf_flows": etf_flows,
            "fred_daily": fred_daily, "alfred_releases": alfred_releases, "eia_futures": eia_futures,
            "cftc_legacy": cftc_legacy, "squeeze_gex": squeeze_gex, "yahoo_daily": yahoo_daily, "rates_3m": rates_3m,
-           "alfred_more": alfred_more, "fred_weekly": fred_weekly, "polymarket_macro": polymarket_macro}
+           "alfred_more": alfred_more, "fred_weekly": fred_weekly, "polymarket_macro": polymarket_macro,
+           "polymarket_fed": polymarket_fed}
 
 
 def run(names):

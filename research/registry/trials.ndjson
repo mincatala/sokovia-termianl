@@ -168,3 +168,6 @@
 {"hid":"H14_polymarket_longshot","run":"2026-12-24T11:11:22+00:00","cfg":"thr0.10","sr":-0.19163750673065338,"T":51}
 {"hid":"H14_polymarket_longshot","run":"2026-12-24T11:11:22+00:00","cfg":"thr0.15","sr":-0.1833818954855023,"T":51}
 {"hid":"H14_polymarket_longshot","run":"2026-12-24T11:11:22+00:00","holdout_opened":true,"note":"whole-sample table in the findings note"}
+{"hid":"H15_polymarket_fed_vs_futures","run":"2026-12-24T11:17:05+00:00","cfg":"edge0.03","sr":0.3686321927203007,"T":11}
+{"hid":"H15_polymarket_fed_vs_futures","run":"2026-12-24T11:17:05+00:00","cfg":"edge0.05","sr":0.0,"T":11}
+{"hid":"H15_polymarket_fed_vs_futures","run":"2026-12-24T11:17:05+00:00","holdout_opened":true,"note":"whole-sample table in the findings note"}

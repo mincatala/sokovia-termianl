@@ -764,3 +764,32 @@ def h14_polymarket_longshot():
 
 EXPERIMENTS.update({"H11_polymarket_blend": h11_polymarket_blend, "H12_polymarket_mom_yoy": h12_polymarket_mom_yoy,
                     "H13_polymarket_overround": h13_polymarket_overround, "H14_polymarket_longshot": h14_polymarket_longshot})
+
+
+def h15_polymarket_fed_vs_futures():
+    from . import polymacro as P
+    F_ = P.fed_panel()
+    days = sorted(F_.day.unique())
+    idx = pd.DatetimeIndex(days)
+    ppy = len(idx) / max((idx.max() - idx.min()).days / 365.25, 0.5)
+    br = lambda c: float(((F_[c] - F_.y) ** 2).mean())
+    results, lines, logs = {}, [f"{F_.event.nunique()} meetings, {len(F_)} buckets. Brier futures-implied {br('q'):.4f} vs Polymarket {br('p'):.4f}.", "",
+                                "| Config | Bets | Hit | Final $ |", "|---|---|---|---|"], []
+    for e in (0.03, 0.05):
+        b = P.rule_fed(F_, e)
+        r, log, eq = P.simulate(b, days)
+        held = pd.Series([float(len(b) > 0 and (b.day == x).any()) for x in idx], index=idx)
+        results[f"edge{e:.2f}"] = bt.Result(r, r, r * 0, r * 0, held, ppy, held)
+        lines.append(f"| `edge{e:.2f}` | {len(log)} | {log.won.mean() if len(log) else 0:.0%} | {eq.iloc[-1]:.0f} |")
+        if len(log):
+            logs.append(log.assign(cfg=f"edge{e:.2f}"))
+    if logs:
+        pd.concat(logs).to_csv(paths.FINDINGS / "H15_bets.csv", index=False)
+    F_.to_csv(paths.FINDINGS / "H15_panel.csv", index=False)
+    lines += ["", "With so few meetings the bootstrap cannot pass (it needs 30); read this as a diagnostic. The table covers the holdout."]
+    r = gate.evaluate("H15_polymarket_fed_vs_futures", results, ppy, holdout_days=180, n_folds=3, horizon=1, notes="\n".join(lines))
+    gate._log([{"hid": "H15_polymarket_fed_vs_futures", "run": r["run"], "holdout_opened": True, "note": "whole-sample table in the findings note"}])
+    return r
+
+
+EXPERIMENTS["H15_polymarket_fed_vs_futures"] = h15_polymarket_fed_vs_futures
