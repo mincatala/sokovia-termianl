@@ -1,0 +1,89 @@
+{
+ "hid": "H12_polymarket_mom_yoy",
+ "title": "Polymarket's CPI m/m and y/y markets disagree about the same number",
+ "run": "2026-12-24T11:11:21+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2026-06-13 00:00:00",
+ "chosen": [
+  [
+   "2025-02-07 00:00:00",
+   "edge0.05_mom",
+   0.267261
+  ],
+  [
+   "2025-05-13 00:00:00",
+   "edge0.05_mom",
+   -0.085482
+  ],
+  [
+   "2025-09-11 00:00:00",
+   "edge0.05_mom",
+   -0.073165
+  ],
+  [
+   "2026-03-06 00:00:00",
+   "edge0.10_mom",
+   -0.085558
+  ]
+ ],
+ "best_cfg": "edge0.10_yoy",
+ "oos": {
+  "sharpe_ann": -2.141735,
+  "ret_ann": -0.194434,
+  "vol_ann": 0.090783,
+  "sortino_ann": -1.655876,
+  "max_dd": -0.237064,
+  "turnover_ann": 9.582591,
+  "hit": 0.142857,
+  "exposure": 0.225806,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -3.179756,
+  "T": 31
+ },
+ "dsr": {
+  "dsr": 0.0,
+  "sr": -0.448038,
+  "sr0": 0.198223,
+  "n_trials": 4,
+  "T": 31,
+  "skew": -2.407365,
+  "kurt": 8.223617
+ },
+ "pbo": {
+  "pbo": 0.528571,
+  "n_comb": 70,
+  "logit_median": -0.405465
+ },
+ "subperiods_sharpe": [
+  -1.4413,
+  -2.597168,
+  -2.924138
+ ],
+ "boot_p": 0.999001,
+ "placebo": null,
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -1.257938,
+  "ret_ann": -0.099855,
+  "vol_ann": 0.07938,
+  "sortino_ann": -1.033614,
+  "max_dd": -0.253275,
+  "turnover_ann": 9.793198,
+  "hit": 0.285714,
+  "exposure": 0.222222,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -2.185696,
+  "T": 63
+ },
+ "notes": "$200 simulated over the whole sample (research + holdout):\n\n| Config | Bets | Hit | Final $ | Max DD |\n|---|---|---|---|---|\n| `edge0.05_yoy` | 52 | 37% | 121 | -40% |\n| `edge0.05_mom` | 59 | 44% | 137 | -32% |\n| `edge0.10_yoy` | 31 | 35% | 150 | -25% |\n| `edge0.10_mom` | 40 | 42% | 159 | -23% |\n\nThe table covers the holdout too, so the holdout is spent once read. No placebo for these rules (they have no signal series to shift); the other checks apply. Prices are the last traded 12-hour price, not an executable quote.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.00 < 0.95",
+  "PBO 0.53 > 0.3",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.999 > 0.05"
+ ]
+}

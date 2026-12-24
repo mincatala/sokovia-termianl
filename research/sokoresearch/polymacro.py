@@ -406,3 +406,154 @@ def prepare():
     fc = {(fam, h): pit_forecasts(I, fam, h) for fam in FAM_SID for h in sorted({c["h"] for c in CONFIGS})}
     mk, pxs = markets()
     return I, fc, mk, pxs
+
+
+# ------------------------------------------------------------------ H11-H14: one panel, several rules
+def panel(fc, mk, pxs, I, h=24):
+    """Every resolved bucket market with its price at the decision (release - h), Sokovia's probabilities (all past
+    errors, and the last 24 only) and the index levels known then. One row per market."""
+    rows = []
+    for fam in FAM_SID:
+        f = fc[(fam, h)]
+        by_m = {r.m: r for r in f[f.f.notna()].itertuples()}
+        rel = {r.m: r for r in f.itertuples()}
+        for r in mk[mk.fam == fam].itertuples():
+            if r.bucket is None or r.m is None or r.m not in rel:
+                continue
+            R = rel[r.m]
+            p = price_at(pxs.get(r.token), R.tau)
+            if p is None:
+                continue
+            lo, hi = r.bucket
+            F = by_m.get(r.m)
+            q = q24 = np.nan
+            if F is not None:
+                q = prob(fam, lo, hi, F.f, F.se)
+                e = np.asarray(F.errs)[-24:]
+                q24 = prob(fam, lo, hi, F.f, float(np.sqrt(np.mean(e ** 2))))
+            lev = {}
+            if fam in ("cpi_mom", "cpi_yoy", "core_mom", "core_yoy"):
+                s = I.V.asof("CPIAUCSL" if fam.startswith("cpi") else "CPILFESL", R.tau)
+                lev = {"lev_prev": s.get(r.m - 1) if s is not None else None, "lev_12": s.get(r.m - 12) if s is not None else None}
+            rows.append({"fam": fam, "m": r.m, "event": r.event, "token": r.token, "lo": lo, "hi": hi, "p": p, "q": q, "q24": q24,
+                         "y": r.yes_won, "day": R.release.normalize(), "tau": R.tau, **lev})
+    return pd.DataFrame(rows)
+
+
+def simulate(bets, days, bank0=200.0, cap_rel=0.15):
+    """bets: day, price (paid per share), frac (of bankroll), won. Compounding bankroll by release day."""
+    bank, ret, eq, log = bank0, [], [], []
+    for d in days:
+        b = bets[bets.day == d] if len(bets) else bets
+        fr = b.frac.to_numpy(float) if len(b) else np.array([])
+        if fr.sum() > cap_rel:
+            fr = fr * cap_rel / fr.sum()
+        st_ = fr * bank
+        pnl = [s * ((1 / c - 1) if w else -1) for s, c, w in zip(st_, b.price, b.won)] if len(b) else []
+        for (_, row), s, x in zip(b.iterrows(), st_, pnl):
+            log.append({**row.to_dict(), "stake": round(s, 2), "pnl": round(x, 2), "bank_before": round(bank, 2)})
+        ret.append(sum(pnl) / bank)
+        bank += sum(pnl)
+        eq.append(bank)
+    idx = pd.DatetimeIndex(days)
+    return pd.Series(ret, index=idx), pd.DataFrame(log), pd.Series(eq, index=idx)
+
+
+def _bet(row, side, frac, cost):
+    c = (row.p if side == "yes" else 1 - row.p) + cost
+    won = (row.y == 1.0) if side == "yes" else (row.y == 0.0)
+    return {"day": row.day, "fam": row.fam, "m": str(row.m), "event": row.event, "side": side, "price": c, "frac": frac, "won": won, "p_mkt": row.p}
+
+
+def _logit(x):
+    x = np.clip(x, 1e-3, 1 - 1e-3)
+    return np.log(x / (1 - x))
+
+
+def rule_blend(P_, edge, pool, cost=0.02, kelly=0.25, cap=0.05, min_days=10):
+    """H11: pool of recalibrated Sokovia (q24) and the price; weight from earlier release days only."""
+    P_ = P_[P_.q24.notna()].copy()
+    days = sorted(P_.day.unique())
+    grid = np.linspace(0, 1, 21)
+    out, ws = [], {}
+    for d in days:
+        past = P_[P_.day < d]
+        w = 0.0
+        if past.day.nunique() >= min_days:
+            ll = []
+            for g in grid:
+                b = g * past.q24 + (1 - g) * past.p if pool == "linear" else 1 / (1 + np.exp(-(g * _logit(past.q24) + (1 - g) * _logit(past.p))))
+                b = b.clip(1e-3, 1 - 1e-3)
+                ll.append(-(past.y * np.log(b) + (1 - past.y) * np.log(1 - b)).mean())
+            w = float(grid[int(np.argmin(ll))])
+        ws[d] = w
+        for r in P_[P_.day == d].itertuples():
+            qb = w * r.q24 + (1 - w) * r.p if pool == "linear" else float(1 / (1 + np.exp(-(w * _logit(r.q24) + (1 - w) * _logit(r.p)))))
+            for side, qs, ps in (("yes", qb, r.p), ("no", 1 - qb, 1 - r.p)):
+                c = ps + cost
+                if qs - ps > edge and c < 1:
+                    out.append(_bet(r, side, min(cap, kelly * max(0.0, (qs - c) / (1 - c))), cost))
+    return pd.DataFrame(out), ws
+
+
+def _mom_dist(g):
+    """Market m/m distribution: list of (a, b, mass) on the unrounded scale from a set of bucket prices."""
+    g = g.sort_values("lo", na_position="first")
+    s = g.p.sum()
+    out = []
+    for r in g.itertuples():
+        a = (r.hi - 0.25) if r.lo is None or (isinstance(r.lo, float) and np.isnan(r.lo)) else r.lo - 0.05
+        b = (r.lo + 0.25) if r.hi is None or (isinstance(r.hi, float) and np.isnan(r.hi)) else r.hi + 0.05
+        out.append((a, b, r.p / s))
+    return out
+
+
+def _mass(dist, a, b):
+    return sum(m * max(0.0, min(b, y) - max(a, x)) / (y - x) for x, y, m in dist if y > x)
+
+
+def rule_mom_yoy(P_, edge, leg, cost=0.02, frac=0.02):
+    """H12: price each y/y bucket from the m/m market (leg yoy) or each m/m bucket from the y/y market (leg mom)."""
+    out = []
+    for base in ("cpi", "core"):
+        A, B = P_[P_.fam == f"{base}_mom"], P_[P_.fam == f"{base}_yoy"]
+        for m in sorted(set(A.m) & set(B.m)):
+            a, b = A[A.m == m], B[B.m == m]
+            lp, l12 = b.lev_prev.iloc[0], b.lev_12.iloc[0]
+            if lp is None or l12 is None or (isinstance(lp, float) and np.isnan(lp)) or a.day.iloc[0] != b.day.iloc[0]:
+                continue
+            to_y = lambda x: (lp * (1 + x / 100) / l12 - 1) * 100
+            to_m = lambda y: ((1 + y / 100) * l12 / lp - 1) * 100
+            src, dst, fwd = (a, b, to_y) if leg == "yoy" else (b, a, to_m)
+            dist = [(fwd(x), fwd(y), w) for x, y, w in _mom_dist(src)]
+            for r in dst.itertuples():
+                lo = -np.inf if r.lo is None or (isinstance(r.lo, float) and np.isnan(r.lo)) else r.lo - 0.05
+                hi = np.inf if r.hi is None or (isinstance(r.hi, float) and np.isnan(r.hi)) else r.hi + 0.05
+                q = _mass(dist, lo, hi)
+                if q - r.p > edge and r.p + cost < 1:
+                    out.append(_bet(r, "yes", frac, cost))
+                elif r.p - q > edge and 1 - r.p + cost < 1:
+                    out.append(_bet(r, "no", frac, cost))
+    return pd.DataFrame(out)
+
+
+def rule_overround(P_, cost, n_listed, frac=0.10):
+    """H13: buy the whole set of Yes (sum < 1 - n·cost) or of No (sum > 1 + n·cost). One synthetic bet per event.
+    n_listed: markets per event in the catalogue; only events with every bucket priced at the decision count."""
+    out = []
+    for ev, g in P_.groupby("event"):
+        if len(g) < 3 or len(g) != n_listed.get(ev, -1) or g.y.sum() != 1:  # complete sets only
+            continue
+        n, S = len(g), g.p.sum()
+        if S + n * cost < 1:      # pay S + n·cost, receive 1
+            c = S + n * cost
+            out.append({"day": g.day.iloc[0], "fam": g.fam.iloc[0], "m": str(g.m.iloc[0]), "event": ev, "side": "all_yes", "price": c, "frac": frac, "won": True, "p_mkt": S})
+        elif (n - S) + n * cost < n - 1:  # pay n - S + n·cost, receive n - 1
+            c = ((n - S) + n * cost) / (n - 1)
+            out.append({"day": g.day.iloc[0], "fam": g.fam.iloc[0], "m": str(g.m.iloc[0]), "event": ev, "side": "all_no", "price": c, "frac": frac, "won": True, "p_mkt": S})
+    return pd.DataFrame(out)
+
+
+def rule_longshot(P_, thr, cost=0.02, frac=0.02):
+    """H14: buy No on every bucket priced below thr."""
+    return pd.DataFrame([_bet(r, "no", frac, cost) for r in P_.itertuples() if r.p < thr and 1 - r.p + cost < 1])

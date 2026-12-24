@@ -683,3 +683,84 @@ def h10_polymarket_macro():
 
 
 EXPERIMENTS["H10_polymarket_macro"] = h10_polymarket_macro
+
+
+# ---------------------------------------------------------------- H11-H14: other ways to use the same data on Polymarket
+_PM = {}
+
+
+def _pm_panel():
+    if not _PM:
+        from . import polymacro as P
+        I, fc, mk, pxs = P.prepare()
+        _PM.update(P=P, mk=mk, panel=P.panel(fc, mk, pxs, I))
+    return _PM
+
+
+def _pm_gate(hid, bets_by_cfg, notes=""):
+    d = _pm_panel()
+    P, Pn = d["P"], d["panel"]
+    days = sorted(Pn.day.unique())
+    idx = pd.DatetimeIndex(days)
+    ppy = len(idx) / max((idx.max() - idx.min()).days / 365.25, 0.5)
+    results, lines, logs = {}, ["$200 simulated over the whole sample (research + holdout):", "", "| Config | Bets | Hit | Final $ | Max DD |", "|---|---|---|---|---|"], []
+    for k, b in bets_by_cfg.items():
+        r, log, eq = P.simulate(b, days)
+        held = pd.Series([float(len(b) > 0 and (b.day == x).any()) for x in idx], index=idx)
+        results[k] = bt.Result(r, r, r * 0, r * 0, held, ppy, held)
+        dd = float((eq / eq.cummax() - 1).min())
+        lines.append(f"| `{k}` | {len(log)} | {log.won.mean() if len(log) else 0:.0%} | {eq.iloc[-1]:.0f} | {dd:.0%} |")
+        if len(log):
+            logs.append(log.assign(cfg=k))
+    if logs:
+        pd.concat(logs).to_csv(paths.FINDINGS / f"{hid.split('_')[0]}_bets.csv", index=False)
+    lines.append("")
+    lines.append("The table covers the holdout too, so the holdout is spent once read. No placebo for these rules (they have no "
+                 "signal series to shift); the other checks apply. Prices are the last traded 12-hour price, not an executable quote.")
+    gate_r = gate.evaluate(hid, results, ppy, holdout_days=180, n_folds=4, horizon=1, notes=(notes + "\n\n" if notes else "") + "\n".join(lines))
+    gate._log([{"hid": hid, "run": gate_r["run"], "holdout_opened": True, "note": "whole-sample table in the findings note"}])
+    return gate_r
+
+
+def h11_polymarket_blend():
+    d = _pm_panel()
+    P, Pn = d["P"], d["panel"]
+    bets, wsum = {}, []
+    for e in (0.03, 0.05):
+        for pool in ("linear", "logit"):
+            b, ws = P.rule_blend(Pn, e, pool)
+            bets[f"edge{e:.2f}_{pool}"] = b
+            wsum.append(f"{pool}: weight on Sokovia at the last day {list(ws.values())[-1]:.2f}, mean {np.mean(list(ws.values())):.2f}")
+    c = Pn[Pn.q24.notna()]
+    br = lambda x: float(((c[x] - c.y) ** 2).mean())
+    notes = f"Brier on {len(c)} buckets: market {br('p'):.4f}, Sokovia (all errors) {br('q'):.4f}, Sokovia (last 24 errors) {br('q24'):.4f}. " + "; ".join(sorted(set(wsum))) + "."
+    return _pm_gate("H11_polymarket_blend", bets, notes)
+
+
+def h12_polymarket_mom_yoy():
+    d = _pm_panel()
+    P, Pn = d["P"], d["panel"]
+    return _pm_gate("H12_polymarket_mom_yoy", {f"edge{e:.2f}_{leg}": P.rule_mom_yoy(Pn, e, leg) for e in (0.05, 0.10) for leg in ("yoy", "mom")})
+
+
+def h13_polymarket_overround():
+    d = _pm_panel()
+    P, Pn, mk = d["P"], d["panel"], d["mk"]
+    n_listed = mk.groupby("event").size().to_dict()
+    s = Pn.groupby("event").p.sum()
+    notes = f"Sum of bucket prices per event at the decision: median {s.median():.3f}, 10th-90th percentile {s.quantile(.1):.3f}-{s.quantile(.9):.3f}."
+    return _pm_gate("H13_polymarket_overround", {f"cost{c:.2f}": P.rule_overround(Pn, c, n_listed) for c in (0.01, 0.02)}, notes)
+
+
+def h14_polymarket_longshot():
+    d = _pm_panel()
+    P, Pn = d["P"], d["panel"]
+    lines = []
+    for lo, hi in ((0, .05), (.05, .10), (.10, .15), (.15, .30), (.30, .60), (.60, 1.01)):
+        g = Pn[(Pn.p >= lo) & (Pn.p < hi)]
+        lines.append(f"Yes price {lo:.2f}-{hi:.2f}: n {len(g)}, mean price {g.p.mean():.3f}, won {g.y.mean():.3f}")
+    return _pm_gate("H14_polymarket_longshot", {f"thr{t:.2f}": P.rule_longshot(Pn, t) for t in (0.05, 0.10, 0.15)}, "Calibration of the price: " + "; ".join(lines) + ".")
+
+
+EXPERIMENTS.update({"H11_polymarket_blend": h11_polymarket_blend, "H12_polymarket_mom_yoy": h12_polymarket_mom_yoy,
+                    "H13_polymarket_overround": h13_polymarket_overround, "H14_polymarket_longshot": h14_polymarket_longshot})

@@ -114,6 +114,10 @@ Nothing has passed. Every line is out of sample, net of costs; details in `resea
 | H8 | Screener: relative momentum / low vol, 26 country and sector ETFs | -0.23 | 0.00 | 0.45 | 0.87 | rejected |
 | H9 | Currency carry with OECD 3-month rates | 0.00 | 0.15 | 0.65 | 0.49 | rejected |
 | H10 | Sokovia release forecasts vs Polymarket US macro buckets, $200 quarter Kelly | -0.51 | 0.04 | 0.49 | 0.81 | rejected; the market's prices are better calibrated (Brier 0.093 vs Sokovia 0.110, CPI worst). Payrolls and unemployment made money, CPI lost it: a labour-only variant chosen after seeing this needs new releases (2027+) to be tested |
+| H11 | H10 recalibrated (last 24 errors) and pooled with the price | -0.25 | 0.09 | 0.26 | 0.68 | rejected; the pool puts only 10-15 % weight on Sokovia |
+| H12 | CPI m/m vs y/y markets priced off each other | -2.14 | 0.00 | 0.53 | 1.00 | rejected |
+| H13 | Bucket prices not summing to 100 % (arbitrage) | 1.85 | 1.00 | 0.00 | 0.004 | rejected: the pass is the bid-ask spread in last-trade prices; live books show no executable arbitrage, holdout too short |
+| H14 | Long-shot buckets overpriced, buy No | -1.30 | 0.00 | 0.97 | 0.98 | rejected; prices under 15 % are well calibrated (1.3 % priced, 1.5 % won) |
 
 Reading: the textbook premia (trend, carry, momentum, positioning) are weak or gone in liquid ETFs and futures
 since 2000 once costs, out-of-sample selection and every trial are counted. H2 and H7 are the only ones near the
