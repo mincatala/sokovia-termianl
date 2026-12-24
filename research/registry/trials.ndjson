@@ -141,3 +141,45 @@
 {"hid":"H3_macro_surprise_drift","run":"2026-12-23T20:58:02+00:00","cfg":"usd_hold3_thr1.0","sr":-0.03358328291766185,"T":6270}
 {"hid":"H3_macro_surprise_drift","run":"2026-12-23T20:58:02+00:00","cfg":"usd_hold5_thr0.0","sr":-0.03687905779307146,"T":6270}
 {"hid":"H3_macro_surprise_drift","run":"2026-12-23T20:58:02+00:00","cfg":"usd_hold5_thr1.0","sr":-0.0355156881161956,"T":6270}
+{"hid":"H10_polymarket_macro","run":"2026-12-24T11:00:59+00:00","cfg":"h24_edge0.05_normal","sr":-0.09212109794399227,"T":50}
+{"hid":"H10_polymarket_macro","run":"2026-12-24T11:00:59+00:00","cfg":"h24_edge0.05_empirical","sr":0.0064303380011239055,"T":50}
+{"hid":"H10_polymarket_macro","run":"2026-12-24T11:00:59+00:00","cfg":"h24_edge0.10_normal","sr":-0.09406789138640756,"T":50}
+{"hid":"H10_polymarket_macro","run":"2026-12-24T11:00:59+00:00","cfg":"h24_edge0.10_empirical","sr":-0.04263886325196556,"T":50}
+{"hid":"H10_polymarket_macro","run":"2026-12-24T11:00:59+00:00","cfg":"h72_edge0.05_normal","sr":-0.061237100208644056,"T":50}
+{"hid":"H10_polymarket_macro","run":"2026-12-24T11:00:59+00:00","cfg":"h72_edge0.05_empirical","sr":-0.06410513235402589,"T":50}
+{"hid":"H10_polymarket_macro","run":"2026-12-24T11:00:59+00:00","cfg":"h72_edge0.10_normal","sr":-0.048823240398271454,"T":50}
+{"hid":"H10_polymarket_macro","run":"2026-12-24T11:00:59+00:00","cfg":"h72_edge0.10_empirical","sr":-0.04637012585073243,"T":50}
+{"hid":"H10_polymarket_macro","run":"2026-12-24T11:00:59+00:00","holdout_opened":true,"note":"the findings note shows the $200 path over the whole sample, holdout included: treat the holdout as spent"}
+{"hid":"H11_polymarket_blend","run":"2026-12-24T11:11:21+00:00","cfg":"edge0.03_linear","sr":-0.22354237307289693,"T":51}
+{"hid":"H11_polymarket_blend","run":"2026-12-24T11:11:21+00:00","cfg":"edge0.03_logit","sr":-0.1303775425339973,"T":51}
+{"hid":"H11_polymarket_blend","run":"2026-12-24T11:11:21+00:00","cfg":"edge0.05_linear","sr":-0.1838182087962659,"T":51}
+{"hid":"H11_polymarket_blend","run":"2026-12-24T11:11:21+00:00","cfg":"edge0.05_logit","sr":-0.04191708222565024,"T":51}
+{"hid":"H11_polymarket_blend","run":"2026-12-24T11:11:21+00:00","holdout_opened":true,"note":"whole-sample table in the findings note"}
+{"hid":"H12_polymarket_mom_yoy","run":"2026-12-24T11:11:21+00:00","cfg":"edge0.05_yoy","sr":-0.3509575799146724,"T":51}
+{"hid":"H12_polymarket_mom_yoy","run":"2026-12-24T11:11:21+00:00","cfg":"edge0.05_mom","sr":-0.33065293370774745,"T":51}
+{"hid":"H12_polymarket_mom_yoy","run":"2026-12-24T11:11:21+00:00","cfg":"edge0.10_yoy","sr":-0.17003429847211765,"T":51}
+{"hid":"H12_polymarket_mom_yoy","run":"2026-12-24T11:11:21+00:00","cfg":"edge0.10_mom","sr":-0.2476195938998667,"T":51}
+{"hid":"H12_polymarket_mom_yoy","run":"2026-12-24T11:11:21+00:00","holdout_opened":true,"note":"whole-sample table in the findings note"}
+{"hid":"H13_polymarket_overround","run":"2026-12-24T11:11:22+00:00","cfg":"cost0.01","sr":0.3500037899973637,"T":51}
+{"hid":"H13_polymarket_overround","run":"2026-12-24T11:11:22+00:00","cfg":"cost0.02","sr":0.19848050043977528,"T":51}
+{"hid":"H13_polymarket_overround","run":"2026-12-24T11:11:22+00:00","holdout_opened":true}
+{"hid":"H13_polymarket_overround","run":"2026-12-24T11:11:22+00:00","holdout_opened":true,"note":"whole-sample table in the findings note"}
+{"hid":"H14_polymarket_longshot","run":"2026-12-24T11:11:22+00:00","cfg":"thr0.05","sr":-0.18879980971383803,"T":51}
+{"hid":"H14_polymarket_longshot","run":"2026-12-24T11:11:22+00:00","cfg":"thr0.10","sr":-0.19163750673065338,"T":51}
+{"hid":"H14_polymarket_longshot","run":"2026-12-24T11:11:22+00:00","cfg":"thr0.15","sr":-0.1833818954855023,"T":51}
+{"hid":"H14_polymarket_longshot","run":"2026-12-24T11:11:22+00:00","holdout_opened":true,"note":"whole-sample table in the findings note"}
+{"hid":"H15_polymarket_fed_vs_futures","run":"2026-12-24T11:17:05+00:00","cfg":"edge0.03","sr":0.3686321927203007,"T":11}
+{"hid":"H15_polymarket_fed_vs_futures","run":"2026-12-24T11:17:05+00:00","cfg":"edge0.05","sr":0.0,"T":11}
+{"hid":"H15_polymarket_fed_vs_futures","run":"2026-12-24T11:17:05+00:00","holdout_opened":true,"note":"whole-sample table in the findings note"}
+{"hid":"H16_polymarket_favourites","run":"2026-12-24T11:25:15+00:00","cfg":"lo0.60","sr":-0.05957824426462202,"T":61}
+{"hid":"H16_polymarket_favourites","run":"2026-12-24T11:25:15+00:00","cfg":"lo0.75","sr":0.10970671303619861,"T":61}
+{"hid":"H16_polymarket_favourites","run":"2026-12-24T11:25:15+00:00","holdout_opened":true,"note":"whole-sample table in the findings note"}
+{"hid":"H17_polymarket_price_moves","run":"2026-12-24T11:27:36+00:00","cfg":"momentum_k1_thr0.03","sr":-0.5676041013664761,"T":1850}
+{"hid":"H17_polymarket_price_moves","run":"2026-12-24T11:27:36+00:00","cfg":"momentum_k1_thr0.06","sr":-0.44875870019632724,"T":1850}
+{"hid":"H17_polymarket_price_moves","run":"2026-12-24T11:27:36+00:00","cfg":"momentum_k2_thr0.03","sr":-0.608740744287985,"T":1850}
+{"hid":"H17_polymarket_price_moves","run":"2026-12-24T11:27:36+00:00","cfg":"momentum_k2_thr0.06","sr":-0.47018224767425365,"T":1850}
+{"hid":"H17_polymarket_price_moves","run":"2026-12-24T11:27:36+00:00","cfg":"reversal_k1_thr0.03","sr":-0.07562941975987429,"T":1850}
+{"hid":"H17_polymarket_price_moves","run":"2026-12-24T11:27:36+00:00","cfg":"reversal_k1_thr0.06","sr":0.005158592360335211,"T":1850}
+{"hid":"H17_polymarket_price_moves","run":"2026-12-24T11:27:36+00:00","cfg":"reversal_k2_thr0.03","sr":-0.28622889314859556,"T":1850}
+{"hid":"H17_polymarket_price_moves","run":"2026-12-24T11:27:36+00:00","cfg":"reversal_k2_thr0.06","sr":-0.10120600424905066,"T":1850}
+{"hid":"H17_polymarket_price_moves","run":"2026-12-24T11:27:36+00:00","holdout_opened":true,"note":"whole-sample table in the findings note"}

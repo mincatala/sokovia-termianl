@@ -634,3 +634,220 @@ def h9_fx_carry():
 
 EXPERIMENTS.update({"H7_trend_multiasset": h7_trend_multiasset, "H8_xs_momentum_screener": h8_xs_momentum_screener,
                     "H9_fx_carry": h9_fx_carry})
+
+
+# ---------------------------------------------------------------- H10: Polymarket US macro buckets (v51)
+def h10_polymarket_macro():
+    from . import polymacro as P
+    I, fc, mk, pxs = P.prepare()
+    runs = {P.cfg_name(c): (c, *P.run(c, I, fc, mk, pxs)) for c in P.CONFIGS}
+    days = sorted(set().union(*[set(v[1].index) for v in runs.values()]))
+    idx = pd.DatetimeIndex(days)
+    yrs = max((idx.max() - idx.min()).days / 365.25, 0.5)
+    ppy = len(idx) / yrs  # release days per year
+    results = {}
+    for k, (c, r, log, cal, eq) in runs.items():
+        pnl = r.reindex(idx).fillna(0.0)
+        held = pd.Series([float(len(log) and (log.day == d).any()) for d in idx], index=idx)
+        results[k] = bt.Result(pnl, pnl, pnl * 0, pnl * 0, held, ppy, held)
+
+    def placebo(name):
+        c = runs[name][0]
+        n = int(fc[("cpi_mom", c["h"])].f.notna().sum())
+
+        def stat(s):
+            k = int(s.iloc[0])
+            fc2 = {key: (P.shifted(v, k) if key[1] == c["h"] else v) for key, v in fc.items()}
+            r = P.run(c, I, fc2, mk, pxs)[0].reindex(idx).fillna(0.0)
+            return stats.sharpe(r)
+        return stat, pd.Series(np.arange(n), dtype=float)
+
+    # diagnostics on every bucket priced at the decision (h = 24 h): are Sokovia's probabilities better than the market's?
+    cal = runs[P.cfg_name({"h": 24, "edge": 0.05, "dist": "normal"})][3]
+    br = lambda q: float(((cal[q] - cal.y) ** 2).mean())
+    ll = lambda q: float(-(cal.y * np.log(cal[q].clip(1e-3, 1 - 1e-3)) + (1 - cal.y) * np.log((1 - cal[q]).clip(1e-3, 1 - 1e-3))).mean())
+    fam_br = {f: (round(float(((g.q - g.y) ** 2).mean()), 4), round(float(((g.p - g.y) ** 2).mean()), 4), len(g)) for f, g in cal.groupby("fam")}
+    lines = [f"Buckets priced at the decision (h 24): {len(cal)} markets, {cal.day.nunique()} release days, {cal.day.min():%d %b %Y} → {cal.day.max():%d %b %Y}.",
+             f"Brier Sokovia {br('q'):.4f} vs Polymarket {br('p'):.4f}; log loss {ll('q'):.3f} vs {ll('p'):.3f} (lower is better).",
+             "By family (Brier Sokovia, Brier market, n): " + "; ".join(f"{f} {v}" for f, v in fam_br.items()) + ".", "",
+             "$200 simulated, compounding, quarter Kelly, 2 cents cost per share (whole sample, research + holdout):", "",
+             "| Config | Bets | Hit | Final $ | Max DD |", "|---|---|---|---|---|"]
+    for k, (c, r, log, cal_, eq) in runs.items():
+        dd = float((eq / eq.cummax() - 1).min()) if len(eq) else 0.0
+        lines.append(f"| `{k}` | {len(log)} | {log.won.mean() if len(log) else 0:.0%} | {eq.iloc[-1] if len(eq) else 200:.0f} | {dd:.0%} |")
+    logs = [log.assign(cfg=k) for k, (c, r, log, cal_, eq) in runs.items() if len(log)]
+    if logs:  # every simulated bet, one file: config, release, market, side, price, model and market probability, stake, P&L
+        pd.concat(logs)[["cfg"] + [c for c in logs[0].columns if c != "cfg"]].to_csv(paths.FINDINGS / "H10_bets.csv", index=False)
+    notes = "\n".join(lines) + "\n\nCaveats: claims and pre-2022 ADP are today's vintage (small seasonal revisions); prices are 12-hour buckets (the only resolution Polymarket keeps for old markets), counted only once their bucket ended; a 2-cent cost is optimistic for thin buckets."
+    return gate.evaluate("H10_polymarket_macro", results, ppy, placebo_fn=placebo, holdout_days=180, n_folds=4, horizon=1, notes=notes)
+
+
+EXPERIMENTS["H10_polymarket_macro"] = h10_polymarket_macro
+
+
+# ---------------------------------------------------------------- H11-H14: other ways to use the same data on Polymarket
+_PM = {}
+
+
+def _pm_panel():
+    if not _PM:
+        from . import polymacro as P
+        I, fc, mk, pxs = P.prepare()
+        _PM.update(P=P, mk=mk, panel=P.panel(fc, mk, pxs, I))
+    return _PM
+
+
+def _pm_gate(hid, bets_by_cfg, notes=""):
+    d = _pm_panel()
+    P, Pn = d["P"], d["panel"]
+    days = sorted(Pn.day.unique())
+    idx = pd.DatetimeIndex(days)
+    ppy = len(idx) / max((idx.max() - idx.min()).days / 365.25, 0.5)
+    results, lines, logs = {}, ["$200 simulated over the whole sample (research + holdout):", "", "| Config | Bets | Hit | Final $ | Max DD |", "|---|---|---|---|---|"], []
+    for k, b in bets_by_cfg.items():
+        r, log, eq = P.simulate(b, days)
+        held = pd.Series([float(len(b) > 0 and (b.day == x).any()) for x in idx], index=idx)
+        results[k] = bt.Result(r, r, r * 0, r * 0, held, ppy, held)
+        dd = float((eq / eq.cummax() - 1).min())
+        lines.append(f"| `{k}` | {len(log)} | {log.won.mean() if len(log) else 0:.0%} | {eq.iloc[-1]:.0f} | {dd:.0%} |")
+        if len(log):
+            logs.append(log.assign(cfg=k))
+    if logs:
+        pd.concat(logs).to_csv(paths.FINDINGS / f"{hid.split('_')[0]}_bets.csv", index=False)
+    lines.append("")
+    lines.append("The table covers the holdout too, so the holdout is spent once read. No placebo for these rules (they have no "
+                 "signal series to shift); the other checks apply. Prices are the last traded 12-hour price, not an executable quote.")
+    gate_r = gate.evaluate(hid, results, ppy, holdout_days=180, n_folds=4, horizon=1, notes=(notes + "\n\n" if notes else "") + "\n".join(lines))
+    gate._log([{"hid": hid, "run": gate_r["run"], "holdout_opened": True, "note": "whole-sample table in the findings note"}])
+    return gate_r
+
+
+def h11_polymarket_blend():
+    d = _pm_panel()
+    P, Pn = d["P"], d["panel"]
+    bets, wsum = {}, []
+    for e in (0.03, 0.05):
+        for pool in ("linear", "logit"):
+            b, ws = P.rule_blend(Pn, e, pool)
+            bets[f"edge{e:.2f}_{pool}"] = b
+            wsum.append(f"{pool}: weight on Sokovia at the last day {list(ws.values())[-1]:.2f}, mean {np.mean(list(ws.values())):.2f}")
+    c = Pn[Pn.q24.notna()]
+    br = lambda x: float(((c[x] - c.y) ** 2).mean())
+    notes = f"Brier on {len(c)} buckets: market {br('p'):.4f}, Sokovia (all errors) {br('q'):.4f}, Sokovia (last 24 errors) {br('q24'):.4f}. " + "; ".join(sorted(set(wsum))) + "."
+    return _pm_gate("H11_polymarket_blend", bets, notes)
+
+
+def h12_polymarket_mom_yoy():
+    d = _pm_panel()
+    P, Pn = d["P"], d["panel"]
+    return _pm_gate("H12_polymarket_mom_yoy", {f"edge{e:.2f}_{leg}": P.rule_mom_yoy(Pn, e, leg) for e in (0.05, 0.10) for leg in ("yoy", "mom")})
+
+
+def h13_polymarket_overround():
+    d = _pm_panel()
+    P, Pn, mk = d["P"], d["panel"], d["mk"]
+    n_listed = mk.groupby("event").size().to_dict()
+    s = Pn.groupby("event").p.sum()
+    notes = f"Sum of bucket prices per event at the decision: median {s.median():.3f}, 10th-90th percentile {s.quantile(.1):.3f}-{s.quantile(.9):.3f}."
+    return _pm_gate("H13_polymarket_overround", {f"cost{c:.2f}": P.rule_overround(Pn, c, n_listed) for c in (0.01, 0.02)}, notes)
+
+
+def h14_polymarket_longshot():
+    d = _pm_panel()
+    P, Pn = d["P"], d["panel"]
+    lines = []
+    for lo, hi in ((0, .05), (.05, .10), (.10, .15), (.15, .30), (.30, .60), (.60, 1.01)):
+        g = Pn[(Pn.p >= lo) & (Pn.p < hi)]
+        lines.append(f"Yes price {lo:.2f}-{hi:.2f}: n {len(g)}, mean price {g.p.mean():.3f}, won {g.y.mean():.3f}")
+    return _pm_gate("H14_polymarket_longshot", {f"thr{t:.2f}": P.rule_longshot(Pn, t) for t in (0.05, 0.10, 0.15)}, "Calibration of the price: " + "; ".join(lines) + ".")
+
+
+EXPERIMENTS.update({"H11_polymarket_blend": h11_polymarket_blend, "H12_polymarket_mom_yoy": h12_polymarket_mom_yoy,
+                    "H13_polymarket_overround": h13_polymarket_overround, "H14_polymarket_longshot": h14_polymarket_longshot})
+
+
+def h15_polymarket_fed_vs_futures():
+    from . import polymacro as P
+    F_ = P.fed_panel()
+    days = sorted(F_.day.unique())
+    idx = pd.DatetimeIndex(days)
+    ppy = len(idx) / max((idx.max() - idx.min()).days / 365.25, 0.5)
+    br = lambda c: float(((F_[c] - F_.y) ** 2).mean())
+    results, lines, logs = {}, [f"{F_.event.nunique()} meetings, {len(F_)} buckets. Brier futures-implied {br('q'):.4f} vs Polymarket {br('p'):.4f}.", "",
+                                "| Config | Bets | Hit | Final $ |", "|---|---|---|---|"], []
+    for e in (0.03, 0.05):
+        b = P.rule_fed(F_, e)
+        r, log, eq = P.simulate(b, days)
+        held = pd.Series([float(len(b) > 0 and (b.day == x).any()) for x in idx], index=idx)
+        results[f"edge{e:.2f}"] = bt.Result(r, r, r * 0, r * 0, held, ppy, held)
+        lines.append(f"| `edge{e:.2f}` | {len(log)} | {log.won.mean() if len(log) else 0:.0%} | {eq.iloc[-1]:.0f} |")
+        if len(log):
+            logs.append(log.assign(cfg=f"edge{e:.2f}"))
+    if logs:
+        pd.concat(logs).to_csv(paths.FINDINGS / "H15_bets.csv", index=False)
+    F_.to_csv(paths.FINDINGS / "H15_panel.csv", index=False)
+    lines += ["", "With so few meetings the bootstrap cannot pass (it needs 30); read this as a diagnostic. The table covers the holdout."]
+    r = gate.evaluate("H15_polymarket_fed_vs_futures", results, ppy, holdout_days=180, n_folds=3, horizon=1, notes="\n".join(lines))
+    gate._log([{"hid": "H15_polymarket_fed_vs_futures", "run": r["run"], "holdout_opened": True, "note": "whole-sample table in the findings note"}])
+    return r
+
+
+EXPERIMENTS["H15_polymarket_fed_vs_futures"] = h15_polymarket_fed_vs_futures
+
+
+def h16_polymarket_favourites():
+    from . import polymacro as P
+    O_ = P.other_panel()
+    days = sorted(O_.day.unique())
+    idx = pd.DatetimeIndex(days)
+    ppy = len(idx) / max((idx.max() - idx.min()).days / 365.25, 0.5)
+    cal = []
+    for lo, hi in ((0, .05), (.05, .15), (.15, .30), (.30, .60), (.60, .75), (.75, .90), (.90, .97), (.97, 1.01)):
+        g = O_[(O_.p >= lo) & (O_.p < hi)]
+        cal.append(f"| {lo:.2f}-{hi:.2f} | {len(g)} | {g.p.mean():.3f} | {g.y.mean():.3f} |")
+    lines = [f"{O_.event.nunique()} events, {len(O_)} buckets, {O_.series.nunique()} series, {idx.min():%d %b %Y} → {idx.max():%d %b %Y}.", "",
+             "| Yes price | Buckets | Mean price | Won |", "|---|---|---|---|", *cal, "", "| Config | Bets | Hit | Final $ | Max DD |", "|---|---|---|---|---|"]
+    results, logs = {}, []
+    for lo in (0.60, 0.75):
+        b = P.rule_favourite(O_, lo)
+        r, log, eq = P.simulate(b, days)
+        held = pd.Series([float(len(b) > 0 and (b.day == x).any()) for x in idx], index=idx)
+        results[f"lo{lo:.2f}"] = bt.Result(r, r, r * 0, r * 0, held, ppy, held)
+        lines.append(f"| `lo{lo:.2f}` | {len(log)} | {log.won.mean() if len(log) else 0:.0%} | {eq.iloc[-1]:.0f} | {float((eq / eq.cummax() - 1).min()):.0%} |")
+        if len(log):
+            logs.append(log.assign(cfg=f"lo{lo:.2f}"))
+    if logs:
+        pd.concat(logs).to_csv(paths.FINDINGS / "H16_bets.csv", index=False)
+    lines += ["", "The tables cover the holdout too. Prices are last-trade 12-hour buckets: an executable check on live books is needed before anything else."]
+    r = gate.evaluate("H16_polymarket_favourites", results, ppy, holdout_days=180, n_folds=4, horizon=1, notes="\n".join(lines))
+    gate._log([{"hid": "H16_polymarket_favourites", "run": r["run"], "holdout_opened": True, "note": "whole-sample table in the findings note"}])
+    return r
+
+
+EXPERIMENTS["H16_polymarket_favourites"] = h16_polymarket_favourites
+
+
+def h17_polymarket_price_moves():
+    from . import polymacro as P
+    M_ = P.move_panel()
+    clean = M_[M_.clean & M_.pn.notna()]
+    idx = pd.date_range(clean["T"].min(), clean["T"].max(), freq="12h")
+    ppy = 730
+    results, lines = {}, ["| Config | Trades | Hit | Final $ (2 c) | Final $ (4 c) |", "|---|---|---|---|---|"]
+    for direction in ("momentum", "reversal"):
+        for k in (1, 2):
+            for thr in (0.03, 0.06):
+                name = f"{direction}_k{k}_thr{thr:.2f}"
+                r, tr = P.rule_moves(M_, direction, k, thr)
+                r = r.reindex(idx).fillna(0.0)
+                r4 = P.rule_moves(M_, direction, k, thr, cost=0.04)[0].reindex(idx).fillna(0.0)
+                held = (r != 0).astype(float)
+                results[name] = bt.Result(r, r, r * 0, r * 0, held, ppy, held)
+                lines.append(f"| `{name}` | {len(tr)} | {(tr.ret > 0).mean():.0%} | {200 * (1 + r).prod():.0f} | {200 * (1 + r4).prod():.0f} |")
+    notes = f"{clean.token.nunique()} markets, {len(clean)} tradable 12-hour steps, {idx.min():%d %b %Y} → {idx.max():%d %b %Y}. $200 compounding, 20 % gross per 12 hours, whole sample (holdout included):\n\n" + "\n".join(lines)
+    r = gate.evaluate("H17_polymarket_price_moves", results, ppy, holdout_days=180, n_folds=5, horizon=1, notes=notes)
+    gate._log([{"hid": "H17_polymarket_price_moves", "run": r["run"], "holdout_opened": True, "note": "whole-sample table in the findings note"}])
+    return r
+
+
+EXPERIMENTS["H17_polymarket_price_moves"] = h17_polymarket_price_moves

@@ -1,0 +1,82 @@
+{
+ "hid": "H15_polymarket_fed_vs_futures",
+ "title": "Fed funds futures price FOMC decisions better than Polymarket",
+ "run": "2026-12-24T11:17:05+00:00",
+ "configs": 2,
+ "trials_total": 2,
+ "research_end": "2026-06-12 00:00:00",
+ "chosen": [
+  [
+   "2024-12-18 00:00:00",
+   "edge0.03",
+   0.0
+  ],
+  [
+   "2025-05-07 00:00:00",
+   "edge0.03",
+   0.0
+  ],
+  [
+   "2025-09-17 00:00:00",
+   "edge0.03",
+   0.0
+  ]
+ ],
+ "best_cfg": "edge0.03",
+ "oos": {
+  "sharpe_ann": 0.857269,
+  "ret_ann": 0.001731,
+  "vol_ann": 0.00202,
+  "sortino_ann": 0.0,
+  "max_dd": 0.0,
+  "turnover_ann": 1.469819,
+  "hit": 1.0,
+  "exposure": 0.142857,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.0,
+  "T": 7
+ },
+ "dsr": {
+  "dsr": 0.756897,
+  "sr": 0.377964,
+  "sr0": 0.203344,
+  "n_trials": 2,
+  "T": 7,
+  "skew": 2.041241,
+  "kurt": 5.166667
+ },
+ "pbo": {
+  "pbo": null,
+  "n_comb": 0
+ },
+ "subperiods_sharpe": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "boot_p": 1.0,
+ "placebo": null,
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.979141,
+  "ret_ann": 0.006848,
+  "vol_ann": 0.006994,
+  "sortino_ann": 0.0,
+  "max_dd": 0.0,
+  "turnover_ann": 2.204728,
+  "hit": 1.0,
+  "exposure": 0.214286,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 2.159535,
+  "T": 14
+ },
+ "notes": "14 meetings, 46 buckets. Brier futures-implied 0.0084 vs Polymarket 0.0098.\n\n| Config | Bets | Hit | Final $ |\n|---|---|---|---|\n| `edge0.03` | 3 | 100% | 204 |\n| `edge0.05` | 0 | 0% | 200 |\n\nWith so few meetings the bootstrap cannot pass (it needs 30); read this as a diagnostic. The table covers the holdout.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.76 < 0.95",
+  "PBO nan > 0.3",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 1.000 > 0.05"
+ ]
+}
