@@ -13,3 +13,4 @@ Where to look for edge after 23 rejected hypotheses. Thinking and voting only: n
 | `7-us-*.md`, `8-us-sintesis.md` | **US markets and macro (owner preference): the plan** |
 | `9-ideas-*.md`, `10-shortlist.md` | 52 US/macro ideas, 12-idea shortlist |
 | `11-hoa-*.md`, `12-hoa-sintesis.md` | Ideas grounded in the House of Arbitrage libraries, checked against our results |
+| `13-papers-*.md`, `14-papers-sintesis.md` | Professional desks (26 sell-side papers, read only): what is replicable |
