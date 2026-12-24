@@ -92,6 +92,22 @@ async def daily(con):
         await asyncio.sleep(30)
 
 
+async def sar_loop(con):
+    """Sentinel-1 every 6 hours, or within a minute of a fresh login (flag left by 03_satellite_sar.py --login)."""
+    from oq_common import DATA
+    flag, last = DATA / ".sar_now", 0.0
+    await asyncio.sleep(120)
+    while True:
+        if flag.exists() or time.time() - last > 6 * 3600:
+            flag.unlink(missing_ok=True)
+            last = time.time()
+            try:
+                await asyncio.to_thread(M3.run_sar, con.cursor())
+            except Exception as e:
+                update_state(errors={"sar": f"{now_utc():%Y-%m-%d %H:%M} {e}"[:240]})
+        await asyncio.sleep(60)
+
+
 async def main():
     con = connect()
     update_state(pipeline={"version": VERSION, "started": now_utc().isoformat(timespec="seconds"), "python": sys.version.split()[0],
@@ -115,7 +131,7 @@ async def main():
 
     tasks = [asyncio.create_task(M2.main(con.cursor())), asyncio.create_task(daily(con)),
              asyncio.create_task(every(60, bot_tick, "bot", 20)), asyncio.create_task(every(900, light, "light", 60)),
-             asyncio.create_task(every(6 * 3600, lambda: M3.run_sar(con.cursor()), "sar", 120))]
+             asyncio.create_task(sar_loop(con))]
     await asyncio.gather(*tasks)
 
 

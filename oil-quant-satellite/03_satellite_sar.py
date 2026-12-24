@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 import requests
 
-from oq_common import connect, log, now_utc, run, update_state
+from oq_common import DATA, connect, log, now_utc, run, update_state
 
 L = log("03_satellite_sar")
 CUSHING = (35.98, -96.76)
@@ -40,11 +40,18 @@ def new_passes(days=30):
     return out
 
 
+def _say(msg):
+    """Device-flow messages, one per line (the terminal's SIGN IN button relays them); progress bars dropped."""
+    m = str(msg).strip()
+    if m and ("Visit" in m or "uthoriz" in m.split("]")[-1][:30] or "http" in m):
+        print(m.split("] ")[-1] if "]" in m[:60] else m, flush=True)
+
+
 def openeo_conn(interactive=False):
     import openeo
     c = openeo.connect(OPENEO_URL)
     if interactive:
-        c.authenticate_oidc()                 # device flow: prints a URL and a code, then stores a refresh token
+        c.authenticate_oidc(display=_say)     # device flow: a URL with the code, then a stored refresh token
     else:
         c.authenticate_oidc_refresh_token()   # background runs: only the saved token, never a prompt
     return c
@@ -112,6 +119,20 @@ def run_sar(con, days=30, interactive=False):
     return n
 
 
+def login():
+    """Sign in once (no database: run_paper.py holds it). Leaves a flag so the pipeline fetches scenes right away."""
+    try:
+        openeo_conn(interactive=True)
+    except Exception as e:
+        print(f"LOGIN FAILED: {e}", flush=True)
+        return 1
+    (DATA / ".sar_now").write_text(now_utc().isoformat(), encoding="utf-8")
+    print("LOGIN OK: the refresh token is saved on this PC. Scenes will be fetched within a minute.", flush=True)
+    return 0
+
+
 if __name__ == "__main__":
+    if "--login" in sys.argv:
+        sys.exit(login())
     days = int(sys.argv[sys.argv.index("--days") + 1]) if "--days" in sys.argv else 90
-    print(run_sar(connect(), days=days, interactive="--login" in sys.argv), "new scenes")
+    print(run_sar(connect(), days=days), "new scenes")

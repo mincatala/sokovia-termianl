@@ -1933,6 +1933,7 @@ process.stdin.on('data', async (ch) => {
       if (c.cmd === 'oih') oiHist(c).catch((e) => out({ t: 'oih', rid: c.rid, coin: c.coin, interval: c.interval, venues: {}, err: { engine: String(e.message || e) } }));
       if (c.cmd === 'yq') yqLoad().catch(() => {});
       if (c.cmd === 'oil') oilEmit(true);
+      if (c.cmd === 'oilLogin') oilLogin().catch((e) => out({ t: 'oillogin', line: e.message, done: true, ok: false }));
       if (c.cmd === 'llm') llmChat(c);
       if (c.cmd === 'llmStop') LLMC.get(c.id)?.abort();
       if (c.cmd === 'hlsub') { hlLive(c.coin, c.interval); if (CF_COINS.includes(c.coin) && CF.sel !== c.coin) { CF.sel = c.coin; cfWalls(c.coin).then(cfEmit); } }
@@ -2552,6 +2553,20 @@ function oilEmit(force) {
     if (!force && txt === OIL.last) return; OIL.last = txt;
     out({ t: 'oil', at: Date.now(), st: JSON.parse(txt) });
   } catch {}
+}
+/* SIGN IN button (page → {cmd:'oilLogin'}): runs `03_satellite_sar.py --login` and relays its lines (the
+   Copernicus device link with the code) as {t:'oillogin'}. The account is created and signed in by the owner. */
+async function oilLogin() {
+  if (OIL.login) return;
+  OIL.py = OIL.py || await oilPython();
+  if (!OIL.py) { out({ t: 'oillogin', line: 'Python 3.10+ not found', done: true, ok: false }); return; }
+  const { spawn } = await import('node:child_process');
+  const p = spawn(OIL.py, ['03_satellite_sar.py', '--login'], { cwd: OIL.dir, windowsHide: true, env: { ...process.env, PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8' } });
+  OIL.login = p; let buf = '';
+  const on = (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (l && !/WARNING|DEBUG/.test(l)) out({ t: 'oillogin', line: l.slice(0, 400) }); } };
+  p.stdout.on('data', on); p.stderr.on('data', (d) => { if (/Error|LOGIN/.test(String(d))) on(d); });
+  p.on('exit', (code) => { OIL.login = null; out({ t: 'oillogin', done: true, ok: code === 0 }); setTimeout(() => oilEmit(true), 90e3); });
+  setTimeout(() => { try { p.kill(); } catch {} }, 6 * 60e3);
 }
 function startOil() {
   if (CFG.oil === false) { status('Oil model (Python)', 'off', 'turned off in config.json'); return; }

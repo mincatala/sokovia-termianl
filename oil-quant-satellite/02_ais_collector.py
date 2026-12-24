@@ -106,9 +106,10 @@ async def norway(fleet, stop):
                 reader, writer = await asyncio.wait_for(asyncio.open_connection(NO_HOST, port), 15)
             except Exception as e:
                 L.info("Norway %s:%s: %s", NO_HOST, port, e)
+                update_state(ais={"no_error": f"{port}: {type(e).__name__} {e}"[:120], "no_tried": now_utc().isoformat(timespec="seconds")})
                 continue
             L.info("Norway stream connected on port %s", port)
-            update_state(ais={"no_port": port, "no_connected": True})
+            update_state(ais={"no_port": port, "no_connected": True, "no_error": None})
             try:
                 while not stop.is_set():
                     line = await asyncio.wait_for(reader.readline(), 120)
