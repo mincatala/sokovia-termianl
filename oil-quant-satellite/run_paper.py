@@ -86,6 +86,37 @@ def _chain_check():
     return {"n": n, "ok": True, "last": prev}
 
 
+def _spreads(con):
+    """Daily Brent−WTI and the 3-2-1 crack (USD/bbl, the model's own formula) from Yahoo futures, last 200 days."""
+    try:
+        d = con.execute("select date, sym, close from yf_daily where sym in ('CL=F','BZ=F','RB=F','HO=F') and date >= current_date - 290").df()
+        if d.empty:
+            return None
+        w = d.pivot_table(index="date", columns="sym", values="close").sort_index().ffill().dropna().tail(200)
+        crack = (2 * w["RB=F"] * 42 + w["HO=F"] * 42 - 3 * w["CL=F"]) / 3
+        return {"days": [str(x)[:10] for x in w.index], "bw": [round(float(x), 2) for x in (w["BZ=F"] - w["CL=F"])],
+                "crack": [round(float(x), 2) for x in crack]}
+    except Exception as e:
+        L.info("spreads: %s", e)
+        return None
+
+
+def _hlx(con):
+    """Hourly Hyperliquid funding (rate per hour) and open interest (contracts, last reading of each hour) for both oils, 21 days."""
+    try:
+        out = {}
+        for k, c in (("cl", "xyz:CL"), ("br", "xyz:BRENTOIL")):
+            f = con.execute("select date_trunc('hour', t) h, avg(funding_rate) r from hl_funding where coin=? and t >= now() - interval 21 day group by 1 order by 1", [c]).fetchall()
+            o = con.execute("select date_trunc('hour', t) h, arg_max(open_interest, t) oi, arg_max(funding_rate, t) fr from hl_live where coin=? and t >= now() - interval 21 day group by 1 order by 1", [c]).fetchall()
+            out[k] = {"f": [[str(h)[:16], float(r)] for h, r in f if r is not None],
+                      "oi": [[str(h)[:16], round(float(v), 1)] for h, v, _ in o if v is not None],
+                      "now": (lambda r: {"oi": r[0], "fr": r[1]} if r else None)(con.execute("select open_interest, funding_rate from hl_live where coin=? order by t desc limit 1", [c]).fetchone())}
+        return out
+    except Exception as e:
+        L.info("hlx: %s", e)
+        return None
+
+
 def views(con):
     """What the terminal draws: daily chart (state), hourly chart and full history (files the engine relays on demand),
     PC-off gaps, data store and the hash-chain check."""
@@ -158,7 +189,7 @@ def views(con):
         n, a, b = run(con, f"select count(*), min({c}), max({c}) from {t}")[0]
         store.append([t, int(n), None if a is None else str(a)[:16], None if b is None else str(b)[:16]])
     update_state(chart=chart, chart1h=h1, gaps=gaps, trades=trades[-60:], trades_n=len(trades), store=store, chain=_chain_check(),
-                 export=str(EXPORT))
+                 export=str(EXPORT), spreads=_spreads(con), hlx=_hlx(con))
     return len(trades)
 
 
