@@ -133,6 +133,8 @@ Nothing has passed. Every line is out of sample, net of costs; details in `resea
 | H21 | BTC toward liquidation magnets, volume model of the Charts heatmap (Binance 1 h, 2020+) | -0.29 | 0.01 | 0.11 | 0.71 | rejected: the magnet runs the other way |
 | H21b | Same with the open-interest model (Binance OI, Sep 2020+) | 0.13 | 0.02 | 0.11 | 0.40 | rejected: same sign as H21 |
 | H22 | GEX decides the S&P opening gap: fade if long gamma, follow if short (edge board, `docs/edge-board/`) | -0.39 | 0.00 | 0.82 | 0.88 | rejected on SPY. A first run on ^GSPC nearly passed (0.80, DSR 0.92) but was the stale official open of the cash index: voided |
+| H23 | Forecast test: GEX + OpEx + fragility added to HAR + VIX for 5-day SPY variance (QLIKE) | — | — | — | DM p 0.47 | rejected: +0.16 % QLIKE in 2018+, the VIX already holds it; vol-forecast line closed |
+| H24 | Term-premium-driven 10y shock → half S&P exposure 20 days (Morgan Stanley framework, sell-side papers) | 0.11 | 0.49 | 0.17 | 0.25 | rejected: right sign in all three subperiods, too small (64 / 29 episodes since 1993) |
 
 Reading: the textbook premia (trend, carry, momentum, positioning) are weak or gone in liquid ETFs and futures
 since 2000 once costs, out-of-sample selection and every trial are counted. H2 and H7 are the only ones near the

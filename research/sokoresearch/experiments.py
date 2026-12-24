@@ -1158,3 +1158,48 @@ def h22_gex_gap():
 
 
 EXPERIMENTS["H22_gex_gap"] = h22_gex_gap
+
+
+# ---------------------------------------------------------------- H24: term-premium yield shocks (sell-side papers, 24 Dec)
+def h24_term_premium_yield_shock():
+    y = _hist("yahoo_daily")
+    spy = y[y.sym == "SPY"].sort_values("ts")
+    px = bt.bars_from(spy, price="ac")
+    tp = pd.read_csv(paths.HIST / "threefytp10.csv")
+    tp = pd.DataFrame({"ts": pd.to_datetime(tp.iloc[:, 0], utc=True), "v": pd.to_numeric(tp.iloc[:, 1], errors="coerce")}).dropna()
+    tp["tk"] = tp.ts + pd.Timedelta(days=7)
+    y10 = _hist("fred_daily"); y10 = y10[y10.sid == "DGS10"].dropna(subset=["v"])
+    a10 = bt.asof(px.index, y10, ["v"])["v"]
+    atp = bt.asof(px.index, tp, ["v"])["v"]
+    d10 = (a10.shift(5) - a10.shift(25))                     # window ending 5 sessions ago: term premium known by then
+    dtp = (atp.shift(5) - atp.shift(25))
+    sig = d10.rolling(756, min_periods=500).std()
+    cost = bt.COSTS_BPS["spot_etf"]
+    bh = px.pct_change()
+    results, trig = {}, {}
+
+    def positions(k):
+        t = (d10 > k * sig) & (dtp >= 0.5 * d10) & (d10 > 0)
+        on = t.astype(float).rolling(20, min_periods=1).max()  # hold 20 sessions after any trigger
+        return (1.0 - 0.5 * on).where(sig.notna(), 1.0), t
+
+    for k in (1.5, 2.0):
+        p, t = positions(k)
+        trig[k] = t
+        results[f"k{k}"] = _excess(bt.backtest(p, px, cost, ppy=252), bh)
+
+    def placebo(name):
+        k = float(name[1:])
+        z = (d10 / sig)
+        def stat(s):
+            t = (s > k) & (dtp >= 0.5 * d10) & (d10 > 0)
+            on = t.astype(float).rolling(20, min_periods=1).max()
+            return stats.sharpe(_excess(bt.backtest((1.0 - 0.5 * on).where(sig.notna(), 1.0), px, cost, ppy=252), bh).pnl)
+        return stat, z
+
+    ep = {k: int((t & ~t.shift(1, fill_value=False)).sum()) for k, t in trig.items()}
+    notes = f"Trigger episodes (starts): k1.5 {ep[1.5]}, k2.0 {ep[2.0]}. Term premium assumed known 7 days after its date."
+    return gate.evaluate("H24_term_premium_yield_shock", results, ppy=252, placebo_fn=placebo, horizon=20, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["H24_term_premium_yield_shock"] = h24_term_premium_yield_shock
