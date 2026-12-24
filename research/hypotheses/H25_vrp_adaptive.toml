@@ -1,0 +1,32 @@
+id = "H25_vrp_adaptive"
+title = "Sell S&P volatility only when a re-estimated model says the VIX overprices next month's realised vol"
+hypothesis = """The VIX overstates the S&P 500's realised volatility over the next 21 trading days on average (the variance
+risk premium). A regression of that future realised vol on today's VIX and last month's realised vol gives an
+expected premium, VIX minus forecast. Holding a short-VIX-futures position only on days when the expected premium is
+above a fixed threshold, with the model re-estimated as new data arrive (expanding or rolling window) and, in one
+arm, flat whenever the VIX curve inverts (VIX >= VIX3M, a break detector), beats holding the same short-vol
+position all the time at the same average exposure, net of costs, out of sample. A model fitted once on 1990-2010
+and never changed is the control: the claim is that adapting the model is what keeps the edge."""
+rationale = """Source: Roman Paolucci (Quant Guild), "How to Quant Trade in 3 Minutes" (YouTube, 2026). He regresses realised on
+implied vol, finds implied overstated, harvests it by shorting vol, then shows a structural break wiping out a
+fixed model and argues the trader's job is to re-specify and re-parameterise. Payer of the premium itself: hedgers
+buying crash insurance (Carr and Wu 2009; Bollerslev, Tauchen and Zhou 2009). Payer of the timing: nobody obvious,
+which is why it is tested against always-short, so only the timing and the adaptation are credited."""
+payer = "index-put and VIX-call buyers (insurance demand); the timing has no named payer"
+euro_value_if_true = "guess: it would mostly cut drawdowns of a short-vol sleeve, not add return"
+data = ["hist_yahoo_vol (Yahoo ^VIX since 1990, ^VIX3M since 2006, SVXY since Oct 2011, VXX, ^PUT, SPY)",
+        "hist_yahoo_daily ^GSPC closes since 1970 for realised vol"]
+universe = ["short VIX futures via SVXY (-1x daily until 27 Feb 2018; its -0.5x returns are doubled from 28 Feb 2018 on)"]
+bar = "1d, decided at the close, held from the next close"
+horizons_bars = [21]
+grid = """Fixed before looking at any strategy result: model fixed (fit 1990-2010) / expanding (refit every 21 days on all
+labels known by then) / rolling (refit every 21 days on the last 756 known labels) x break filter none / VIX >= VIX3M
+flat x threshold 0 or 2 vol points on the expected premium. 12 configs, long-flat in the short-vol leg."""
+costs = "ETF 2 bp a side on every change of position (SVXY expense ratio is inside its price)"
+benchmark = "always short vol (SVXY-equivalent) scaled by the strategy's own past average exposure (timing skill only)"
+caveats = """Doubling SVXY after Feb 2018 ignores the difference between -0.5x and -1x daily compounding of the underlying
+futures index (small on most days, not on 5 Feb 2018, which is before the change). VIX closes at 16:15 ET and SVXY at
+16:00 ET; the position is decided on the VIX close and executed at the next day's SVXY close (delay 1), so no peeking."""
+kill = "OOS net Sharpe of the excess <= 0, or wrong sign in 2 of 3 subperiods: rejected, no variants."
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-24"

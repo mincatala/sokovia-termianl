@@ -385,7 +385,7 @@ ETF_XS = ("XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY", "EWA", 
           "EWZ", "EWT", "EWY", "EWP", "EWI", "EWQ", "EWL", "EWN", "EWD")
 
 
-def yahoo_daily(symbols=("^GSPC", "GC=F") + ETF_TREND + ETF_XS):
+def yahoo_daily(symbols=("^GSPC", "GC=F") + ETF_TREND + ETF_XS, name="yahoo_daily"):
     """Yahoo daily OHLC. The open of day d is known at 14:30 UTC, the close at 21:00 UTC (stored as tk_open, tk)."""
     rows = []
     for s in symbols:
@@ -402,7 +402,7 @@ def yahoo_daily(symbols=("^GSPC", "GC=F") + ETF_TREND + ETF_XS):
     df = pd.DataFrame(rows)
     df["tk_open"] = df.ts + pd.Timedelta(hours=14, minutes=30)
     df["tk"] = df.ts + pd.Timedelta(hours=21)
-    return _save("yahoo_daily", df, ("sym", "ts"))
+    return _save(name, df, ("sym", "ts"))
 
 
 def yahoo_btc_1h():
@@ -480,6 +480,15 @@ def binance_vision_btc(sym="BTCUSDT", start="2020-01-01", workers=8):
     oi = m.groupby("ts").agg(oi=("sum_open_interest_value", "last"), oi_btc=("sum_open_interest", "last")).reset_index()
     oi["tk"] = oi.ts + pd.Timedelta(hours=1)  # last 5-minute sample of the hour, known by the hour's end
     return _save("binance_btc_oi", oi)
+
+
+VOL_SYMS = ("^VIX", "^VIX3M", "^VIX9D", "^VVIX", "SVXY", "VXX", "^PUT", "SPY")
+
+
+def yahoo_vol():
+    """Volatility instruments (H25): VIX family (index closes at 16:15 ET, inside the 21:00 UTC tk), SVXY (-1x short
+    VIX futures until 27 Feb 2018, -0.5x after), VXX (2018+), Cboe PutWrite ^PUT, SPY."""
+    return yahoo_daily(VOL_SYMS, "yahoo_vol")
 
 
 OECD_3M = {"USD": "IR3TIB01USM156N", "EUR": "IR3TIB01EZM156N", "JPY": "IR3TIB01JPM156N", "GBP": "IR3TIB01GBM156N",
@@ -701,7 +710,7 @@ def polymarket_other():
 SOURCES = {"stablecoins": stablecoins, "coinmetrics": coinmetrics, "hl_funding": hl_funding, "hl_candles": hl_candles,
            "binance_funding": binance_funding, "binance_klines": binance_klines, "etf_flows": etf_flows,
            "fred_daily": fred_daily, "alfred_releases": alfred_releases, "eia_futures": eia_futures,
-           "cftc_legacy": cftc_legacy, "squeeze_gex": squeeze_gex, "yahoo_daily": yahoo_daily, "rates_3m": rates_3m,
+           "cftc_legacy": cftc_legacy, "squeeze_gex": squeeze_gex, "yahoo_daily": yahoo_daily, "yahoo_vol": yahoo_vol, "rates_3m": rates_3m,
            "alfred_more": alfred_more, "fred_weekly": fred_weekly, "polymarket_macro": polymarket_macro,
            "polymarket_fed": polymarket_fed,
            "polymarket_other": polymarket_other,

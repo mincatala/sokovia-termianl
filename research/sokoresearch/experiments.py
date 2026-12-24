@@ -1203,3 +1203,12 @@ def h24_term_premium_yield_shock():
 
 
 EXPERIMENTS["H24_term_premium_yield_shock"] = h24_term_premium_yield_shock
+
+
+# ---------------------------------------------------------------- H25: variance risk premium, adaptive model (Quant Guild video, 24 Dec)
+def h25_vrp_adaptive():
+    from . import vrp
+    return vrp.h25_vrp_adaptive(_hist("yahoo_daily"), _hist("yahoo_vol"))
+
+
+EXPERIMENTS["H25_vrp_adaptive"] = h25_vrp_adaptive
