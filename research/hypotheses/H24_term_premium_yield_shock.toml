@@ -1,0 +1,19 @@
+id = "H24_term_premium_yield_shock"
+title = "A sharp 10y rise driven by term premium hurts stocks over the next month (Morgan Stanley framework)"
+hypothesis = """When the 10-year Treasury yield has risen more than k standard deviations over 20 trading days and at least half
+of that rise is term premium (Kim-Wright), holding half the usual S&P 500 exposure for the next 20 days beats holding
+full exposure, measured against buy and hold scaled by the strategy's own past exposure, net of costs, out of sample."""
+rationale = """Morgan Stanley Cross-Asset Strategy (Impact of Higher Yields on Growth and Equities, Sep 2026): a yield rise hurts
+equities only when the term premium drives it (it raises the discount rate without better growth); rises from growth
+or inflation expectations leave valuations intact. Payer: investors who treat every yield rise alike."""
+payer = "equity holders who do not separate term-premium shocks from growth shocks"
+euro_value_if_true = "guess: drawdown avoided in a few episodes a decade"
+data = ["hist_fred_daily DGS10", "FRED THREEFYTP10 (Kim-Wright 10y term premium, published with a lag: 7 calendar days assumed)", "hist_yahoo_daily SPY adjusted close"]
+universe = ["S&P 500 via SPY"]
+bar = "1d close to close"
+grid = "k = 1.5 or 2.0 (sigma of 20-day 10y changes over the past 756 days); signal built on the window ending 5 trading days before t so the term premium is known; hold 20 days at 50 % (2 configs, fixed before looking; two because the gate cannot score one)"
+costs = "spot ETF 2 bp a side"
+benchmark = "SPY buy and hold scaled by the strategy's own past average exposure (timing skill only)"
+kill = "OOS net excess Sharpe < 0.2 or fewer than 15 trigger episodes: rejected, no variants"
+source = "docs/edge-board/13-papers-macro.md P-M1"
+registered = "2026-12-24"

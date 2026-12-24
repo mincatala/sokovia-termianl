@@ -1,0 +1,18 @@
+id = "H25_calendar_month_seasonality"
+title = "Same-calendar-month seasonality across 45 ETFs (Pictet 'Enhanced Seasonality'; Heston-Sadka 2008, Keloharju-Linnainmaa-Nyberg 2016)"
+hypothesis = """At each month-end, ranking the ETFs by their average return in the coming calendar month over past years
+(at least 8 years of that month known) and holding long the top n / short the bottom n, equal weight, for one month,
+earns a positive net Sharpe out of sample."""
+rationale = """Recurring calendar flows (tax, dividends, window dressing, seasonal demand in commodities and countries).
+Documented in single stocks and country indices; Keloharju et al. argue much of it is risk premia that vary by month, which
+would also survive. Prior 10 %: weaker in ETFs and the literature finds a small spread."""
+data = ["hist_yahoo_daily (adjusted closes, 45 ETFs: all except ^GSPC and GC=F, duplicates of SPY and GLD)"]
+configs = "window {10 years, all past years} x n {5, 9}; at least 8 past observations of the month and 18 eligible ETFs"
+bar = "1d, rebalanced on the last trading day of each month"
+horizons_bars = [21]
+costs = "5 bp a side"
+benchmark = "zero (long-short, dollar neutral)"
+placebo = "circular shift of the score rows"
+kill = "gate thresholds; also flagged if daily pnl correlation with H8 L252 long-short momentum > 0.5"
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-24"

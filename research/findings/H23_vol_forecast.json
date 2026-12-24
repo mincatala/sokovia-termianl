@@ -1,0 +1,49 @@
+{
+ "hid": "H23_vol_forecast",
+ "run": "2026-12-24T13:21:41+00:00",
+ "status": "rejected",
+ "segments": {
+  "2016+": {
+   "n": 2754,
+   "qlike_base": 0.3947,
+   "qlike_full": 0.3914,
+   "gain_pct": 0.83,
+   "dm_t": 0.35,
+   "p_one_sided": 0.3628
+  },
+  "2018+": {
+   "n": 2251,
+   "qlike_base": 0.3938,
+   "qlike_full": 0.3931,
+   "gain_pct": 0.16,
+   "dm_t": 0.06,
+   "p_one_sided": 0.4745
+  },
+  "2018-21": {
+   "n": 1008,
+   "qlike_base": 0.502,
+   "qlike_full": 0.5081,
+   "gain_pct": -1.21,
+   "dm_t": -0.28,
+   "p_one_sided": 0.6098
+  },
+  "2022+": {
+   "n": 1243,
+   "qlike_base": 0.306,
+   "qlike_full": 0.2999,
+   "gain_pct": 1.99,
+   "dm_t": 1.15,
+   "p_one_sided": 0.1243
+  }
+ },
+ "ablation_gain_2018_pct": {
+  "gexz": 0.31,
+  "opex": 0.04,
+  "frag": 0.85
+ },
+ "last_forecast": {
+  "day": "2026-12-15",
+  "base_ann_vol": 22.8,
+  "full_ann_vol": 24.4
+ }
+}

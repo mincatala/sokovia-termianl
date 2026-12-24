@@ -1,0 +1,100 @@
+{
+ "hid": "H22_gex_gap",
+ "title": "Dealer gamma decides the S&P opening gap: fade it when dealers are long gamma, follow it when short",
+ "run": "2026-12-24T12:48:13+00:00",
+ "configs": 4,
+ "trials_total": 8,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2016-12-28 14:30:00",
+   "win252_gap0.25",
+   0.020462
+  ],
+  [
+   "2018-10-15 14:30:00",
+   "win504_gap0.50",
+   0.002579
+  ],
+  [
+   "2020-08-03 14:30:00",
+   "win504_gap0.50",
+   0.01723
+  ],
+  [
+   "2022-05-18 14:30:00",
+   "win504_gap0.25",
+   0.012256
+  ],
+  [
+   "2024-03-07 14:30:00",
+   "win252_gap0.25",
+   0.012018
+  ]
+ ],
+ "best_cfg": "win252_gap0.25",
+ "oos": {
+  "sharpe_ann": -0.386124,
+  "ret_ann": -0.043462,
+  "vol_ann": 0.112561,
+  "sortino_ann": -0.318981,
+  "max_dd": -0.434273,
+  "turnover_ann": 282.775221,
+  "hit": 0.410883,
+  "exposure": 0.280531,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -1.100624,
+  "T": 4520
+ },
+ "dsr": {
+  "dsr": 0.002026,
+  "sr": -0.017199,
+  "sr0": 0.024575,
+  "n_trials": 8,
+  "T": 4520,
+  "skew": -2.969829,
+  "kurt": 79.093143
+ },
+ "pbo": {
+  "pbo": 0.818,
+  "n_comb": 2000,
+  "logit_median": -0.405465
+ },
+ "subperiods_sharpe": [
+  -0.563252,
+  0.449645,
+  -1.288022
+ ],
+ "boot_p": 0.882118,
+ "placebo": {
+  "obs": -0.004562,
+  "p": 0.581395,
+  "null_mean": -0.010172,
+  "null_p95": 0.0
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.102412,
+  "ret_ann": -0.010689,
+  "vol_ann": 0.104375,
+  "sortino_ann": -0.092402,
+  "max_dd": -0.47819,
+  "turnover_ann": 257.333665,
+  "hit": 0.519746,
+  "exposure": 0.255354,
+  "cost_ann": 0.051467,
+  "carry_ann": 0.0,
+  "nw_t": -0.407376,
+  "T": 8032
+ },
+ "notes": "2051 days with |gap| >= 0.25 % since 2011. Mean open-to-close move in the gap's direction (bp): GEX z > 0 -2.0 (n 922), GEX z <= 0 4.2 (n 1129). Positive = the gap extends. Two bars per day, so ppy = 504.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.00 < 0.95",
+  "PBO 0.82 > 0.3",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.882 > 0.05",
+  "placebo p 0.581 > 0.05"
+ ]
+}

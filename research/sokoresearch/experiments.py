@@ -1107,3 +1107,203 @@ def h21b_liq_magnets_oi():
 
 
 EXPERIMENTS.update({"H21_liq_magnets": h21_liq_magnets, "H21b_liq_magnets_oi": h21b_liq_magnets_oi})
+
+
+# ---------------------------------------------------------------- H22: GEX and the opening gap (edge board, 24 Dec)
+def h22_gex_gap():
+    y = _hist("yahoo_daily")
+    sp = y[y.sym == "SPY"].sort_values("ts")   # tradable open; ^GSPC's official open is stale (void run 12:47:36)
+    sp = sp[sp.ts >= pd.Timestamp("2011-01-01", tz="UTC")].dropna(subset=["o", "c", "tk_open", "tk"])
+    o = bt.bars_from(sp.assign(tk=sp.tk_open), price="o")
+    c = bt.bars_from(sp, price="c")
+    px = pd.concat([o, c]).sort_index()                      # open and close bars interleaved
+    px = px[~px.index.duplicated(keep="last")]
+    is_open = pd.Series(px.index.isin(o.index), index=px.index)
+    prev_close = c.reindex(px.index, method="ffill")          # at an open bar: the latest close, i.e. the previous day
+    prev_close[~is_open] = np.nan
+    gap = (px / prev_close - 1).where(is_open)
+    g = _hist("squeeze_gex")
+    cost = bt.COSTS_BPS["cme"]
+    results, sigs = {}, {}
+
+    def positions(z, thr):
+        p = pd.Series(0.0, index=px.index)
+        big = is_open & (gap.abs() >= thr) & z.notna()
+        side = np.sign(gap) * np.where(z > 0, -1.0, 1.0)     # long gamma: fade; short gamma: follow
+        p[big] = side[big]
+        return p                                             # 0 at every close bar: flat overnight
+
+    for win in (252, 504):
+        zg = _z(g.set_index("tk")["gex"], win, win // 2).rename("z").reset_index()
+        z = bt.asof(px.index, zg, ["z"])["z"].where(is_open)
+        for thr in (0.0025, 0.005):
+            k = f"win{win}_gap{thr * 100:.2f}"
+            sigs[k] = (z, thr)
+            results[k] = bt.backtest(positions(z, thr), px, cost, ppy=504)
+
+    def placebo(name):
+        z, thr = sigs[name]
+        return (lambda s: stats.sharpe(bt.backtest(positions(s, thr), px, cost, ppy=504).pnl)), z
+
+    # descriptive context (not part of the decision): open-to-close return after big gaps by GEX sign
+    oc = (px.shift(-1) / px - 1).where(is_open)
+    z0 = sigs["win252_gap0.25"][0]
+    d = pd.DataFrame({"gap": gap, "oc": oc, "z": z0}).dropna()
+    d = d[d.gap.abs() >= 0.0025]
+    cont = np.sign(d.gap) * d.oc
+    notes = (f"{len(d)} days with |gap| >= 0.25 % since 2011. Mean open-to-close move in the gap's direction (bp): "
+             f"GEX z > 0 {cont[d.z > 0].mean() * 1e4:.1f} (n {(d.z > 0).sum()}), GEX z <= 0 {cont[d.z <= 0].mean() * 1e4:.1f} "
+             f"(n {(d.z <= 0).sum()}). Positive = the gap extends. Two bars per day, so ppy = 504.")
+    return gate.evaluate("H22_gex_gap", results, ppy=504, placebo_fn=placebo, horizon=1, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["H22_gex_gap"] = h22_gex_gap
+
+
+# ---------------------------------------------------------------- H24: term-premium yield shocks (sell-side papers, 24 Dec)
+def h24_term_premium_yield_shock():
+    y = _hist("yahoo_daily")
+    spy = y[y.sym == "SPY"].sort_values("ts")
+    px = bt.bars_from(spy, price="ac")
+    tp = pd.read_csv(paths.HIST / "threefytp10.csv")
+    tp = pd.DataFrame({"ts": pd.to_datetime(tp.iloc[:, 0], utc=True), "v": pd.to_numeric(tp.iloc[:, 1], errors="coerce")}).dropna()
+    tp["tk"] = tp.ts + pd.Timedelta(days=7)
+    y10 = _hist("fred_daily"); y10 = y10[y10.sid == "DGS10"].dropna(subset=["v"])
+    a10 = bt.asof(px.index, y10, ["v"])["v"]
+    atp = bt.asof(px.index, tp, ["v"])["v"]
+    d10 = (a10.shift(5) - a10.shift(25))                     # window ending 5 sessions ago: term premium known by then
+    dtp = (atp.shift(5) - atp.shift(25))
+    sig = d10.rolling(756, min_periods=500).std()
+    cost = bt.COSTS_BPS["spot_etf"]
+    bh = px.pct_change()
+    results, trig = {}, {}
+
+    def positions(k):
+        t = (d10 > k * sig) & (dtp >= 0.5 * d10) & (d10 > 0)
+        on = t.astype(float).rolling(20, min_periods=1).max()  # hold 20 sessions after any trigger
+        return (1.0 - 0.5 * on).where(sig.notna(), 1.0), t
+
+    for k in (1.5, 2.0):
+        p, t = positions(k)
+        trig[k] = t
+        results[f"k{k}"] = _excess(bt.backtest(p, px, cost, ppy=252), bh)
+
+    def placebo(name):
+        k = float(name[1:])
+        z = (d10 / sig)
+        def stat(s):
+            t = (s > k) & (dtp >= 0.5 * d10) & (d10 > 0)
+            on = t.astype(float).rolling(20, min_periods=1).max()
+            return stats.sharpe(_excess(bt.backtest((1.0 - 0.5 * on).where(sig.notna(), 1.0), px, cost, ppy=252), bh).pnl)
+        return stat, z
+
+    ep = {k: int((t & ~t.shift(1, fill_value=False)).sum()) for k, t in trig.items()}
+    notes = f"Trigger episodes (starts): k1.5 {ep[1.5]}, k2.0 {ep[2.0]}. Term premium assumed known 7 days after its date."
+    return gate.evaluate("H24_term_premium_yield_shock", results, ppy=252, placebo_fn=placebo, horizon=20, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["H24_term_premium_yield_shock"] = h24_term_premium_yield_shock
+
+
+def h25_calendar_month_seasonality():
+    syms = tuple(s for s in sorted(_hist("yahoo_daily").sym.unique()) if s not in ("^GSPC", "GC=F"))
+    px = _etf_px(syms)
+    cost = 5.0
+    me = px.groupby(px.index.to_period("M")).tail(1).index  # last trading day of each month (index in UTC)
+    mpx = px.loc[me]
+    mret = mpx.pct_change()  # return of the month ending at each month-end
+    cal = pd.Series([d.month for d in mret.index], index=mret.index)
+
+    def score(win):
+        """At month-end t: mean return of the coming calendar month over the past years, known at t."""
+        out = pd.DataFrame(np.nan, index=mret.index, columns=mret.columns)
+        for i in range(len(mret.index) - 1):
+            nxt = cal.iloc[i + 1]
+            past = mret.iloc[: i + 1]
+            past = past[cal.iloc[: i + 1].to_numpy() == nxt]
+            if win:
+                past = past.tail(win)
+            ok = past.notna().sum() >= 8
+            out.iloc[i] = past.mean().where(ok)
+        return out
+
+    def positions(sc, n):
+        rk_hi = sc.rank(axis=1, ascending=False)
+        rk_lo = sc.rank(axis=1, ascending=True)
+        enough = (sc.notna().sum(axis=1) >= 18).astype(float)
+        p = ((rk_hi <= n).astype(float) - (rk_lo <= n).astype(float)) / n
+        p = p.mul(enough, axis=0).fillna(0.0)
+        d = p.reindex(px.index).ffill().fillna(0.0)
+        return d
+
+    def run(sc, n):
+        return _portfolio(positions(sc, n), px, cost)
+
+    results, sigs = {}, {}
+    for win, n in itertools.product((10, 0), (5, 9)):
+        sc = score(win)
+        k = f"win{win or 'all'}_n{n}"
+        sigs[k] = (sc, n)
+        r = run(sc, n)
+        first = r.held[r.held > 0].index.min()
+        results[k] = bt.Result(*(x[x.index >= first] if hasattr(x, "index") and not isinstance(x, pd.DataFrame) else x
+                                 for x in (r.pnl, r.gross, r.cost, r.carry, r.held)), r.ppy, r.pos)
+
+    def placebo(name):
+        sc, n = sigs[name]
+        rows = pd.Series(np.arange(len(sc)), index=sc.index)
+        return (lambda s: stats.sharpe(run(_shift_rows(sc, s), n).pnl)), rows
+
+    # overlap with H8 momentum (12-month, long-short) on the same universe
+    mom = px.shift(0) / px.shift(252) - 1
+    sc8 = mom.rank(axis=1, pct=True)
+    p8 = _every(((sc8 >= 2 / 3).astype(float).div((sc8 >= 2 / 3).sum(axis=1).replace(0, np.nan), axis=0)
+                 - (sc8 <= 1 / 3).astype(float).div((sc8 <= 1 / 3).sum(axis=1).replace(0, np.nan), axis=0)).fillna(0.0), 21)
+    m8 = _portfolio(p8, px, cost).pnl
+    cors = {k: round(float(v.pnl.corr(m8.reindex(v.pnl.index))), 3) for k, v in results.items()}
+    return gate.evaluate("H25_calendar_month_seasonality", results, ppy=252, placebo_fn=placebo, horizon=21, holdout_days=365,
+                         notes=f"Universe {len(px.columns)} ETFs. Daily pnl correlation with 12-month long-short momentum: {cors}.")
+EXPERIMENTS["H25_calendar_month_seasonality"] = h25_calendar_month_seasonality
+
+
+def h26_copper_gold_rates():
+    px = _etf_px(("GC=F", "IEF"))
+    hg = pd.read_csv(paths.HIST / "hg_yahoo.csv", index_col=0, parse_dates=True)["hg"]
+    hg.index = pd.to_datetime(hg.index, utc=True).normalize()
+    px.index = px.index.normalize()
+    px = px[~px.index.duplicated()]
+    hg = hg[~hg.index.duplicated()].reindex(px.index).ffill(limit=3)
+    ief = px["IEF"].dropna()
+    ratio = np.log(hg / px["GC=F"]).reindex(ief.index)
+    cost = 2.0
+    bh_trend = {}
+    results, sigs = {}, {}
+    for L in (63, 126):
+        sig = -np.sign(ratio.diff(L))
+        tr = np.sign(np.log(ief).diff(L))
+        pos = _every(sig.where(sig.notna(), 0.0).to_frame("IEF"), 21)["IEF"]
+        pb = _every(tr.where(tr.notna(), 0.0).to_frame("IEF"), 21)["IEF"]
+        r = bt.backtest(pos, ief, cost)
+        b = bt.backtest(pb, ief, cost)
+        ok = ratio.diff(L).notna() & tr.notna()
+        first = ok[ok].index.min()
+        ex = (r.pnl - b.pnl.reindex(r.pnl.index).fillna(0.0))
+        m = r.pnl.index >= first
+        results[f"L{L}"] = bt.Result(ex[m], r.gross[m], r.cost[m], r.carry[m], r.held[m], 252, r.pos)
+        sigs[f"L{L}"] = (sig, b)
+
+    def placebo(name):
+        sig, b = sigs[name]
+        rows = pd.Series(np.arange(len(sig)), index=sig.index)
+        def stat(s):
+            ss = pd.Series(sig.to_numpy()[s.to_numpy()], index=sig.index)
+            p = _every(ss.where(ss.notna(), 0.0).to_frame("IEF"), 21)["IEF"]
+            rr = bt.backtest(p, ief, cost)
+            return stats.sharpe(rr.pnl - b.pnl.reindex(rr.pnl.index).fillna(0.0))
+        return stat, rows
+    raw = {k: round(np.sqrt(252) * stats.sharpe(bt.backtest(_every((-np.sign(ratio.diff(int(k[1:])))).fillna(0.0).to_frame("IEF"), 21)["IEF"], ief, cost).pnl), 2) for k in results}
+    return gate.evaluate("H26_copper_gold_rates", results, ppy=252, placebo_fn=placebo, horizon=21, holdout_days=365,
+                         notes=f"Scored as the difference with the IEF own-trend position. Raw annualised Sharpe of the copper/gold position alone (full sample, in-sample view): {raw}.")
+
+
+EXPERIMENTS["H26_copper_gold_rates"] = h26_copper_gold_rates
