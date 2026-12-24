@@ -259,7 +259,7 @@ def _curl(url, tries=5):
     raise RuntimeError(f"curl failed {tries} times: {url[:120]}")
 
 
-FRED_DAILY = ("DGS2", "DGS10", "DTWEXBGS", "DEXUSEU", "DEXJPUS", "DEXUSUK", "DEXSZUS", "DEXCAUS", "DEXUSAL")
+FRED_DAILY = ("DGS2", "DGS10", "DTWEXBGS", "DEXUSEU", "DEXJPUS", "DEXUSUK", "DEXSZUS", "DEXCAUS", "DEXUSAL", "DTB3", "DFII10")
 
 
 def fred_daily(ids=FRED_DAILY):
