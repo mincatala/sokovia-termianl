@@ -126,7 +126,7 @@ body.nomura .fig{font:700 12.5px Arial,sans-serif;color:#1a1a1a}
 .gdd-h{font:700 9.5px var(--fm);letter-spacing:.08em;color:var(--amb);padding:6px 10px 3px}.gdd-h em{font-weight:400;color:var(--mu);letter-spacing:0;margin-left:6px;font-style:normal}
 .gdd .gdd-i{display:flex;align-items:center;gap:6px;width:100%;text-align:left;padding:4px 10px;min-height:24px;border:0;border-radius:0;font:11.5px var(--fm);color:var(--ink)}
 .gdd .gdd-i:hover{background:var(--band2);border:0}.gdd .gdd-i em{margin-left:auto;padding-left:12px;font-style:normal;color:var(--mu);font-size:10px}.gdd .ck{width:12px;color:var(--amb);flex:none}
-.gdd-s{height:1px;background:var(--ln);margin:4px 0}.gdd-g{display:grid;grid-template-columns:1fr 1fr}.gdd-r{display:flex}.gdd-r .gdd-i{flex:1}.gdd .gdd-st{border:0;color:var(--amb);padding:0 8px}
+.gdd-s{height:1px;background:var(--ln);margin:4px 0}.lm-split{display:flex;height:6px;margin:4px 8px 2px;border-radius:2px;overflow:hidden;gap:1px}.gdd-ind .gdd-i{padding-left:26px;min-height:21px;font-size:11px}.gdd-ind .gdd-i .dotc{width:7px;height:7px;border-radius:50%;display:inline-block}.gdd-lg{display:flex;flex-direction:column;gap:2px;padding:2px 10px 6px 26px;font:10.5px var(--fm);color:var(--ink)}.gdd-lg i{display:inline-block;width:12px;height:4px;margin-right:6px;vertical-align:middle}.gdd-lg em{color:var(--mu);font-style:normal;margin-left:4px}.gdd-lg .mu{color:var(--mu);margin-top:2px;max-width:240px;white-space:normal}.gdd-g{display:grid;grid-template-columns:1fr 1fr}.gdd-r{display:flex}.gdd-r .gdd-i{flex:1}.gdd .gdd-st{border:0;color:var(--amb);padding:0 8px}
 .gc-mtf{display:flex;gap:2px;align-items:stretch;padding:3px 6px;border-bottom:1px solid var(--ln);overflow-x:auto;scrollbar-width:none;background:var(--bg)}.gc-mtf[hidden]{display:none}
 .gc-mtf .mtf-l{font:700 9.5px var(--fm);color:var(--mu);letter-spacing:.06em;align-self:center;padding-right:4px}
 .gc-mtf button{display:flex;align-items:center;gap:6px;font:10.5px var(--fm);background:var(--pn);color:var(--ink);border:1px solid var(--ln);padding:2px 8px;cursor:pointer;white-space:nowrap}
@@ -769,7 +769,7 @@ $('#sq').setAttribute('aria-pressed',squawk);
 $('#sq').onclick=()=>{squawk=!squawk;$('#sq').setAttribute('aria-pressed',squawk);try{localStorage.setItem('sq',squawk?'1':'0')}catch(e){};if(squawk)say('Voice on','en')};
 function say(t,lang){if(!squawk||!window.speechSynthesis)return;try{if(speechSynthesis.speaking&&speechSynthesis.pending)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith(lang));if(v)u.voice=v;u.lang=lang==='es'?'en-US':'en-US';u.rate=1.1;speechSynthesis.speak(u)}catch(e){}}
 function toast(head,body,fn){const t=$('#toast');t.innerHTML=`<small>${esc(head)}</small>${esc(body)}`;t.classList.add('show');t.onclick=()=>{t.classList.remove('show');fn&&fn()};clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),9000)}
-const COLLECTOR_SHA='ab72f32900dc0fe36f3f4e4c5754b0f1569dea0c5911894822e011f398c31f0c';let DK=null;const notify=b=>{try{DK?.notification?.show({body:String(b).slice(0,290)}).catch(()=>{})}catch(e){}};
+const COLLECTOR_SHA='e63b007603cf188087c8e116cb36e242a9c47c27e549378f753e504945efe22a';let DK=null;const notify=b=>{try{DK?.notification?.show({body:String(b).slice(0,290)}).catch(()=>{})}catch(e){}};
 
 /* ---------- precios ---------- */
 const px=k=>S.px[k]||(S.px[k]={hist:[],px:null});
@@ -945,7 +945,7 @@ function handle(m){switch(m.t){
   case 'hist':{const p=px(m.k);const pts=m.pts.filter(x=>!p.hist.length||x[0]<p.hist[0][0]);p.hist=[...pts,...p.hist].slice(-3000);if(!p.px&&pts.length){p.px=pts[pts.length-1][1];mktRow(m.k)}break}
   case 'news':onNews(m);break;case 'confirm':onConfirm(m);break;case 'ai':onAi(m);break;
   case 'poly':onPoly(m.items);break;case 'pmscan':S.pmscan=m.rows;if(!$('#v-prob').hidden)ballPage();break;
-  case 'macro':onMacro(m.data,'motor');break;case 'nowc':onNowc(m);break;case 'fchist':onFchist(m);break;case 'chain':onChain(m);break;case 'cmdty':onCmdty(m);break;case 'mhist':onMhist(m);stQueue();break;case 'hlk':onHlk(m);break;case 'cflow':onCflow(m);break;case 'mkt':onMkt(m);break;case 'xhist':onXhist(m);break;case 'sect':onSect(m);break;case 'ecal':onEcal(m);break;case 'lev':onLev(m);break;case 'gex':onGex(m);break;case 'treas':onTreas(m);break;case 'dots':S.dots={at:m.at,list:m.list||[]};if(S.live)dbPut('dots',S.dots);if(!$('#v-macro').hidden&&MX.scr==='fed')paneRender();break;case 'llm':akOnLlm(m);break;case 'hlc':onHlc(m);if(!$('#v-brain').hidden){clearTimeout(S._br);S._br=setTimeout(brainRender,400)}break;case 'hluniv':onHluniv(m);break;case 'yq':S.yq=m;if(!$('#v-studio')?.hidden)gcSideSoon();break;case 'pmhist':onPmhist(m);break;
+  case 'macro':onMacro(m.data,'motor');break;case 'nowc':onNowc(m);break;case 'fchist':onFchist(m);break;case 'chain':onChain(m);break;case 'cmdty':onCmdty(m);break;case 'mhist':onMhist(m);stQueue();break;case 'hlk':onHlk(m);break;case 'cflow':onCflow(m);break;case 'oih':onOih(m);break;case 'mkt':onMkt(m);break;case 'xhist':onXhist(m);break;case 'sect':onSect(m);break;case 'ecal':onEcal(m);break;case 'lev':onLev(m);break;case 'gex':onGex(m);break;case 'treas':onTreas(m);break;case 'dots':S.dots={at:m.at,list:m.list||[]};if(S.live)dbPut('dots',S.dots);if(!$('#v-macro').hidden&&MX.scr==='fed')paneRender();break;case 'llm':akOnLlm(m);break;case 'hlc':onHlc(m);if(!$('#v-brain').hidden){clearTimeout(S._br);S._br=setTimeout(brainRender,400)}break;case 'hluniv':onHluniv(m);break;case 'yq':S.yq=m;if(!$('#v-studio')?.hidden)gcSideSoon();break;case 'pmhist':onPmhist(m);break;
   case 'earn':S.earn=m.rows;S.earnAt=Date.now();qProb();empMini();break;case 'pmearn':S.pmearn=m.pm;qProb();break;case 'sec':S.sec=m.items;qProb();empMini();break;
   case 'whale':if(m.replay&&Date.now()-(m.ts||0)>36*3600e3)break;onWhale(m);break;case 'block':if(m.replay&&Date.now()-(m.ts||0)>36*3600e3)break;onBlock(m);break;
   case 'scan':onScan(m.rows);break;
@@ -3297,25 +3297,25 @@ const SCOL=['var(--ink)','var(--amb)','#4a9dff','#2fb39a','#c98b2b','#9b7bd9'];
 S.cf={};
 const gcCoin=()=>normCoin(GC.sym.replace(/^HL:/i,''));
 const CFC=['BTC','ETH','SOL'];
-const VCOL={'Binance spot':'#f0b90b','Coinbase spot':'#4a9dff','Binance futures':'#ff9f43','Bybit futures':'#c3a6ff','Hyperliquid':'#2fb39a'};
-function onCflow(m){if(m.inc&&S.cf[m.coin]){const o=S.cf[m.coin];const mg=(a,b)=>{const mp=new Map((a||[]).map(r=>[r[0],r]));(b||[]).forEach(r=>mp.set(r[0],r));return[...mp.values()].sort((x,y)=>x[0]-y[0])};for(const v in m.venues)o.venues[v]=mg(o.venues[v],m.venues[v]);o.liq=mg(o.liq,m.liq);o.walls=m.walls||o.walls}else S.cf[m.coin]=m;if(!$('#v-studio').hidden&&gcCoin()===m.coin)gcDrawSoon()}
+const VCOL={'Binance spot':'#f0b90b','Coinbase spot':'#4a9dff','Binance futures':'#ff9f43','Bybit futures':'#c3a6ff','OKX futures':'#8fa1b8','Hyperliquid':'#2fb39a'};
+function onCflow(m){if(m.inc&&S.cf[m.coin]){const o=S.cf[m.coin];const mg=(a,b)=>{const mp=new Map((a||[]).map(r=>[r[0],r]));(b||[]).forEach(r=>mp.set(r[0],r));return[...mp.values()].sort((x,y)=>x[0]-y[0])};for(const v in m.venues)o.venues[v]=mg(o.venues[v],m.venues[v]);o.liq=mg(o.liq,m.liq);if(m.liqv){o.liqv||={};for(const v in m.liqv)o.liqv[v]=mg(o.liqv[v],m.liqv[v])}o.walls=m.walls||o.walls}else S.cf[m.coin]=m;if(!$('#v-studio').hidden&&gcCoin()===m.coin)gcDrawSoon()}
 // agrupa minutos en velas visibles
 function bucket(ser,arr,cols){const out=ser.map(()=>cols.map(()=>0));if(!arr?.length||!ser.length)return out;const iv=GCIVMS[GC.iv];let j=0;for(const r of arr){while(j<ser.length-1&&r[0]>=ser[j+1][0])j++;if(r[0]<ser[0][0]||r[0]>=ser[ser.length-1][0]+iv)continue;cols.forEach((c,k)=>out[j][k]+=r[c])}return out}
 function gcSub(g,C,ser,X,bw,y0,hgt,PW){const cf=S.cf[gcCoin()];g.textAlign='left';g.fillStyle=C.mu;
   if(!CFC.includes(gcCoin())){g.fillText('Liquidations and flow by exchange: BTC, ETH and SOL only',8,y0+14);return}
   if(!cf){g.fillText(proc?.stdin?.write?'Collecting data from Binance, Coinbase, Bybit and Hyperliquid…':'Needs the app connected',8,y0+14);return}
-  g.strokeStyle=C.ln;g.beginPath();g.moveTo(0,y0-.5);g.lineTo(PW,y0-.5);g.stroke();
+  g.strokeStyle=C.ln;g.beginPath();g.moveTo(0,gSY(g,y0-1));g.lineTo(PW,gSY(g,y0-1));g.stroke();
   if(GC.sub==='liq'){const b=bucket(ser,cf.liq,[1,2]);const mx=Math.max(1,...b.map(x=>Math.max(x[0],x[1])));const mid=y0+hgt/2;
     b.forEach((v,i)=>{const hL=v[0]/mx*(hgt/2-4),hS=v[1]/mx*(hgt/2-4);g.fillStyle=C.dn;g.fillRect(Math.round(X(i)-bw/2),mid,Math.max(1,Math.round(bw)),hL);g.fillStyle=C.up;g.fillRect(Math.round(X(i)-bw/2),mid-hS,Math.max(1,Math.round(bw)),hS)});
-    g.strokeStyle=C.mid;g.beginPath();g.moveTo(0,mid+.5);g.lineTo(PW,mid+.5);g.stroke();const tl=b.reduce((a,x)=>a+x[0],0),ts=b.reduce((a,x)=>a+x[1],0);
+    g.strokeStyle=C.ln;g.beginPath();g.moveTo(0,gSY(g,mid));g.lineTo(PW,gSY(g,mid));g.stroke();const tl=b.reduce((a,x)=>a+x[0],0),ts=b.reduce((a,x)=>a+x[1],0);
     g.fillStyle=C.up;g.fillText('▲ SHORTS LIQUIDATED '+usd(ts),8,y0+12);g.fillStyle=C.dn;g.fillText('▼ LONGS LIQUIDATED '+usd(tl),8,y0+hgt-4);g.fillStyle=C.mu;g.fillText('Binance + Bybit · max/candle '+usd(mx),PW-260,y0+12);return}
   if(GC.sub==='cvd'){const V=Object.keys(cf.venues||{});const lines=V.map(v=>{const b=bucket(ser,cf.venues[v],[1,2]);let c=0;return{v,pts:b.map(x=>(c+=x[0]-x[1]))}});const all=lines.flatMap(l=>l.pts);if(!all.length)return;const lo=Math.min(0,...all),hi=Math.max(0,...all),yy=v=>y0+4+(hi-v)/((hi-lo)||1)*(hgt-10);
-    g.strokeStyle=C.mid;g.setLineDash([2,3]);g.beginPath();g.moveTo(0,yy(0));g.lineTo(PW,yy(0));g.stroke();g.setLineDash([]);
-    lines.forEach((l,k)=>{g.beginPath();l.pts.forEach((v,i)=>i?g.lineTo(X(i),yy(v)):g.moveTo(X(i),yy(v)));g.strokeStyle=VCOL[l.v]||C.ink;g.lineWidth=1.5;g.stroke();g.lineWidth=1;g.fillStyle=VCOL[l.v]||C.ink;g.fillText(`${l.v} ${usdS(l.pts.at(-1)||0)}`,8+(k%3)*230,y0+12+Math.floor(k/3)*12)});
+    g.strokeStyle=C.ln;g.setLineDash([2,3]);g.beginPath();g.moveTo(0,gSY(g,yy(0)));g.lineTo(PW,gSY(g,yy(0)));g.stroke();g.setLineDash([]);
+    lines.forEach((l,k)=>{g.beginPath();l.pts.forEach((v,i)=>i?g.lineTo(X(i),yy(v)):g.moveTo(X(i),yy(v)));g.strokeStyle=VCOL[l.v]||C.ink;g.lineWidth=gLW(g,1.5);g.stroke();g.lineWidth=gLW(g,1);g.fillStyle=VCOL[l.v]||C.ink;g.fillText(`${l.v} ${usdS(l.pts.at(-1)||0)}`,8+(k%3)*230,y0+12+Math.floor(k/3)*12)});
     const sp=lines.filter(l=>/spot/.test(l.v)).reduce((a,l)=>a+(l.pts.at(-1)||0),0),fu=lines.filter(l=>!/spot/.test(l.v)).reduce((a,l)=>a+(l.pts.at(-1)||0),0);g.fillStyle=C.amb;g.fillText(`NET SPOT ${usdS(sp)} · NET FUTURES ${usdS(fu)} → ${Math.abs(fu)>Math.abs(sp)*1.5?'FUTURES are driving it':Math.abs(sp)>Math.abs(fu)*1.5?'SPOT is driving it':'mixed'}`,8,y0+hgt-4)}}
 function gcWalls(g,C,Y,lo,hi,PW,PH){const w=S.cf[gcCoin()]?.walls;if(!w?.lv)return;const lv=w.lv.filter(([p])=>p>=lo&&p<=hi);if(!lv.length)return;const mx=Math.max(...lv.map(x=>Math.max(x[1],x[2])));const W=Math.min(160,PW*.18);
   lv.forEach(([p,b,a])=>{const y=Y(p);if(b>0){g.fillStyle=C.up;g.globalAlpha=.18+.5*b/mx;g.fillRect(PW-b/mx*W,y-1.5,b/mx*W,3)}if(a>0){g.fillStyle=C.dn;g.globalAlpha=.18+.5*a/mx;g.fillRect(PW-a/mx*W,y-1.5,a/mx*W,3)}});g.globalAlpha=1;
-  const top=[...lv].sort((x,y)=>Math.max(y[1],y[2])-Math.max(x[1],x[2])).slice(0,4);g.setLineDash([6,4]);top.forEach(([p,b,a])=>{const y=Y(p),bid=b>=a;g.strokeStyle=bid?C.up:C.dn;g.globalAlpha=.6;g.beginPath();g.moveTo(0,y);g.lineTo(PW,y);g.stroke();g.globalAlpha=1;g.fillStyle=bid?C.up:C.dn;g.textAlign='left';g.fillText(`WALL ${bid?'BUY':'SELL'} ${usd(Math.max(b,a))} @ ${fv(p)}`,8,y-3)});g.setLineDash([])}
+  const top=[...lv].sort((x,y)=>Math.max(y[1],y[2])-Math.max(x[1],x[2])).slice(0,4);g.setLineDash([6,4]);top.forEach(([p,b,a])=>{const y=Y(p),bid=b>=a;g.strokeStyle=bid?C.up:C.dn;g.globalAlpha=.6;g.beginPath();g.moveTo(0,gSY(g,y));g.lineTo(PW,gSY(g,y));g.stroke();g.globalAlpha=1;g.fillStyle=bid?C.up:C.dn;g.textAlign='left';g.fillText(`WALL ${bid?'BUY':'SELL'} ${usd(Math.max(b,a))} @ ${fv(p)}`,8,y-3)});g.setLineDash([])}
 // ---- GRÁFICO ÚNICO: velas de Hyperliquid en directo, o series macro / fórmulas
 let GC={sym:'BTC',iv:'1h',type:'c',ema:{20:1,50:1,200:0},vol:1,log:0,h:'5Y'};try{Object.assign(GC,JSON.parse(localStorage.getItem('gc')||'{}'))}catch(e){}GC.wal=0;GC.walp=0;// followed wallets removed in v41
 const gcSave=()=>{try{localStorage.setItem('gc',JSON.stringify(GC))}catch(e){}};
@@ -3399,7 +3399,18 @@ function tOfGIdx(f){const A=GV.all,n=A?.length,iv=GCIVMS[GC.iv];if(!n)return Dat
 // Look › Size zooms <html>: rects and pointer coordinates come zoomed, styles and offsets don't. GZ() is that factor.
 function GZ(el){el=el||document.body;const w=el.offsetWidth;return w?el.getBoundingClientRect().width/w||1:1}
 // line widths in whole device pixels, so indicators stay sharp at 125 % / 150 %
+// y of a 1-device-pixel horizontal line, on a pixel centre
+function gSY(g,v){const d=g.getTransform().d||1;return(Math.floor(v*d)+.5)/d}
+// y of a horizontal line of the current width, on whole device pixels (odd widths on a pixel centre)
+function gLY(g,v){const d=g.getTransform().d||1,w=Math.round(g.lineWidth*d);return(w%2?Math.floor(v*d)+.5:Math.round(v*d))/d}
 function gLW(g,w){const d=g.getTransform().a||1;return Math.max(1,Math.round(w*d))/d}
+// text anchors and filled rects on whole device pixels (at 125 % / 150 % a label at x.4 px is resampled soft); centred and right-aligned text is placed by its left edge
+function gcCrisp(g){if(g._cr)return;g._cr=1;const P=CanvasRenderingContext2D.prototype,ft=P.fillText,fr=P.fillRect;
+  g.fillText=function(t,x,y,m){const T=this.getTransform();if(T.b||T.c||!T.a||!T.d)return m===undefined?ft.call(this,t,x,y):ft.call(this,t,x,y,m);const a=this.textAlign;let ch=0;
+    if(a==='center'||a==='right'||a==='end'){let w=this.measureText(t).width;if(m!==undefined)w=Math.min(w,m);x-=a==='center'?w/2:w;this.textAlign='left';ch=1}
+    const X=(Math.round(x*T.a+T.e)-T.e)/T.a,Yb=(Math.round(y*T.d+T.f)-T.f)/T.d;if(m===undefined)ft.call(this,t,X,Yb);else ft.call(this,t,X,Yb,m);if(ch)this.textAlign=a};
+  g.fillRect=function(x,y,w,h){const T=this.getTransform();if(T.b||T.c||!T.a||!T.d||!(w&&h))return fr.call(this,x,y,w,h);const x0=Math.round(x*T.a+T.e),y0=Math.round(y*T.d+T.f);let x1=Math.round((x+w)*T.a+T.e),y1=Math.round((y+h)*T.d+T.f);
+    if(x1===x0)x1=x0+(w>0?1:-1);if(y1===y0)y1=y0+(h>0?1:-1);fr.call(this,(x0-T.e)/T.a,(y0-T.f)/T.d,(x1-x0)/T.a,(y1-y0)/T.d)}}
 function gcFit(cv,H){const z=GZ(cv.parentElement),dpr=(devicePixelRatio||1)*z,pr0=cv.parentElement.getBoundingClientRect(),pr={width:pr0.width/z,height:pr0.height/z},Hc=H||pr.height;
   // whole device pixels in size and position: at 125 % / 150 % the box is often x.5 px wide or starts at x.75 and the browser would resample (blur) the bitmap
   const fit=v=>{let k=Math.max(1,Math.floor(v));for(let i=0;i<64&&k>1;i++,k--){const c=k/dpr*64;if(Math.abs(c-Math.round(c))<1e-6)return k}return Math.max(1,Math.floor(v))};// layout works in 1/64 px: pick sizes it can hold exactly
@@ -3414,7 +3425,7 @@ function gcBarsPaint(g,C,B,Y,spd,type,dpr,ky){ky=ky||dpr;g.save();g.setTransform
     const p=P[b.c>=b.o?'up':'dn'];p.rect(xl,yh,wd,Math.max(wd,yl-yh));if(bw>wd)p.rect(xl-half,yt,bw,Math.max(wd,yb-yt))}
   g.fillStyle=C.up;g.fill(P.up);g.fillStyle=C.dn;g.fill(P.dn);g.restore()}
 function gcDraw(){const cv=$('#gc-cv');if(!cv)return;const box=cv.parentElement,gz=GZ(box),bh=box.getBoundingClientRect().height/gz,H0=Math.max(300,bh||(innerHeight-cv.getBoundingClientRect().top)/gz-30);
-  const F=gcFit(cv,H0),W=Math.max(300,F.W),H=F.H,dpr=F.kx,ky=F.ky;const g=cv.getContext('2d');g.setTransform(dpr,0,0,ky,0,0);g.imageSmoothingEnabled=false;g.lineJoin='round';
+  const F=gcFit(cv,H0),W=Math.max(300,F.W),H=F.H,dpr=F.kx,ky=F.ky;const g=cv.getContext('2d');gcCrisp(g);g.setTransform(dpr,0,0,ky,0,0);g.imageSmoothingEnabled=false;g.lineJoin='round';
   // 1-device-pixel lines on exact pixel centres
   const sx=v=>(Math.floor(v*dpr)+.5)/dpr,sy=v=>(Math.floor(v*ky)+.5)/ky,L1=1/Math.min(dpr,ky);
   const C={bg:cssv('--bg'),ln:cssv('--ln'),mu:cssv('--mu'),ink:cssv('--ink'),up:cssv('--up'),dn:cssv('--dn'),amb:cssv('--amb'),yel:cssv('--yel'),grid:cssv('--band2')};
@@ -3454,7 +3465,10 @@ function gcDraw(){const cv=$('#gc-cv');if(!cv)return;const box=cv.parentElement,
   // SOKOVIA mark centred in the price pane (base layer only: free on mouse move), symbol · interval under it
   gcWM(g,C,PW,TOP,PH,isOHLC?gcCoin()+' · '+GC.iv.toUpperCase():'');g.font='11px '+FM();
   if(isOHLC){
-    if(GC.hm&&CFC.includes(gcCoin()))gcHeat(g,C,ser,X,Y,step,PW,PH,lo,hi);if(GC.ind.vp)gcVP(g,C,ser,Y,PW,PH,lo,hi);if(GC.lm){gcLiqDraw(g,C,gcLiqMap(D.ohlc,lo,hi),Y,PW,PH,lo,hi)}else GV.liqm=null}
+    const VV={SKIP,last,xg,sp,sc,lastVis:GV.lastVis,dpr,ky};if(GC.hm&&CFC.includes(gcCoin()))gcHeat(g,C,ser,X,Y,step,PW,PH,lo,hi,VV);if(GC.ind.vp)gcVP(g,C,ser,Y,PW,PH,lo,hi);
+    // liquidation heatmap (estimate) and the order-flow patterns share one cached grid; OI history comes from the engine for crypto
+    if(GC.lm||GC.ofp){oihReq(gcCoin());GV.lmM=gcLiqGrid(D.ohlc);GV.ofr=GC.ofp?gcOF(D.ohlc,GV.lmM):null}else{GV.lmM=null;GV.ofr=null}
+    if(GC.lm&&GV.lmM)gcLiqHeat(g,C,GV.lmM,Y,PW,PH,lo,hi,VV);else GV.liqm=null}
   // grid and axes
   g.strokeStyle=C.grid;g.lineWidth=gLW(g,1);g.fillStyle=C.ink;g.textAlign='left';
   g.lineWidth=L1;const PL=[];for(const t of gcPriceTicks(sc,lo,hi,Y,TOP,PH,base||1)){const y=sy(Y(t.p));if(y<TOP||y>PH)continue;g.beginPath();g.moveTo(0,y);g.lineTo(PW,y);g.stroke();PL.push([y,t.t])}
@@ -3477,10 +3491,10 @@ function gcDraw(){const cv=$('#gc-cv');if(!cv)return;const box=cv.parentElement,
     if(GV.bb){const Bb=GV.bb;g.beginPath();let st=0,lst=-1;Bb.forEach((b,i)=>{if(!b)return;st?g.lineTo(X(i),Y(b[2])):(g.moveTo(X(i),Y(b[2])),st=1);lst=i});for(let i=lst;i>=0;i--){const b=Bb[i];if(!b)break;g.lineTo(X(i),Y(b[0]))}g.closePath();g.fillStyle='rgba(110,168,254,.07)';g.fill();[0,1,2].forEach(q=>{g.beginPath();let s2=0;Bb.forEach((b,i)=>{if(!b)return;s2?g.lineTo(X(i),Y(b[q])):(g.moveTo(X(i),Y(b[q])),s2=1)});g.strokeStyle=q===1?'rgba(110,168,254,.5)':'rgba(110,168,254,.8)';g.setLineDash(q===1?[3,3]:[]);g.stroke();g.setLineDash([])})}
     if(GV.vw){g.beginPath();GV.vw.forEach((v,i)=>i?g.lineTo(X(i),Y(v)):g.moveTo(X(i),Y(v)));g.strokeStyle='#f472b6';g.lineWidth=gLW(g,1.5);g.stroke();g.lineWidth=gLW(g,1)}
     const bw=Math.max(1,Math.min(14,sp*.7));
-    if(GC.lb&&CFC.includes(gcCoin()))gcLiqBubbles(g,C,ser,X,Y,step,PW,PH);if(GC.sig&&GV.flow)gcSigDraw(g,C,ser,X,Y,{sig:GV.flow.sig.slice(SKIP,SKIP+ser.length)});if(GC.mc&&GV.mcr&&GV.lastVis)gcMCDraw(g,C,ser,X,Y,PW,PH,GV.mcr);
-    if(volH&&GC.sub==='rsi'){g.strokeStyle=C.ln;g.beginPath();g.moveTo(0,PH+7.5);g.lineTo(PW,PH+7.5);g.stroke();gcRsiPane(g,C,X,ser,rsiOf(D.ohlc.map(c=>c[4])).slice(SKIP,SKIP+ser.length),PH+8,volH,PW)}else if(volH&&GC.sub!=='vol'){gcSub(g,C,ser,X,bw,PH+8,volH,PW)}
+    if(GC.lb&&CFC.includes(gcCoin()))gcLiqBubbles(g,C,ser,X,Y,step,PW,PH);if(GC.ofp&&GV.ofr){gcOFDraw(g,C,ser,X,Y,PW,PH,GV.ofr,SKIP);GV.regOn=gcRegStrip(g,GV.ofr,SKIP,ser,xg,sp,PW,PH+2,dpr,ky)}else GV.regOn=0;if(GC.sig&&GV.flow)gcSigDraw(g,C,ser,X,Y,{sig:GV.flow.sig.slice(SKIP,SKIP+ser.length)});if(GC.mc&&GV.mcr&&GV.lastVis)gcMCDraw(g,C,ser,X,Y,PW,PH,GV.mcr);
+    if(volH&&GC.sub==='rsi'){g.strokeStyle=C.ln;g.beginPath();g.moveTo(0,sy(PH+7));g.lineTo(PW,sy(PH+7));g.stroke();gcRsiPane(g,C,X,ser,rsiOf(D.ohlc.map(c=>c[4])).slice(SKIP,SKIP+ser.length),PH+8,volH,PW)}else if(volH&&GC.sub!=='vol'){gcSub(g,C,ser,X,bw,PH+8,volH,PW)}
     const jAt=mx=>Math.round(R+.5-(PW-mx)/sp)-SKIP;
-    GV.map={PW,PH,X,step,Yinv,ser,last:D.ohlc.at(-1)[4],jAt,xOfT:t=>xg(gIdxOfT(t)),tOfX:mx=>tOfGIdx(R+.5-(PW-mx)/sp)};gcDrawings(g,C,ser,X,Y,step,PW,PH,Yinv);if(GC.walls)gcWalls(g,C,Y,lo,hi,PW,PH);
+    GV.map={PW,PH,X,step,Yinv,ser,last:D.ohlc.at(-1)[4],jAt,xOfT:t=>xg(gIdxOfT(t)),tOfX:mx=>tOfGIdx(R+.5-(PW-mx)/sp)};if(GC.lm&&GV.lmM)gcLiqLabels(g,C,Y,PH,PW);gcDrawings(g,C,ser,X,Y,step,PW,PH,Yinv);if(GC.walls)gcWalls(g,C,Y,lo,hi,PW,PH);
     if(volH&&GC.sub==='vol'){const vs=B.map(b=>b.v).filter(v=>v>0).sort((a,b)=>a-b),vtop=vs.at(-1)||1,p97=vs[Math.floor(vs.length*.95)]||vtop;
       // scale to the 95th percentile (×1.25) so one spike does not flatten every other bar; taller bars are clipped at the top
       const vmax=Math.min(vtop,Math.max(p97*1.25,vtop*.02))||1,y0=PH+8;g.save();g.setTransform(1,0,0,1,0,0);g.globalAlpha=.5;const wd=Math.max(1,Math.floor(dpr)),pxw=spd*dpr;let vw=pxw>=4?Math.floor(pxw*.72):Math.max(wd,Math.floor(pxw*.9));const P={up:new Path2D(),dn:new Path2D()},yb=Math.round((y0+volH)*ky);
@@ -3536,7 +3550,7 @@ const usdS=x=>x==null||!isFinite(x)?'—':(x<0?'−':'')+usd(Math.abs(x));const 
 S.cfhm={};S.cfbig={};
 const HMPAL=d3.interpolateRgbBasis(['#05070f','#0b2350','#1257a8','#0ea5b5','#4fe08c','#f6e05e','#fff6dc']);
 const MTF=['1m','5m','15m','1h','4h','1d','1w'];
-Object.assign(GC,{hm:GC.hm??1,lb:GC.lb??1,lm:GC.lm??0,sig:GC.sig??1,mc:GC.mc??0,mch:GC.mch||30,mcd:GC.mcd||'0',side:GC.side??(innerWidth>900?1:0)},{});
+Object.assign(GC,{hm:GC.hm??1,lb:GC.lb??1,lm:GC.lm??0,lmv:{Binance:1,Bybit:1,OKX:1,Hyperliquid:1,...(GC.lmv||{})},ofp:GC.ofp??0,sig:GC.sig??1,mc:GC.mc??0,mch:GC.mch||30,mcd:GC.mcd||'0',side:GC.side??(innerWidth>900?1:0)},{});
 let GCWL={lists:{Main:['BTC','ETH','SOL','HYPE'],Macro:['xyz:GOLD','xyz:SILVER','xyz:SP500']},cur:'Main'};try{const o=JSON.parse(localStorage.getItem('gcwl')||'null');if(o?.lists)GCWL=o}catch(e){}
 const wlSave=()=>{try{localStorage.setItem('gcwl',JSON.stringify(GCWL))}catch(e){}};
 // ---- cflow merge (heatmap history and large liquidations)
@@ -3545,37 +3559,149 @@ const _onCflow0=onCflow;onCflow=function(m){if(m.hm){const H=(m.hmAll||!S.cfhm[m
   _onCflow0(m);gcSideSoon()};
 // ---- candle index for a timestamp
 function gcIdx(ser,t){const iv=GCIVMS[GC.iv];if(!ser.length||t<ser[0][0]||t>=ser[ser.length-1][0]+iv)return -1;let lo=0,hi=ser.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(ser[m][0]<=t)lo=m;else hi=m-1}return lo}
+// ---- v51 · crisp painting: an image per (columns × price buckets) grid, drawn with nearest-neighbour scaling. Hard-edged cells, no seams, one drawImage instead of thousands of fillRect
+const GCOC={};function gcOff(id,w,h){const c=GCOC[id]||(GCOC[id]=document.createElement('canvas'));if(c.width!==w)c.width=w;if(c.height!==h)c.height=h;return c}
+// palette as packed RGBA (256 steps, alpha baked in) from [t, colour, alpha] stops
+function gcPal(st){const P=new Uint32Array(256),h=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));for(let i=0;i<256;i++){const t=i/255;let k=0;while(k<st.length-2&&t>st[k+1][0])k++;const[a,ca,aa]=st[k],[b,cb,ab]=st[k+1],u=Math.max(0,Math.min(1,(t-a)/((b-a)||1))),A=h(ca),B=h(cb),r=[0,1,2].map(j=>Math.round(A[j]+(B[j]-A[j])*u)),al=Math.round((aa+(ab-aa)*u)*255);P[i]=i<6?0:(al<<24|r[2]<<16|r[1]<<8|r[0])>>>0}return P}
+const gcLum=c=>{const m=/^#([0-9a-f]{6})$/i.exec(String(c).trim());if(!m)return 0;const v=parseInt(m[1],16);return((v>>16&255)*.299+(v>>8&255)*.587+(v&255)*.114)/255};
+let GCPAL={};const gcPalOf=(k,lite)=>GCPAL[k+lite]||(GCPAL[k+lite]=gcPal(k==='liq'?(lite?[[0,'#f3eeff',0],[.1,'#e0d4ff',.26],[.32,'#a78bfa',.6],[.55,'#0d9488',.86],[.8,'#e0a100',.95],[1,'#7c2d12',1]]:[[0,'#1a0636',0],[.1,'#2e0b63',.3],[.32,'#5b21b6',.66],[.55,'#0fa3a8',.86],[.8,'#f5d33b',.96],[1,'#fffbea',1]])
+  :(lite?[[0,'#dbeafe',0],[.15,'#bfdbfe',.45],[.4,'#3b82f6',.7],[.65,'#0ea5b5',.85],[.85,'#eab308',.95],[1,'#b45309',1]]:[[0,'#0b2350',0],[.15,'#0b2350',.38],[.4,'#1257a8',.75],[.6,'#0ea5b5',.85],[.8,'#4fe08c',.92],[.92,'#f6e05e',.96],[1,'#fff6dc',1]])));
+// o: {id, i0,i1 global bars (inclusive), iL last bar with data, k0,k1 absolute buckets, bs, get(i,k) (i = -1: live column), norm(v) → 0..255, pal, xg, sp, Y, PW, TOP, PH, log, live, liveA, dpr, ky}
+function gcBlit(g,o){const kc=o.sp<1.5?Math.ceil(1.5/o.sp):1,hb=Math.abs(o.Y(o.k0*o.bs)-o.Y((o.k0+1)*o.bs))*o.ky,kr=hb>0&&hb<1?Math.ceil(1/hb):1;
+  const m0=Math.floor(o.i0/kc)*kc,nc=Math.floor((o.i1-m0)/kc)+1,r0=Math.floor(o.k0/kr)*kr,nr=Math.floor((o.k1-r0)/kr)+1,lv=o.live?1:0;if(nc<=0||nr<=0||nc*nr>4e6)return null;
+  const oc=gcOff(o.id,nc+lv,nr),cx=oc.getContext('2d'),im=cx.createImageData(nc+lv,nr),U=new Uint32Array(im.data.buffer),W=nc+lv,P=o.pal;
+  for(let c=0;c<=nc-1+lv;c++){const live=c===nc,m=m0+c*kc,me=live?m:Math.min(o.i1,m+kc-1);for(let r=0;r<nr;r++){const q=r0+r*kr;let v=0;for(let i=live?-1:m;i<=(live?-1:me);i++)for(let k=q;k<q+kr;k++){const x=o.get(i,k);if(x>v)v=x}if(v>0){const p=P[o.norm(v)];if(p)U[(nr-1-r)*W+c]=p}}}
+  cx.putImageData(im,0,0);const sx=v=>Math.round(v*o.dpr)/o.dpr,sy=v=>Math.round(v*o.ky)/o.ky;
+  const x0=sx(o.xg(m0)-o.sp/2),x1=sx(o.xg(m0)-o.sp/2+nc*kc*o.sp),xe=Math.min(o.PW,sx(o.xg(o.iL)+o.sp/2));
+  g.save();g.imageSmoothingEnabled=false;g.beginPath();g.rect(0,o.TOP,o.PW,o.PH-o.TOP);g.clip();
+  const blit=(sxx,sw,dx,dw)=>{if(dw<=0)return;if(!o.log){const yt=sy(o.Y((r0+nr*kr)*o.bs)),yb=sy(o.Y(r0*o.bs));g.drawImage(oc,sxx,0,sw,nr,dx,yt,dw,yb-yt)}else for(let r=0;r<nr;r++){const yt=sy(o.Y((r0+(r+1)*kr)*o.bs)),yb=sy(o.Y((r0+r*kr)*o.bs));if(yb>yt)g.drawImage(oc,sxx,nr-1-r,sw,1,dx,yt,dw,yb-yt)}};
+  g.save();g.beginPath();g.rect(0,0,xe,o.PH);g.clip();blit(0,nc,x0,x1-x0);g.restore();
+  if(lv&&xe<o.PW){g.globalAlpha=o.liveA??1;blit(nc,1,xe,o.PW-xe);g.globalAlpha=1}g.restore();return{kc,kr}}
 // ---- 1 · order-book heatmap behind the candles (Binance futures + Hyperliquid books, one snapshot per minute)
-function gcHeat(g,C,ser,X,Y,step,PW,PH,lo,hi){const H=S.cfhm[gcCoin()];if(!H?.length||!ser.length)return;const iv=GCIVMS[GC.iv],last=ser[ser.length-1][4],bs=last*0.0011;
-  const cols=new Map();let all=[];
-  for(const[t,mid,lv]of H){const j=gcIdx(ser,t);if(j<0)continue;let c=cols.get(j);if(!c){c={n:0,m:new Map()};cols.set(j,c)}c.n++;for(const[p,b,a]of lv){if(p<lo||p>hi)continue;const k=Math.round(p/bs);c.m.set(k,(c.m.get(k)||0)+b+a)}}
-  for(const c of cols.values())for(const[k,v]of c.m){const x=v/c.n;c.m.set(k,x);all.push(x)}
-  // live column: the latest book extended into the empty space on the right
-  const L=H[H.length-1];const live=new Map();for(const[p,b,a]of L[2])if(p>=lo&&p<=hi){const k=Math.round(p/bs);live.set(k,(live.get(k)||0)+b+a)}live.forEach(v=>all.push(v));
-  if(!all.length)return;all.sort((a,b)=>a-b);const q=all[Math.floor(all.length*.995)]||all.at(-1),q5=all[Math.floor(all.length*.5)]||q/10,lr=Math.log(Math.max(1.0001,q/q5));const col=v=>v<=q5?HMPAL(.22*v/q5):HMPAL(.22+.78*Math.min(1,Math.log(v/q5)/lr));
-  const bh=k=>Math.max(1,Math.abs(Y(k*bs)-Y((k+1)*bs))+.6);
-  g.save();g.beginPath();g.rect(0,8,PW,PH-8);g.clip();g.globalAlpha=.82;
-  for(const[j,c]of cols){const x0=X(j)-step/2;for(const[k,v]of c.m){if(v<q5*.25)continue;g.fillStyle=col(v);g.fillRect(x0,Y((k+.5)*bs),Math.ceil(step)+.5,bh(k))}}
-  const lj=ser.length-1;const xs=X(lj)+step/2;if(xs<PW){g.globalAlpha=GC.mc?.3:.5;for(const[k,v]of live){if(v<q5)continue;g.fillStyle=col(v);g.fillRect(xs,Y((k+.5)*bs),PW-xs,bh(k))}g.globalAlpha=1}
-  g.restore();g.fillStyle=C.mu;g.textAlign='left';g.fillText('BOOK HEATMAP · Binance futures + Hyperliquid · '+H.length+' min stored',8,PH-6)}
-// ---- 2 · estimated liquidation map (model: volume opened at each price, split long/short across leverage tiers, removed once price crosses)
+let GCHM={k:''};
+function gcHeat(g,C,ser,X,Y,step,PW,PH,lo,hi,V){const H=S.cfhm[gcCoin()];if(!H?.length||!ser.length||!V)return;const all=GV.all,n=all.length,lastP=all[n-1][4],bs=niceLE(lastP*.0011);
+  const key=[gcKey(),n,all[0][0],all[n-1][0],H.length,H[H.length-1][0],bs].join('|');
+  if(GCHM.k!==key){const cols=new Map(),T=all.map(c=>c[0]),iv=GCIVMS[GC.iv];const jOf=t=>{if(t<T[0]||t>=T[n-1]+iv)return -1;let a=0,b=n-1;while(a<b){const m=(a+b+1)>>1;if(T[m]<=t)a=m;else b=m-1}return a};
+    for(const[t,,lv]of H){const j=jOf(t);if(j<0)continue;let c=cols.get(j);if(!c){c={n:0,m:new Map()};cols.set(j,c)}c.n++;for(const[p,b,a]of lv){const k=Math.floor(p/bs);c.m.set(k,(c.m.get(k)||0)+b+a)}}
+    const vals=[];for(const c of cols.values())for(const[k,v]of c.m){const x=v/c.n;c.m.set(k,x);vals.push(x)}
+    const live=new Map();for(const[p,b,a]of H[H.length-1][2]){const k=Math.floor(p/bs);live.set(k,(live.get(k)||0)+b+a)}live.forEach(v=>vals.push(v));vals.sort((a,b)=>a-b);
+    GCHM={k:key,cols,live,bs,q50:vals[Math.floor(vals.length*.5)]||1,q995:vals[Math.floor(vals.length*.995)]||vals.at(-1)||1}}
+  const M=GCHM;if(!M.cols.size&&!M.live.size)return;const lr=Math.log(Math.max(1.0001,M.q995/M.q50));
+  const norm=v=>Math.min(255,Math.round(255*(v<=M.q50?.15*v/M.q50:.15+.85*Math.min(1,Math.log(v/M.q50)/lr))));
+  gcBlit(g,{id:'hm',i0:V.SKIP,i1:V.last,iL:n-1,k0:Math.floor(lo/M.bs),k1:Math.floor(hi/M.bs),bs:M.bs,get:(i,k)=>i<0?M.live.get(k)||0:M.cols.get(i)?.m.get(k)||0,norm,pal:gcPalOf('hm',gcLum(C.bg)>.5),xg:V.xg,sp:V.sp,Y,PW,TOP:8,PH,log:V.sc==='log',live:V.lastVis,liveA:GC.mc?.35:.6,dpr:V.dpr,ky:V.ky});
+  gcNote(g,C,'BOOK HEATMAP · Binance futures + Hyperliquid · '+H.length+' min stored',PH-6)}
+// a small note at the bottom-left of the price pane, on a backing so it reads over a heatmap
+function gcNote(g,C,t,y){g.font='10px '+FM();const w=g.measureText(t).width+8;g.fillStyle=C.bg;g.globalAlpha=.72;g.fillRect(4,y-10,w,14);g.globalAlpha=1;g.fillStyle=C.mu;g.textAlign='left';g.fillText(t,8,y);g.font='11px '+FM()}
+// ---- 2 · LIQUIDATION HEATMAP (estimate, aggregated by exchange), Coinglass / Hyblock style
+// Each level is born at the bar where positions were opened (open-interest increase of that venue, or volume when there is no OI) and runs right until price trades through it.
+// Per venue v: opened notional = max(0, ΔOI); when ΔOI < 0 every live level of v shrinks by OI_after / OI_before (cumulative factor C_v), so the grid is a diff array of v0 / C_v(born), prefix-summed in time and multiplied by C_v(i).
 const LEV=[[5,.12],[10,.28],[25,.30],[50,.18],[100,.12]];
-function gcLiqMap(all,lo,hi){const n=all.length,st=Math.max(0,n-900);if(n-st<30)return null;const last=all[n-1][4],bs=Math.max(last*0.0002,(hi-lo)/140);const sMin=new Array(n+1).fill(Infinity),sMax=new Array(n+1).fill(-Infinity);
-  for(let i=n-1;i>=0;i--){sMin[i]=Math.min(sMin[i+1],all[i][3]);sMax[i]=Math.max(sMax[i+1],all[i][2])}
-  const L=new Map(),Sh=new Map();for(let j=st;j<n;j++){const c=all[j],p=(c[2]+c[3]+c[4])/3,v=(c[5]||0)/2;if(!v)continue;
-    for(const[lev,w]of LEV){const pl=p*(1-0.9/lev),ps=p*(1+0.9/lev);if(sMin[j+1]>pl){const k=Math.round(pl/bs);L.set(k,(L.get(k)||0)+v*w)}if(sMax[j+1]<ps){const k=Math.round(ps/bs);Sh.set(k,(Sh.get(k)||0)+v*w)}}}
-  return{bs,L,S:Sh,last}}
-function gcLiqDraw(g,C,M,Y,PW,PH,lo,hi){if(!M)return;const items=[...[...M.L].map(([k,v])=>[k,v,0]),...[...M.S].map(([k,v])=>[k,v,1])].filter(([k])=>k*M.bs>=lo&&k*M.bs<=hi);if(!items.length)return;const mx=Math.max(...items.map(x=>x[1]));
-  g.save();g.beginPath();g.rect(0,8,PW,PH-8);g.clip();for(const[k,v,sh]of items){const a=v/mx;if(a<.08)continue;const y=Y(k*M.bs),h=Math.max(1.5,Math.abs(Y(k*M.bs)-Y((k+1)*M.bs)));g.fillStyle=sh?'rgba(255,200,60,'+(a*.34)+')':'rgba(200,120,255,'+(a*.34)+')';g.fillRect(0,y-h/2,PW,h)}g.restore();
-  const top=[];for(const it of [...items].sort((a,b)=>b[1]-a[1])){if(top.length>=4)break;if(top.every(t=>Math.abs(Y(t[0]*M.bs)-Y(it[0]*M.bs))>16))top.push(it)}g.font='10px '+FM();g.textAlign='right';top.forEach(([k,v,sh])=>{const y=Y(k*M.bs);g.fillStyle=sh?'#ffc83c':'#c878ff';g.fillText(`est. ${sh?'short':'long'} liq ${usd(v)} @ ${fv(k*M.bs)}`,PW-6,y-3)});g.font='11px '+FM();GV.liqm=top;GV.liqmb=M.bs}
-// ---- 3 · liquidations at their price (Binance + Bybit), bubbles per candle
+const LMV=['Binance','Bybit','OKX','Hyperliquid'],LMVF={Binance:'Binance futures',Bybit:'Bybit futures',OKX:'OKX futures',Hyperliquid:'Hyperliquid'},LMVC={Binance:'#f0b90b',Bybit:'#c3a6ff',OKX:'#8fa1b8',Hyperliquid:'#2fb39a',Volume:'#9aa4b2'},LMVS={Binance:'BN',Bybit:'BY',OKX:'OKX',Hyperliquid:'HL',Volume:'vol'};
+S.oih={};const OIHT={};
+const niceLE=x=>{if(!(x>0))return 1;const e=Math.pow(10,Math.floor(Math.log10(x)));for(const m of [8,6,5,4,3,2.5,2,1.5,1.25,1])if(m*e<=x*(1+1e-9))return m*e;return e};
+const lmUsd=x=>{if(x==null||!isFinite(x))return'—';const a=Math.abs(x);return '$'+(a>=1e9?nf(a/1e9,2)+'B':a>=1e6?nf(a/1e6,a>=1e7?1:2)+'M':a>=1e3?nf(a/1e3,0)+'k':nf(a,0))};
+function lmVenue(v){const s=String(v||'').toLowerCase();return s.startsWith('binance')?'Binance':s.startsWith('bybit')?'Bybit':s.startsWith('okx')||s.startsWith('okex')?'OKX':s.startsWith('hyper')||s==='hl'?'Hyperliquid':String(v)}
+// open-interest history from the engine (crypto only, at most once a minute per coin|interval)
+function oihReq(coin){if(!proc?.stdin?.write||!coin||coin.includes(':'))return;const rid=coin+'|'+GC.iv;if(Date.now()-(OIHT[rid]||0)<6e4)return;OIHT[rid]=Date.now();try{proc.stdin.write(JSON.stringify({cmd:'oih',coin,interval:GC.iv,rid})+'\n')}catch(e){}}
+function onOih(m){const rid=m.rid||(m.coin+'|'+m.interval);if(!rid)return;const o=S.oih[rid]||{venues:{}},V={...o.venues};
+  for(const v0 in m.venues||{}){const v=lmVenue(v0),a=(m.venues[v0]||[]).filter(r=>Array.isArray(r)&&isFinite(+r[0])&&+r[1]>0).map(r=>[+r[0],+r[1]]);if(!a.length)continue;const mp=new Map((V[v]||[]).map(r=>[r[0],r]));a.forEach(r=>mp.set(r[0],r));V[v]=[...mp.values()].sort((x,y)=>x[0]-y[0]).slice(-20000)}
+  S.oih[rid]={p:+m.p||o.p||0,venues:V,err:m.err||{},at:Date.now()};if(!$('#v-studio')?.hidden&&rid===gcCoin()+'|'+GC.iv)gcDrawSoon()}
+let LMC={k:''};
+function gcLiqGrid(all){const n0=all.length;if(n0<30)return null;const st=Math.max(0,n0-1500),n=n0-st,coin=gcCoin(),rid=coin+'|'+GC.iv,O=S.oih[rid],cf=S.cf[coin],on=GC.lmv||{},L=all[n0-1],lastP=L[4];
+  // price buckets fixed in absolute price (a round step): 0.1 % of price, finer when the loaded history moves less (1m, 5m) so streaks stay thin; at most ±560 buckets (≥ ±7 % at the finest step)
+  let rh=-Infinity,rl=Infinity;for(let i=st;i<n0;i++){if(all[i][2]>rh)rh=all[i][2];if(all[i][3]<rl)rl=all[i][3]}
+  const bs=niceLE(Math.max(lastP*.00013,Math.min(lastP*.001,(rh-rl)/300))),hb=Math.min(560,Math.ceil(lastP*.3/bs)),kc0=Math.floor(lastP/bs),k0=kc0-hb,k1=kc0+hb,B=k1-k0+1;
+  const vens=O?Object.keys(O.venues).filter(v=>on[v]!==0&&O.venues[v]?.length>1).sort((a,b)=>LMV.indexOf(a)-LMV.indexOf(b)):[];
+  const fl=cf?.venues?vens.map(v=>{const a=cf.venues[LMVF[v]];return a?.length?a.length+':'+a.at(-1)[0]:''}).join(','):'';
+  const key=[rid,n0,all[st][0],L[0],Math.floor(L[2]/bs),Math.floor(L[3]/bs),bs,vens.map(v=>v+O.venues[v].length+':'+O.venues[v].at(-1)[0]+':'+O.venues[v].at(-1)[1]).join(','),fl].join('|');
+  if(LMC.k===key)return LMC.r;const t0=performance.now();
+  const T=new Float64Array(n),hi=new Float64Array(n),lo=new Float64Array(n),vol=new Float64Array(n);for(let i=0;i<n;i++){const c=all[st+i];T[i]=c[0];hi[i]=c[2];lo[i]=c[3];vol[i]=c[5]||0}
+  // sparse tables: first later bar whose low ≤ a long level (high ≥ a short level) in O(log n)
+  const LG=Math.max(1,Math.ceil(Math.log2(n+1))),mn=[lo],mx=[hi];for(let l=1;l<LG;l++){const a=mn[l-1],b=mx[l-1],h=1<<(l-1),A=new Float64Array(n),Bb=new Float64Array(n);for(let i=0;i+(1<<l)<=n;i++){A[i]=Math.min(a[i],a[i+h]);Bb[i]=Math.max(b[i],b[i+h])}mn.push(A);mx.push(Bb)}
+  const firstLo=(s,p)=>{let pos=s;for(let l=LG-1;l>=0;l--){const w=1<<l;if(pos+w<=n&&mn[l][pos]>p)pos+=w}return pos},firstHi=(s,p)=>{let pos=s;for(let l=LG-1;l>=0;l--){const w=1<<l;if(pos+w<=n&&mx[l][pos]<p)pos+=w}return pos};
+  const jOf=t=>{if(t<T[0])return -1;let a=0,b=n-1;while(a<b){const m=(a+b+1)>>1;if(T[m]<=t)a=m;else b=m-1}return a};
+  const ser=all.slice(st),fallback=!vens.length,VN=fallback?['Volume']:vens,nv=VN.length;
+  const D=[],Cs=[],cov=[];const dAgg=new Float64Array(n),dNeg=new Uint8Array(n),hasOI=new Uint8Array(n);
+  for(const v of VN){const d=new Float64Array(n);let f0=n;
+    if(fallback){for(let i=0;i<n;i++)d[i]=vol[i];f0=0}
+    else{let pI=null,pV=null;for(const[t,oi]of O.venues[v]){if(t>=T[n-1]+GCIVMS[GC.iv]*2)break;const i=jOf(t);if(i<0){pI=-1;pV=oi;continue}if(pV==null){pI=i;pV=oi;continue}
+        const dv=oi-pV,a=pI+1,b=i;if(b<a)d[b]+=dv;else{let vs=0;for(let j=a;j<=b;j++)vs+=vol[j];for(let j=a;j<=b;j++)d[j]+=vs>0?dv*vol[j]/vs:dv/(b-a+1)}if(f0===n)f0=Math.max(0,a);pI=i;pV=oi}
+      // the running level: start from the first sample
+      let Oc=O.venues[v][0][1];for(const r of O.venues[v]){if(r[0]>=T[0])break;Oc=r[1]}const Cv=new Float64Array(n);let c=1;for(let j=0;j<n;j++){if(d[j]<0&&Oc>0)c*=Math.max(1e-6,(Oc+d[j])/Oc);Oc=Math.max(1,Oc+d[j]);Cv[j]=c;if(j>=f0){dAgg[j]+=d[j];hasOI[j]=1;if(d[j]<0)dNeg[j]=1}}Cs.push(Cv)}
+    if(fallback)Cs.push(new Float64Array(n).fill(1));D.push(d);cov.push(f0)}
+  // long/short split per bar: 50/50, tilted by that venue's taker net flow when the engine has it
+  const SL=VN.map(v=>{const a=fallback?null:cf?.venues?.[LMVF[v]];if(!a?.length)return null;const b=bucket(ser,a,[1,2]);return b.map(([bu,se])=>{const t=bu+se;return t>0?.5+.3*Math.max(-1,Math.min(1,(bu-se)/t)):.5})});
+  // levels (struct of arrays), then a diff grid per venue
+  const cap=n*nv*LEV.length*2,Lk=new Int32Array(cap),Lj=new Int32Array(cap),Le=new Int32Array(cap),Lv=new Float64Array(cap),Lvn=new Uint8Array(cap),Ls=new Uint8Array(cap);let nl=0;
+  const GB=(gcLiqGrid.GB||=[null,null]),gi=gcLiqGrid.gi=1-(gcLiqGrid.gi||0);if(!(GB[gi]?.length===n*B))GB[gi]=new Float32Array(n*B);else GB[gi].fill(0);const G=GB[gi],run=new Float64Array(B);if(!(gcLiqGrid.D?.length>=(n+1)*B))gcLiqGrid.D=new Float64Array((n+1)*B);const Dg=gcLiqGrid.D;
+  const liveT=new Float64Array(B),liveL=new Float64Array(B),liveV=VN.map(()=>new Float64Array(B)),conL=new Float64Array(n),conS=new Float64Array(n);
+  for(let vi=0;vi<nv;vi++){const d=D[vi],Cv=Cs[vi],sl=SL[vi];run.fill(0);let any=0,bA=B,bZ=-1,jA=n;
+    for(let j=0;j<n;j++){const dv=d[j];if(!(dv>0))continue;const c=all[st+j],e0=(c[2]+c[3]+c[4])/3,sh=sl?sl[j]:.5,base=fallback?.5:1;
+      for(const[lev,w]of LEV){for(let side=0;side<2;side++){const p=side?e0*(1+1/lev-.005):e0*(1-1/lev+.005),kb=Math.floor(p/bs)-k0;if(kb<0||kb>=B)continue;const v=dv*base*w*(side?1-sh:sh)/Cv[j];if(!(v>0))continue;
+        const e=side?firstHi(j+1,p):firstLo(j+1,p);Lk[nl]=kb;Lj[nl]=j;Le[nl]=e;Lv[nl]=v;Lvn[nl]=vi;Ls[nl]=side;nl++;any=1;if(kb<bA)bA=kb;if(kb>bZ)bZ=kb;if(j<jA)jA=j;Dg[j*B+kb]+=v;if(e+1<n)Dg[(e+1)*B+kb]-=v;
+        if(e>=n){const x=v*Cv[n-1];liveT[kb]+=x;liveV[vi][kb]+=x;if(!side)liveL[kb]+=x}else{const x=v*Cv[e];if(side)conS[e]+=x;else conL[e]+=x}}}}
+    if(!any)continue;for(let i=jA;i<n;i++){const o=i*B,cv=Cv[i];for(let b=bA;b<=bZ;b++){const r=run[b]+Dg[o+b];Dg[o+b]=0;run[b]=r;G[o+b]+=r*cv}}for(let b=bA;b<=bZ;b++)Dg[n*B+b]=0}
+  // CSR by bucket for the crosshair read-out
+  const off=new Int32Array(B+1);for(let i=0;i<nl;i++)off[Lk[i]+1]++;for(let b=0;b<B;b++)off[b+1]+=off[b];const pos=off.slice(0,B),ord=new Int32Array(nl);for(let i=0;i<nl;i++)ord[pos[Lk[i]]++]=i;
+  // colour scale from quantiles of the whole grid (stable while panning): p50 → faint, p99.5 → full, log in between
+  const stp=Math.max(1,Math.floor(G.length/60000)),sb=new Float32Array(Math.ceil(G.length/stp)+B);let ns=0;for(let i=0;i<G.length;i+=stp)if(G[i]>1e-6)sb[ns++]=G[i];for(let b=0;b<B;b++)if(liveT[b]>0)sb[ns++]=liveT[b];const smp=sb.subarray(0,ns).sort();
+  const q=f=>smp.length?smp[Math.min(smp.length-1,Math.floor(smp.length*f))]:1;
+  const r={st,n,B,k0,bs,G,liveT,liveL,liveV,VN,Cs,cov,fallback,Lk,Lj,Le,Lv,Lvn,Ls,ord,off,nl,dAgg,dNeg,hasOI,conL,conS,q50:q(.5),q98:q(.98),q995:q(.995),err:O?.err||{},
+    ms:0,key};r.ms=performance.now()-t0;LMC={k:key,r};GV.lmMs=r.ms;return r}
+// est. liquidations at (global bar i or -1 = live, absolute bucket k): total, longs, shorts, by venue
+function lmAt(M,i,k){const b=k-M.k0;if(!M||b<0||b>=M.B)return null;const live=i<0||i>=M.st+M.n,ii=live?M.n:i-M.st;if(ii<0)return null;const o={t:0,l:0,s:0,v:M.VN.map(()=>0)};
+  for(let p=M.off[b];p<M.off[b+1];p++){const x=M.ord[p];if(M.Lj[x]>ii)continue;if(live?M.Le[x]<M.n:M.Le[x]<ii)continue;const val=M.Lv[x]*M.Cs[M.Lvn[x]][Math.min(ii,M.n-1)];o.t+=val;if(M.Ls[x])o.s+=val;else o.l+=val;o.v[M.Lvn[x]]+=val}return o}
+// clusters of the live column (sum over ±2 buckets, local maxima), biggest first
+function lmClusters(M,lo,hi){if(!M)return[];const T=M.liveT,B=M.B,sm=new Float64Array(B);for(let b=0;b<B;b++){let s=0;for(let d=-2;d<=2;d++){const x=T[b+d];if(x)s+=x}sm[b]=s}const out=[];
+  for(let b=1;b<B-1;b++){const p=(M.k0+b+.5)*M.bs;if(p<lo||p>hi||!(sm[b]>0))continue;if(sm[b]>=sm[b-1]&&sm[b]>sm[b+1]){let l=0;for(let d=-2;d<=2;d++)l+=M.liveL[b+d]||0;out.push({p,v:sm[b],sh:l<sm[b]/2?1:0})}}return out.sort((a,b)=>b.v-a.v)}
+function gcLiqHeat(g,C,M,Y,PW,PH,lo,hi,V){if(!M)return;const lr=Math.log(Math.max(1.0001,M.q995/Math.max(M.q50,1e-9)));
+  const norm=v=>Math.min(255,Math.round(255*(v<=M.q50?.14*v/M.q50:.14+.86*Math.min(1,Math.log(v/M.q50)/lr))));
+  const kLo=Math.max(M.k0,Math.floor(lo/M.bs)),kHi=Math.min(M.k0+M.B-1,Math.floor(hi/M.bs)),i0=Math.max(V.SKIP,M.st),i1=V.last;
+  if(kHi>=kLo&&i1>=i0)GV.lmR=gcBlit(g,{id:'lm',i0,i1,iL:M.st+M.n-1,k0:kLo,k1:kHi,bs:M.bs,get:(i,k)=>{const b=k-M.k0;if(b<0||b>=M.B)return 0;return i<0?M.liveT[b]:M.G[(i-M.st)*M.B+b]},norm,pal:gcPalOf('liq',gcLum(C.bg)>.5),xg:V.xg,sp:V.sp,Y,PW,TOP:8,PH,log:V.sc==='log',live:V.lastVis,liveA:GC.mc?.45:1,dpr:V.dpr,ky:V.ky});
+  // the four biggest clusters still waiting, labelled in the live column
+  const cl=lmClusters(M,lo,hi),top=[],last=GV.all.at(-1)[4];for(const c of cl){if(top.length>=4)break;if(top.every(t=>Math.abs(Y(t.p)-Y(c.p))>18))top.push(c)}GV.liqm=top;
+  GV.lmLab=V.lastVis?top:null;
+  gcNote(g,C,'LIQUIDATION HEATMAP (est.) · '+(M.fallback?'model on volume · no OI':'OI × leverage · '+M.VN.join(' · ')),PH-(GC.hm&&S.cfhm[gcCoin()]?.length?20:6))}
+// cluster labels, drawn over the grid lines
+function gcLiqLabels(g,C,Y,PH,PW){const top=GV.lmLab,last=GV.all?.at(-1)?.[4];if(!top?.length||!last)return;{g.font='bold 10px '+FM();g.textAlign='left';const lite=gcLum(C.bg)>.5;for(const c of top){const y=Y(c.p);if(y<14||y>PH-4)continue;const d=(c.p/last-1)*100,t=`${lmUsd(c.v)} · ${fv(c.p)} · ${d>=0?'+':'−'}${nf(Math.abs(d),1)}%`,w=g.measureText(t).width+8,x=Math.max(4,PW-w-4);
+    g.fillStyle=lite?'rgba(255,255,255,.82)':'rgba(0,0,0,.62)';g.fillRect(x,y-7,w,14);g.fillStyle=c.sh?(lite?'#9a6700':'#ffd25a'):(lite?'#6d28d9':'#c9a7ff');g.fillText(t,x+4,y+4)}g.font='11px '+FM()}}
+// ---- 3 · liquidations at their price (Binance + Bybit [+ OKX]), bubbles per candle, with the venue split when the engine sends it
 function gcLiqBubbles(g,C,ser,X,Y,step,PW,PH){const cf=S.cf[gcCoin()];if(!cf?.liq?.length)return;const B=ser.map(()=>[0,0,0,0]);
   for(const r of cf.liq){const j=gcIdx(ser,r[0]);if(j<0)continue;const b=B[j];b[0]+=r[1];b[1]+=r[2];if(r[3])b[2]+=r[1]*r[3];if(r[4])b[3]+=r[2]*r[4]}
-  const mx=Math.max(1,...B.map(b=>Math.max(b[0],b[1])));const thr=Math.max(mx*.06,20000);const lab=[];
-  g.save();g.beginPath();g.rect(0,8,PW,PH-8);g.clip();
-  B.forEach((b,j)=>{const c=ser[j];[[0,2,C.dn,c[3]],[1,3,C.up,c[2]]].forEach(([u,pp,col,fb])=>{const v=b[u];if(v<thr)return;const px=b[pp]?b[pp]/v:fb,r=2.5+14*Math.sqrt(v/mx);const x=X(j),y=Y(px);
-    g.globalAlpha=.28;g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill();g.globalAlpha=.95;g.strokeStyle=col;g.lineWidth=gLW(g,1.5);g.stroke();g.lineWidth=gLW(g,1);lab.push([v,x,y,r,u])})});g.globalAlpha=1;
-  lab.sort((a,b)=>b[0]-a[0]).slice(0,5).forEach(([v,x,y,r,u])=>{g.fillStyle=u?C.up:C.dn;g.textAlign='center';g.font='10px '+FM();g.fillText((u?'shorts ':'longs ')+usd(v),x,u?y-r-3:y+r+10)});g.font='11px '+FM();g.restore()}
+  const VB={};for(const v in cf.liqv||{}){const b=bucket(ser,cf.liqv[v],[1,2]);if(b.some(x=>x[0]||x[1]))VB[lmVenue(v)]=b}
+  const mx=Math.max(1,...B.map(b=>Math.max(b[0],b[1])));const thr=Math.max(mx*.06,20000);const lab=[];const T=g.getTransform(),d=T.a||1,dy=T.d||1,cxp=v=>(Math.round(v*d-.5)+.5)/d,cyp=v=>(Math.round(v*dy-.5)+.5)/dy;
+  g.save();g.beginPath();g.rect(0,8,PW,PH-8);g.clip();const lw=gLW(g,1.5);
+  B.forEach((b,j)=>{const c=ser[j];[[0,2,C.dn,c[3]],[1,3,C.up,c[2]]].forEach(([u,pp,col,fb])=>{const v=b[u];if(v<thr)return;const px=b[pp]?b[pp]/v:fb,r=Math.round((2.5+14*Math.sqrt(v/mx))*d)/d;const x=cxp(X(j)),y=cyp(Y(px));
+    g.globalAlpha=.26;g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill();g.globalAlpha=1;g.strokeStyle=col;g.lineWidth=lw;g.beginPath();g.arc(x,y,Math.max(1,r-lw/2),0,7);g.stroke();lab.push([v,x,y,r,u,j])})});g.lineWidth=gLW(g,1);
+  lab.sort((a,b)=>b[0]-a[0]).slice(0,5).forEach(([v,x,y,r,u,j])=>{g.fillStyle=u?C.up:C.dn;g.textAlign='center';g.font='bold 10px '+FM();const sp=Object.entries(VB).map(([k,bb])=>[k,bb[j][u]]).filter(z=>z[1]>0).sort((a,b)=>b[1]-a[1]).map(([k,z])=>(LMVS[k]||k)+' '+Math.round(z/v*100)+'%').join(' · ');
+    g.fillText((u?'shorts ':'longs ')+lmUsd(v),x,u?y-r-(sp?14:4):y+r+11);if(sp){g.font='10px '+FM();g.fillText(sp,x,u?y-r-4:y+r+22)}});g.font='11px '+FM();g.restore()}
+// ---- 3b · ORDER-FLOW PATTERNS that come before (or with) big moves. Descriptive: the stats are in-sample on the candles loaded, not a tested edge
+function atrOf(all,n=20){const out=new Float64Array(all.length);let a=0;for(let i=0;i<all.length;i++){const c=all[i],pc=i?all[i-1][4]:c[1],tr=Math.max(c[2]-c[3],Math.abs(c[2]-pc),Math.abs(c[3]-pc));a=i<n?(a*i+tr)/(i+1):(a*(n-1)+tr)/n;out[i]=a}return out}
+let OFC={k:''};
+const OFREG={1:['New longs','price ↑ OI ↑','#16c784'],2:['Short covering','price ↑ OI ↓','#4a9dff'],3:['New shorts','price ↓ OI ↑','#ea3943'],4:['Long liquidation','price ↓ OI ↓','#ff9f43']};
+function gcOF(all,M){if(!M)return null;const cf=S.cf[gcCoin()],key=M.key+'|'+(cf?.liq?.length||0)+'|'+(cf?.liq?.at(-1)?.[0]||0)+'|'+(cf?.liq?.at(-1)?.[1]||0);if(OFC.k===key)return OFC.r;
+  const{st,n}=M,ser=all.slice(st),atr=atrOf(ser),LQ=cf?.liq?.length?bucket(ser,cf.liq,[1,2]):null,liqT=LQ?LQ.map(x=>x[0]+x[1]):null;
+  const casc=[],sweep=[],reg=new Uint8Array(n);
+  for(let i=1;i<n;i++){const c=ser[i];if(M.hasOI[i]&&!M.fallback){const up=c[4]>=ser[i-1][4],oiUp=M.dAgg[i]>0;reg[i]=up?(oiUp?1:2):(oiUp?3:4)}
+    if(!liqT||i<20)continue;const w0=Math.max(0,i-60);let s=0,s2=0,k=0;for(let j=w0;j<i;j++){s+=liqT[j];s2+=liqT[j]*liqT[j];k++}const m=s/k,sd=Math.sqrt(Math.max(0,s2/k-m*m)),x=liqT[i];if(!(x>0))continue;
+    const rng=c[2]-c[3],a=atr[i-1]||atr[i];
+    // a) cascade: liquidations ≥ 3σ of the last 60 bars, OI falling on some venue, range ≥ 2 ATR(20)
+    if(sd>0&&x>=m+3*sd&&M.dNeg[i]&&rng>=2*a)casc.push({i:st+i,usd:x,side:LQ[i][0]>=LQ[i][1]?'longs':'shorts',dir:LQ[i][0]>=LQ[i][1]?-1:1});
+    // b) sweep: the bar trades through a cell in the top 2 % of the estimated grid while real liquidations spike (≥ 2σ)
+    if(sd>0&&x>=m+2*sd){const pc=ser[i-1][4],o=(i-1)*M.B;let dn=0,upv=0;const kb=p=>Math.floor(p/M.bs)-M.k0;
+      for(let b=Math.max(0,kb(c[3]));b<=Math.min(M.B-1,kb(pc));b++){const v=M.G[o+b];if(v>dn)dn=v}for(let b=Math.max(0,kb(pc));b<=Math.min(M.B-1,kb(c[2]));b++){const v=M.G[o+b];if(v>upv)upv=v}
+      const hot=Math.max(dn,upv);if(hot>=M.q98&&hot>0)sweep.push({i:st+i,dir:dn>=upv?-1:1,usd:x})}}
+  // honest after-the-fact check: next 5 / next 20 bars, same-way rate
+  const stat=(L,flip)=>{const o={n:0,m5:0,m20:0,same:0,n20:0};for(const e of L){const i=e.i-st;if(i+5>=n)continue;const c0=ser[i][4];o.n++;o.m5+=(ser[i+5][4]/c0-1)*100;if(i+20<n){const r=(ser[i+20][4]/c0-1)*100;o.m20+=r;o.n20++;if(Math.sign(r)===e.dir)o.same++}}if(o.n){o.m5/=o.n;if(o.n20)o.m20/=o.n20}return o};
+  const r={casc,sweep,reg,st,n,sc:stat(casc),ss:stat(sweep),sDn:stat(sweep.filter(e=>e.dir<0)),sUp:stat(sweep.filter(e=>e.dir>0)),atr,hasLiq:!!liqT};OFC={k:key,r};return r}
+function gcOFDraw(g,C,ser,X,Y,PW,PH,R,SKIP){if(!R)return;const last=SKIP+ser.length-1;g.save();g.beginPath();g.rect(0,8,PW,PH-8);g.clip();g.textAlign='center';
+  for(const e of R.casc){if(e.i<SKIP||e.i>last)continue;const c=ser[e.i-SKIP],x=X(e.i-SKIP),dn=e.dir<0,y=dn?Y(c[3])+14:Y(c[2])-6;g.fillStyle='#ffcc00';g.font='bold 12px '+FM();g.fillText('⚡',x,y);g.font='bold 10px '+FM();g.fillStyle=dn?C.dn:C.up;g.fillText(lmUsd(e.usd)+' '+e.side,x,dn?y+12:y-13)}
+  g.font='bold 10px '+FM();for(const e of R.sweep){if(e.i<SKIP||e.i>last)continue;const c=ser[e.i-SKIP],x=X(e.i-SKIP),dn=e.dir<0;g.fillStyle=gcLum(C.bg)>.5?'#6d28d9':'#d0b3ff';g.fillText(dn?'⇣ sweep':'⇡ sweep',x,dn?Y(c[3])+(R.casc.some(z=>z.i===e.i)?40:14):Y(c[2])-(R.casc.some(z=>z.i===e.i)?32:6))}
+  g.font='11px '+FM();g.restore()}
+// c) OI × price regime strip, 4 px under the price pane
+function gcRegStrip(g,R,SKIP,ser,xg,sp,PW,y,dpr,ky){if(!R)return;const last=SKIP+ser.length-1,i0=Math.max(SKIP,R.st);let any=0;g.save();g.setTransform(1,0,0,1,0,0);const yd=Math.round(y*ky),hd=Math.max(3,Math.round(4*ky)),P={};
+  const kc=sp<1.5?Math.ceil(1.5/sp):1;for(let m=Math.floor(i0/kc)*kc;m<=last;m+=kc){const i=Math.max(m,i0),rv=R.reg[i-R.st];if(!rv)continue;any=1;const xa=Math.round((xg(m)-sp/2)*dpr),xb=Math.min(Math.round(PW*dpr),Math.round((xg(Math.min(last,m+kc-1))+sp/2)*dpr));if(xb<=xa)continue;(P[rv]||=new Path2D()).rect(xa,yd,xb-xa,hd)}
+  for(const k in P){g.fillStyle=OFREG[k][2];g.fill(P[k])}g.restore();return any}
 // ---- 4 · flow by exchange per candle → signals
 function gcFlow(ser){const cf=S.cf[gcCoin()];if(!cf?.venues||!ser.length)return null;const V=Object.keys(cf.venues);if(!V.length)return null;
   const per=V.map(v=>({v,spot:/spot/i.test(v),b:bucket(ser,cf.venues[v],[1,2])}));const net=ser.map((_,i)=>per.reduce((a,p)=>a+p.b[i][0]-p.b[i][1],0)),spot=ser.map((_,i)=>per.filter(p=>p.spot).reduce((a,p)=>a+p.b[i][0]-p.b[i][1],0)),vol=ser.map((_,i)=>per.reduce((a,p)=>a+p.b[i][0]+p.b[i][1],0));
@@ -3629,14 +3755,17 @@ function gcMenu(k){const crypto=CFC.includes(gcCoin());
   if(k==='tf')return `<div class="gdd-h">TIMEFRAME <em>☆ = show in the bar</em></div><div class="gdd-g">${GCIV.map(i=>`<div class="gdd-r"><button class="gdd-i" data-iv="${i}" aria-checked="${GC.iv===i}"><span class="ck">${GC.iv===i?'●':''}</span>${i.toUpperCase()}</button><button class="gdd-st" data-fav="${i}" title="Favourite">${GC.favs.includes(i)?'★':'☆'}</button></div>`).join('')}</div><div class="gdd-s"></div>${ddChk('data-o','mtf',GC.mtf,'All-timeframes strip')}`;
   if(k==='ty')return `<div class="gdd-h">CHART TYPE</div>`+Object.entries(GCTY).map(([v,n])=>ddRad('data-ty',v,GC.type===v,n,v==='h'?'legend and last price stay real':'')).join('')+`<div class="gdd-s"></div><div class="gdd-h">PRICE SCALE</div>`+[['lin','Linear'],['log','Log',GV.logOff?'off: prices ≤ 0':''],['pct','Percent','from the first visible close']].map(([v,n,h])=>ddRad('data-scl',v,gcScale()===v,n,h)).join('')+ddChk('data-o','auto',!GV.ys,'Auto (fit to visible)','double click the axis');
   if(k==='ind')return `<div class="gdd-h">ON THE PRICE</div>${[20,50,200].map(n=>ddChk('data-ema',n,GC.ema[n],'EMA '+n)).join('')}${ddChk('data-ind','vwap',GC.ind.vwap,'VWAP','session, resets 00:00 UTC')}${ddChk('data-ind','bb',GC.ind.bb,'Bollinger bands','20, 2σ')}${ddChk('data-ind','vp',GC.ind.vp,'Volume profile','visible range · POC · value area')}<div class="gdd-s"></div><div class="gdd-h">LOWER PANE</div>${[['vol','Volume'],['rsi','RSI (14)'],['liq','Liquidations by candle'],['cvd','Flow by exchange (CVD)'],['none','Hidden']].map(([v,n])=>ddRad('data-sub',v,(GC.sub||'vol')===v,n,(v==='liq'||v==='cvd')&&!crypto?'BTC · ETH · SOL':'')).join('')}`;
-  if(k==='of')return `<div class="gdd-h">ORDER FLOW ${crypto?'':'<em>BTC, ETH and SOL only</em>'}</div>${ddChk('data-o','hm',GC.hm,'Order-book heatmap','Binance futures + Hyperliquid')}${ddChk('data-o','walls',GC.walls,'Book walls','largest resting orders')}${ddChk('data-o','lb',GC.lb,'Liquidations at price','Binance + Bybit')}${ddChk('data-o','lm',GC.lm,'Liquidation map (estimate)','volume × leverage · not a forecast')}${ddChk('data-o','sig',GC.sig,'Flow signals ▲▼◆','2σ taker flow')}`;
+  if(k==='of'){const O=S.oih[gcCoin()+'|'+GC.iv],vv=v=>O?.venues?.[v]?.length>1?'':O?.err?.[v]?'no data: '+String(O.err[v]).slice(0,40):O?'no OI':'';
+    return `<div class="gdd-h">ORDER FLOW ${crypto?'':'<em>book, walls and flow: BTC, ETH and SOL only</em>'}</div>${ddChk('data-o','hm',GC.hm,'Order-book heatmap','Binance futures + Hyperliquid')}${ddChk('data-o','walls',GC.walls,'Book walls','largest resting orders')}${ddChk('data-o','sig',GC.sig,'Flow signals ▲▼◆','2σ taker flow')}
+    <div class="gdd-s"></div><div class="gdd-h">LIQUIDATIONS</div>${ddChk('data-o','lm',GC.lm,'Liquidation heatmap (est.)','OI × leverage, consumed when price trades through')}<div class="gdd-ind">${LMV.map(v=>ddChk('data-lmv',v,GC.lmv?.[v]!==0,'<i class="dotc" style="background:'+LMVC[v]+'"></i>'+v,vv(v))).join('')}</div>${ddChk('data-o','lb',GC.lb,'Show real liquidations','bubbles at price · Binance · Bybit · OKX')}
+    <div class="gdd-s"></div><div class="gdd-h">PATTERNS</div>${ddChk('data-o','ofp',GC.ofp,'Order-flow patterns','⚡ cascade · ⇣⇡ sweep · OI regime strip')}<div class="gdd-lg">${Object.values(OFREG).map(([n,h,c])=>`<span><i style="background:${c}"></i>${n} <em>${h}</em></span>`).join('')}<span class="mu">Descriptive, in-sample on the candles loaded. Not investment advice.</span></div>`}
   if(k==='mc')return `${ddChk('data-o','mc',GC.mc,'Show Monte Carlo cone')}<div class="gdd-s"></div><div class="gdd-h">HORIZON (CANDLES)</div>${[10,30,60,120].map(h=>ddRad('data-mch',h,GC.mch===h,h+' candles')).join('')}<div class="gdd-s"></div><div class="gdd-h">DRIFT</div>${ddRad('data-mcd','0',GC.mcd==='0','Zero','spread only')}${ddRad('data-mcd','flow',GC.mcd==='flow','Conditioned on flow','shrunk historical mean')}`;
   if(k==='dr')return `${ddRad('data-tool','h',GV.tool==='h','Horizontal line')}${ddRad('data-tool','t',GV.tool==='t','Trend line','2 clicks')}${ddRad('data-tool','x',GV.tool==='x','Rectangle','2 clicks')}${ddRad('data-tool','f',GV.tool==='f','Fibonacci retracement','2 clicks')}${ddRad('data-tool','m',GV.tool==='m','Measure','price · % · candles')}${ddRad('data-tool','a',GV.tool==='a','Price alert','notice + voice on cross')}${ddRad('data-tool','e',GV.tool==='e','Eraser')}<div class="gdd-s"></div><button class="gdd-i" data-o="clr"><span class="ck"></span>Clear drawings on ${esc(gcCoin())}</button>`;
   return ''}
 function gcHead(){const mode=gcMode();const B=$('#gc-bar');if(!B)return;const hl=mode==='hl';const crypto=CFC.includes(gcCoin());const inWl=(GCWL.lists[GCWL.cur]||[]).some(x=>x.toUpperCase()===GC.sym.toUpperCase());
   const favs=GCIV.filter(i=>GC.favs.includes(i));const ivb=hl?favs.map(i=>`<button class="tfb" data-iv="${i}" aria-pressed="${GC.iv===i}">${i.toUpperCase()}</button>`).join('')+(!GC.favs.includes(GC.iv)?`<button class="tfb" data-iv="${GC.iv}" aria-pressed="true">${GC.iv.toUpperCase()}</button>`:'')+ddBtn('tf','','')
     :['1Y','3Y','5Y','10Y','MAX'].map(h=>`<button class="tfb" data-h="${h}" aria-pressed="${GC.h===h}">${h}</button>`).join('');
-  const tyN=GCTY[GC.type]||'Candles';const nInd=[20,50,200].filter(n=>GC.ema[n]).length+(GC.ind.vwap?1:0)+(GC.ind.bb?1:0)+(GC.ind.vp?1:0);const nOf=['hm','walls','lb','lm','sig'].filter(k=>GC[k]).length;
+  const tyN=GCTY[GC.type]||'Candles';const nInd=[20,50,200].filter(n=>GC.ema[n]).length+(GC.ind.vwap?1:0)+(GC.ind.bb?1:0)+(GC.ind.vp?1:0);const nOf=['hm','walls','lb','lm','sig','ofp'].filter(k=>GC[k]).length;
   const live=!hl?'':!proc?.stdin?.write?'<span class="gc-st off">NO ENGINE</span>':Date.now()-GV.live<15000?'<span class="gc-st on">● LIVE</span>':'<span class="gc-st wait">○ CONNECTING</span>';
   B.innerHTML=`<div class="gc-sym"><input id="gc-in" value="${esc(GC.sym)}" spellcheck="false" autocomplete="off" aria-label="Symbol or formula"><div id="gc-sg" hidden></div></div>${hl?`<button class="gcic${inWl?' on':''}" data-o="wl" title="${inWl?'Remove from':'Add to'} watchlist «${esc(GCWL.cur)}»">${inWl?'★':'☆'}</button>`:''}<span class="gsep"></span><div class="tfg">${ivb}</div><span class="gsep"></span>
     ${hl?`${ddBtn('ty',tyN)}${ddBtn('ind','Indicators'+(nInd?` <b>${nInd}</b>`:''))}${ddBtn('of','Order flow'+(nOf?` <b>${nOf}</b>`:''),crypto&&nOf)}${ddBtn('mc','Monte Carlo',GC.mc)}${ddBtn('dr',GV.tool?'Drawing…':'Draw',!!GV.tool)}`:''}
@@ -3658,7 +3787,7 @@ document.addEventListener('click',e=>{const bar=e.target.closest('#gc-bar');if(!
   if(b.dataset.mch){GC.mch=+b.dataset.mch;GC.mc=1;gvFuture()}if(b.dataset.mcd){GC.mcd=b.dataset.mcd;GC.mc=1}
   if(b.dataset.tool){GV.tool=GV.tool===b.dataset.tool?null:b.dataset.tool;GV.tp=null;GDD=null;gcTools()}
   const o=b.dataset.o;
-  if(['hm','lb','lm','sig','walls','mtf'].includes(o))GC[o]=GC[o]?0:1;
+  if(['hm','lb','lm','sig','walls','mtf','ofp'].includes(o))GC[o]=GC[o]?0:1;if(b.dataset.lmv){const v=b.dataset.lmv;GC.lmv[v]=GC.lmv[v]===0?1:0;GC.lm=1}
   if(o==='auto')GV.ys=null;if(o==='mc'){GC.mc=GC.mc?0:1;if(GC.mc){gvFuture()}}
   if(o==='clr'){delete GDRAW[gcCoin()];gdSave();GDD=null}if(o==='fit')gvReset();
   if(o==='wl'){wlToggle();return}if(o==='full'){gcFull();return}if(o==='side'){GC.side=GC.side?0:1;gcSave();gcHead();gcSide();gcLayout();gcDrawSoon();return}
@@ -3677,7 +3806,7 @@ function gcLayout(){const p=$('.gcp'),box=$('#gc-cv')?.parentElement,side=$('#gc
 // ---- crosshair on its own layer (moving the mouse no longer redraws the heatmap)
 let crRaf=0;const crossSoon=()=>{if(crRaf)return;crRaf=requestAnimationFrame(()=>{crRaf=0;gcCross()})};
 function gcCross(){const ov=$('#gc-ov'),Q=GV.q;if(!ov||!Q)return;const F=gcFit(ov,Q.H),dpr=F.kx,ky=F.ky;
-  const g=ov.getContext('2d');g.setTransform(dpr,0,0,ky,0,0);g.clearRect(0,0,Q.W,Q.H);const sx=v=>(Math.floor(v*dpr)+.5)/dpr,sy=v=>(Math.floor(v*ky)+.5)/ky;g.lineWidth=gLW(g,1)/Math.min(dpr,ky);g.font='11px '+FM();const{C,PW,PH,H,BA,RA,TOP,volH,step,ser,isOHLC,xs,Yinv,fmtP}=Q;let hv=null;
+  const g=ov.getContext('2d');g.setTransform(dpr,0,0,ky,0,0);g.clearRect(0,0,Q.W,Q.H);gcCrisp(g);const sx=v=>(Math.floor(v*dpr)+.5)/dpr,sy=v=>(Math.floor(v*ky)+.5)/ky;g.lineWidth=1/Math.min(dpr,ky);g.font='11px '+FM();const{C,PW,PH,H,BA,RA,TOP,volH,step,ser,isOHLC,xs,Yinv,fmtP}=Q;let hv=null;GV.lmH=null;
   const tag=(y,bg,fg,l1,l2,clr)=>{const h=l2?30:18,y0=Math.max(0,Math.min(PH+volH+8-h,y-9));if(clr){g.fillStyle=C.bg;for(const ly of Q.pl||[])if(ly-6<y0+h&&ly+8>y0)g.fillRect(PW+1,ly-6,RA-1,15)}g.fillStyle=bg;g.fillRect(PW+1,y0,RA-1,h);g.fillStyle=fg;g.textAlign='left';g.font='bold 11px '+FM();g.fillText(l1,PW+5,y0+13);if(l2){g.font='10px '+FM();g.fillText(l2,PW+5,y0+25)}g.font='11px '+FM()};
   const pctTxt=(p,ref)=>ref?((p/ref-1)*100>=0?'+':'')+nf((p/ref-1)*100,2)+'%':'';
   // last price: dotted line and coloured axis tag, with the countdown to the candle close on intraday (empty when the market is not trading)
@@ -3687,7 +3816,7 @@ function gcCross(){const ov=$('#gc-ov'),Q=GV.q;if(!ov||!Q)return;const F=gcFit(o
   // crosshair: dashed lines, price + % against the last close (against the first visible bar in % scale), date and time below
   if(GV.mx!=null&&GV.mx<PW&&GV.my<PH+volH+8){let cx=GV.mx,j=null;if(isOHLC){j=Q.jAt(GV.mx);cx=Q.X(j)}
     g.strokeStyle=C.ink;g.globalAlpha=.55;g.setLineDash([4,4]);g.beginPath();g.moveTo(sx(cx),TOP);g.lineTo(sx(cx),H-BA);g.moveTo(0,sy(GV.my));g.lineTo(PW,sy(GV.my));g.stroke();g.setLineDash([]);g.globalAlpha=1;
-    if(GV.my<PH&&GV.my>=TOP){const p=Yinv(GV.my);const ref=isOHLC?(Q.sc==='pct'?Q.base:Q.lastBar[4]):null;tag(GV.my,C.ink,C.bg,fmtP(p),isOHLC?pctTxt(p,ref):null,1)}
+    if(GV.my<PH&&GV.my>=TOP){const p=Yinv(GV.my);const ref=isOHLC?(Q.sc==='pct'?Q.base:Q.lastBar[4]):null;tag(GV.my,C.ink,C.bg,fmtP(p),isOHLC?pctTxt(p,ref):null,1);if(isOHLC&&GC.lm&&GV.lmM)gcLiqRead(g,Q,p)}
     if(isOHLC){const t=tOfGIdx(Q.first+j);const d=new Date(t),day=GCIVMS[GC.iv]>=864e5;const tl=d.toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short',year:'2-digit'})+(day?'':' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}));
       const tw=g.measureText(tl).width+14,lx=Math.max(0,Math.min(PW-tw,cx-tw/2));g.fillStyle=C.bg;for(const[a,b2]of Q.tlb||[])if(a<lx+tw&&b2>lx)g.fillRect(a,H-BA+1,b2-a,BA-1);g.fillStyle=C.ink;g.fillRect(lx,H-BA+1,tw,BA-2);g.fillStyle=C.bg;g.textAlign='center';g.fillText(tl,lx+tw/2,H-9);
       if(j>=0&&j<ser.length){hv=ser[j];g.fillStyle=C.ink;g.globalAlpha=.05;g.fillRect(cx-step/2,TOP,step,PH-TOP);g.globalAlpha=1}}
@@ -3697,12 +3826,17 @@ function gcCross(){const ov=$('#gc-ov'),Q=GV.q;if(!ov||!Q)return;const F=gcFit(o
   if(GV.tool&&GV.mx!=null){g.fillStyle=C.amb;g.textAlign='left';g.fillText(({h:'Click to place a horizontal line',t:GV.tp?'Click the second point':'Trend line: click the first point',x:GV.tp?'Click the opposite corner':'Rectangle: click the first corner',f:GV.tp?'Click the end of the move':'Fibonacci: click the start of the move',m:GV.tp?'Click to finish measuring':'Measure: click the start',a:'Click to place a price alert',e:'Click a drawing to delete it'}[GV.tool]||'')+' · Esc cancels',8,PH-20)}
   const el=$('#gc-ohlc');if(el)el.hidden=isOHLC;if(!isOHLC){const le=$('#gc-leg');if(le&&le.innerHTML)le.innerHTML=''}if(isOHLC){const c=hv||ser[ser.length-1];gcLegend(c,hv?ser.indexOf(hv):ser.length-1);return}
   if(el)el.innerHTML=hv?`<b>${new Date(hv.t).toLocaleDateString('en-US',{day:'2-digit',month:'short',year:'numeric'})}</b> `+hv.v.map(([s,p])=>p?`<span>${esc(s)} <b>${fmtP(p[1])}</b></span>`:'').join(''):`<b>${esc(GC.sym)}</b><span class="mu">formula · ${esc(GC.h)}</span>`}
+// estimated liquidations under the cursor (reads the cached grid: a few hundred levels at most)
+function gcLiqRead(g,Q,p){const M=GV.lmM,k=Math.floor(p/M.bs),gi=Q.first+Q.jAt(GV.mx),live=gi>=M.st+M.n,kr=GV.lmR?.kr||1,ka=Math.floor(k/kr)*kr;let o=null;
+  for(let kk=ka;kk<ka+kr;kk++){const r=lmAt(M,live?-1:gi,kk);if(!r)continue;if(!o)o=r;else{o.t+=r.t;o.l+=r.l;o.s+=r.s;r.v.forEach((x,i)=>o.v[i]+=x)}}if(!o||!(o.t>0))return;GV.lmH=o;
+  const t=`Est. liq ≈ ${lmUsd(o.t)} · longs ${lmUsd(o.l)} / shorts ${lmUsd(o.s)}`+(M.fallback?' · volume model':' · '+M.VN.map((v,i)=>(v==='Hyperliquid'?'HL':v)+' '+lmUsd(o.v[i])).join(' · '));
+  const{C,PW,TOP}=Q;g.font='10px '+FM();const w=Math.ceil(g.measureText(t).width)+10,x=Math.max(4,PW-w-8),y=GV.my-TOP<26?GV.my+6:GV.my-21;g.fillStyle=C.bg;g.globalAlpha=.92;g.fillRect(x,y,w,15);g.globalAlpha=1;g.fillStyle=C.ln;g.fillRect(x,y+15,w,1);g.fillStyle=C.ink;g.textAlign='left';g.fillText(t,x+5,y+11);g.font='11px '+FM()}
 // ---- indicators
 function haOf(all){const out=[];let po=null,pc=null;for(const c of all){const cl=(c[1]+c[2]+c[3]+c[4])/4,op=po==null?(c[1]+c[4])/2:(po+pc)/2;out.push([c[0],op,Math.max(c[2],op,cl),Math.min(c[3],op,cl),cl,c[5]]);po=op;pc=cl}return out}
 function vwapOf(all){let d=-1,pv=0,v=0;return all.map(c=>{const day=Math.floor(c[0]/864e5);if(day!==d){d=day;pv=0;v=0}const tp=(c[2]+c[3]+c[4])/3,vol=c[5]||0;pv+=tp*vol;v+=vol;return v?pv/v:tp})}
 function bbOf(cl,n=20,k=2){return cl.map((_,i)=>{if(i<n-1)return null;const w=cl.slice(i-n+1,i+1),m=mean(w),s=sdv(w);return[m-k*s,m,m+k*s]})}
 function rsiOf(cl,n=14){const out=Array(cl.length).fill(null);let g=0,l=0;for(let i=1;i<cl.length;i++){const d=cl[i]-cl[i-1];if(i<=n){g+=Math.max(d,0);l+=Math.max(-d,0);if(i===n){g/=n;l/=n;out[i]=l?100-100/(1+g/l):100}}else{g=(g*(n-1)+Math.max(d,0))/n;l=(l*(n-1)+Math.max(-d,0))/n;out[i]=l?100-100/(1+g/l):100}}return out}
-function gcRsiPane(g,C,X,ser,rs,y0,hgt,PW){const yy=v=>y0+4+(100-v)/100*(hgt-8);g.fillStyle='rgba(195,166,255,.07)';g.fillRect(0,yy(70),PW,yy(30)-yy(70));g.strokeStyle=C.ln;g.setLineDash([3,3]);[30,50,70].forEach(v=>{g.beginPath();g.moveTo(0,yy(v)+.5);g.lineTo(PW,yy(v)+.5);g.stroke()});g.setLineDash([]);
+function gcRsiPane(g,C,X,ser,rs,y0,hgt,PW){const yy=v=>y0+4+(100-v)/100*(hgt-8);g.fillStyle='rgba(195,166,255,.07)';g.fillRect(0,yy(70),PW,yy(30)-yy(70));g.strokeStyle=C.ln;g.setLineDash([3,3]);[30,50,70].forEach(v=>{g.beginPath();g.moveTo(0,gSY(g,yy(v)));g.lineTo(PW,gSY(g,yy(v)));g.stroke()});g.setLineDash([]);
   g.beginPath();let st=0;rs.forEach((v,i)=>{if(v==null)return;st?g.lineTo(X(i),yy(v)):(g.moveTo(X(i),yy(v)),st=1)});g.strokeStyle='#c3a6ff';g.lineWidth=gLW(g,1.5);g.stroke();g.lineWidth=gLW(g,1);const L=rs.filter(v=>v!=null).at(-1);g.fillStyle=C.mu;g.textAlign='left';g.fillText('RSI 14 · '+(L==null?'—':nf(L,1)),8,y0+13);GV.rsiAx={L,y30:yy(30),y70:yy(70),y0,hgt,yl:L==null?null:yy(L)}}
 // RSI scale and value on the price axis (drawn after the plot clip)
 function gcRsiAxis(g,PW){const A=GV.rsiAx;if(!A)return;g.textAlign='left';g.fillStyle=cssv('--mu');if(A.hgt>50){g.fillText('70',PW+6,A.y70+4);g.fillText('30',PW+6,A.y30+4)}
@@ -3750,7 +3884,33 @@ document.addEventListener('click',e=>{const el=e.target.closest('#gc-side');if(!
   if(b?.dataset.wladd){e.stopPropagation();const n=GV.wlUser&&GCWL.lists[GV.wlUser]?GV.wlUser:Object.keys(GCWL.lists)[0];const L=GCWL.lists[n];if(!L.some(x=>x.toUpperCase()===b.dataset.wladd.toUpperCase())){L.push(b.dataset.wladd);wlSave();toast('Watchlist',b.dataset.wladd+' added to «'+n+'»')}return}
   const fs=e.target.closest('tr[data-fs]');if(fs){gcSet(fs.dataset.fs);return}},true);
 setInterval(()=>{if(!$('#v-studio')?.hidden&&GC.side&&proc?.stdin?.write)try{proc.stdin.write(JSON.stringify({cmd:'yq'})+'\n')}catch(e){}},60000);
-const GSEC=[['wl','WATCHLIST'],['rt','US RATES & BONDS'],['mv','TOP MOVERS'],['fl','ORDER FLOW BY EXCHANGE'],['sg','FLOW SIGNALS'],['mc','MONTE CARLO']];
+// LIQUIDATION FUEL: estimated liquidations still waiting near price (live column of the heatmap), real liquidations by exchange, squeeze fuel
+function lmFuelHtml(coin){const M=GV.lmM,P=GV.all?.at(-1)?.[4];if(!M||!P)return `<p class="gs-n">The liquidation heatmap is off. <button class="gs-sm" data-o="lm">TURN ON</button></p>`;
+  const W=[1,3,5].map(f=>{let a=0,b=0;for(let i=0;i<M.B;i++){const v=M.liveT[i];if(!v)continue;const d=((M.k0+i+.5)*M.bs/P-1)*100;if(d>0&&d<=f)a+=v;else if(d<=0&&d>=-f)b+=v}return[a,b]});
+  const V5=M.VN.map((v,vi)=>{let a=0;for(let i=0;i<M.B;i++){const x=M.liveV[vi][i];if(!x)continue;const d=Math.abs(((M.k0+i+.5)*M.bs/P-1)*100);if(d<=5)a+=x}return[v,a]}),vt=V5.reduce((a,x)=>a+x[1],0);
+  const cl=lmClusters(M,P*.9,P*1.1),mx=cl[0]?.v||0,big=cl.filter(c=>c.v>=mx*.35),ab=big.filter(c=>c.p>P).sort((a,b)=>a.p-b.p)[0],be=big.filter(c=>c.p<P).sort((a,b)=>b.p-a.p)[0];
+  const cd=c=>c?`<b>${fv(c.p)}</b> · ${lmUsd(c.v)} · <span class="mu">${(c.p>P?'+':'−')+nf(Math.abs((c.p/P-1)*100),2)}%</span>`:'<span class="mu">none within 10%</span>';
+  // d) squeeze fuel: OI rising, ATR(20) in its lowest fifth of the loaded history, one side holding ≥ 2× the fuel within 3 %
+  let sq='';{const R=GV.ofr||{},A=R.atr,n=M.n;let oi=0;for(let i=Math.max(0,n-20);i<n;i++)oi+=M.dAgg[i];if(A&&!M.fallback){const cur=A[n-1]/P,ser=GV.all.slice(M.st);let below=0,tot=0;for(let i=20;i<n;i++){tot++;if(A[i]/ser[i][4]<cur)below++}const pr=tot?below/tot:1,[u,dn]=W[1];
+      const side=u>=2*dn&&u>0?'above':dn>=2*u&&dn>0?'below':null;sq=`<p class="gs-n">${oi>0&&pr<.2&&side?`<b class="am">Compression with fuel ${side}: a break that way can be forced.</b><br>`:''}<span class="mu">OI 20 bars ${oi>=0?'rising':'falling'} (${usdS(oi)}) · ATR(20) percentile ${Math.round(pr*100)} % · fuel ±3 % ${nf(u/(dn||1),2)}× above/below</span></p>`}
+    else if(!GC.ofp)sq=`<p class="gs-n mu">Squeeze-fuel check needs OI history and the order-flow patterns layer. <button class="gs-sm" data-o="ofp">TURN ON</button></p>`}
+  const cf=S.cf[coin],now=Date.now(),lr=a=>{let L1=0,S1=0,L24=0,S24=0;for(const r of a||[]){if(r[0]>=now-864e5){L24+=r[1];S24+=r[2];if(r[0]>=now-36e5){L1+=r[1];S1+=r[2]}}}return[L1,S1,L24,S24]};
+  const RV=cf?.liqv&&Object.keys(cf.liqv).length?Object.entries(cf.liqv).map(([v,a])=>[lmVenue(v),lr(a)]):cf?.liq?.length?[['Binance + Bybit',lr(cf.liq)]]:[];
+  const real=RV.length?`<table class="q gs-t"><thead><tr><th style="text-align:start">Real liq.</th><th>1h longs</th><th>1h shorts</th><th>24h longs</th><th>24h shorts</th></tr></thead><tbody>${RV.map(([v,x])=>`<tr><td style="text-align:start;white-space:nowrap"><i class="dotc" style="background:${LMVC[v]||'#888'}"></i>${esc(v)}</td><td class="dn">${lmUsd(x[0])}</td><td class="up">${lmUsd(x[1])}</td><td class="dn">${lmUsd(x[2])}</td><td class="up">${lmUsd(x[3])}</td></tr>`).join('')}</tbody></table>`:`<p class="gs-n mu">${CFC.includes(coin)?'Real liquidations arrive with the engine (Binance · Bybit · OKX).':'Real liquidations: BTC, ETH and SOL only.'}</p>`;
+  const errs=Object.entries(M.err||{}).filter(([,e])=>e).map(([v,e])=>esc(v)+': '+esc(String(e).slice(0,60))).join(' · ');
+  return `<table class="q gs-t"><thead><tr><th style="text-align:start">Est. liq. waiting</th><th>Above</th><th>Below</th><th>Ratio</th></tr></thead><tbody>${W.map(([a,b],i)=>`<tr><td style="text-align:start">within ±${[1,3,5][i]} %</td><td class="up">${lmUsd(a)}</td><td class="dn">${lmUsd(b)}</td><td>${b>0?nf(a/b,2)+'×':'—'}</td></tr>`).join('')}</tbody></table>
+    <p class="gs-n">Nearest big cluster above: ${cd(ab)}<br>Nearest big cluster below: ${cd(be)}</p>
+    ${vt>0?`<div class="lm-split">${V5.filter(x=>x[1]>0).map(([v,a])=>`<span style="flex:${a/vt};background:${LMVC[v]||'#888'}" title="${esc(v)} ${lmUsd(a)}"></span>`).join('')}</div><p class="gs-n">${V5.map(([v,a])=>`<i class="dotc" style="background:${LMVC[v]||'#888'}"></i>${esc(v)} <b>${vt?Math.round(a/vt*100):0} %</b>`).join(' · ')} <span class="mu">of the estimate within ±5 %</span></p>`:''}
+    ${sq}${real}
+    <p class="src gs-n">${M.fallback?'No open-interest history: model on volume (bar volume × leverage tiers), sizes are only relative. ':'Estimate: each OI increase is split long/short (50/50, tilted by that venue\'s taker flow) over leverage 5–100×, placed at the entry ± 1/leverage and removed once price trades through; OI decreases shrink a venue\'s open levels pro rata. '}${errs?'Missing: '+errs+'. ':''}Grid ${M.n} bars · ${nf(M.ms,0)} ms. Not investment advice.</p>`}
+function ofHtml(){const R=GV.ofr;if(!GC.ofp)return `<p class="gs-n">Order-flow patterns are off. <button class="gs-sm" data-o="ofp">TURN ON</button></p>`;if(!R)return `<p class="gs-n mu">Needs candles and the liquidation grid.</p>`;
+  const row=(lab,o,rev)=>`<tr><td style="text-align:start">${lab}</td><td>${o.n}</td><td class="${cls(o.n?o.m5:null)}">${o.n?pc(o.m5,2):'—'}</td><td class="${cls(o.n20?o.m20:null)}">${o.n20?pc(o.m20,2):'—'}</td><td>${o.n20?Math.round((rev?o.n20-o.same:o.same)/o.n20*100)+'%':'—'}</td></tr>`;
+  const n=R.n,last=R.reg[n-1],cnt={1:0,2:0,3:0,4:0};let k=0;for(let i=Math.max(0,n-20);i<n;i++)if(R.reg[i]){cnt[R.reg[i]]++;k++}
+  return `<p class="gs-n">${last?`OI × price now: <b style="color:${OFREG[last][2]}">${OFREG[last][0]}</b> <span class="mu">(${OFREG[last][1]})</span>`:'OI × price regime: needs open-interest history.'}${k?`<br><span class="mu">last 20 bars: ${Object.entries(cnt).filter(x=>x[1]).map(([r,c])=>OFREG[r][0].toLowerCase()+' '+c).join(' · ')}</span>`:''}</p>
+   <table class="q gs-t"><thead><tr><th style="text-align:start">Pattern</th><th>n</th><th>Next 5</th><th>Next 20</th><th>Same way</th></tr></thead><tbody>${row('⚡ Liquidation cascade',R.sc)}${row('⇣ Sweep of longs',R.sDn)}${row('⇡ Sweep of shorts',R.sUp)}</tbody></table>
+   <p class="gs-n mu">Sweeps: ${R.ss.n20?Math.round((R.ss.n20-R.ss.same)/R.ss.n20*100)+'% reversed, '+Math.round(R.ss.same/R.ss.n20*100)+'% continued':'no complete 20-bar outcome yet'} over the next 20 bars.</p>
+   <p class="src gs-n">⚡ real liquidations ≥ 3σ of the last 60 bars, OI falling on a venue and a range ≥ 2 ATR(20). ⇣⇡ the bar trades through a cell in the top 2 % of the estimated heatmap while real liquidations spike (≥ 2σ). ${R.hasLiq?'':'No real liquidations stored yet, so no ⚡ or sweep can fire. '}In-sample on the candles loaded, not a tested edge. Not investment advice.</p>`}
+const GSEC=[['wl','WATCHLIST'],['rt','US RATES & BONDS'],['mv','TOP MOVERS'],['lq','LIQUIDATION FUEL'],['op','ORDER-FLOW PATTERNS'],['fl','ORDER FLOW BY EXCHANGE'],['sg','FLOW SIGNALS'],['mc','MONTE CARLO']];
 function gsWrap(k,title,extra,body){const col=GC.sc[k]==='c',max=GC.smax===k;return `<section class="gs${col?' col':''}${max?' max':''}" data-k="${k}"><header><button class="gs-t1" data-tg="${k}" aria-expanded="${!col}">${col?'▸':'▾'} ${title}</button>${extra||''}<button class="gs-mx" data-mx="${k}" title="${max?'Restore':'Expand this section'}">${max?'🗗':'⤢'}</button></header>${col?'':`<div class="gs-b">${body}</div>`}</section>`}
 function gcSide(){gcSideT=Date.now();const el=$('#gc-side');if(!el)return;if(['wl-name','wl-add'].includes(document.activeElement?.id))return;el.hidden=!GC.side;if(!GC.side)return;const st0=el.scrollTop;const coin=gcCoin(),cf=S.cf[coin],L=GCWL.lists[GCWL.cur]||[],hl=gcMode()==='hl',crypto=CFC.includes(coin);
   const wl=`<table class="q gs-t gs-wl"><thead><tr><th style="text-align:start">Symbol</th><th>Last</th><th>24h</th><th title="Hyperliquid funding, annualised">Fund.</th><th></th></tr></thead><tbody>${GCWL.cur===WLALL?wlAllTable():L.map(s=>wlRow(s)).join('')||'<tr><td colspan="5" class="mu">Empty: add a symbol below, or press ☆ next to the chart symbol.</td></tr>'}</tbody></table>${GCWL.cur===WLALL?'':`<div class="wl-add"><input id="wl-add" list="wl-dl" placeholder="Add symbol: BTC, xyz:GOLD…" spellcheck="false" autocomplete="off" aria-label="Add a symbol to the watchlist"><datalist id="wl-dl">${HLU.list.slice(0,600).map(m=>`<option value="${esc(m.c)}">${esc(m.d||'HL')}</option>`).join('')}</datalist><button class="gs-sm" id="wl-addb">ADD</button></div>`}`;
@@ -3774,7 +3934,7 @@ function gcSide(){gcSideT=Date.now();const el=$('#gc-side');if(!el)return;if(['w
      <div class="gs-kp"><div><span>90% range · ${M.H} candles</span><b>${fv(M.band.at(-1)[0])} – ${fv(M.band.at(-1)[4])}</b></div><div><span>P(higher)</span><b class="${M.pUp>.55?'up':M.pUp<.45?'dn':''}">${Math.round(M.pUp*100)}%</b></div></div>
      <table class="q gs-t"><tbody>
       ${(()=>{const w=S.cf[coin]?.walls?.lv;const rows=[];if(w?.length){const P=M.P0;const up=w.filter(x=>x[0]>P).sort((a,b)=>(b[1]+b[2])-(a[1]+a[2]))[0],dn=w.filter(x=>x[0]<P).sort((a,b)=>(b[1]+b[2])-(a[1]+a[2]))[0];if(up)rows.push(['Biggest wall above '+fv(up[0]),M.touch(up[0])]);if(dn)rows.push(['Biggest wall below '+fv(dn[0]),M.touch(dn[0])])}
-        (GV.liqm||[]).slice(0,2).forEach(([k,v,sh])=>{const px=k*(GV.liqmb||1);if(px>0)rows.push([`Est. ${sh?'short':'long'} liq ${fv(px)}`,M.touch(px)])});
+        (GV.liqm||[]).slice(0,2).forEach(c=>{if(c.p>0)rows.push([`Est. ${c.sh?'short':'long'} liq ${fv(c.p)}`,M.touch(c.p)])});
         [1.02,0.98].forEach(f=>rows.push([`${f>1?'+':'−'}2% (${fv(M.P0*f)})`,M.touch(M.P0*f)]));return `<tr><th style="text-align:start">Probability of touching</th><th></th></tr>`+rows.map(([t,p])=>`<tr><td style="text-align:start">${esc(t)}</td><td><b>${Math.round(p*100)}%</b></td></tr>`).join('')})()}
       <tr><td style="text-align:start">Median at horizon</td><td>${fv(M.band.at(-1)[2])}</td></tr>
       <tr><td style="text-align:start">Volatility now / long-run</td><td>${nf(M.volAnn,0)}% / ${nf(M.volLong,0)}%</td></tr>
@@ -3783,7 +3943,7 @@ function gcSide(){gcSideT=Date.now();const el=$('#gc-side');if(!el)return;if(['w
      <p class="src gs-n">${esc(M.muTxt)}. 1,500 paths of GARCH(1,1) volatility × resampled standardised returns (filtered historical simulation). It maps the spread of outcomes, not the direction.</p>`;
   const any=GC.smax;const sec=(k,t,x,b)=>gsWrap(k,t,x,b);
   el.innerHTML=`<div class="gs-top"><b>PANEL</b><span class="sp"></span><button class="gs-sm" data-all="o" title="Expand all">▾ ALL</button><button class="gs-sm" data-all="c" title="Collapse all">▸ ALL</button><button class="gs-sm" data-o="side" title="Hide the panel">✕</button></div>
-    ${sec('wl','WATCHLIST',wlx,wl)}${sec('rt','US RATES & BONDS · LIVE','',yqRates())}${sec('mv','TOP MOVERS · 24H','',hlMovers())}${hl&&crypto?sec('fl','ORDER FLOW · '+esc(coin),'',fl)+sec('sg','FLOW SIGNALS','',sg):`<p class="gs-n mu">Order flow, heatmap, liquidations and flow signals cover BTC, ETH and SOL.</p>`}${hl?sec('mc','MONTE CARLO','',mc):''}`;
+    ${sec('wl','WATCHLIST',wlx,wl)}${sec('rt','US RATES & BONDS · LIVE','',yqRates())}${sec('mv','TOP MOVERS · 24H','',hlMovers())}${hl&&!coin.includes(':')?sec('lq','LIQUIDATION FUEL · '+esc(coin),'',lmFuelHtml(coin))+sec('op','ORDER-FLOW PATTERNS','',ofHtml()):''}${hl&&crypto?sec('fl','ORDER FLOW · '+esc(coin),'',fl)+sec('sg','FLOW SIGNALS','',sg):`<p class="gs-n mu">Order flow, heatmap, liquidations and flow signals cover BTC, ETH and SOL.</p>`}${hl?sec('mc','MONTE CARLO','',mc):''}`;
   if(any)el.querySelectorAll('section.gs').forEach(s=>{if(s.dataset.k!==any)s.classList.add('dim')});
   el.scrollTop=st0;
   const ws=el.querySelector('#wl-sel');if(ws)ws.onchange=e=>{GCWL.cur=e.target.value;if(GCWL.cur!==WLALL)GV.wlUser=GCWL.cur;wlSave();gcSide();gcHead()};
@@ -3794,7 +3954,7 @@ function gcSide(){gcSideT=Date.now();const el=$('#gc-side');if(!el)return;if(['w
   el.onclick=e=>{const tg=e.target.closest('[data-tg]');if(tg){const k=tg.dataset.tg;GC.sc[k]=GC.sc[k]==='c'?'o':'c';if(GC.smax&&GC.sc[k]==='c'&&GC.smax===k)GC.smax=null;gcSave();gcSide();return}
     const mx=e.target.closest('[data-mx]');if(mx){const k=mx.dataset.mx;if(GC.smax===k){GC.smax=null}else{GC.smax=k;GC.sc[k]='o'}gcSave();gcSide();return}
     const al=e.target.closest('[data-all]');if(al){GSEC.forEach(([k])=>GC.sc[k]=al.dataset.all);GC.smax=null;gcSave();gcSide();return}
-    const ob=e.target.closest('[data-o]');if(ob){const o=ob.dataset.o;if(o==='side'){GC.side=0}if(o==='mc'){GC.mc=1;gvFuture()}gcSave();gcHead();gcSide();gcLayout();gcDraw();return}
+    const ob=e.target.closest('[data-o]');if(ob){const o=ob.dataset.o;if(o==='side'){GC.side=0}if(o==='mc'){GC.mc=1;gvFuture()}if(o==='lm'||o==='ofp')GC[o]=1;gcSave();gcHead();gcSide();gcLayout();gcDraw();return}
     const rm=e.target.closest('[data-rm]');if(rm){GCWL.lists[GCWL.cur]=L.filter(x=>x!==rm.dataset.rm);wlSave();gcSide();gcHead();return}const tr=e.target.closest('tr[data-s]');if(tr){gcSet(tr.dataset.s);return}
     const b=e.target.closest('button');if(b?.dataset.mch){GC.mch=+b.dataset.mch;gvFuture();gcSave();gcDraw();gcSide()}if(b?.dataset.mcd){GC.mcd=b.dataset.mcd;gcSave();gcDraw();gcSide()}}}
 function gcMtf(){const el=$('#gc-mtf');if(!el)return;el.hidden=!GC.mtf||gcMode()!=='hl';if(el.hidden)return;const coin=gcCoin();
@@ -3826,10 +3986,10 @@ const FIB=[0,.236,.382,.5,.618,.786,1];
 function gcDrawings(g,C,ser,X,Y,step,PW,PH,Yinv){if(GC.hidedr)return;const L=GDRAW[gcCoin()]||[];if(!ser.length||!GV.map)return;const tx=GV.map.xOfT;
   g.save();g.beginPath();g.rect(0,8,PW,PH-8);g.clip();g.font='10px '+FM();
   L.forEach(d=>{g.lineWidth=gLW(g,1.5);
-    if(d.k==='h'){const y=Y(d.p);g.strokeStyle=d.al?C.yel:C.amb;g.setLineDash(d.al?[]:[8,4]);g.beginPath();g.moveTo(0,y);g.lineTo(PW,y);g.stroke();g.setLineDash([]);g.fillStyle=d.al?C.yel:C.amb;g.textAlign='left';g.fillText((d.al?'🔔 ALERT ':'')+fv(d.p),PW-150,y-3)}
+    if(d.k==='h'){const y=gLY(g,Y(d.p));g.strokeStyle=d.al?C.yel:C.amb;g.setLineDash(d.al?[]:[8,4]);g.beginPath();g.moveTo(0,y);g.lineTo(PW,y);g.stroke();g.setLineDash([]);g.fillStyle=d.al?C.yel:C.amb;g.textAlign='left';g.fillText((d.al?'🔔 ALERT ':'')+fv(d.p),PW-150,y-3)}
     else if(d.k==='t'){const x1=tx(d.t1),x2=tx(d.t2),y1=Y(d.p1),y2=Y(d.p2);const ext=x=>y1+(y2-y1)*(x-x1)/((x2-x1)||1);g.strokeStyle='#c3a6ff';g.beginPath();g.moveTo(x1,y1);g.lineTo(PW,ext(PW));g.stroke();[[x1,y1],[x2,y2]].forEach(([x,y])=>{g.fillStyle='#c3a6ff';g.fillRect(x-2.5,y-2.5,5,5)})}
     else if(d.k==='x'){const x1=tx(d.t1),x2=tx(d.t2),y1=Y(d.p1),y2=Y(d.p2);g.fillStyle='rgba(74,157,255,.12)';g.fillRect(Math.min(x1,x2),Math.min(y1,y2),Math.abs(x2-x1),Math.abs(y2-y1));g.strokeStyle='#4a9dff';g.strokeRect(Math.min(x1,x2),Math.min(y1,y2),Math.abs(x2-x1),Math.abs(y2-y1));g.fillStyle='#8cc2ff';g.textAlign='left';g.fillText(`${fv(Math.max(d.p1,d.p2))} – ${fv(Math.min(d.p1,d.p2))} · ${pc((Math.max(d.p1,d.p2)/Math.min(d.p1,d.p2)-1)*100,2)}`,Math.min(x1,x2)+4,Math.min(y1,y2)+12)}
-    else if(d.k==='f'){const x1=tx(d.t1),x2=Math.max(tx(d.t2),x1+40);FIB.forEach(f=>{const p=d.p2+(d.p1-d.p2)*f,y=Y(p);g.strokeStyle=f===.618||f===.5?'#ffb347':'rgba(255,179,71,.6)';g.setLineDash(f===0||f===1?[]:[4,3]);g.beginPath();g.moveTo(Math.min(x1,x2),y);g.lineTo(PW,y);g.stroke();g.setLineDash([]);g.fillStyle='#ffb347';g.textAlign='left';g.fillText(`${f.toFixed(3)} · ${fv(p)}`,Math.min(x1,x2)+3,y-3)});
+    else if(d.k==='f'){const x1=tx(d.t1),x2=Math.max(tx(d.t2),x1+40);FIB.forEach(f=>{const p=d.p2+(d.p1-d.p2)*f,y=gLY(g,Y(p));g.strokeStyle=f===.618||f===.5?'#ffb347':'rgba(255,179,71,.6)';g.setLineDash(f===0||f===1?[]:[4,3]);g.beginPath();g.moveTo(Math.min(x1,x2),y);g.lineTo(PW,y);g.stroke();g.setLineDash([]);g.fillStyle='#ffb347';g.textAlign='left';g.fillText(`${f.toFixed(3)} · ${fv(p)}`,Math.min(x1,x2)+3,y-3)});
       g.fillStyle='rgba(255,179,71,.05)';g.fillRect(Math.min(x1,x2),Math.min(Y(d.p1),Y(d.p2)),PW-Math.min(x1,x2),Math.abs(Y(d.p1)-Y(d.p2)))}});
   g.lineWidth=gLW(g,1);g.restore();g.font='11px '+FM()}
 // measure (overlay) and drawing previews
@@ -3871,7 +4031,9 @@ function gcLegend(c,ei){const el=$('#gc-leg');if(!el)return;const Q=GV.q;if(!Q||
   [20,50,200].forEach(n=>{if(GC.ema[n])rows.push([`EMA ${n}`,fmtP(Q.emas[n]?.[ei]??NaN),ec[n],`data-ema="${n}"`])});
   if(GC.ind.vwap)rows.push(['VWAP',fmtP(Q.vw?.[ei]??NaN),'#f472b6','data-ind="vwap"']);if(GC.ind.bb){const b=GV.bb?.[ei];rows.push(['BB 20 2',b?`${fmtP(b[2])} · ${fmtP(b[0])}`:'—','#6ea8fe','data-ind="bb"'])}
   if(GC.ind.vp)rows.push(['Volume profile','visible range','#26a69a','data-ind="vp"']);
-  const crypto=CFC.includes(gcCoin());if(crypto){if(GC.hm)rows.push(['Book heatmap',S.cfhm[gcCoin()]?.length?S.cfhm[gcCoin()].length+' min':'waiting','#0ea5b5','data-o="hm"']);if(GC.lb)rows.push(['Liquidations','Binance + Bybit','#ff4136','data-o="lb"']);if(GC.lm)rows.push(['Liq. map (est.)','model','#c878ff','data-o="lm"']);if(GC.sig)rows.push(['Flow signals','▲ ▼ ◆','#1fd16f','data-o="sig"']);if(GC.walls)rows.push(['Book walls','','#ffb347','data-o="walls"'])}
+  const crypto=CFC.includes(gcCoin());if(crypto){if(GC.hm)rows.push(['Book heatmap',S.cfhm[gcCoin()]?.length?S.cfhm[gcCoin()].length+' min':'waiting','#0ea5b5','data-o="hm"']);if(GC.lb)rows.push(['Liquidations','Binance + Bybit','#ff4136','data-o="lb"']);if(GC.sig)rows.push(['Flow signals','▲ ▼ ◆','#1fd16f','data-o="sig"']);if(GC.walls)rows.push(['Book walls','','#ffb347','data-o="walls"'])}
+  if(GC.lm&&GV.lmM){const M=GV.lmM,h=GV.lmH;rows.push(['Liq. heatmap (est.)',h?`≈ ${lmUsd(h.t)} · L ${lmUsd(h.l)} / S ${lmUsd(h.s)}`:(M.fallback?'model on volume · no OI':M.VN.map(v=>LMVS[v]||v).join(' · ')),'#8b5cf6','data-o="lm"'])}
+  if(GC.ofp&&GV.ofr)rows.push(['Order-flow patterns',`⚡ ${GV.ofr.casc.length} · sweeps ${GV.ofr.sweep.length}`,'#ffcc00','data-o="ofp"']);
   if(GC.mc&&GV.mcr)rows.push([`Monte Carlo ${GV.mcr.H}`,`P(up) ${Math.round(GV.mcr.pUp*100)}% · 90% ${fmtP(GV.mcr.band.at(-1)[0])}–${fmtP(GV.mcr.band.at(-1)[4])}`,'#4a9dff','data-o="mc"']);
   el.innerHTML=`<div class="lg-m"><b>${esc(gcCoin())}</b><span class="mu">· ${GC.iv.toUpperCase()} · Hyperliquid</span><span>O<b class="${up?'up':'dn'}">${fmtP(c[1])}</b></span><span>H<b class="${up?'up':'dn'}">${fmtP(c[2])}</b></span><span>L<b class="${up?'up':'dn'}">${fmtP(c[3])}</b></span><span>C<b class="${up?'up':'dn'}">${fmtP(c[4])}</b></span><b class="${up?'up':'dn'}">${gcChg(c,fmtP)} (${pc(ch,2)})</b><span class="mu">Vol ${usd(c[5]||0)}</span></div>`
     +rows.map(([n,v,col,at])=>`<div class="lg-r"><i style="background:${col}"></i><span>${esc(n)}</span><b style="color:${col}">${esc(String(v))}</b><button ${at} class="lg-x" title="Remove">✕</button></div>`).join('')}
@@ -3907,7 +4069,7 @@ function akChart(){if(gcMode()!=='hl')return{formula:GC.sym,note:'The chart show
   return{symbol:GC.sym,timeframe:GC.iv,last:c[L-1],candle:d[L-1],change_20:akR((c[L-1]/c[Math.max(0,L-21)]-1)*100,2),change_100:akR((c[L-1]/c[Math.max(0,L-101)]-1)*100,2),high_100:Math.max(...d.slice(-100).map(x=>x[2])),low_100:Math.min(...d.slice(-100).map(x=>x[3])),
     ema20:e(20),ema50:e(50),ema200:L>200?e(200):null,rsi14:akR(rs,1),last30closes:c.slice(-30),funding_ann_pct:um?.f!=null?akR(um.f*100*24*365,2):null,openInterestUSD:um?.oi??null,
     bookWalls:W,netTakerFlowUSD:fl,flowScore:F?.z?.at(-1)!=null?Math.round(Math.tanh(F.z.at(-1)/2)*100):null,flowSignalStats:F?.st||null,lastSignal:F?(()=>{const x=F.sig.map((s,i)=>[s,i]).filter(q=>q[0]).at(-1);return x?{type:SIGN[x[0]][1],time:new Date(GV.all?.[x[1]]?.[0]||0).toISOString()}:null})():null,
-    estLiquidationClusters:(GV.liqm||[]).map(([k,v,sh])=>({side:sh?'shorts':'longs',price:akR(k*(GV.liqmb||1),2),usd:Math.round(v)})),
+    estLiquidationClusters:(GV.liqm||[]).map(c=>({side:c.sh?'shorts':'longs',price:akR(c.p,2),usd:Math.round(c.v)})),
     monteCarlo:M?{horizonCandles:M.H,p05:akR(M.band.at(-1)[0],2),p50:akR(M.band.at(-1)[2],2),p95:akR(M.band.at(-1)[4],2),pUp:akR(M.pUp,3),volAnnNow:akR(M.volAnn,1),volAnnLong:akR(M.volLong,1),band90Coverage:akR(M.cov,3),drift:M.muTxt}:'off'}}
 function akMarket({symbol,days}){const d=mser(symbol);if(!d.length)return{error:'No daily data for '+symbol+'. Available: '+Object.keys(S.mkt?.d||{}).slice(0,60).join(', ')};const n=Math.min(260,Math.max(5,+days||60));return{symbol,closes:d.slice(-n).map(([t,v])=>[String(t).slice(0,10),akR(v)])}}
 const AK_TOOLS=[
