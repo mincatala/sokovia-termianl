@@ -135,6 +135,8 @@ Nothing has passed. Every line is out of sample, net of costs; details in `resea
 | H22 | GEX decides the S&P opening gap: fade if long gamma, follow if short (edge board, `docs/edge-board/`) | -0.39 | 0.00 | 0.82 | 0.88 | rejected on SPY. A first run on ^GSPC nearly passed (0.80, DSR 0.92) but was the stale official open of the cash index: voided |
 | H23 | Forecast test: GEX + OpEx + fragility added to HAR + VIX for 5-day SPY variance (QLIKE) | — | — | — | DM p 0.47 | rejected: +0.16 % QLIKE in 2018+, the VIX already holds it; vol-forecast line closed |
 | H24 | Term-premium-driven 10y shock → half S&P exposure 20 days (Morgan Stanley framework, sell-side papers) | 0.11 | 0.49 | 0.17 | 0.25 | rejected: right sign in all three subperiods, too small (64 / 29 episodes since 1993) |
+| H25 | Same-calendar-month seasonality, 45 ETFs long-short (Pictet; Heston-Sadka) | 0.01 | 0.15 | 0.38 | 0.48 | rejected: no spread out of sample; not momentum in disguise (corr −0.09) |
+| H26 | Copper/gold 3-6m momentum → short/long IEF, vs IEF's own trend (Simon White) | 0.01 | 0.31 | 0.42 | 0.46 | rejected: adds nothing to the bond's own trend |
 
 Reading: the textbook premia (trend, carry, momentum, positioning) are weak or gone in liquid ETFs and futures
 since 2000 once costs, out-of-sample selection and every trial are counted. H2 and H7 are the only ones near the

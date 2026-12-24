@@ -1203,3 +1203,107 @@ def h24_term_premium_yield_shock():
 
 
 EXPERIMENTS["H24_term_premium_yield_shock"] = h24_term_premium_yield_shock
+
+
+def h25_calendar_month_seasonality():
+    syms = tuple(s for s in sorted(_hist("yahoo_daily").sym.unique()) if s not in ("^GSPC", "GC=F"))
+    px = _etf_px(syms)
+    cost = 5.0
+    me = px.groupby(px.index.to_period("M")).tail(1).index  # last trading day of each month (index in UTC)
+    mpx = px.loc[me]
+    mret = mpx.pct_change()  # return of the month ending at each month-end
+    cal = pd.Series([d.month for d in mret.index], index=mret.index)
+
+    def score(win):
+        """At month-end t: mean return of the coming calendar month over the past years, known at t."""
+        out = pd.DataFrame(np.nan, index=mret.index, columns=mret.columns)
+        for i in range(len(mret.index) - 1):
+            nxt = cal.iloc[i + 1]
+            past = mret.iloc[: i + 1]
+            past = past[cal.iloc[: i + 1].to_numpy() == nxt]
+            if win:
+                past = past.tail(win)
+            ok = past.notna().sum() >= 8
+            out.iloc[i] = past.mean().where(ok)
+        return out
+
+    def positions(sc, n):
+        rk_hi = sc.rank(axis=1, ascending=False)
+        rk_lo = sc.rank(axis=1, ascending=True)
+        enough = (sc.notna().sum(axis=1) >= 18).astype(float)
+        p = ((rk_hi <= n).astype(float) - (rk_lo <= n).astype(float)) / n
+        p = p.mul(enough, axis=0).fillna(0.0)
+        d = p.reindex(px.index).ffill().fillna(0.0)
+        return d
+
+    def run(sc, n):
+        return _portfolio(positions(sc, n), px, cost)
+
+    results, sigs = {}, {}
+    for win, n in itertools.product((10, 0), (5, 9)):
+        sc = score(win)
+        k = f"win{win or 'all'}_n{n}"
+        sigs[k] = (sc, n)
+        r = run(sc, n)
+        first = r.held[r.held > 0].index.min()
+        results[k] = bt.Result(*(x[x.index >= first] if hasattr(x, "index") and not isinstance(x, pd.DataFrame) else x
+                                 for x in (r.pnl, r.gross, r.cost, r.carry, r.held)), r.ppy, r.pos)
+
+    def placebo(name):
+        sc, n = sigs[name]
+        rows = pd.Series(np.arange(len(sc)), index=sc.index)
+        return (lambda s: stats.sharpe(run(_shift_rows(sc, s), n).pnl)), rows
+
+    # overlap with H8 momentum (12-month, long-short) on the same universe
+    mom = px.shift(0) / px.shift(252) - 1
+    sc8 = mom.rank(axis=1, pct=True)
+    p8 = _every(((sc8 >= 2 / 3).astype(float).div((sc8 >= 2 / 3).sum(axis=1).replace(0, np.nan), axis=0)
+                 - (sc8 <= 1 / 3).astype(float).div((sc8 <= 1 / 3).sum(axis=1).replace(0, np.nan), axis=0)).fillna(0.0), 21)
+    m8 = _portfolio(p8, px, cost).pnl
+    cors = {k: round(float(v.pnl.corr(m8.reindex(v.pnl.index))), 3) for k, v in results.items()}
+    return gate.evaluate("H25_calendar_month_seasonality", results, ppy=252, placebo_fn=placebo, horizon=21, holdout_days=365,
+                         notes=f"Universe {len(px.columns)} ETFs. Daily pnl correlation with 12-month long-short momentum: {cors}.")
+EXPERIMENTS["H25_calendar_month_seasonality"] = h25_calendar_month_seasonality
+
+
+def h26_copper_gold_rates():
+    px = _etf_px(("GC=F", "IEF"))
+    hg = pd.read_csv(paths.HIST / "hg_yahoo.csv", index_col=0, parse_dates=True)["hg"]
+    hg.index = pd.to_datetime(hg.index, utc=True).normalize()
+    px.index = px.index.normalize()
+    px = px[~px.index.duplicated()]
+    hg = hg[~hg.index.duplicated()].reindex(px.index).ffill(limit=3)
+    ief = px["IEF"].dropna()
+    ratio = np.log(hg / px["GC=F"]).reindex(ief.index)
+    cost = 2.0
+    bh_trend = {}
+    results, sigs = {}, {}
+    for L in (63, 126):
+        sig = -np.sign(ratio.diff(L))
+        tr = np.sign(np.log(ief).diff(L))
+        pos = _every(sig.where(sig.notna(), 0.0).to_frame("IEF"), 21)["IEF"]
+        pb = _every(tr.where(tr.notna(), 0.0).to_frame("IEF"), 21)["IEF"]
+        r = bt.backtest(pos, ief, cost)
+        b = bt.backtest(pb, ief, cost)
+        ok = ratio.diff(L).notna() & tr.notna()
+        first = ok[ok].index.min()
+        ex = (r.pnl - b.pnl.reindex(r.pnl.index).fillna(0.0))
+        m = r.pnl.index >= first
+        results[f"L{L}"] = bt.Result(ex[m], r.gross[m], r.cost[m], r.carry[m], r.held[m], 252, r.pos)
+        sigs[f"L{L}"] = (sig, b)
+
+    def placebo(name):
+        sig, b = sigs[name]
+        rows = pd.Series(np.arange(len(sig)), index=sig.index)
+        def stat(s):
+            ss = pd.Series(sig.to_numpy()[s.to_numpy()], index=sig.index)
+            p = _every(ss.where(ss.notna(), 0.0).to_frame("IEF"), 21)["IEF"]
+            rr = bt.backtest(p, ief, cost)
+            return stats.sharpe(rr.pnl - b.pnl.reindex(rr.pnl.index).fillna(0.0))
+        return stat, rows
+    raw = {k: round(stats.sharpe(bt.backtest(_every((-np.sign(ratio.diff(int(k[1:])))).fillna(0.0).to_frame("IEF"), 21)["IEF"], ief, cost).pnl), 2) for k in results}
+    return gate.evaluate("H26_copper_gold_rates", results, ppy=252, placebo_fn=placebo, horizon=21, holdout_days=365,
+                         notes=f"Scored as the difference with the IEF own-trend position. Raw Sharpe of the copper/gold position alone (full sample, in-sample view): {raw}.")
+
+
+EXPERIMENTS["H26_copper_gold_rates"] = h26_copper_gold_rates

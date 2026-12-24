@@ -1,0 +1,98 @@
+{
+ "hid": "H25_calendar_month_seasonality",
+ "title": "Same-calendar-month seasonality across 45 ETFs (Pictet 'Enhanced Seasonality'; Heston-Sadka 2008, Keloharju-Linnainmaa-Nyberg 2016)",
+ "run": "2026-12-24T14:03:41+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2014-08-05 21:00:00",
+   "winall_n5",
+   -0.009517
+  ],
+  [
+   "2016-11-10 21:00:00",
+   "win10_n5",
+   0.003352
+  ],
+  [
+   "2019-02-25 21:00:00",
+   "winall_n5",
+   -0.000339
+  ],
+  [
+   "2021-06-03 21:00:00",
+   "winall_n5",
+   -0.001408
+  ],
+  [
+   "2023-09-13 21:00:00",
+   "winall_n5",
+   -0.001526
+  ]
+ ],
+ "best_cfg": "winall_n5",
+ "oos": {
+  "sharpe_ann": 0.006215,
+  "ret_ann": 0.001143,
+  "vol_ann": 0.183869,
+  "sortino_ann": 0.007782,
+  "max_dd": -0.404074,
+  "turnover_ann": 0.0,
+  "hit": 0.507853,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.023477,
+  "T": 2865
+ },
+ "dsr": {
+  "dsr": 0.15131,
+  "sr": 0.000392,
+  "sr0": 0.019656,
+  "n_trials": 4,
+  "T": 2865,
+  "skew": -0.772897,
+  "kurt": 20.093828
+ },
+ "pbo": {
+  "pbo": 0.3755,
+  "n_comb": 2000,
+  "logit_median": 0.405465
+ },
+ "subperiods_sharpe": [
+  0.116256,
+  0.034644,
+  -0.124859
+ ],
+ "boot_p": 0.475524,
+ "placebo": {
+  "obs": -0.000345,
+  "p": 0.365449,
+  "null_mean": 0.000653,
+  "null_p95": 0.017258
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.007134,
+  "ret_ann": -0.001235,
+  "vol_ann": 0.173091,
+  "sortino_ann": -0.009176,
+  "max_dd": -0.389462,
+  "turnover_ann": 0.0,
+  "hit": 0.504478,
+  "exposure": 1.0,
+  "cost_ann": 0.02022,
+  "carry_ann": 0.0,
+  "nw_t": -0.036671,
+  "T": 5025
+ },
+ "notes": "Universe 45 ETFs. Daily pnl correlation with 12-month long-short momentum: {'win10_n5': -0.055, 'win10_n9': -0.088, 'winall_n5': -0.09, 'winall_n9': -0.089}.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.15 < 0.95",
+  "PBO 0.38 > 0.3",
+  "bootstrap p 0.476 > 0.05",
+  "placebo p 0.365 > 0.05"
+ ]
+}
