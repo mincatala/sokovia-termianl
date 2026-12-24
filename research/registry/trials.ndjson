@@ -309,3 +309,4 @@
 {"hid":"H40_vol_light_rules","run":"2026-12-24T16:48:42+00:00","cfg":"vix_next","sr":0.022662614285461798,"T":3574}
 {"hid":"H40_vol_light_rules","run":"2026-12-24T16:48:42+00:00","cfg":"ratio_close","sr":0.05262476530913731,"T":3575}
 {"hid":"H40_vol_light_rules","run":"2026-12-24T16:48:42+00:00","cfg":"ratio_next","sr":0.0440221118415093,"T":3574}
+{"hid":"_pm_niche_25","run":"2026-12-24T17:38:35+00:00","kind":"relationship_family","m":69,"valid":[]}

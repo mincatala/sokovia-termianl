@@ -772,30 +772,42 @@ def pm_universe(max_pages=6000):
     return save()
 
 
-def pm_universe_prices(n=10000, seed=11):
-    """12-hour price history (data-api v2, first outcome token) for a uniform random sample of pm_universe binary
-    markets resolved cleanly (p0 in {0, 1}); uniform so that lifetime volume (known only at the end) does not select
-    the sample. Price at t known at t + resolution."""
-    import numpy as np
+def pm_universe_prices(n_other=6000, n_auto=2000, seed=11):
+    """12-hour price history (data-api v2, first outcome token) for uniform random samples of pm_universe binary
+    markets resolved cleanly (p0 in {0, 1}): n_other ordinary markets and n_auto auto-generated crypto price markets
+    (up/down, multistrike, price-of), sampled separately. Uniform within each, so lifetime volume (known only at the
+    end) does not select the sample. Price at t known at t + resolution. Checkpoint every 1,000 markets."""
     u = pd.read_parquet(paths.HIST / "pm_universe.parquet")
-    u = u[u.p0.isin([0.0, 1.0]) & (u.volume > 0)].copy()
-    smp = u.sample(min(n, len(u)), random_state=seed)
+    u = u[u.p0.isin([0.0, 1.0])].copy()
+    u["auto"] = u.slug.str.contains(r"-up-or-down|updown|multistrike|-up-|price-of-|above-|-hit-", regex=True)
+    smp = pd.concat([u[~u.auto].sample(min(n_other, (~u.auto).sum()), random_state=seed),
+                     u[u.auto].sample(min(n_auto, u.auto.sum()), random_state=seed)])
+    _save("pm_universe_sample", smp, ("id",))
     rows = []
-    for i, t in enumerate(smp.token):
+
+    def save():
+        px = pd.DataFrame(rows, columns=["token", "t", "p", "res"]).drop_duplicates(["token", "t"])
+        px["ts"] = pd.to_datetime(px.t, unit="s", utc=True)
+        px["tk"] = px.ts + pd.to_timedelta(px.res, unit="s")
+        return _save("pm_universe_prices", px[["token", "ts", "p", "tk"]], ("token", "ts"))
+
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(t):
         try:
             d = _curl_json(f"https://data-api.polymarket.com/v2/prices-history?token_id={t}&interval=max")
         except Exception:  # noqa: BLE001
-            continue
-        rows += [(t, x["timestamp"], float(x["price"]), int(x.get("resolution_seconds") or 43200)) for x in d.get("data", [])]
-        if i % 500 == 0:
-            print(i, len(rows), flush=True)
-        time.sleep(0.1)
-    px = pd.DataFrame(rows, columns=["token", "t", "p", "res"]).drop_duplicates(["token", "t"])
-    px["ts"] = pd.to_datetime(px.t, unit="s", utc=True)
-    px["tk"] = px.ts + pd.to_timedelta(px.res, unit="s")
-    _save("pm_universe_sample", smp, ("id",))
-    return _save("pm_universe_prices", px[["token", "ts", "p", "tk"]], ("token", "ts"))
+            return []
+        return [(t, x["timestamp"], float(x["price"]), int(x.get("resolution_seconds") or 43200)) for x in d.get("data", [])]
 
+    toks = list(smp.token)
+    with ThreadPoolExecutor(8) as ex:
+        for i, r in enumerate(ex.map(one, toks)):
+            rows += r
+            if i % 1000 == 999:
+                print(i + 1, len(rows), flush=True)
+                save()
+    return save()
 
 SOURCES = {"stablecoins": stablecoins, "coinmetrics": coinmetrics, "hl_funding": hl_funding, "hl_candles": hl_candles,
            "binance_funding": binance_funding, "binance_klines": binance_klines, "etf_flows": etf_flows,
