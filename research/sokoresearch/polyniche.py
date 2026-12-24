@@ -25,9 +25,9 @@ def _cost(lo):
     return 0.08
 
 
-def snapshots():
-    u = pd.read_parquet(paths.HIST / "pm_universe_sample.parquet")
-    px = pd.read_parquet(paths.HIST / "pm_universe_prices.parquet").sort_values(["token", "tk"])
+def snapshots(sample="pm_universe_sample", prices="pm_universe_prices"):
+    u = pd.read_parquet(paths.HIST / f"{sample}.parquet")
+    px = pd.read_parquet(paths.HIST / f"{prices}.parquet").sort_values(["token", "tk"])
     u["auto"] = u.slug.str.contains(AUTO, regex=True)
     u["action"] = u.q.fillna("").str.contains(ACTION)
     g = {t: d for t, d in px.groupby("token")}
@@ -148,3 +148,31 @@ def run():
         lines.append(f"| {r.cell} | {r.disc_gap * 100:+.1f} | {r.disc_p:.3f} | {r.conf_gap * 100:+.1f} | {r.conf_p:.3f} | {r.cost * 100:.0f} | {r.bh_q:.3f} | {r.passes} |")
     (paths.FINDINGS / "_pm_niche_25.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     return S, C, C2
+
+
+def h41():
+    """Fresh-sample confirmation of the stage-1 lead (hypotheses/H41_pm_first_outcome_overpriced.toml)."""
+    S = snapshots("pm_fresh_sample", "pm_fresh_prices")
+    S = S[(~S.auto) & (S.h == 1)]
+    out = {"markets": int(S.id.nunique()), "events": int(S.event.nunique())}
+    pool = S[(S.p >= 0.15) & (S.p < 0.70)]
+    g, se, n, G = _gap(pool)
+    from scipy.stats import norm
+    out["pooled"] = {"gap": g, "se": se, "n": n, "events": G, "p_one_sided": float(norm.cdf(g / se)), "mean_price": float(pool.p.mean()), "won": float(pool.y.mean())}
+    for lo, hi in ((0.15, 0.30), (0.30, 0.50), (0.50, 0.70)):
+        d = S[(S.p >= lo) & (S.p < hi)]
+        g2, se2, n2, G2 = _gap(d)
+        out[f"{lo:.2f}-{hi:.2f}"] = {"gap": g2, "se": se2, "n": n2, "events": G2, "p_one_sided": float(norm.cdf(g2 / se2)), "mean_price": float(d.p.mean()), "won": float(d.y.mean())}
+    for half in ("disc", "conf"):
+        d = pool[pool.half == half]
+        g3, se3, n3, G3 = _gap(d)
+        out[f"pooled_{half}"] = {"gap": g3, "n": n3, "events": G3}
+    out["by_stale"] = {str(k): float((d.y - d.p).mean()) for k, d in pool.groupby("stale")}
+    subs_neg = all(out[k]["gap"] < 0 for k in ("0.15-0.30", "0.30-0.50", "0.50-0.70"))
+    out["valid"] = bool(out["pooled"]["gap"] < 0 and out["pooled"]["p_one_sided"] < 0.05 and subs_neg)
+    out["tradable_candidate"] = bool(out["valid"] and out["pooled"]["gap"] < -0.08)
+    t = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    gate._log([{"hid": "H41_pm_first_outcome_overpriced", "run": t, "kind": "relationship_test", "m": 1,
+                "valid": out["valid"], "gap": out["pooled"]["gap"], "p": out["pooled"]["p_one_sided"]}])
+    (paths.FINDINGS / "H41_pm_first_outcome_overpriced.json").write_text(json.dumps(out, indent=1, default=float), encoding="utf-8")
+    return out
