@@ -2,6 +2,7 @@
 
   compact                 raw NDJSON from the engine → Parquet
   backfill <name|all>     one-off history downloads (see backfill.SOURCES)
+  explore                 stage 1: scan every feature x target x horizon for relationships (findings/_explore_scan.md)
   test <hypothesis id>    run a registered hypothesis through the gate
   status                  every hypothesis, its last result and the family FDR
   sql "<query>"           DuckDB over raw_* and hist_* views
@@ -19,6 +20,12 @@ def main(argv):
         from . import store; print(store.compact(), "files")
     elif cmd == "backfill":
         from . import backfill; backfill.run(rest)
+    elif cmd == "explore":
+        from . import explore, paths
+        R = explore.scan()
+        R.to_csv(paths.FINDINGS / "_explore_scan.csv", index=False)
+        top = explore.report(R, paths.FINDINGS / "_explore_scan.md")
+        print(f"{len(R)} pairs, {int(R.bh_disc.sum())} pass BH on discovery, {len(top)} hold, {int(R.consistent.sum())} consistent")
     elif cmd == "test":
         from . import experiments
         for hid in rest or list(experiments.EXPERIMENTS):

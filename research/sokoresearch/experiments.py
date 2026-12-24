@@ -1315,3 +1315,49 @@ def h27_vrp_adaptive():
 
 
 EXPERIMENTS["H27_vrp_adaptive"] = h27_vrp_adaptive
+
+
+# ---------------------------------------------------------------- H28: BTC and the dollar (from the relationship scan, 24 Dec)
+def h28_btc_dollar():
+    from . import explore as X
+    idx = X._wk_index("2010-07-01")
+    cm = _hist("coinmetrics")
+    b = cm[cm.asset == "btc"]
+    bars = idx + pd.Timedelta(days=1, hours=5)                 # Sunday 02:00 UTC: Saturday's close is known
+    px = bt.asof(bars, b, ["price"])["price"].dropna()
+    y = _hist("yahoo_daily")
+    fd = _hist("fred_daily")
+    dol = {"uup": bt.asof(idx, y[y.sym == "UUP"], ["ac"])["ac"],
+           "broad": bt.asof(idx, fd[fd.sid == "DTWEXBGS"].dropna(subset=["v"]), ["v"])["v"]}
+    bh = px.pct_change()
+    cost = bt.COSTS_BPS["crypto_spot"]
+    results, sigs = {}, {}
+
+    def pos_from(z, thr):
+        p = (z < thr).astype(float)
+        p[z.isna()] = 0.0
+        return p
+
+    for name, s in dol.items():
+        z = X._ez(np.log(s).diff(13))
+        z.index = bars
+        z = z.reindex(px.index)
+        for thr in (0.0, 0.5):
+            k = f"{name}_thr{thr:+.1f}"
+            sigs[k] = (z, thr)
+            results[k] = _excess(bt.backtest(pos_from(z, thr), px, cost, ppy=52), bh)
+    results = {k: v for k, v in results.items() if v.pnl.notna().sum() > 200}
+
+    def placebo(name):
+        z, thr = sigs[name]
+        return (lambda s: stats.sharpe(_excess(bt.backtest(pos_from(s, thr), px, cost, ppy=52), bh).pnl)), z
+
+    raw = {k: bt.backtest(pos_from(*sigs[k]), px, cost, ppy=52).metrics() for k in results}
+    hold = bt.backtest(pd.Series(1.0, index=px.index), px, cost, ppy=52).metrics()
+    notes = ("Raw (not excess) net metrics: " + "; ".join(f"{k}: Sharpe {m['sharpe_ann']:.2f}, max DD {m['max_dd']:.0%}, "
+             f"exposure {m['exposure']:.0%}" for k, m in raw.items()) +
+             f". Buy and hold BTC: Sharpe {hold['sharpe_ann']:.2f}, max DD {hold['max_dd']:.0%}. Weekly bars, ppy 52.")
+    return gate.evaluate("H28_btc_dollar", results, ppy=52, placebo_fn=placebo, horizon=13, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["H28_btc_dollar"] = h28_btc_dollar

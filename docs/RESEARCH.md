@@ -4,6 +4,24 @@ The terminal collects a lot of data. This is how it is kept over time and how an
 become, part of the terminal. The rule: **only a result that passes the gate is integrated, and the
 terminal-organizer decides where it goes.** Not investment advice.
 
+## 0. The workflow (Pau, 24 Dec: «data first, relationships, then strategies»)
+
+Taken from Quant Guild's "How to Quant Trade in 3 Minutes" and kept as the standard order of work:
+
+1. **Look at the data for relationships** before having a strategy: `python -m sokoresearch explore` scans every
+   feature × target × horizon (weekly bars, point in time, discovery to 2018, confirmation 2019 on, re-estimated
+   regression, OOS R² against the historical mean, BH over every pair) → `research/findings/_explore_scan.md`.
+   The scan itself is logged in the trial registry (`_explore_scan`, number of pairs).
+2. **Specify and parameterise a model of the expected value** for a relationship that holds in both samples and
+   has a payer (who loses, and why). Write it in `research/hypotheses/<id>.toml` before testing.
+3. **Trade the gap between price and expectation** as a fixed rule, and send it through the gate (§3-4).
+4. **Watch for structural breaks and re-estimate.** Every relationship carries its IC by thirds, over the last
+   3 years and the date of the largest slope change; a model in the live register is re-checked by `explore` on
+   each run. A relationship whose last-3-year sign flipped is not traded until it is re-tested on new data.
+
+What it showed on day one: of 1,783 pairs, 3 pass BH on discovery and none holds in confirmation; 18 are
+consistent at |t| ≥ 2 (about 12 expected by chance). The best lead, dollar → BTC, became H28 (§7).
+
 ## 1. Database (on the PC, never in the repo)
 
 ```
@@ -138,6 +156,7 @@ Nothing has passed. Every line is out of sample, net of costs; details in `resea
 | H25 | Same-calendar-month seasonality, 45 ETFs long-short (Pictet; Heston-Sadka) | 0.01 | 0.15 | 0.38 | 0.48 | rejected: no spread out of sample; not momentum in disguise (corr −0.09) |
 | H26 | Copper/gold 3-6m momentum → short/long IEF, vs IEF's own trend (Simon White) | 0.01 | 0.31 | 0.42 | 0.46 | rejected: adds nothing to the bond's own trend |
 | H27 | Variance risk premium timed by a re-estimated VIX → realised-vol regression, VIX-curve break filter (Quant Guild video) | 0.10 | 0.08 | 0.87 | 0.31 | rejected as timing: the premium is real (VIX above next-month realised vol 86 % of days since 1990, +4.1 vol points; var-swap carry Sharpe 1.17) but the model says «sell» 97-100 % of days, so it is always-short (SVXY-equivalent Sharpe 0.54, max drawdown -98 %). Re-estimating (expanding, rolling) did no better than a model fixed on 1990-2010; only the VIX ≥ VIX3M filter helps a little (+0.2 Sharpe, not significant) |
+| H28 | BTC only when the dollar weakened over 13 weeks (first lead of the relationship scan, §0) | 0.84 | 0.94 | 0.21 | 0.032 | rejected by the DSR alone (0.94 < 0.95): the closest of all, placebo p 0.003, 3 of 3 subperiods positive. Raw: Sharpe 0.9-1.1 at 34-62 % exposure, max drawdown -66 to -79 % vs buy and hold 1.22 / -88 %. It came out of a 1,783-pair scan, so the DSR's 4 trials flatter it; re-test on 2027 data only |
 
 Reading: the textbook premia (trend, carry, momentum, positioning) are weak or gone in liquid ETFs and futures
 since 2000 once costs, out-of-sample selection and every trial are counted. H2 and H7 are the only ones near the
