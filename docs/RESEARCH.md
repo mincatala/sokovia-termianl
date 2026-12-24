@@ -29,6 +29,10 @@ terminal-organizer decides where it goes.** Not investment advice.
   Hub and RBOB (`eia_futures`, 1983-2024: EIA stopped publishing them), CFTC legacy COT for 10 markets since 1986
   (`cftc_legacy`, known the Monday after the report), SqueezeMetrics GEX since 2011 (`squeeze_gex`) and Yahoo daily
   OHLC for ^GSPC and GC=F (`yahoo_daily`). FRED, ALFRED and EIA answer curl but not urllib or a custom user agent.
+  For H10 (v51): ALFRED vintages of headline and food CPI since 2008 and ADP since its 2022 relaunch (`alfred_more`),
+  weekly gasoline and claims with their publication lag (`fred_weekly`), and every closed Polymarket market on US CPI,
+  core CPI, payrolls and unemployment with its resolution and 12-hour price history (`polymarket_macro`, 820
+  markets since March 2024; gamma-api, data-api v2; the old CLOB price endpoint is retired).
 * **Query:** `python -m sokoresearch sql "select coin, avg(funding) from raw_hluniv group by 1 order by 2 desc limit 10"`.
   Views: `raw_<type>` and `hist_<dataset>`.
 
@@ -93,7 +97,7 @@ Funding crowding (H1) and liquidity (H2, H2b) first because their history is fre
 them. Machine learning (regularised linear → gradient boosting → neural nets, meta-labelling on surviving
 signals) only after a simple version has passed the gate, and through the same gate.
 
-## 7. Results so far (23 Dec 2026, `python -m sokoresearch status`)
+## 7. Results so far (24 Dec 2026, `python -m sokoresearch status`)
 
 Nothing has passed. Every line is out of sample, net of costs; details in `research/findings/<id>.md`.
 
@@ -109,6 +113,7 @@ Nothing has passed. Every line is out of sample, net of costs; details in `resea
 | H7 | Trend across 20 ETFs vs same-risk long-only | 0.37 | 0.47 | 0.52 | 0.065 | rejected (closest overall) |
 | H8 | Screener: relative momentum / low vol, 26 country and sector ETFs | -0.23 | 0.00 | 0.45 | 0.87 | rejected |
 | H9 | Currency carry with OECD 3-month rates | 0.00 | 0.15 | 0.65 | 0.49 | rejected |
+| H10 | Sokovia release forecasts vs Polymarket US macro buckets, $200 quarter Kelly | -0.51 | 0.04 | 0.49 | 0.81 | rejected; the market's prices are better calibrated (Brier 0.093 vs Sokovia 0.110, CPI worst). Payrolls and unemployment made money, CPI lost it: a labour-only variant chosen after seeing this needs new releases (2027+) to be tested |
 
 Reading: the textbook premia (trend, carry, momentum, positioning) are weak or gone in liquid ETFs and futures
 since 2000 once costs, out-of-sample selection and every trial are counted. H2 and H7 are the only ones near the

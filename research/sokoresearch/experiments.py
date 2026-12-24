@@ -634,3 +634,52 @@ def h9_fx_carry():
 
 EXPERIMENTS.update({"H7_trend_multiasset": h7_trend_multiasset, "H8_xs_momentum_screener": h8_xs_momentum_screener,
                     "H9_fx_carry": h9_fx_carry})
+
+
+# ---------------------------------------------------------------- H10: Polymarket US macro buckets (v51)
+def h10_polymarket_macro():
+    from . import polymacro as P
+    I, fc, mk, pxs = P.prepare()
+    runs = {P.cfg_name(c): (c, *P.run(c, I, fc, mk, pxs)) for c in P.CONFIGS}
+    days = sorted(set().union(*[set(v[1].index) for v in runs.values()]))
+    idx = pd.DatetimeIndex(days)
+    yrs = max((idx.max() - idx.min()).days / 365.25, 0.5)
+    ppy = len(idx) / yrs  # release days per year
+    results = {}
+    for k, (c, r, log, cal, eq) in runs.items():
+        pnl = r.reindex(idx).fillna(0.0)
+        held = pd.Series([float(len(log) and (log.day == d).any()) for d in idx], index=idx)
+        results[k] = bt.Result(pnl, pnl, pnl * 0, pnl * 0, held, ppy, held)
+
+    def placebo(name):
+        c = runs[name][0]
+        n = int(fc[("cpi_mom", c["h"])].f.notna().sum())
+
+        def stat(s):
+            k = int(s.iloc[0])
+            fc2 = {key: (P.shifted(v, k) if key[1] == c["h"] else v) for key, v in fc.items()}
+            r = P.run(c, I, fc2, mk, pxs)[0].reindex(idx).fillna(0.0)
+            return stats.sharpe(r)
+        return stat, pd.Series(np.arange(n), dtype=float)
+
+    # diagnostics on every bucket priced at the decision (h = 24 h): are Sokovia's probabilities better than the market's?
+    cal = runs[P.cfg_name({"h": 24, "edge": 0.05, "dist": "normal"})][3]
+    br = lambda q: float(((cal[q] - cal.y) ** 2).mean())
+    ll = lambda q: float(-(cal.y * np.log(cal[q].clip(1e-3, 1 - 1e-3)) + (1 - cal.y) * np.log((1 - cal[q]).clip(1e-3, 1 - 1e-3))).mean())
+    fam_br = {f: (round(float(((g.q - g.y) ** 2).mean()), 4), round(float(((g.p - g.y) ** 2).mean()), 4), len(g)) for f, g in cal.groupby("fam")}
+    lines = [f"Buckets priced at the decision (h 24): {len(cal)} markets, {cal.day.nunique()} release days, {cal.day.min():%d %b %Y} → {cal.day.max():%d %b %Y}.",
+             f"Brier Sokovia {br('q'):.4f} vs Polymarket {br('p'):.4f}; log loss {ll('q'):.3f} vs {ll('p'):.3f} (lower is better).",
+             "By family (Brier Sokovia, Brier market, n): " + "; ".join(f"{f} {v}" for f, v in fam_br.items()) + ".", "",
+             "$200 simulated, compounding, quarter Kelly, 2 cents cost per share (whole sample, research + holdout):", "",
+             "| Config | Bets | Hit | Final $ | Max DD |", "|---|---|---|---|---|"]
+    for k, (c, r, log, cal_, eq) in runs.items():
+        dd = float((eq / eq.cummax() - 1).min()) if len(eq) else 0.0
+        lines.append(f"| `{k}` | {len(log)} | {log.won.mean() if len(log) else 0:.0%} | {eq.iloc[-1] if len(eq) else 200:.0f} | {dd:.0%} |")
+    logs = [log.assign(cfg=k) for k, (c, r, log, cal_, eq) in runs.items() if len(log)]
+    if logs:  # every simulated bet, one file: config, release, market, side, price, model and market probability, stake, P&L
+        pd.concat(logs)[["cfg"] + [c for c in logs[0].columns if c != "cfg"]].to_csv(paths.FINDINGS / "H10_bets.csv", index=False)
+    notes = "\n".join(lines) + "\n\nCaveats: claims and pre-2022 ADP are today's vintage (small seasonal revisions); prices are 12-hour buckets (the only resolution Polymarket keeps for old markets), counted only once their bucket ended; a 2-cent cost is optimistic for thin buckets."
+    return gate.evaluate("H10_polymarket_macro", results, ppy, placebo_fn=placebo, holdout_days=180, n_folds=4, horizon=1, notes=notes)
+
+
+EXPERIMENTS["H10_polymarket_macro"] = h10_polymarket_macro

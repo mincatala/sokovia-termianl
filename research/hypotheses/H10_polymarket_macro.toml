@@ -1,0 +1,31 @@
+id = "H10_polymarket_macro"
+title = "Sokovia release forecasts beat Polymarket's US macro bucket prices"
+hypothesis = """On Polymarket's US release markets (CPI m/m, CPI y/y, core CPI m/m and y/y, nonfarm payrolls,
+unemployment rate), the probability that Sokovia's release models give each bucket, built point in time, differs
+from the market price by enough that buying the underpriced side (Yes or No) a fixed time before the release and
+holding to resolution earns money net of costs, out of sample, on a $200 bankroll."""
+rationale = """Who pays: retail bettors on Polymarket who anchor on round numbers, the last print or headlines, in
+markets too small for professional macro desks to arbitrage against the inflation swaps and the Bloomberg consensus.
+If prices are already close to the consensus distribution, nobody pays and the test should fail: Sokovia's
+release models are mostly grade B/C against a naive benchmark, and consensus is hard to beat (Knotek & Zaman)."""
+forecasts = """Re-estimated at every release from data as it was known then, never today's revised data:
+ALFRED vintages (CPIAUCSL, CPILFESL, CPIUFDSL, PAYEMS, UNRATE, ADPMNUSNERSA from Aug 2022) taken from the last
+vintage before the release; targets are first prints. Same specifications as collector.mjs buildForecasts:
+CPI = core 12m + food 12m + this month's retail gasoline (GASREGW weeks known by the decision); core CPI = 12m and
+3m averages; payrolls = 3m trend + change in initial claims + ADP; unemployment = last rate + flows on continuing
+and initial claims (weeks known by the decision). Y/y = last known index × (1 + m/m forecast) against the index
+12 months earlier. Expanding OLS since 2009, pandemic months 2020-03..2021-06 skipped. Predictive spread = RMSE of
+the model's own out-of-sample errors before that release (normal), or their empirical quantiles."""
+strategy = """Decision at the scheduled release (08:30 New York, from the ALFRED vintage date) minus h hours, at the
+last hourly Polymarket price at or before then (data-api v2 prices-history). For each bucket market: q = model
+probability that the published (rounded) number lands in the bucket; p = Yes price. Buy Yes if q - p > edge, buy No
+if p - q > edge, at p + 2 cents (or 1 - p + 2 cents). Quarter Kelly, at most 5% of bankroll per market and 15% per
+release; hold to Polymarket's own resolution. Bankroll starts at $200 and compounds."""
+configs = "h in {24, 72} hours × edge in {0.05, 0.10} × spread {normal, empirical}: 8 configurations"
+data = ["Polymarket gamma-api closed events and data-api v2 prices-history (hourly)", "ALFRED vintages", "FRED GASREGW, ICSA, CCSA, ADPMNUSNERSA"]
+universe = ["cpi_mom", "cpi_yoy", "core_mom", "core_yoy", "nfp", "ur"]
+bar = "one release day (several markets settle together)"
+costs = "2 cents per share on entry (half spread and slippage; Polymarket US macro markets carried no taker fee)"
+benchmark = "zero (each bet is a priced claim); diagnostics: Brier score of Sokovia vs the market price on every bucket"
+decision = "docs/RESEARCH.md gate thresholds, holdout 180 days (short history); family = all hypotheses"
+registered = "2026-12-24"

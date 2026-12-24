@@ -141,3 +141,12 @@
 {"hid":"H3_macro_surprise_drift","run":"2026-12-23T20:58:02+00:00","cfg":"usd_hold3_thr1.0","sr":-0.03358328291766185,"T":6270}
 {"hid":"H3_macro_surprise_drift","run":"2026-12-23T20:58:02+00:00","cfg":"usd_hold5_thr0.0","sr":-0.03687905779307146,"T":6270}
 {"hid":"H3_macro_surprise_drift","run":"2026-12-23T20:58:02+00:00","cfg":"usd_hold5_thr1.0","sr":-0.0355156881161956,"T":6270}
+{"hid":"H10_polymarket_macro","run":"2026-12-24T11:00:59+00:00","cfg":"h24_edge0.05_normal","sr":-0.09212109794399227,"T":50}
+{"hid":"H10_polymarket_macro","run":"2026-12-24T11:00:59+00:00","cfg":"h24_edge0.05_empirical","sr":0.0064303380011239055,"T":50}
+{"hid":"H10_polymarket_macro","run":"2026-12-24T11:00:59+00:00","cfg":"h24_edge0.10_normal","sr":-0.09406789138640756,"T":50}
+{"hid":"H10_polymarket_macro","run":"2026-12-24T11:00:59+00:00","cfg":"h24_edge0.10_empirical","sr":-0.04263886325196556,"T":50}
+{"hid":"H10_polymarket_macro","run":"2026-12-24T11:00:59+00:00","cfg":"h72_edge0.05_normal","sr":-0.061237100208644056,"T":50}
+{"hid":"H10_polymarket_macro","run":"2026-12-24T11:00:59+00:00","cfg":"h72_edge0.05_empirical","sr":-0.06410513235402589,"T":50}
+{"hid":"H10_polymarket_macro","run":"2026-12-24T11:00:59+00:00","cfg":"h72_edge0.10_normal","sr":-0.048823240398271454,"T":50}
+{"hid":"H10_polymarket_macro","run":"2026-12-24T11:00:59+00:00","cfg":"h72_edge0.10_empirical","sr":-0.04637012585073243,"T":50}
+{"hid":"H10_polymarket_macro","run":"2026-12-24T11:00:59+00:00","holdout_opened":true,"note":"the findings note shows the $200 path over the whole sample, holdout included: treat the holdout as spent"}

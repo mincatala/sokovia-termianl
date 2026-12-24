@@ -358,10 +358,122 @@ def rates_3m(ids=OECD_3M):
     return _save("rates_3m", df[["ts", "ccy", "v", "tk"]], ("ccy", "ts"))
 
 
+# ---------------------------------------------------------------- Polymarket US macro (v51, H10)
+def alfred_more():
+    """More ALFRED vintages for the release models of H10: headline and food CPI since 2008, ADP since its 2022
+    relaunch (older ADP history only exists as today's revised series)."""
+    global _save
+    keep, parts = _save, []
+    try:
+        _save = lambda name, df, keys=("ts",): parts.append(df) or df  # collect instead of overwriting alfred_releases
+        alfred_releases(ids=("CPIAUCSL", "CPIUFDSL"), since="2008-01-01")
+        alfred_releases(ids=("ADPMNUSNERSA",), since="2022-08-01")
+    finally:
+        _save = keep
+    return _save("alfred_more", pd.concat(parts), ("sid", "ts", "obs"))
+
+
+FRED_WEEKLY = {  # id: lag from the date FRED gives the observation to when it was public (conservative)
+    "GASREGW": pd.Timedelta(hours=22),                 # EIA retail gasoline, Monday, out Monday afternoon New York
+    "ICSA": pd.Timedelta(days=5, hours=12, minutes=30),  # week ending Saturday, out Thursday 08:30 New York
+    "CCSA": pd.Timedelta(days=12, hours=12, minutes=30),  # continuing claims come one week later
+    "ADPMNUSNERSA": None,                              # monthly; known two days before payrolls (see polymacro)
+}
+
+
+def fred_weekly(ids=tuple(FRED_WEEKLY)):
+    """Weekly inputs of the release models (today's vintage: claims seasonal factors are revised a little each
+    year, gasoline is not revised)."""
+    out = []
+    for i in ids:
+        d = pd.read_csv(io.StringIO(_curl(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={i}")))
+        d.columns = ["date", "v"]
+        d["v"] = pd.to_numeric(d.v, errors="coerce")
+        d = d.dropna()
+        d["sid"] = i
+        out.append(d)
+        time.sleep(0.5)
+    df = pd.concat(out)
+    df["ts"] = pd.to_datetime(df.date, utc=True)
+    lag = df.sid.map(lambda s: FRED_WEEKLY.get(s) or pd.Timedelta(days=33))
+    df["tk"] = df.ts + lag
+    return _save("fred_weekly", df[["ts", "sid", "v", "tk"]], ("sid", "ts"))
+
+
+PM_SERIES = {"us-monthly-inflation": "cpi_mom", "us-annual-inflation": "cpi_yoy", "jobs-added": "nfp", "unemployment": "ur",
+             "core-cpi": "core_yoy", "core-cpi-mom": "core_mom"}
+PM_TAGS = ("cpi", "inflation", "jobs-report", "unemployment", "economy", "jobs")
+
+
+def _pm_family(e):
+    s = e.get("seriesSlug") or ((e.get("series") or [{}])[0] or {}).get("slug", "-")
+    if s in PM_SERIES:
+        return PM_SERIES[s]
+    t = e.get("title", "")
+    if re.match(r"US inflation >", t): return "cpi_mom"
+    if re.match(r"Annual inflation (above|under)", t): return "cpi_yoy"
+    if re.match(r"How many Jobs added", t, re.I): return "nfp"
+    if re.match(r"Unemployment rate over|\w+ Unemployment Rate$", t): return "ur"
+    if t.startswith("Core CPI (ex food and energy) MoM"): return "core_mom"
+    return None
+
+
+def _curl_json(url):
+    r = subprocess.run(["curl", "-sf", "--compressed", "--max-time", "60", url], capture_output=True, text=True)
+    if r.returncode:
+        raise RuntimeError(f"curl {r.returncode}: {url[:120]}")
+    return json.loads(r.stdout)
+
+
+def polymarket_macro():
+    """Every closed Polymarket market on US CPI, core CPI, payrolls and the unemployment rate (gamma-api), with its
+    resolution, and the whole price history of its Yes token (data-api v2 `interval=max`: 12-hour buckets; hourly
+    buckets are only kept for recent months, so 12 hours is used everywhere). A bucket is dated by its start and
+    counted as known only when it has ended (`tk`). Two datasets: pm_macro_markets and pm_macro_prices."""
+    ev = {}
+    for kind, vals in (("series_slug", PM_SERIES), ("tag_slug", PM_TAGS)):
+        for v in vals:
+            off = 0
+            while True:
+                d = _curl_json(f"https://gamma-api.polymarket.com/events?closed=true&limit=50&offset={off}&{kind}={v}")
+                for e in d:
+                    ev[e["id"]] = e
+                if len(d) < 50:
+                    break
+                off += 50
+                time.sleep(0.3)
+    mk = []
+    for e in ev.values():
+        f = _pm_family(e)
+        if not f:
+            continue
+        for m in e.get("markets") or []:
+            try:
+                tok, res = json.loads(m["clobTokenIds"])[0], json.loads(m.get("outcomePrices") or "[]")
+            except Exception:
+                continue
+            mk.append({"fam": f, "event": str(e["id"]), "title": e.get("title"), "q": m.get("question"), "g": m.get("groupItemTitle") or "",
+                       "token": tok, "yes_won": float(res[0]) if res else float("nan"), "end": m.get("endDate"), "closed": m.get("closedTime"),
+                       "volume": float(m.get("volumeNum") or 0)})
+    mk = pd.DataFrame(mk)
+    rows = []
+    for m in mk.itertuples():
+        d = _curl_json(f"https://data-api.polymarket.com/v2/prices-history?token_id={m.token}&interval=max")
+        rows += [(m.token, x["timestamp"], float(x["price"]), int(x.get("resolution_seconds") or 43200)) for x in d.get("data", [])]
+        time.sleep(0.15)
+    px = pd.DataFrame(rows, columns=["token", "t", "p", "res"]).drop_duplicates(["token", "t"])
+    px["ts"] = pd.to_datetime(px.t, unit="s", utc=True)
+    px["tk"] = px.ts + pd.to_timedelta(px.res, unit="s")
+    mk["ts"] = pd.to_datetime(mk.end, utc=True, errors="coerce")
+    _save("pm_macro_markets", mk, ("token",))
+    return _save("pm_macro_prices", px[["token", "ts", "p", "tk"]], ("token", "ts"))
+
+
 SOURCES = {"stablecoins": stablecoins, "coinmetrics": coinmetrics, "hl_funding": hl_funding, "hl_candles": hl_candles,
            "binance_funding": binance_funding, "binance_klines": binance_klines, "etf_flows": etf_flows,
            "fred_daily": fred_daily, "alfred_releases": alfred_releases, "eia_futures": eia_futures,
-           "cftc_legacy": cftc_legacy, "squeeze_gex": squeeze_gex, "yahoo_daily": yahoo_daily, "rates_3m": rates_3m}
+           "cftc_legacy": cftc_legacy, "squeeze_gex": squeeze_gex, "yahoo_daily": yahoo_daily, "rates_3m": rates_3m,
+           "alfred_more": alfred_more, "fred_weekly": fred_weekly, "polymarket_macro": polymarket_macro}
 
 
 def run(names):
