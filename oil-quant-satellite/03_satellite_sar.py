@@ -17,7 +17,9 @@ from pathlib import Path
 import numpy as np
 import requests
 
-from oq_common import DATA, connect, log, now_utc, run, update_state
+from oq_common import DATA, connect, journal, log, now_utc, run, update_state
+
+IMG = DATA / "sar"   # quicklooks for the terminal: <date>.jpg (radar) and <date>_m.jpg (dark pixels in amber)
 
 L = log("03_satellite_sar")
 CUSHING = (35.98, -96.76)
@@ -64,7 +66,22 @@ def download_clip(conn, day, out):
     cube.download(str(out), format="GTiff")
 
 
-def shadow_index(tif):
+def quicklook(img8, dark, day):
+    """Two small JPEGs per scene: the radar clip (grey) and the same with the dark (shadow) pixels in amber."""
+    import cv2
+    IMG.mkdir(parents=True, exist_ok=True)
+    h, w = img8.shape
+    k = 520 / max(h, w)
+    g = cv2.resize(img8, (max(1, int(w * k)), max(1, int(h * k))), interpolation=cv2.INTER_AREA)
+    m = cv2.resize(dark.astype(np.uint8), (g.shape[1], g.shape[0]), interpolation=cv2.INTER_NEAREST).astype(bool)
+    q = [cv2.IMWRITE_JPEG_QUALITY, 82]
+    cv2.imwrite(str(IMG / f"{day}.jpg"), g, q)
+    col = cv2.cvtColor(g, cv2.COLOR_GRAY2BGR)
+    col[m] = (0.45 * col[m] + 0.55 * np.array([0, 160, 255])).astype(np.uint8)   # BGR amber
+    cv2.imwrite(str(IMG / f"{day}_m.jpg"), col, q)
+
+
+def shadow_index(tif, day=None):
     import cv2
     img = cv2.imread(str(tif), cv2.IMREAD_UNCHANGED | cv2.IMREAD_ANYDEPTH)
     if img is None:
@@ -80,6 +97,8 @@ def shadow_index(tif):
     img8 = cv2.medianBlur(img8, 3)            # speckle
     thr, _ = cv2.threshold(img8[ok].reshape(-1, 1), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     dark = (img8 <= thr) & ok
+    if day:
+        quicklook(img8, dark, day)
     return float(dark.sum() / ok.sum() * 100), int(ok.sum()), float(lo + thr / 255 * (hi - lo))
 
 
@@ -89,10 +108,11 @@ def run_sar(con, days=30, interactive=False):
     except Exception as e:
         update_state(sar={"status": f"catalogue unreachable: {e}"[:200]})
         return 0
-    have = {str(r[0]) for r in run(con, "select date from sar_cushing")}
+    have = {str(r[0]) for r in run(con, "select date from sar_cushing") if (IMG / f"{r[0]}.jpg").exists()}  # re-fetch scenes without a picture
     todo = {d: n for d, n in passes.items() if d not in have}
     if not todo:
-        update_state(sar={"status": "up to date", "hint": None, "error": None, "passes_30d": len(passes), "checked": now_utc().isoformat(timespec="seconds")})
+        update_state(sar={"status": "up to date", "hint": None, "error": None,
+                          "scenes": [[str(d), float(v)] for d, v in run(con, "select date, shadow_index from sar_cushing order by date desc limit 30")], "passes_30d": len(passes), "checked": now_utc().isoformat(timespec="seconds")})
         return 0
     try:
         conn = openeo_conn(interactive)
@@ -106,16 +126,18 @@ def run_sar(con, days=30, interactive=False):
             f = Path(tmp) / f"s1_{day}.tif"
             try:
                 download_clip(conn, day, f)
-                si, npx, thr = shadow_index(f)
+                si, npx, thr = shadow_index(f, day)
             except Exception as e:
                 L.warning("SAR %s: %s", day, e)
                 continue
             run(con, "insert or replace into sar_cushing values (?,?,?,?,?)", [day, si, name, npx, thr])
             n += 1
             L.info("SAR %s shadow_index %.2f %%", day, si)
+            journal("sar", f"Sentinel-1 pass {day} over Cushing: {si:.1f} % of the clip dark (radar shadow). Higher = emptier floating-roof tanks.", day=day, si=si)
     last = run(con, "select date, shadow_index from sar_cushing order by date desc limit 1")
+    scenes = [[str(d), float(v)] for d, v in run(con, "select date, shadow_index from sar_cushing order by date desc limit 30")]
     update_state(sar={"status": "ok", "hint": None, "error": None, "added": n, "last": str(last[0][0]) if last else None,
-                      "last_index": last[0][1] if last else None, "checked": now_utc().isoformat(timespec="seconds")})
+                      "last_index": last[0][1] if last else None, "scenes": scenes, "checked": now_utc().isoformat(timespec="seconds")})
     return n
 
 

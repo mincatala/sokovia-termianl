@@ -19,11 +19,11 @@ import traceback
 
 import pandas as pd
 
-from oq_common import connect, log, now_utc, run, update_state
+from oq_common import connect, journal, log, now_utc, run, update_state
 
 L = log("run_paper")
 M1, M2, M3, M4, M5 = (importlib.import_module(n) for n in ("01_market_data", "02_ais_collector", "03_satellite_sar", "04_train_model", "05_hyperliquid_bot"))
-VERSION = "1.0"
+VERSION = "1.1"
 
 
 VALID_N, VALID_P = 60, 0.05   # forward validation: >= 60 signal days, one-sided binomial p <= 0.05 vs a coin, paper P&L > 0
@@ -113,6 +113,7 @@ async def main():
     update_state(pipeline={"version": VERSION, "started": now_utc().isoformat(timespec="seconds"), "python": sys.version.split()[0],
                            "mode": M5.MODE})
     live = {}
+    journal("start", f"Pipeline {VERSION} started in {M5.MODE} mode: AIS feeds, Hyperliquid every minute, retrain and freeze at 00:03 UTC, Sentinel-1 every 6 h.")
 
     def bot_tick():
         cur = con.cursor()

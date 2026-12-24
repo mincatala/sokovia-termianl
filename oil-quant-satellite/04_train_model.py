@@ -24,7 +24,7 @@ import lightgbm as lgb
 from sklearn.model_selection import TimeSeriesSplit
 from sklearn.metrics import accuracy_score
 
-from oq_common import DATA, INSTRUMENTS, MODEL_PATH, PAPER_LOG, connect, log, now_utc, run, update_state
+from oq_common import DATA, INSTRUMENTS, MODEL_PATH, PAPER_LOG, connect, journal, log, now_utc, run, update_state
 
 L = log("04_train_model")
 FEATURES = ['crack_change_1d', 'dxy_change_1d', 'wti_prev_return', 'shadow_delta', 'draught_ma3', 'hl_funding_rate']
@@ -119,10 +119,14 @@ def train(con, model="wti", today=None):
     row = full[full.date == pd.Timestamp(today)]
     x = row[active] if len(row) else None
     prob = float(m.predict_proba(x)[:, 1][0]) if x is not None and x.notna().all(axis=1).all() else None
+    why = None
+    if prob is not None:   # LightGBM's own attribution (log-odds per feature, Shapley values of the trees)
+        c = m.booster_.predict(x.to_numpy(), pred_contrib=True)[0]
+        why = {"base": float(c[-1]), **{f: float(v) for f, v in zip(active, c[:-1])}}
     sig = None if prob is None else ("LONG" if prob > HIGH else "SHORT" if prob < LOW else "FLAT")
     info = {"rows": int(len(df)), "from": str(df.date.min().date()) if len(df) else None, "features": active, "waiting": waiting,
             "cv_winrate": winrate, "cv_signals": n_sig, "base_green": float(y.mean()) if len(y) else None,
-            "trained": now_utc().isoformat(timespec="seconds"), "day": str(today), "prob": prob, "signal": sig,
+            "trained": now_utc().isoformat(timespec="seconds"), "day": str(today), "prob": prob, "signal": sig, "why": why,
             "x": {k: (None if pd.isna(v) else float(v)) for k, v in (x.iloc[0].items() if x is not None else [])}}
     return info
 
@@ -164,6 +168,13 @@ def predict_day(con, today=None):
             chain_append({"kind": "prediction", "model": model, "day": str(today), "prob": info["prob"], "signal": info["signal"],
                           "features": info["features"], "x": info["x"]})
             info["frozen"] = True
+            w = info.get("why") or {}
+            nm = {"crack_change_1d": "crack spread", "dxy_change_1d": "dollar", "wti_prev_return": "WTI yesterday",
+                  "shadow_delta": "Cushing shadows", "draught_ma3": "tanker draught", "hl_funding_rate": "HL funding"}
+            top = sorted(((k, v) for k, v in w.items() if k != "base"), key=lambda kv: -abs(kv[1]))[:2]
+            journal("predict", f"{model.upper()} {str(today)}: P(green) {info['prob']:.1%} → {info['signal']}. Biggest pushes: "
+                    + ", ".join(f"{nm.get(k, k)} {'up' if v > 0 else 'down'}" for k, v in top) + f". Model on {info['rows']} days, {len(info['features'])} of 6 inputs.",
+                    model=model, prob=info["prob"], signal=info["signal"])
     update_state(model=out)
     return out
 

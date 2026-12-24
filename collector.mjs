@@ -1933,6 +1933,7 @@ process.stdin.on('data', async (ch) => {
       if (c.cmd === 'oih') oiHist(c).catch((e) => out({ t: 'oih', rid: c.rid, coin: c.coin, interval: c.interval, venues: {}, err: { engine: String(e.message || e) } }));
       if (c.cmd === 'yq') yqLoad().catch(() => {});
       if (c.cmd === 'oil') oilEmit(true);
+      if (c.cmd === 'oilImg' && /^\d{4}-\d\d-\d\d$/.test(c.day || '')) { const f = (x) => { try { return fs.readFileSync(path.join(OIL.dir, 'data', 'processed', 'sar', c.day + x + '.jpg')).toString('base64'); } catch { return null; } }; out({ t: 'oilimg', day: c.day, g: f(''), m: f('_m') }); }
       if (c.cmd === 'oilLogin') oilLogin().catch((e) => out({ t: 'oillogin', line: e.message, done: true, ok: false }));
       if (c.cmd === 'llm') llmChat(c);
       if (c.cmd === 'llmStop') LLMC.get(c.id)?.abort();

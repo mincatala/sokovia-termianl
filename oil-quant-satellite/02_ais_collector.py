@@ -17,7 +17,7 @@ import os
 import sys
 import time
 
-from oq_common import connect, log, now_utc, update_state
+from oq_common import connect, journal, log, now_utc, update_state
 
 L = log("02_ais_collector")
 NO_HOST = os.environ.get("AIS_NO_HOST", "153.44.253.27")
@@ -55,6 +55,7 @@ class Fleet:
     def __init__(self):
         self.ships, self.rows, self.count = {}, [], {"no": 0, "fi": 0, "events": 0}
         self.last_pos_row = {}
+        self.notes = []
 
     def static(self, src, mmsi, ship_type=None, draught=None):
         s = self.ships.setdefault(mmsi, {})
@@ -68,6 +69,10 @@ class Fleet:
             self.count["events"] += 1
             self.rows.append((src, now_utc().replace(tzinfo=None), mmsi, s["type"], s.get("lat"), s.get("lon"), s.get("sog"),
                               float(draught), float(prev), nearest_terminal(s.get("lat"), s.get("lon"))))
+            term = self.rows[-1][-1]
+            if term:
+                d = draught - prev
+                self.notes.append(f"Tanker {mmsi} at {term}: draught {prev:.1f} → {draught:.1f} m ({'loading, cargo leaving' if d > 0 else 'unloading'}).")
 
     def position(self, src, mmsi, lat, lon, sog):
         s = self.ships.setdefault(mmsi, {})
@@ -187,6 +192,9 @@ async def flush_loop(fleet, con, stop, every=30):
     while not stop.is_set():
         await asyncio.sleep(every)
         rows, fleet.rows = fleet.rows, []
+        notes, fleet.notes = fleet.notes, []
+        for n in notes[:5]:
+            journal("ais", n)
         if rows:
             cur = con.cursor()
             cur.executemany("insert into ais_tanker values (?,?,?,?,?,?,?,?,?,?)", rows)

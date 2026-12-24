@@ -101,6 +101,23 @@ def update_state(**parts):
         return st
 
 
+JOURNAL = DATA / "journal.ndjson"
+
+
+def journal(kind, text, **data):
+    """One line of the strategy's own diary (what it saw, decided and did), shown in the terminal's STRATEGY BRAIN.
+    Append-only file; the last 150 lines also go to the state file."""
+    row = {"t": now_utc().isoformat(timespec="seconds"), "k": kind, "x": text, **({"d": data} if data else {})}
+    with _lock:
+        DATA.mkdir(parents=True, exist_ok=True)
+        with JOURNAL.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(row, default=str, separators=(",", ":")) + "\n")
+        st = read_state()
+        j = (st.get("journal") or [])[-149:] + [row]
+    update_state(journal=j)
+    return row
+
+
 def read_state():
     try:
         return json.loads(STATE_PATH.read_text(encoding="utf-8"))

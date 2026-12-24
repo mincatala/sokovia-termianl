@@ -17,7 +17,7 @@ import os
 
 import pandas as pd
 
-from oq_common import INSTRUMENTS, connect, log, now_utc, run, update_state
+from oq_common import INSTRUMENTS, connect, journal, log, now_utc, run, update_state
 
 L = log("05_hyperliquid_bot")
 MODE = os.environ.get("OIL_BOT_MODE", "paper").lower()
@@ -112,6 +112,7 @@ def _close(con, t, px, reason):
     import_module("04_train_model").chain_append({"kind": "exit", "id": t.id, "model": t.model, "px": px, "reason": reason,
                                                   "pnl_usd": round(pnl, 4), "fees_usd": round(fees, 4), "mode": MODE})
     L.info("%s %s closed at %.3f (%s) pnl %.2f", t.model, t.side, px, reason, pnl)
+    journal("exit", f"{t.model.upper()} {t.side} closed at {px:.2f} ({reason}): {pnl - fees:+.2f} USDC after fees.", model=t.model, pnl=pnl - fees)
 
 
 def tick(con, mids, funding=None):
@@ -171,6 +172,7 @@ def tick(con, mids, funding=None):
         import_module("04_train_model").chain_append({"kind": "entry", "id": tid, "model": model, "coin": coin, "side": side, "size_bbl": size,
                                                       "px": px, "sl": sl, "tp": tp, "atr": a, "prob": p[0][1], "mode": MODE})
         L.info("%s %s %s x%d at %.3f sl %.3f tp %.3f", model, side, coin, size, px, sl, tp)
+        journal("entry", f"{model.upper()} {side} {size} bbl {coin} at {px:.2f} · stop {sl:.2f} (1.5×ATR {a:.2f}) · target {tp:.2f} (1:2). Paper.", model=model)
     return summary(con, mids)
 
 
