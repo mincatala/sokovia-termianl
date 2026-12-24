@@ -362,7 +362,7 @@ ENERGY = ("CL=F", "BZ=F", "RB=F", "HO=F", "DX-Y.NYB")
 
 
 def energy_daily(symbols=ENERGY):
-    """Yahoo daily OHLC of the front WTI, Brent, RBOB and heating oil futures and the dollar index (H40). The CME
+    """Yahoo daily OHLC of the front WTI, Brent, RBOB and heating oil futures and the dollar index (H41). The CME
     session opens at 23:00 UTC the evening before and settles at 19:30 UTC; ICE's DXY closes at 22:00 UTC. Close
     taken as known at 22:00 UTC (`tk`), open at 23:00 UTC the day before (`tk_open`)."""
     rows = []

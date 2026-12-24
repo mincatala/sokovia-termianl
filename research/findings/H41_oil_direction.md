@@ -1,4 +1,4 @@
-# H40_oil_direction · WTI day direction (open to close) from crack spread, dollar, momentum and Cushing stocks
+# H41_oil_direction · WTI day direction (open to close) from crack spread, dollar, momentum and Cushing stocks
 
 Run 2026-12-24T17:10:21+00:00 UTC · status **rejected** (DSR 0.14 < 0.95; PBO 0.75 > 0.3; bootstrap p 0.353 > 0.05; placebo p 0.209 > 0.05)
 

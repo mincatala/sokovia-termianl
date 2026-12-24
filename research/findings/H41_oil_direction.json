@@ -1,5 +1,5 @@
 {
- "hid": "H40_oil_direction",
+ "hid": "H41_oil_direction",
  "title": "WTI day direction (open to close) from crack spread, dollar, momentum and Cushing stocks",
  "run": "2026-12-24T17:10:21+00:00",
  "configs": 8,

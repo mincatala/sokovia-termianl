@@ -109,7 +109,7 @@ Nothing has passed. Every line is out of sample, net of costs; details in `resea
 | H7 | Trend across 20 ETFs vs same-risk long-only | 0.37 | 0.47 | 0.52 | 0.065 | rejected (closest overall) |
 | H8 | Screener: relative momentum / low vol, 26 country and sector ETFs | -0.23 | 0.00 | 0.45 | 0.87 | rejected |
 | H9 | Currency carry with OECD 3-month rates | 0.00 | 0.15 | 0.65 | 0.49 | rejected |
-| H40 | WTI day direction (open→close): crack spread, DXY, momentum, Cushing; LightGBM and logit (24 Dec, Pau's oil model) | 0.12 | 0.14 | 0.75 | 0.35 | rejected; AUC 0.50, hit 50-52 % on high-conviction days vs 51.4 % green days. Satellite and AIS inputs have no free history; Hyperliquid xyz:CL funding starts Jan 2026 |
+| H41 | WTI day direction (open→close): crack spread, DXY, momentum, Cushing; LightGBM and logit (24 Dec, Pau's oil model) | 0.12 | 0.14 | 0.75 | 0.35 | rejected; AUC 0.50, hit 50-52 % on high-conviction days vs 51.4 % green days. Satellite and AIS inputs have no free history; Hyperliquid xyz:CL funding starts Jan 2026 |
 
 Reading: the textbook premia (trend, carry, momentum, positioning) are weak or gone in liquid ETFs and futures
 since 2000 once costs, out-of-sample selection and every trial are counted. H2 and H7 are the only ones near the

@@ -636,7 +636,7 @@ EXPERIMENTS.update({"H7_trend_multiasset": h7_trend_multiasset, "H8_xs_momentum_
                     "H9_fx_carry": h9_fx_carry})
 
 
-# ---------------------------------------------------------------- H40: WTI day direction (Pau's oil model)
+# ---------------------------------------------------------------- H41: WTI day direction (Pau's oil model)
 OIL_FEATS = {"mkt": ["crack_chg", "dxy_chg", "wti_ret"], "mkt_cush": ["crack_chg", "dxy_chg", "wti_ret", "cush_chg"]}
 
 
@@ -694,7 +694,7 @@ def oil_result(prob, d, thr, cost):
     return bt.Result((gross - cst)[ok], gross[ok], cst[ok], gross[ok] * 0, pos[ok], 252, pos)
 
 
-def h40_oil_direction():
+def h41_oil_direction():
     d = oil_panel()
     cost = bt.COSTS_BPS["cme"]
     bh = d.r
@@ -722,7 +722,7 @@ def h40_oil_direction():
     base = float(d.y.mean())
     txt = (f"Sample {d.index[0]:%Y-%m-%d} to {d.index[-1]:%Y-%m-%d}, {len(d)} days; green days {base:.1%}. "
            "Hit = share of signal days whose open-to-close move had the predicted sign (Pau's «winrate»). " + " · ".join(notes))
-    return gate.evaluate("H40_oil_direction", results, ppy=252, placebo_fn=placebo, horizon=1, holdout_days=365, notes=txt)
+    return gate.evaluate("H41_oil_direction", results, ppy=252, placebo_fn=placebo, horizon=1, holdout_days=365, notes=txt)
 
 
-EXPERIMENTS["H40_oil_direction"] = h40_oil_direction
+EXPERIMENTS["H41_oil_direction"] = h41_oil_direction

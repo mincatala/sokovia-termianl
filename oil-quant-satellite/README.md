@@ -15,4 +15,4 @@ Results show in Commodities › OIL MODEL · PAPER. Not investment advice.
 | `run_paper.py` | the 24/7 scheduler and the forward record |
 
 By hand: `pip install -r requirements.txt`, then `python run_paper.py`. The historical test of the market inputs
-(research H40) was rejected; this is a forward test.
+(research H41) was rejected; this is a forward test.

@@ -1,4 +1,4 @@
-id = "H40_oil_direction"
+id = "H41_oil_direction"
 title = "WTI day direction (open to close) from crack spread, dollar, momentum and Cushing stocks"
 hypothesis = """A classifier fed with what is known before the CME open (yesterday's change in the 3:2:1 crack spread,
 yesterday's change in the dollar index, yesterday's WTI return and the latest weekly change in Cushing crude stocks)
