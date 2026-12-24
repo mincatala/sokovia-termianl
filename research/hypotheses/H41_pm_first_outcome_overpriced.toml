@@ -1,0 +1,23 @@
+id = "H41_pm_first_outcome_overpriced"
+title = "Polymarket: the first outcome priced 0.15-0.70 one day before closing is overpriced (fresh-sample confirmation)"
+hypothesis = """Lead from stage 1 (docs/edge-board/25, research/findings/_pm_niche_25.md): in ordinary (not auto-generated
+crypto price) binary markets, the last 12-hour price of the first outcome at closing time minus 1 day, when it lies in
+[0.15, 0.70), exceeds its win frequency. Tested ONLY on a new uniform random sample of markets from pm_universe that
+excludes every market in pm_universe_sample. Relationship valid if the pooled gap (won - price) is negative with a
+one-sided event-clustered p < 0.05 and the sub-bins 0.15-0.30, 0.30-0.50 and 0.50-0.70 are all negative. Tradable
+candidate (stage 2) only if the pooled gap is below -8 cents (the assumed round trip in that range) with p < 0.05."""
+rationale = """Hope / fan bettors buy the named first outcome («Yes», the team listed first); fading it needs capital locked
+until resolution (board 24). Seen in both halves of stage 1 (-3.8 to -9.9 c) but under 100 events per cell in
+discovery. One test, no variants: the same snapshot, bins and exclusions as stage 1."""
+payer = "hope / fan bettors on the named outcome"
+euro_value_if_true = "unknown until checked against live order books"
+data = ["hist_pm_universe", "hist_pm_fresh_sample, hist_pm_fresh_prices (new sample)"]
+universe = ["Polymarket ordinary binary markets"]
+bar = "12h"
+horizons_bars = [2]
+grid = "None: one pooled test plus three sign checks."
+costs = "assumed 8 c round trip in 0.15-0.85 (no historical books)"
+benchmark = "zero gap (calibrated market)"
+kill = "Pooled gap >= 0 or p >= 0.05 or any sub-bin positive: the lead is closed."
+decision = "relationship test; a stage-2 strategy needs its own registration and live order books"
+registered = "2026-12-24"

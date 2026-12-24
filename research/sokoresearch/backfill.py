@@ -809,13 +809,48 @@ def pm_universe_prices(n_other=6000, n_auto=2000, seed=11):
                 save()
     return save()
 
+def pm_fresh_prices(n=12000, seed=29):
+    """H41: a NEW uniform random sample of ordinary pm_universe binary markets (resolved 0/1, not auto crypto), excluding
+    every market already in pm_universe_sample; 12-hour price histories as in pm_universe_prices."""
+    from concurrent.futures import ThreadPoolExecutor
+    u = pd.read_parquet(paths.HIST / "pm_universe.parquet")
+    used = set(pd.read_parquet(paths.HIST / "pm_universe_sample.parquet").id)
+    u = u[u.p0.isin([0.0, 1.0]) & ~u.id.isin(used)]
+    u = u[~u.slug.str.contains(r"-up-or-down|updown|multistrike|-up-|price-of-|above-|-hit-", regex=True)]
+    smp = u.sample(min(n, len(u)), random_state=seed)
+    _save("pm_fresh_sample", smp, ("id",))
+
+    def one(t):
+        try:
+            d = _curl_json(f"https://data-api.polymarket.com/v2/prices-history?token_id={t}&interval=max")
+        except Exception:  # noqa: BLE001
+            return []
+        return [(t, x["timestamp"], float(x["price"]), int(x.get("resolution_seconds") or 43200)) for x in d.get("data", [])]
+
+    rows = []
+
+    def save():
+        px = pd.DataFrame(rows, columns=["token", "t", "p", "res"]).drop_duplicates(["token", "t"])
+        px["ts"] = pd.to_datetime(px.t, unit="s", utc=True)
+        px["tk"] = px.ts + pd.to_timedelta(px.res, unit="s")
+        return _save("pm_fresh_prices", px[["token", "ts", "p", "tk"]], ("token", "ts"))
+
+    with ThreadPoolExecutor(10) as ex:
+        for i, r in enumerate(ex.map(one, list(smp.token))):
+            rows += r
+            if i % 2000 == 1999:
+                print(i + 1, len(rows), flush=True)
+                save()
+    return save()
+
+
 SOURCES = {"stablecoins": stablecoins, "coinmetrics": coinmetrics, "hl_funding": hl_funding, "hl_candles": hl_candles,
            "binance_funding": binance_funding, "binance_klines": binance_klines, "etf_flows": etf_flows,
            "fred_daily": fred_daily, "alfred_releases": alfred_releases, "eia_futures": eia_futures,
            "cftc_legacy": cftc_legacy, "squeeze_gex": squeeze_gex, "yahoo_daily": yahoo_daily, "yahoo_vol": yahoo_vol, "yahoo_vix_etp": yahoo_vix_etp, "fred_cpi": fred_cpi, "rates_3m": rates_3m,
            "alfred_more": alfred_more, "fred_weekly": fred_weekly, "polymarket_macro": polymarket_macro,
            "polymarket_fed": polymarket_fed,
-           "polymarket_other": polymarket_other, "pm_universe": pm_universe, "pm_universe_prices": pm_universe_prices,
+           "polymarket_other": polymarket_other, "pm_universe": pm_universe, "pm_universe_prices": pm_universe_prices, "pm_fresh_prices": pm_fresh_prices,
            "hl_daily": hl_daily_all, "yahoo_btc_1h": yahoo_btc_1h, "binance_vision_btc": binance_vision_btc, "hl_funding_all": hl_funding_universe}
 
 
