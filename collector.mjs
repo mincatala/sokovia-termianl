@@ -2540,7 +2540,7 @@ async function oilSpawn() {
   if (!OIL.py) { status('Oil model (Python)', 'error', 'Python 3.10+ not found (install it from python.org, or set "python" in config.json)'); return; }
   if (!await oilDeps(OIL.py)) { setTimeout(oilSpawn, 6 * 3600e3); return; }
   const { spawn } = await import('node:child_process');
-  const env = { ...process.env, OIL_WATCH_STDIN: '1', OIL_BOT_MODE: 'paper', PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8', EIA_API_KEY: CFG.eiaKey || '' };
+  const env = { ...process.env, OIL_WATCH_STDIN: '1', OIL_BOT_MODE: 'paper', PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8', EIA_API_KEY: CFG.eiaKey || '', BW_CLIENT_ID: CFG.bwClientId || '', BW_CLIENT_SECRET: CFG.bwSecret || '' };
   const p = spawn(OIL.py, ['run_paper.py'], { cwd: OIL.dir, env, windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] }); // stdin stays open: when the engine dies the pipe closes and Python exits
   OIL.proc = p; let err = '';
   p.stderr.on('data', (d) => { err = (err + d).slice(-2000); });

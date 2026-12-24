@@ -11,6 +11,7 @@ A rising draught at a loading terminal = a cargo leaving. 04_train_model.py turn
 
 Run alone: python 02_ais_collector.py [seconds]. Not investment advice."""
 import asyncio
+from datetime import timedelta
 import json
 import math
 import os
@@ -83,6 +84,71 @@ class Fleet:
         if term and time.time() - self.last_pos_row.get(mmsi, 0) > 1800:
             self.last_pos_row[mmsi] = time.time()
             self.rows.append((src, now_utc().replace(tzinfo=None), mmsi, s["type"], lat, lon, sog, s.get("draught"), None, term))
+
+
+# ------------------------------------------------------------------ Norway: BarentsWatch live API (needs Pau's own free API client)
+BW_ID, BW_SECRET = os.environ.get("BW_CLIENT_ID", ""), os.environ.get("BW_CLIENT_SECRET", "")
+BW_TOKEN_URL = "https://id.barentswatch.no/connect/token"
+BW_LATEST = "https://live.ais.barentswatch.no/v1/latest/combined"
+
+
+def _bw_token():
+    import requests
+    r = requests.post(BW_TOKEN_URL, data={"client_id": BW_ID, "client_secret": BW_SECRET, "scope": "ais", "grant_type": "client_credentials"},
+                      timeout=30)
+    r.raise_for_status()
+    j = r.json()
+    return j["access_token"], time.time() + int(j.get("expires_in", 3600)) - 120
+
+
+def _bw_latest(token, since):
+    import requests
+    r = requests.get(BW_LATEST, params={"modelType": "Full", "modelFormat": "Json", "since": since},
+                     headers={"Authorization": f"Bearer {token}"}, timeout=90)
+    if r.status_code == 401:
+        raise PermissionError("token refused")
+    r.raise_for_status()
+    return r.json()
+
+
+def _bw_apply(fleet, rows):
+    n = 0
+    for v in rows or []:
+        mmsi = v.get("mmsi")
+        if not mmsi:
+            continue
+        n += 1
+        d = v.get("draught")
+        if d is not None and d > 30:   # decimetres in some records
+            d = d / 10
+        fleet.static("no", int(mmsi), v.get("shipType"), d)
+        if v.get("latitude") is not None and v.get("longitude") is not None:
+            fleet.position("no", int(mmsi), float(v["latitude"]), float(v["longitude"]), v.get("speedOverGround"))
+    fleet.count["no"] += n
+    return n
+
+
+async def barentswatch(fleet, stop, every=120):
+    """Latest position + static data (Full model, with draught) for every ship in Norwegian waters, every 2 minutes."""
+    token, exp, since = None, 0, (now_utc() - timedelta(hours=6)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    while not stop.is_set():
+        try:
+            if not token or time.time() > exp:
+                token, exp = await asyncio.to_thread(_bw_token)
+            t0 = now_utc()
+            n = _bw_apply(fleet, await asyncio.to_thread(_bw_latest, token, since))
+            since = (t0 - timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            update_state(ais={"no_connected": True, "no_via": "BarentsWatch API", "no_error": None, "no_last": n})
+        except PermissionError:
+            token = None
+        except Exception as e:
+            msg = str(e).replace(BW_SECRET, "***") if BW_SECRET else str(e)
+            update_state(ais={"no_connected": False, "no_via": "BarentsWatch API", "no_error": f"BarentsWatch: {type(e).__name__} {msg}"[:160],
+                              "no_tried": now_utc().isoformat(timespec="seconds")})
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=every)
+        except asyncio.TimeoutError:
+            pass
 
 
 # ------------------------------------------------------------------ Norway: TCP + pyais
@@ -209,7 +275,7 @@ async def main(con, stop=None, seconds=None):
     fleet = Fleet()
     loop = asyncio.get_running_loop()
     cli = finland(fleet, loop, stop)
-    tasks = [asyncio.create_task(norway(fleet, stop)), asyncio.create_task(flush_loop(fleet, con, stop))]
+    tasks = [asyncio.create_task(barentswatch(fleet, stop) if BW_ID and BW_SECRET else norway(fleet, stop)), asyncio.create_task(flush_loop(fleet, con, stop))]
     try:
         if seconds:
             await asyncio.sleep(seconds)
