@@ -29,6 +29,12 @@ terminal-organizer decides where it goes.** Not investment advice.
   Hub and RBOB (`eia_futures`, 1983-2024: EIA stopped publishing them), CFTC legacy COT for 10 markets since 1986
   (`cftc_legacy`, known the Monday after the report), SqueezeMetrics GEX since 2011 (`squeeze_gex`) and Yahoo daily
   OHLC for ^GSPC and GC=F (`yahoo_daily`). FRED, ALFRED and EIA answer curl but not urllib or a custom user agent.
+  Since v51 (crypto): every Hyperliquid perp ever listed, delisted ones included, daily from listing (`hl_daily`);
+  hourly Hyperliquid funding for every coin while it was in the point-in-time top 30 by volume (`hl_funding_all`,
+  133 coins); and the Binance BTCUSDT perp from the public dump data.binance.vision (the API answers 451 from US
+  clouds): 1 h klines with taker buy volume and funding since 2020 (`binance_btc_1h`) and open interest, last
+  5-minute sample of each hour, since Sep 2020 (`binance_btc_oi`). Copies sit in the project's `research-hist/`.
+  Yahoo BTC-USD 1 h (`yahoo_btc_1h`) reports zero volume in half of the hours: do not use its volume.
   For H10 (v51): ALFRED vintages of headline and food CPI since 2008 and ADP since its 2022 relaunch (`alfred_more`),
   weekly gasoline and claims with their publication lag (`fred_weekly`), and every closed Polymarket market on US CPI,
   core CPI, payrolls and unemployment with its resolution and 12-hour price history (`polymarket_macro`, 820
@@ -121,7 +127,21 @@ Nothing has passed. Every line is out of sample, net of costs; details in `resea
 | H15 | Fed funds futures (ZQ front month) vs Polymarket FOMC buckets | 0.86 | 0.76 | — | 1.00 | rejected: 14 usable meetings, 3 bets; futures slightly better calibrated (Brier 0.0084 vs 0.0098), a diagnostic only |
 | H16 | Favourite underpriced the day before, on 821 never-used buckets (non-US central banks, non-US inflation and GDP) | -0.16 | 0.25 | 0.03 | 0.63 | rejected: the H10 hint did not replicate, buckets at 0.60-0.75 won 45 % |
 | H17 | Trade the price move (momentum or reversal over 12 h), never hold through the release | -2.00 | 0.00 | 0.00 | 0.98 | rejected: momentum loses gross; reversal earns 1.2-1.9 cents gross, the bid-ask bounce, less than a 2-cent round trip |
+| H18 | BTC / ETH above their 20-200 day average, else flat, vs same-exposure holding (2015+) | 0.24 | 0.20 | 0.64 | 0.26 | rejected as timing skill; it does cut risk (raw net Sharpe 1.1-1.4 vs 0.95 buy and hold), placebo p 0.003 |
+| H19 | Cross-sectional momentum, point-in-time top 30 Hyperliquid perps, 6 long / 6 short (2023+) | 0.45 | 0.23 | 0.35 | 0.28 | rejected, but the closest crypto one: placebo p 0.007, last two subperiods 1.3-1.4, first -1.3; 3.5 years is too short to tell |
+| H20 | Funding carry across the same perps: short the highest funding, long the lowest | -0.13 | 0.07 | 0.56 | 0.53 | rejected: funding pays ~0.3-0.4 a year, the crowded coins' price moves take 0.45-0.9 back (it is anti-momentum) |
+| H21 | BTC toward liquidation magnets, volume model of the Charts heatmap (Binance 1 h, 2020+) | -0.29 | 0.01 | 0.11 | 0.71 | rejected: the magnet runs the other way |
+| H21b | Same with the open-interest model (Binance OI, Sep 2020+) | 0.13 | 0.02 | 0.11 | 0.40 | rejected: same sign as H21 |
 
 Reading: the textbook premia (trend, carry, momentum, positioning) are weak or gone in liquid ETFs and futures
 since 2000 once costs, out-of-sample selection and every trial are counted. H2 and H7 are the only ones near the
 line; re-testing them needs data newer than their runs, and every new variant counts as a trial.
+
+Crypto (24 Dec, H18-H21b): nothing passes. Two things worth knowing. (1) Cross-sectional momentum among Hyperliquid
+perps (H19) is the only one with a placebo far in the tail; it needs more history, not more variants: re-test it
+once 2027 adds a year. (2) The liquidation-magnet idea is wrong in sign: with either map, more estimated short
+liquidations above than long ones below predicts a *lower* BTC price over the next 1-24 h (rank IC -0.05 to -0.07
+at 1 h, t -12 to -17; beyond a 2x ratio the next 6 h go toward the bigger side only 47 % of the time). The effect is
+about 4 bp an hour, below a 14 bp round trip, and was found after looking: a contrarian version would be a new
+hypothesis on data newer than this run. Reading the heatmap as «price is pulled to the biggest cluster» is not
+supported; it describes where forced orders sit, not where price goes next.

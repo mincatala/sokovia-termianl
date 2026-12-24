@@ -109,6 +109,75 @@ def hl_candles(coins=("BTC", "ETH", "SOL"), interval="1h"):
     return _save(f"hl_candles_{interval}", df, ("coin", "ts"))
 
 
+def hl_daily_all():
+    """Every Hyperliquid perp ever listed (delisted ones included, so the universe has no survivorship), daily
+    candles from listing. A daily bar opening at 00:00 UTC is known at 24:00 UTC."""
+    meta = _get(HL, {"type": "meta"})["universe"]
+    out, end = [], int(time.time() * 1000)
+    for u in meta:
+        c = u["name"]
+        j = _get(HL, {"type": "candleSnapshot", "req": {"coin": c, "interval": "1d", "startTime": end - 5000 * 86400000, "endTime": end}})
+        out += [{"coin": c, "ms": int(k["t"]), "o": float(k["o"]), "h": float(k["h"]), "l": float(k["l"]), "c": float(k["c"]),
+                 "v": float(k["v"]), "delisted": bool(u.get("isDelisted"))} for k in j]
+        time.sleep(0.2)
+    df = pd.DataFrame(out)
+    df["ts"] = pd.to_datetime(df.pop("ms"), unit="ms", utc=True)
+    df["tk"] = df.ts + DAY
+    df = df[df.tk <= pd.Timestamp.now(tz="UTC")]  # drop today's unfinished bar
+    return _save("hl_daily", df, ("coin", "ts"))
+
+
+def hl_funding_universe(top=30, win=30, min_age=60, pad=15, start="2023-05-12", workers=4):
+    """Hourly Hyperliquid funding for every coin while it is in the point-in-time top `top` by trailing `win`-day
+    dollar volume (decided from hl_daily, so the set does not depend on who is big today), plus `pad` days before
+    each stretch for trailing averages. Saved as hl_funding_all."""
+    from concurrent.futures import ThreadPoolExecutor
+    d = pd.read_parquet(paths.HIST / "hl_daily.parquet")
+    d = d[d.ts >= pd.Timestamp(start, tz="UTC")]
+    px = d.pivot_table(index="ts", columns="coin", values="c")
+    dv = (d.assign(dv=d.v * d.c)).pivot_table(index="ts", columns="coin", values="dv")
+    adv = dv.rolling(win, min_periods=win // 2).mean().where(px.notna().cumsum() >= min_age)
+    inu = adv.rank(axis=1, ascending=False) <= top
+    need = inu | inu[::-1].rolling(pad + 1, min_periods=1).max()[::-1].astype(bool)
+    jobs = []
+    for c in need.columns:
+        m = need[c].to_numpy()
+        i = 0
+        while i < len(m):
+            if m[i]:
+                j = i
+                while j + 1 < len(m) and m[j + 1]:
+                    j += 1
+                jobs.append((c, need.index[i], need.index[j] + DAY))
+                i = j + 1
+            else:
+                i += 1
+    print(f"{need.any().sum()} coins, {len(jobs)} stretches")
+
+    def one(job):
+        c, a, b = job
+        t, e, rows = int(a.timestamp() * 1000), int(b.timestamp() * 1000), []
+        while t < e:
+            j = _get(HL, {"type": "fundingHistory", "coin": c, "startTime": t, "endTime": e}, tries=8)
+            if not j:
+                break
+            rows += [{"coin": c, "ms": int(r["time"]), "funding": float(r["fundingRate"]), "premium": float(r.get("premium") or 0)} for r in j]
+            nt = int(j[-1]["time"]) + 1
+            if nt <= t or len(j) < 500:
+                break
+            t = nt
+        return rows
+    out = []
+    with ThreadPoolExecutor(workers) as ex:
+        for k, r in enumerate(ex.map(one, jobs)):
+            out += r
+            if k % 50 == 0:
+                print(k, len(out), flush=True)
+    df = pd.DataFrame(out)
+    df["ts"] = pd.to_datetime(df.pop("ms"), unit="ms", utc=True)
+    df["tk"] = df.ts
+    return _save("hl_funding_all", df[["ts", "coin", "funding", "premium", "tk"]], ("coin", "ts"))
+
 BN = "https://fapi.binance.com"
 
 
@@ -336,6 +405,83 @@ def yahoo_daily(symbols=("^GSPC", "GC=F") + ETF_TREND + ETF_XS):
     return _save("yahoo_daily", df, ("sym", "ts"))
 
 
+def yahoo_btc_1h():
+    """BTC-USD hourly OHLCV from Yahoo (it keeps the last 730 days). The bar opening at t is known at t + 1 h.
+    Re-running merges with the saved file, so the history grows past 730 days."""
+    j = json.loads(_text(f"https://query1.finance.yahoo.com/v8/finance/chart/BTC-USD?interval=1h&range=730d", UA_WEB))
+    r = j["chart"]["result"][0]
+    q = r["indicators"]["quote"][0]
+    rows = [{"ts": pd.Timestamp(t, unit="s", tz="UTC"), "o": o, "h": h, "l": l, "c": c, "v": v or 0.0}
+            for t, o, h, l, c, v in zip(r["timestamp"], q["open"], q["high"], q["low"], q["close"], q["volume"]) if None not in (o, h, l, c)]
+    df = pd.DataFrame(rows)
+    df = df[df.ts.dt.minute == 0]
+    df["tk"] = df.ts + pd.Timedelta(hours=1)
+    df = df[df.tk <= pd.Timestamp.now(tz="UTC")]
+    f = paths.HIST / "yahoo_btc_1h.parquet"
+    if f.exists():
+        df = pd.concat([pd.read_parquet(f), df])
+    return _save("yahoo_btc_1h", df)
+
+
+BV = "https://data.binance.vision/data/futures/um"
+
+
+def _bv_csv(url):
+    """One zipped CSV from Binance's public data dump, as a DataFrame (None when the file does not exist)."""
+    import io, zipfile
+    for a in range(5):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
+                z = zipfile.ZipFile(io.BytesIO(r.read()))
+            with z.open(z.namelist()[0]) as f:
+                txt = f.read().decode()
+            first = txt.split("\n", 1)[0]
+            return pd.read_csv(io.StringIO(txt), header=0 if not first[:1].isdigit() else None)
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return None
+            time.sleep(2 * 2 ** a)
+        except Exception:
+            time.sleep(2 * 2 ** a)
+    return None
+
+
+def binance_vision_btc(sym="BTCUSDT", start="2020-01-01", workers=8):
+    """Binance USD-M perp from data.binance.vision (the public dump; the API answers 451 from US clouds):
+    1 h klines with taker buy volume and funding since 2020, and 5-minute open interest (metrics, since Sep 2020)
+    kept as the last sample of each hour. Saved as binance_btc_1h and binance_btc_oi."""
+    from concurrent.futures import ThreadPoolExecutor
+    months = pd.period_range(start, pd.Period(pd.Timestamp.now(tz="UTC").tz_localize(None), "M") - 1, freq="M")  # complete months
+    kcols = ["open_time", "open", "high", "low", "close", "volume", "close_time", "quote_volume", "count", "taker_buy_volume", "taker_buy_quote_volume", "ignore"]
+    with ThreadPoolExecutor(workers) as ex:
+        ks = list(ex.map(lambda m: _bv_csv(f"{BV}/monthly/klines/{sym}/1h/{sym}-1h-{m}.zip"), months))
+        fs = list(ex.map(lambda m: _bv_csv(f"{BV}/monthly/fundingRate/{sym}/{sym}-fundingRate-{m}.zip"), months))
+        last = months[-1].end_time.normalize() + pd.Timedelta(days=1)
+        days = pd.date_range(last, pd.Timestamp.now(tz="UTC").tz_localize(None).normalize() - pd.Timedelta(days=1))
+        ks += list(ex.map(lambda d: _bv_csv(f"{BV}/daily/klines/{sym}/1h/{sym}-1h-{d:%Y-%m-%d}.zip"), days))
+        mdays = pd.date_range("2020-09-01", pd.Timestamp.now(tz="UTC").tz_localize(None).normalize() - pd.Timedelta(days=1))
+        ms = list(ex.map(lambda d: _bv_csv(f"{BV}/daily/metrics/{sym}/{sym}-metrics-{d:%Y-%m-%d}.zip"), mdays))
+    k = pd.concat([x.set_axis(kcols, axis=1) for x in ks if x is not None])
+    k["ts"] = pd.to_datetime(k.open_time.astype("int64"), unit="ms", utc=True)
+    k = k.rename(columns={"open": "o", "high": "h", "low": "l", "close": "c", "quote_volume": "qv", "taker_buy_quote_volume": "tbqv"})
+    k = k[["ts", "o", "h", "l", "c", "qv", "tbqv"]].astype({c: float for c in ("o", "h", "l", "c", "qv", "tbqv")})
+    f = pd.concat([x for x in fs if x is not None])
+    f.columns = [c.strip() for c in f.columns]
+    f["fts"] = pd.to_datetime(f.calc_time.astype("int64"), unit="ms", utc=True).dt.floor("1h")
+    fr = f.groupby("fts")["last_funding_rate"].sum()
+    k["funding"] = k.ts.map(fr).fillna(0.0).astype(float)  # charged at the bar's opening hour, i.e. on the previous bar's position
+    k["tk"] = k.ts + pd.Timedelta(hours=1)
+    k = k[k.tk <= pd.Timestamp.now(tz="UTC")]
+    _save("binance_btc_1h", k)
+    m = pd.concat([x for x in ms if x is not None])
+    m["t5"] = pd.to_datetime(m.create_time, utc=True)
+    m = m.sort_values("t5")
+    m["ts"] = m.t5.dt.floor("1h")
+    oi = m.groupby("ts").agg(oi=("sum_open_interest_value", "last"), oi_btc=("sum_open_interest", "last")).reset_index()
+    oi["tk"] = oi.ts + pd.Timedelta(hours=1)  # last 5-minute sample of the hour, known by the hour's end
+    return _save("binance_btc_oi", oi)
+
+
 OECD_3M = {"USD": "IR3TIB01USM156N", "EUR": "IR3TIB01EZM156N", "JPY": "IR3TIB01JPM156N", "GBP": "IR3TIB01GBM156N",
            "CHF": "IR3TIB01CHM156N", "CAD": "IR3TIB01CAM156N", "AUD": "IR3TIB01AUM156N"}
 
@@ -558,7 +704,8 @@ SOURCES = {"stablecoins": stablecoins, "coinmetrics": coinmetrics, "hl_funding":
            "cftc_legacy": cftc_legacy, "squeeze_gex": squeeze_gex, "yahoo_daily": yahoo_daily, "rates_3m": rates_3m,
            "alfred_more": alfred_more, "fred_weekly": fred_weekly, "polymarket_macro": polymarket_macro,
            "polymarket_fed": polymarket_fed,
-           "polymarket_other": polymarket_other}
+           "polymarket_other": polymarket_other,
+           "hl_daily": hl_daily_all, "yahoo_btc_1h": yahoo_btc_1h, "binance_vision_btc": binance_vision_btc, "hl_funding_all": hl_funding_universe}
 
 
 def run(names):
