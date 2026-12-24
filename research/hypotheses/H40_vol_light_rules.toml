@@ -1,0 +1,23 @@
+id = "H40_vol_light_rules"
+title = "Volatility traffic light as the video builds it: classify the vol regime, hold one asset per regime"
+hypothesis = """Pau: replicate the video's mechanics (WZ9yQO08ATc), not a return regression. Each day a volatility metric is
+ranked against its own history (expanding percentile, point in time). Lowest 60 % of readings → SVXY; next 37.35 % →
+gold (GLD); top 2.65 % → long mid-term VIX futures (VIXM; VXZ is the video's product but only exists from 2018, so it
+is reported as a check). The split is the video's. Metric: VIX level, or the VIX term ratio VIX/VIX3M. Execution: at
+the close of the signal day (as a decision taken with live values at ~15:55) or at the next close (conservative).
+Net of costs it has a positive out-of-sample Sharpe and a smaller max drawdown than SVXY held."""
+rationale = """The video's claims: SVXY filtered to the best 60 % of stable days ~14 %/yr with max DD -31.8 %; VXZ on 2.65 % of
+days; gold on 37 %. The metric is proprietary; VIX level and term ratio are the two public candidates. The split is
+taken from the video (fitted by them, not by us)."""
+payer = "crash-insurance buyers (SVXY leg)"
+euro_value_if_true = "guess: SVXY premium with half the drawdown"
+data = ["hist_yahoo_vol SVXY, ^VIX, ^VIX3M", "hist_yahoo_vix_etp VIXM, VXZ", "hist_yahoo_daily GLD"]
+universe = ["SVXY", "GLD", "VIXM"]
+bar = "1d"
+horizons_bars = [1]
+grid = "Fixed: metric VIX or VIX/VIX3M x execution same close or next close (4 configs)."
+costs = "ETF 5 bp a side"
+benchmark = "zero (absolute); SVXY held and each leg alone reported"
+kill = "OOS net Sharpe <= 0, or wrong sign in 2 of 3 subperiods: rejected, no variants."
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-24"
