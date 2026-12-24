@@ -1,0 +1,98 @@
+{
+ "hid": "H33_svxy_premium_managed",
+ "title": "Harvest the volatility premium in SVXY with volatility targeting and a VIX-curve exit",
+ "run": "2026-12-24T14:55:11+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2017-06-14 21:00:00",
+   "tv35_none",
+   0.055965
+  ],
+  [
+   "2019-02-28 21:00:00",
+   "tv35_term",
+   0.046341
+  ],
+  [
+   "2020-11-09 21:00:00",
+   "tv35_term",
+   0.039745
+  ],
+  [
+   "2022-07-26 21:00:00",
+   "tv35_term",
+   0.036798
+  ],
+  [
+   "2024-04-10 21:00:00",
+   "tv35_term",
+   0.045031
+  ]
+ ],
+ "best_cfg": "tv35_term",
+ "oos": {
+  "sharpe_ann": 0.379473,
+  "ret_ann": 0.119021,
+  "vol_ann": 0.313647,
+  "sortino_ann": 0.366814,
+  "max_dd": -0.599373,
+  "turnover_ann": 11.489361,
+  "hit": 0.594115,
+  "exposure": 0.918881,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 1.051787,
+  "T": 2145
+ },
+ "dsr": {
+  "dsr": 0.521191,
+  "sr": 0.023905,
+  "sr0": 0.02272,
+  "n_trials": 4,
+  "T": 2145,
+  "skew": -2.57892,
+  "kurt": 22.005175
+ },
+ "pbo": {
+  "pbo": 0.306,
+  "n_comb": 2000,
+  "logit_median": 1.386294
+ },
+ "subperiods_sharpe": [
+  -0.203169,
+  0.605921,
+  0.910903
+ ],
+ "boot_p": 0.144855,
+ "placebo": {
+  "obs": 0.038348,
+  "p": 0.986711,
+  "null_mean": 0.045809,
+  "null_p95": 0.051714
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.608751,
+  "ret_ann": 0.196122,
+  "vol_ann": 0.322171,
+  "sortino_ann": 0.64542,
+  "max_dd": -0.386927,
+  "turnover_ann": 11.58799,
+  "hit": 0.585331,
+  "exposure": 0.926555,
+  "cost_ann": 0.005794,
+  "carry_ann": 0.0,
+  "nw_t": 2.495393,
+  "T": 3826
+ },
+ "notes": "Raw (absolute) results, full sample:\n\n- tv20_none: return 10.5%/yr, vol 23%, Sharpe 0.45, max DD -49%, Feb 2018 -26%, Mar 2020 -25%, Aug 2024 -10%, Apr 2025 -7%, worst year -39% (2018), avg weight 0.57\n- tv20_term: return 10.7%/yr, vol 22%, Sharpe 0.49, max DD -33%, Feb 2018 -5%, Mar 2020 -7%, Aug 2024 -5%, Apr 2025 1%, worst year -22% (2018), avg weight 0.54\n- tv35_none: return 19.1%/yr, vol 35%, Sharpe 0.54, max DD -64%, Feb 2018 -43%, Mar 2020 -40%, Aug 2024 -17%, Apr 2025 -13%, worst year -55% (2018), avg weight 0.81\n- tv35_term: return 19.6%/yr, vol 32%, Sharpe 0.61, max DD -39%, Feb 2018 -8%, Mar 2020 -13%, Aug 2024 -9%, Apr 2025 1%, worst year -29% (2018), avg weight 0.76\n- hold_SVXY: return 29.9%/yr, vol 55%, Sharpe 0.55, max DD -95%, Feb 2018 -90%, Mar 2020 -55%, Aug 2024 -8%, Apr 2025 -17%, worst year -92% (2018), avg weight 1.00",
+ "status": "rejected",
+ "why": [
+  "DSR 0.52 < 0.95",
+  "PBO 0.31 > 0.3",
+  "bootstrap p 0.145 > 0.05",
+  "placebo p 0.987 > 0.05"
+ ]
+}

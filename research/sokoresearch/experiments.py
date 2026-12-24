@@ -1460,3 +1460,51 @@ def h32_vol_managed_spx():
 
 
 EXPERIMENTS["H32_vol_managed_spx"] = h32_vol_managed_spx
+
+
+# ---------------------------------------------------------------- H33: SVXY premium, vol-targeted, curve exit (Pau, 24 Dec)
+def h33_svxy_premium_managed():
+    v = _hist("yahoo_vol")
+    px = bt.bars_from(v[v.sym == "SVXY"], price="ac")
+    vix = bt.bars_from(v[v.sym == "^VIX"], price="c").reindex(px.index).ffill()
+    vix3 = bt.bars_from(v[v.sym == "^VIX3M"], price="c").reindex(px.index).ffill()
+    r = px.pct_change()
+    rv = r.rolling(21).std() * np.sqrt(252)
+    inverted = vix >= vix3
+    cost = 5.0
+    results, sigs = {}, {}
+
+    def pos_from(score, tgt, filt):
+        w = (tgt / score).clip(upper=1.0)
+        if filt:
+            w = w.where(~inverted, 0.0)
+        return w.fillna(0.0)
+
+    for tgt in (0.20, 0.35):
+        for filt in (False, True):
+            k = f"tv{int(tgt * 100)}_{'term' if filt else 'none'}"
+            sigs[k] = (tgt, filt)
+            results[k] = bt.backtest(pos_from(rv, tgt, filt), px, cost, ppy=252)
+
+    def placebo(name):
+        tgt, filt = sigs[name]
+        return (lambda s: stats.sharpe(bt.backtest(pos_from(s, tgt, filt), px, cost, ppy=252).pnl)), rv
+
+    hold = bt.backtest(pd.Series(1.0, index=px.index), px, cost, ppy=252)
+    lines = []
+    for k, res in {**results, "hold_SVXY": hold}.items():
+        m = res.metrics()
+        p = res.pnl
+        yr = (1 + p).groupby(p.index.year).prod() - 1
+        def ep(a, b):
+            q = p[(p.index >= pd.Timestamp(a, tz="UTC")) & (p.index <= pd.Timestamp(b, tz="UTC"))]
+            return (1 + q).prod() - 1
+        lines.append(f"{k}: return {m['ret_ann']:.1%}/yr, vol {m['vol_ann']:.0%}, Sharpe {m['sharpe_ann']:.2f}, max DD {m['max_dd']:.0%}, "
+                     f"Feb 2018 {ep('2018-02-01', '2018-02-28'):.0%}, Mar 2020 {ep('2020-02-20', '2020-03-31'):.0%}, "
+                     f"Aug 2024 {ep('2024-07-25', '2024-08-15'):.0%}, Apr 2025 {ep('2025-04-01', '2025-04-30'):.0%}, "
+                     f"worst year {yr.min():.0%} ({yr.idxmin()}), avg weight {res.held.mean():.2f}")
+    notes = "Raw (absolute) results, full sample:\n\n" + "\n".join(f"- {l}" for l in lines)
+    return gate.evaluate("H33_svxy_premium_managed", results, ppy=252, placebo_fn=placebo, horizon=1, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["H33_svxy_premium_managed"] = h33_svxy_premium_managed

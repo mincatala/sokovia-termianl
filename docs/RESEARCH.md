@@ -162,6 +162,7 @@ Nothing has passed. Every line is out of sample, net of costs; details in `resea
 | H30 | Fade each ETF's residual against six tradable factors (attribution map `findings/_attribution.md`), daily | -0.91 | 0.00 | 0.17 | 1.00 | rejected: the reversal is real gross (+5 % a year, placebo p 0.003) but two-leg costs take 11-17 % |
 | H31 | H30 rebalanced weekly (child, written after H30) | -0.35 | 0.05 | 0.15 | 0.89 | rejected: the reversal is gone within the week (gross +2 % / −4 %) |
 | H32 | Volatility-managed SPY: exposure = target / forecast variance (F1 model or VIX²), weekly | -0.00 | 0.14 | 0.66 | 0.48 | rejected as timing (as Cederburg et al. 2020 found): VIX-only sizing keeps SPY's Sharpe (0.64) with lower vol (13 % vs 19 %) and drawdown (−42 % vs −55 %), but adds no return per unit of exposure |
+| H33 | SVXY premium, vol-targeted (20 / 35 %), flat when VIX ≥ VIX3M, absolute benchmark (Pau) | 0.38 | 0.52 | 0.31 | 0.145 | rejected, but the best-behaved premium strategy so far: tv35 + curve exit 19.6 %/yr, Sharpe 0.61, max DD −39 % (Feb 2018 −8 %, Mar 2020 −13 %) vs SVXY held 29.9 %/yr, max DD −95 % (Feb 2018 −90 %). 14 years of a crash-prone premium are not enough to prove it; candidate for a paper log |
 
 Reading: the textbook premia (trend, carry, momentum, positioning) are weak or gone in liquid ETFs and futures
 since 2000 once costs, out-of-sample selection and every trial are counted. H2 and H7 are the only ones near the

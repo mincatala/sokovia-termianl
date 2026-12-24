@@ -269,3 +269,7 @@
 {"hid":"H32_vol_managed_spx","run":"2026-12-24T14:53:06+00:00","cfg":"har_vix_cap2.0","sr":0.000841307865454174,"T":8281}
 {"hid":"H32_vol_managed_spx","run":"2026-12-24T14:53:06+00:00","cfg":"vix_only_cap1.5","sr":-0.003895180776274606,"T":8281}
 {"hid":"H32_vol_managed_spx","run":"2026-12-24T14:53:06+00:00","cfg":"vix_only_cap2.0","sr":-0.004817000144432545,"T":8281}
+{"hid":"H33_svxy_premium_managed","run":"2026-12-24T14:55:11+00:00","cfg":"tv20_none","sr":0.029308787040713186,"T":3575}
+{"hid":"H33_svxy_premium_managed","run":"2026-12-24T14:55:11+00:00","cfg":"tv20_term","sr":0.0338787000471095,"T":3575}
+{"hid":"H33_svxy_premium_managed","run":"2026-12-24T14:55:11+00:00","cfg":"tv35_none","sr":0.03560822321567763,"T":3575}
+{"hid":"H33_svxy_premium_managed","run":"2026-12-24T14:55:11+00:00","cfg":"tv35_term","sr":0.042136816444830236,"T":3575}
