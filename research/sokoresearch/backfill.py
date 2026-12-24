@@ -728,13 +728,82 @@ def polymarket_other():
     return _save("pm_other_prices", px[["token", "ts", "p", "tk"]], ("token", "ts"))
 
 
+# ---------------------------------------------------------------- Polymarket universe (niche markets, Pau 24 Dec)
+def pm_universe(max_pages=6000):
+    """Every closed Polymarket binary market from the Gamma API (keyset pages of 100): question, event, dates, volume,
+    resolution (outcomePrices of a resolved binary market are 1/0), first token id, neg-risk flag and fee type.
+    Known at closedTime. Saves a checkpoint every 200 pages."""
+    rows, cur = [], None
+
+    def save():
+        df = pd.DataFrame(rows)
+        df["ts"] = pd.to_datetime(df.closed, utc=True, errors="coerce", format="mixed")
+        return _save("pm_universe", df.dropna(subset=["ts"]), ("id",))
+
+    for k in range(max_pages):
+        url = "https://gamma-api.polymarket.com/markets/keyset?closed=true&limit=100" + (f"&after_cursor={cur}" if cur else "")
+        try:
+            d = json.loads(_text(url, UA_WEB))
+        except Exception as e:  # noqa: BLE001
+            print("page", k, e, flush=True); time.sleep(5); continue
+        ms = d.get("markets") or []
+        for m in ms:
+            try:
+                out = json.loads(m.get("outcomes") or "[]"); pr = json.loads(m.get("outcomePrices") or "[]")
+                tok = json.loads(m.get("clobTokenIds") or "[]")
+            except Exception:  # noqa: BLE001
+                continue
+            if len(out) != 2 or len(pr) != 2 or not tok:
+                continue
+            ev = (m.get("events") or [{}])[0]
+            rows.append({"id": m.get("id"), "q": m.get("question"), "slug": m.get("slug"), "event": ev.get("ticker"),
+                         "series": ev.get("seriesSlug") or "", "start": m.get("startDate"), "end": m.get("endDate"),
+                         "closed": m.get("closedTime"), "volume": float(m.get("volumeNum") or 0),
+                         "out0": out[0], "p0": float(pr[0] or 0), "token": tok[0], "neg": bool(m.get("negRisk")),
+                         "fee": m.get("feeType") or "", "uma": m.get("umaResolutionStatus") or ""})
+        cur = d.get("next_cursor")
+        if k % 200 == 0:
+            print("page", k, len(rows), ms[-1].get("id") if ms else None, flush=True)
+            if rows:
+                save()
+        if not cur or not ms:
+            break
+        time.sleep(0.1)
+    return save()
+
+
+def pm_universe_prices(n=10000, seed=11):
+    """12-hour price history (data-api v2, first outcome token) for a uniform random sample of pm_universe binary
+    markets resolved cleanly (p0 in {0, 1}); uniform so that lifetime volume (known only at the end) does not select
+    the sample. Price at t known at t + resolution."""
+    import numpy as np
+    u = pd.read_parquet(paths.HIST / "pm_universe.parquet")
+    u = u[u.p0.isin([0.0, 1.0]) & (u.volume > 0)].copy()
+    smp = u.sample(min(n, len(u)), random_state=seed)
+    rows = []
+    for i, t in enumerate(smp.token):
+        try:
+            d = _curl_json(f"https://data-api.polymarket.com/v2/prices-history?token_id={t}&interval=max")
+        except Exception:  # noqa: BLE001
+            continue
+        rows += [(t, x["timestamp"], float(x["price"]), int(x.get("resolution_seconds") or 43200)) for x in d.get("data", [])]
+        if i % 500 == 0:
+            print(i, len(rows), flush=True)
+        time.sleep(0.1)
+    px = pd.DataFrame(rows, columns=["token", "t", "p", "res"]).drop_duplicates(["token", "t"])
+    px["ts"] = pd.to_datetime(px.t, unit="s", utc=True)
+    px["tk"] = px.ts + pd.to_timedelta(px.res, unit="s")
+    _save("pm_universe_sample", smp, ("id",))
+    return _save("pm_universe_prices", px[["token", "ts", "p", "tk"]], ("token", "ts"))
+
+
 SOURCES = {"stablecoins": stablecoins, "coinmetrics": coinmetrics, "hl_funding": hl_funding, "hl_candles": hl_candles,
            "binance_funding": binance_funding, "binance_klines": binance_klines, "etf_flows": etf_flows,
            "fred_daily": fred_daily, "alfred_releases": alfred_releases, "eia_futures": eia_futures,
            "cftc_legacy": cftc_legacy, "squeeze_gex": squeeze_gex, "yahoo_daily": yahoo_daily, "yahoo_vol": yahoo_vol, "yahoo_vix_etp": yahoo_vix_etp, "fred_cpi": fred_cpi, "rates_3m": rates_3m,
            "alfred_more": alfred_more, "fred_weekly": fred_weekly, "polymarket_macro": polymarket_macro,
            "polymarket_fed": polymarket_fed,
-           "polymarket_other": polymarket_other,
+           "polymarket_other": polymarket_other, "pm_universe": pm_universe, "pm_universe_prices": pm_universe_prices,
            "hl_daily": hl_daily_all, "yahoo_btc_1h": yahoo_btc_1h, "binance_vision_btc": binance_vision_btc, "hl_funding_all": hl_funding_universe}
 
 
