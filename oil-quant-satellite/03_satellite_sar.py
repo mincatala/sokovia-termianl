@@ -92,7 +92,7 @@ def run_sar(con, days=30, interactive=False):
     have = {str(r[0]) for r in run(con, "select date from sar_cushing")}
     todo = {d: n for d, n in passes.items() if d not in have}
     if not todo:
-        update_state(sar={"status": "up to date", "passes_30d": len(passes), "checked": now_utc().isoformat(timespec="seconds")})
+        update_state(sar={"status": "up to date", "hint": None, "error": None, "passes_30d": len(passes), "checked": now_utc().isoformat(timespec="seconds")})
         return 0
     try:
         conn = openeo_conn(interactive)
@@ -114,7 +114,7 @@ def run_sar(con, days=30, interactive=False):
             n += 1
             L.info("SAR %s shadow_index %.2f %%", day, si)
     last = run(con, "select date, shadow_index from sar_cushing order by date desc limit 1")
-    update_state(sar={"status": "ok", "added": n, "last": str(last[0][0]) if last else None,
+    update_state(sar={"status": "ok", "hint": None, "error": None, "added": n, "last": str(last[0][0]) if last else None,
                       "last_index": last[0][1] if last else None, "checked": now_utc().isoformat(timespec="seconds")})
     return n
 
