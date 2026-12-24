@@ -274,3 +274,23 @@ def run():
                 "valid": [k for k, o in out.items() if o["valid"]]}])
     (paths.FINDINGS / "_relations_19.json").write_text(json.dumps(out, indent=1, default=float), encoding="utf-8")
     return out
+
+
+def weekly_var_forecasts():
+    """F1's model as a forecast series: each Friday, SPY's next-5-day variance from log-HAR + VIX (expanding fit on
+    known labels) and from VIX² alone. Index: Friday dates (naive, normalised)."""
+    spy = _px("SPY")
+    r = np.log(spy).diff().dropna()
+    r2 = (r ** 2).clip(lower=1e-8)
+    vix = _px("^VIX", "yahoo_vol", "c").reindex(r.index).ffill()
+    fri = r.index[r.index.weekday == 4]
+    pos = r.index.get_indexer(fri)
+    fut = np.array([r2.iloc[p + 1:p + 6].sum() if p + 6 <= len(r2) else np.nan for p in pos])
+    D = pd.DataFrame({"y": fut, "rv1": r2.loc[fri].to_numpy(), "rv5": r2.rolling(5).mean().loc[fri].to_numpy(),
+                      "rv22": r2.rolling(22).mean().loc[fri].to_numpy(), "vix": (vix.loc[fri] ** 2 / 1e4 / 252).to_numpy()}, index=fri)
+    D = D[D.index >= "1993-03-01"]
+    ly = np.log(D.y.to_numpy())
+    full = np.column_stack([np.log(D[["rv1", "rv5", "rv22"]].to_numpy()), np.log(D.vix.to_numpy())])
+    ff = _expanding_ols(full, ly, 2, 156)
+    rf = pd.Series(ly - ff).expanding().var().shift(2)
+    return pd.DataFrame({"har_vix": np.exp(ff + 0.5 * rf.to_numpy()), "vix_only": D.vix.to_numpy() * 5}, index=D.index)

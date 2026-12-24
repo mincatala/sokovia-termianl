@@ -1422,3 +1422,41 @@ def h31_factor_residual_weekly():
 
 
 EXPERIMENTS["H31_factor_residual_weekly"] = h31_factor_residual_weekly
+
+
+# ---------------------------------------------------------------- H32: volatility-managed S&P (edge board 19, F1)
+def h32_vol_managed_spx():
+    from . import relations
+    y = _hist("yahoo_daily")
+    px = bt.bars_from(y[y.sym == "SPY"], price="ac")
+    V = relations.weekly_var_forecasts()
+    V.index = pd.DatetimeIndex(V.index).tz_localize("UTC") + pd.Timedelta(hours=21)   # known at Friday's close
+    bh = px.pct_change()
+    cost = bt.COSTS_BPS["cme"]
+    results, sigs = {}, {}
+
+    def pos_from(v, cap):
+        tgt = v.expanding(52).median().shift(1)                  # target from past forecasts only
+        w = (tgt / v).clip(upper=cap)
+        return w.reindex(px.index).ffill().fillna(0.0)
+
+    for kind in ("har_vix", "vix_only"):
+        v = V[kind].dropna()
+        for cap in (1.5, 2.0):
+            k = f"{kind}_cap{cap}"
+            sigs[k] = (v, cap)
+            results[k] = _excess(bt.backtest(pos_from(v, cap), px, cost, ppy=252), bh)
+
+    def placebo(name):
+        v, cap = sigs[name]
+        return (lambda s: stats.sharpe(_excess(bt.backtest(pos_from(s, cap), px, cost, ppy=252), bh).pnl)), v
+
+    raw = {k: bt.backtest(pos_from(*sigs[k]), px, cost, ppy=252).metrics() for k in results}
+    hold = bt.backtest(pd.Series(1.0, index=px.index), px, cost, ppy=252).metrics()
+    notes = ("Raw net metrics: " + "; ".join(f"{k}: Sharpe {m['sharpe_ann']:.2f}, vol {m['vol_ann']:.0%}, max DD {m['max_dd']:.0%}, "
+             f"avg exposure {m['exposure']:.2f}" for k, m in raw.items()) +
+             f". SPY held: Sharpe {hold['sharpe_ann']:.2f}, vol {hold['vol_ann']:.0%}, max DD {hold['max_dd']:.0%}.")
+    return gate.evaluate("H32_vol_managed_spx", results, ppy=252, placebo_fn=placebo, horizon=5, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["H32_vol_managed_spx"] = h32_vol_managed_spx
