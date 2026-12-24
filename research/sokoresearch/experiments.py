@@ -1619,3 +1619,54 @@ def h35_svxy_spot_lowdd():
 
 
 EXPERIMENTS["H35_svxy_spot_lowdd"] = h35_svxy_spot_lowdd
+
+
+# ---------------------------------------------------------------- H36: SVXY + VIXM term spread in spot ETPs (Pau)
+def h36_svxy_vixm_term():
+    v, e = _hist("yahoo_vol"), _hist("yahoo_vix_etp")
+    sv = bt.bars_from(v[v.sym == "SVXY"], price="ac")
+    idx = sv.index
+    vm = bt.bars_from(e[e.sym == "VIXM"], price="ac").reindex(idx).ffill()
+    vix = bt.bars_from(v[v.sym == "^VIX"], price="c").reindex(idx).ffill()
+    vix3 = bt.bars_from(v[v.sym == "^VIX3M"], price="c").reindex(idx).ffill()
+    inverted = vix >= vix3
+    closes = {"SVXY": sv, "VIXM": vm}
+    rets = pd.DataFrame({k: c.pct_change() for k, c in closes.items()})
+    cost = 5.0
+
+    def run(h, curve, inv=inverted):
+        base = pd.DataFrame({"SVXY": 1.0, "VIXM": h}, index=idx) / (1 + h)
+        pv = (rets * base).sum(1).rolling(63).std() * np.sqrt(252)
+        w = base.mul((0.15 / pv).clip(upper=1.0), axis=0)        # total weight <= 1
+        if curve:
+            w = w.mul((~inv).astype(float), axis=0)
+        w = w.fillna(0.0)
+        parts = [bt.backtest(w[c], closes[c], cost, ppy=252) for c in w.columns]
+        tot = lambda a: sum(getattr(p, a) for p in parts)
+        return bt.Result(tot("pnl"), tot("gross"), tot("cost"), tot("carry"), tot("held"), 252, sum(p.pos for p in parts))
+
+    results, sigs = {}, {}
+    for h in (0.5, 1.0):
+        for curve in (False, True):
+            k = f"h{int(h * 100)}{'_curve' if curve else ''}"
+            sigs[k] = (h, curve)
+            results[k] = run(h, curve)
+
+    def placebo(name):
+        h, curve = sigs[name]
+        if not curve:
+            return None
+        return (lambda s: stats.sharpe(run(h, True, s.astype(bool)).pnl)), inverted.astype(float)
+
+    def plc(name):
+        out = placebo(name)
+        if out is None:      # no signal to shift: placebo on the curve arm with the same h
+            return placebo(name + "_curve")
+        return out
+
+    lines = [f"- {k}: {_tails(r)}" for k, r in results.items()]
+    notes = "Raw (absolute) results and tails, full sample since 2011:\n\n" + "\n".join(lines)
+    return gate.evaluate("H36_svxy_vixm_term", results, ppy=252, placebo_fn=plc, horizon=1, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["H36_svxy_vixm_term"] = h36_svxy_vixm_term
