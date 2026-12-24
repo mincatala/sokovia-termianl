@@ -11,15 +11,14 @@ rationale = """Liquidations are forced market orders: when price nears a dense c
 prices, crossing it triggers more forced buying (shorts) or selling (longs), which pushes price further. Market
 makers and informed traders hunt those levels; the forced sellers pay for it. Against it: everybody sees the same
 heatmaps, and the estimate is a model, not the venues' real books."""
-data = ["hist_yahoo_btc_1h (BTC-USD hourly OHLCV, last 730 days; bar known at its close)",
-        "hist_hl_funding_all (BTC hourly funding on Hyperliquid, carried on the held position)"]
+data = ["hist_binance_btc_1h (Binance BTCUSDT perp hourly OHLCV, quote volume, taker buy volume and funding since 2020, from data.binance.vision; bar known at its close)"]
 universe = ["BTC"]
 bar = "1h"
 horizons_bars = [6, 24]
-costs = "hyperliquid perp taker + slippage 6.5 bp a side; Hyperliquid hourly funding on the held position"
+costs = "binance perp taker + slippage 7 bp a side (bt.COSTS_BPS['binance_perp']); Binance 8-hourly funding on the held position"
 benchmark = "zero (long or short timing): raw net return"
-decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses; holdout = last 180 days (short history)"
-notes = """This is the volume fallback of the heatmap. The open-interest version (OI changes per venue, which the
-terminal uses when the engine has them) needs 5-minute Binance OI history, registered separately as H21b once the
-data is available."""
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses; holdout = last 365 days"
+notes = """Amended before any test ran (24 Dec): the first data choice, Yahoo BTC-USD 1 h, reports zero volume in half
+of the hours, which breaks a volume model; Binance perp klines replace it. This is the volume fallback of the heatmap. The open-interest version (OI changes per venue, which the
+terminal uses when the engine has them) is H21b."""
 registered = "2026-12-24"
