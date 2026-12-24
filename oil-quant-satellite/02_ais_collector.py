@@ -96,7 +96,8 @@ def _bw_token():
     import requests
     r = requests.post(BW_TOKEN_URL, data={"client_id": BW_ID, "client_secret": BW_SECRET, "scope": "ais", "grant_type": "client_credentials"},
                       timeout=30)
-    r.raise_for_status()
+    if r.status_code >= 400:   # e.g. {"error":"invalid_scope"} or invalid_client: say which
+        raise RuntimeError(f"token HTTP {r.status_code} {r.text[:120]}")
     j = r.json()
     return j["access_token"], time.time() + int(j.get("expires_in", 3600)) - 120
 
