@@ -1,0 +1,19 @@
+id = "H12_polymarket_mom_yoy"
+title = "Polymarket's CPI m/m and y/y markets disagree about the same number"
+hypothesis = """The CPI (and core CPI) y/y print is fixed by the m/m print and two index levels already published (last month
+and twelve months ago). The m/m market's buckets therefore imply a price for every y/y bucket. When the y/y price
+differs from the m/m-implied one by more than the edge, buy the cheap side of the y/y market (config `yoy`) or of the
+m/m market (config `mom`, implied the other way). No Sokovia forecast is needed: it is relative value between two
+markets on one number."""
+rationale = """The two markets have separate, thin order books and different crowds; a bettor who trades one rarely checks
+the other. Who pays: whichever crowd is less informed that month."""
+method = """Market distribution of m/m = bucket prices normalised to sum to 1, spread uniformly over each bucket's unrounded
+range (open-ended buckets 0.3 wide); mapped through y/y = (I[m-1] (1 + x/100) / I[m-12] - 1) × 100 with the index
+levels of the ALFRED vintage known at the decision. Same the other way for the m/m leg."""
+configs = "h 24 × edge {0.05, 0.10} × leg {yoy, mom}: 4 configurations; 2 % of bankroll per bet, 15 % per release, 2-cent cost"
+data = ["pm_macro_markets", "pm_macro_prices", "alfred_releases", "alfred_more"]
+universe = ["cpi (headline) m/m + y/y", "core CPI m/m + y/y"]
+costs = "2 cents per share on entry"
+benchmark = "zero"
+decision = "docs/RESEARCH.md gate, holdout 180 days"
+registered = "2026-12-24"
