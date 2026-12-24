@@ -58,8 +58,13 @@ class Fleet:
         self.last_pos_row = {}
         self.notes = []
 
-    def static(self, src, mmsi, ship_type=None, draught=None):
+    def static(self, src, mmsi, ship_type=None, draught=None, name=None, dest=None):
         s = self.ships.setdefault(mmsi, {})
+        s["src"] = src
+        if name:
+            s["name"] = str(name).strip()[:24]
+        if dest:
+            s["dest"] = str(dest).strip()[:20]
         if ship_type is not None:
             s["type"] = int(ship_type)
         if draught is None or not is_tanker(s.get("type")) or draught <= 0:
@@ -77,7 +82,7 @@ class Fleet:
 
     def position(self, src, mmsi, lat, lon, sog):
         s = self.ships.setdefault(mmsi, {})
-        s.update(lat=lat, lon=lon, sog=sog)
+        s.update(lat=lat, lon=lon, sog=sog, seen=time.time(), src=src)
         if not is_tanker(s.get("type")):
             return
         term = nearest_terminal(lat, lon)
@@ -122,7 +127,7 @@ def _bw_apply(fleet, rows):
         d = v.get("draught")
         if d is not None and d > 30:   # decimetres in some records
             d = d / 10
-        fleet.static("no", int(mmsi), v.get("shipType"), d)
+        fleet.static("no", int(mmsi), v.get("shipType"), d, v.get("name"), v.get("destination"))
         if v.get("latitude") is not None and v.get("longitude") is not None:
             fleet.position("no", int(mmsi), float(v["latitude"]), float(v["longitude"]), v.get("speedOverGround"))
     fleet.count["no"] += n
@@ -163,7 +168,7 @@ def _decode_no(fleet, parts):
     if not mmsi:
         return
     if t == 5:
-        fleet.static("no", mmsi, m.get("ship_type"), m.get("draught"))
+        fleet.static("no", mmsi, m.get("ship_type"), m.get("draught"), m.get("shipname"), m.get("destination"))
     elif t == 24 and m.get("ship_type") is not None:
         fleet.static("no", mmsi, m.get("ship_type"))
     elif t in (1, 2, 3, 18, 19):
@@ -240,7 +245,7 @@ def finland(fleet, loop, stop):
         fleet.count["fi"] += 1
         if msg.topic.endswith("/metadata"):
             dr = d.get("draught")
-            loop.call_soon_threadsafe(fleet.static, "fi", mmsi, d.get("type"), dr / 10 if dr else None)  # decimetres
+            loop.call_soon_threadsafe(fleet.static, "fi", mmsi, d.get("type"), dr / 10 if dr else None, d.get("name"), d.get("destination"))  # decimetres
         else:
             loop.call_soon_threadsafe(fleet.position, "fi", mmsi, d.get("lat"), d.get("lon"), d.get("sog"))
 
@@ -267,6 +272,12 @@ async def flush_loop(fleet, con, stop, every=30):
             cur.executemany("insert into ais_tanker values (?,?,?,?,?,?,?,?,?,?)", rows)
             cur.close()
         tankers = sum(1 for s in fleet.ships.values() if is_tanker(s.get("type")))
+        now = time.time()
+        vs = sorted(((m, s) for m, s in fleet.ships.items() if is_tanker(s.get("type")) and s.get("lat") is not None
+                     and now - s.get("seen", 0) < 6 * 3600), key=lambda x: -x[1].get("seen", 0))[:400]
+        vessels = [[m, s.get("name"), round(s["lat"], 3), round(s["lon"], 3), s.get("sog"), s.get("draught"), s.get("dest"),
+                    nearest_terminal(s["lat"], s["lon"]), s.get("src"), int(now - s.get("seen", now))] for m, s in vs]
+        update_state(vessels=vessels)
         update_state(ais={"msgs_no": fleet.count["no"], "msgs_fi": fleet.count["fi"], "draught_events": fleet.count["events"],
                           "tankers_known": tankers, "last_flush": now_utc().isoformat(timespec="seconds")})
 

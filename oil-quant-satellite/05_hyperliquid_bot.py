@@ -39,8 +39,11 @@ def atr(con, coin, n=ATR_N):
     return float(tr.rolling(n).mean().iloc[-1])
 
 
-def open_trades(con):
-    return con.execute("select * from paper_trades where exit_t is null").df()
+def open_trades(con, mode=None):
+    """Open trades of one book (default: this bot's mode); mode='*' = every book."""
+    if mode == "*":
+        return con.execute("select * from paper_trades where exit_t is null").df()
+    return con.execute("select * from paper_trades where exit_t is null and mode=?", [mode or MODE]).df()
 
 
 def equity(con):
@@ -132,7 +135,7 @@ def _close(con, t, px, reason):
     fees = t.fees_usd + px * t.size_bbl * TAKER_FEE
     run(con, "update paper_trades set exit_t=?, exit=?, reason=?, pnl_usd=?, fees_usd=? where id=?",
         [now_utc().replace(tzinfo=None), px, reason, pnl, fees, t.id])
-    v = venue()
+    v = venue() if t.mode == MODE else None
     if v:
         try:
             v.close(t.coin)
@@ -140,9 +143,10 @@ def _close(con, t, px, reason):
             L.warning("testnet close %s: %s", t.coin, e)
     from importlib import import_module
     import_module("04_train_model").chain_append({"kind": "exit", "id": t.id, "model": t.model, "px": px, "reason": reason,
-                                                  "pnl_usd": round(pnl, 4), "fees_usd": round(fees, 4), "mode": MODE})
+                                                  "pnl_usd": round(pnl, 4), "fees_usd": round(fees, 4), "mode": t.mode})
     L.info("%s %s closed at %.3f (%s) pnl %.2f", t.model, t.side, px, reason, pnl)
-    journal("exit", f"{t.model.upper()} {t.side} closed at {px:.2f} ({reason}): {pnl - fees:+.2f} USDC after fees.", model=t.model, pnl=pnl - fees)
+    tag = "" if t.mode == MODE else " [variant]"
+    journal("exit", f"{t.model.upper()}{tag} {t.side} closed at {px:.2f} ({reason}): {pnl - fees:+.2f} USDC after fees.", model=t.model, pnl=pnl - fees)
 
 
 def tick(con, mids, funding=None):
@@ -150,7 +154,7 @@ def tick(con, mids, funding=None):
     charges funding once an hour. Returns a summary for the state file."""
     now = now_utc()
     today = now.date()
-    for t in open_trades(con).itertuples():
+    for t in open_trades(con, "*").itertuples():     # same exit rules for every book
         px = mids.get(t.coin)
         if px is None:
             continue
@@ -204,6 +208,86 @@ def tick(con, mids, funding=None):
         L.info("%s %s %s x%d at %.3f sl %.3f tp %.3f", model, side, coin, size, px, sl, tp)
         journal("entry", f"{model.upper()} {side} {size} bbl {coin} at {px:.2f} · stop {sl:.2f} (1.5×ATR {a:.2f}) · target {tp:.2f} (1:2). Paper.", model=model)
     return summary(con, mids)
+
+
+# ------------------------------------------------------------------ variant: daily bias + 1h technical entries (paper only)
+V2 = "v2-bias-tech"
+V2_RULES = {"bias_long": 0.55, "bias_short": 0.45, "ema": 20, "rsi": 14, "atr": 14, "sl_atr": 1.5, "tp_r": 2.0, "size": 2,
+            "max_per_day": 3, "last_entry_utc": 22}
+_V2_BAR = {}
+
+
+def _ind(d):
+    c = d.close
+    ema = c.ewm(span=V2_RULES["ema"], adjust=False).mean()
+    dlt = c.diff()
+    up = dlt.clip(lower=0).ewm(alpha=1 / V2_RULES["rsi"], adjust=False).mean()
+    dn = (-dlt.clip(upper=0)).ewm(alpha=1 / V2_RULES["rsi"], adjust=False).mean()
+    rsi = 100 - 100 / (1 + up / dn.replace(0, 1e-12))
+    pc = c.shift(1)
+    tr = pd.concat([d.high - d.low, (d.high - pc).abs(), (d.low - pc).abs()], axis=1).max(axis=1)
+    return ema, rsi, tr.rolling(V2_RULES["atr"]).mean()
+
+
+def tick_v2(con, mids):
+    """Fixed rules, written before any result: the day's frozen probability sets the bias (above 55 % long only,
+    below 45 % short only); a finished 1h candle that crosses its EMA20 in the bias direction with RSI14 on that side
+    of 50 opens 2 barrels, stop 1.5 × ATR14(1h), target 1:2. One open trade per market, at most 3 a day, no entry
+    after 22:00 UTC, out at the end of the UTC day like the original. Paper only, its own book (mode v2-bias-tech)."""
+    now = now_utc()
+    today = now.date()
+    if now.hour >= V2_RULES["last_entry_utc"]:
+        return
+    for model, coin in COINS.items():
+        p = run(con, "select prob_green from predictions where model=? and day=?", [model, str(today)])
+        if not p:
+            continue
+        prob = float(p[0][0])
+        bias = "LONG" if prob > V2_RULES["bias_long"] else "SHORT" if prob < V2_RULES["bias_short"] else None
+        if not bias or (open_trades(con, V2).model == model).any():
+            continue
+        if run(con, "select count(*) from paper_trades where mode=? and model=? and day=?", [V2, model, str(today)])[0][0] >= V2_RULES["max_per_day"]:
+            continue
+        d = con.execute("select t, open, high, low, close from hl_candles where coin=? and interval='1h' order by t desc limit 80", [coin]).df()[::-1]
+        d = d[d.t + pd.Timedelta(hours=1) <= pd.Timestamp(now.replace(tzinfo=None))]   # finished bars only
+        if len(d) < 30:
+            continue
+        bar = str(d.t.iloc[-1])
+        if _V2_BAR.get(model) == bar:
+            continue
+        _V2_BAR[model] = bar
+        ema, rsi, a = _ind(d.reset_index(drop=True))
+        c0, c1, e0, e1, r1, a1 = d.close.iloc[-2], d.close.iloc[-1], ema.iloc[-2], ema.iloc[-1], rsi.iloc[-1], a.iloc[-1]
+        go = (bias == "SHORT" and c0 >= e0 and c1 < e1 and r1 < 50) or (bias == "LONG" and c0 <= e0 and c1 > e1 and r1 > 50)
+        px = mids.get(coin)
+        if not go or px is None or a1 != a1:
+            continue
+        sign = 1 if bias == "LONG" else -1
+        size = V2_RULES["size"]
+        sl = px - sign * V2_RULES["sl_atr"] * a1
+        tp = px + sign * V2_RULES["sl_atr"] * a1 * V2_RULES["tp_r"]
+        tid = f"{V2}-{model}-{bar[:13]}"
+        run(con, "insert or ignore into paper_trades values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            [tid, V2, model, coin, str(today), bias, size, now.replace(tzinfo=None), px, sl, tp, float(a1), px * size / MAX_LEVERAGE,
+             None, None, None, None, px * size * TAKER_FEE, 0.0])
+        from importlib import import_module
+        import_module("04_train_model").chain_append({"kind": "entry", "id": tid, "model": model, "coin": coin, "side": bias, "size_bbl": size,
+                                                      "px": px, "sl": sl, "tp": tp, "atr1h": float(a1), "prob": prob, "mode": V2})
+        journal("entry", f"{model.upper()} [variant] {bias} {size} bbl at {px:.2f}: bias {prob:.0%} + 1h close crossed EMA20 ({e1:.2f}), RSI {r1:.0f} · stop {sl:.2f} · target {tp:.2f}. Paper.", model=model)
+    summary_v2(con, mids)
+
+
+def summary_v2(con, mids=None):
+    tr = con.execute("select * from paper_trades where mode=? order by entry_t", [V2]).df()
+    done = tr[tr.exit_t.notna()]
+    net = (done.pnl_usd - done.fees_usd + done.funding_usd) if len(done) else pd.Series(dtype=float)
+    opn = [{"model": t.model, "coin": t.coin, "side": t.side, "size": t.size_bbl, "entry": t.entry, "sl": t.sl, "tp": t.tp,
+            "px": (mids or {}).get(t.coin), "upnl": None if (mids or {}).get(t.coin) is None else (1 if t.side == "LONG" else -1) * ((mids or {})[t.coin] - t.entry) * t.size_bbl}
+           for t in tr[tr.exit_t.isna()].itertuples()]
+    eq = ACCOUNT_USDC + (float(net.sum()) if len(net) else 0.0)
+    curve = [[str(t.exit_t)[:16], round(ACCOUNT_USDC + float(c), 2)] for t, c in zip(done.itertuples(), net.cumsum())] if len(done) else []
+    update_state(bot_v2={"mode": V2, "equity": round(eq, 2), "start": ACCOUNT_USDC, "n": int(len(done)), "wins": int((net > 0).sum()) if len(net) else 0,
+                         "open": opn, "curve": curve[-400:], "rules": V2_RULES, "tick": now_utc().isoformat(timespec="seconds")})
 
 
 def summary(con, mids=None):

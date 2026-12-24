@@ -226,7 +226,13 @@ async def main():
         mids = M1.load_hl_live(cur)
         f = {r[0]: r[1] for r in run(cur, "select coin, funding_rate from hl_live where t = (select max(t) from hl_live)")}
         live.update(mids)
+        if now_utc().minute in (1, 2):           # fresh finished 1h candles for the variant
+            M1.load_hl_candles(cur, "1h", 1, M1.HL_COINS)
         M5.tick(cur, mids, f)
+        try:
+            M5.tick_v2(cur, mids)
+        except Exception as e:
+            update_state(errors={"variant": f"{now_utc():%Y-%m-%d %H:%M} {e}"[:200]})
         update_state(live={k: v for k, v in mids.items()}, heartbeat=now_utc().isoformat(timespec="seconds"))
 
     def light():
