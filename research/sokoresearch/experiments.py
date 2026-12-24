@@ -1670,3 +1670,68 @@ def h36_svxy_vixm_term():
 
 
 EXPERIMENTS["H36_svxy_vixm_term"] = h36_svxy_vixm_term
+
+
+# ---------------------------------------------------------------- H37: the video's VRP rule traded with SVXY (Pau)
+def _har_vol21(spy_close):
+    """SPY realised vol over the next 21 days (vol points) from a HAR on daily/weekly/monthly realised variance.
+    Expanding OLS refit at each month end on rows whose 21-day target was complete by then."""
+    r2 = np.log(spy_close).diff() ** 2 * 252
+    X = pd.DataFrame({"c": 1.0, "d": r2, "w": r2.rolling(5).mean(), "m": r2.rolling(22).mean()})
+    y = r2[::-1].rolling(21).mean()[::-1].shift(-1)          # mean of days t+1..t+21
+    ok = X.notna().all(1)
+    out = pd.Series(np.nan, index=X.index)
+    pos = {t: i for i, t in enumerate(X.index)}
+    ends = set(X.index.to_series().groupby([X.index.year, X.index.month]).max())
+    beta = None
+    for i, t in enumerate(X.index):
+        if beta is not None and ok.iloc[i]:
+            out.iloc[i] = 100 * np.sqrt(max(float(X.iloc[i].to_numpy() @ beta), 1e-4))
+        if t in ends:
+            last = pos[t] - 21                                 # targets complete by t
+            m = ok & y.notna()
+            m.iloc[max(last, 0):] = False
+            if m.sum() > 500:
+                A, b = X[m].to_numpy(), y[m].to_numpy()
+                beta = np.linalg.lstsq(A, b, rcond=None)[0]
+    return out
+
+
+def h37_svxy_vrp_rule():
+    v = _hist("yahoo_vol")
+    spy = bt.bars_from(v[v.sym == "SPY"], price="ac")
+    vix_all = bt.bars_from(v[v.sym == "^VIX"], price="c")
+    fc = _har_vol21(spy)
+    px = bt.bars_from(v[v.sym == "SVXY"], price="ac")
+    idx = px.index
+    gap = (vix_all.reindex(idx).ffill() - fc.reindex(idx).ffill())
+    rv = px.pct_change().rolling(21).std() * np.sqrt(252)
+    tvw = (0.35 / rv).clip(upper=1.0)
+    cost = 5.0
+
+    def pos_from(score, thr, tv):
+        w = (score > thr).astype(float) * (tvw if tv else 1.0)
+        w[score.isna()] = 0.0
+        return w.fillna(0.0)
+
+    results, sigs = {}, {}
+    for thr in (0.0, 3.0, 6.0):
+        for tv in (False, True):
+            k = f"thr{thr:.0f}{'_tv35' if tv else '_full'}"
+            sigs[k] = (thr, tv)
+            results[k] = bt.backtest(pos_from(gap, thr, tv), px, cost, ppy=252)
+
+    def placebo(name):
+        thr, tv = sigs[name]
+        return (lambda s: stats.sharpe(bt.backtest(pos_from(s, thr, tv), px, cost, ppy=252).pnl)), gap
+
+    hold = bt.backtest(pd.Series(1.0, index=idx), px, cost, ppy=252)
+    sp = pd.DataFrame({"vix": vix_all, "fc": fc, "real": (np.log(spy).diff() ** 2 * 252)[::-1].rolling(21).mean()[::-1].shift(-1) ** 0.5 * 100}).dropna()
+    lines = [f"- {k}: {_tails(r)}" for k, r in results.items()] + [f"- SVXY held: {_tails(hold)}"]
+    notes = (f"HAR forecast vs realised next 21 days (SPY, {len(sp)} days): mean forecast {sp.fc.mean():.1f}, realised {sp.real.mean():.1f}, "
+             f"VIX {sp.vix.mean():.1f}; VIX - forecast > 0 on {(sp.vix > sp.fc).mean():.0%} of days. Share of SVXY days with gap > 0 / 3 / 6: "
+             f"{(gap > 0).mean():.0%} / {(gap > 3).mean():.0%} / {(gap > 6).mean():.0%}.\n\nRaw (absolute) results and tails, full sample:\n\n" + "\n".join(lines))
+    return gate.evaluate("H37_svxy_vrp_rule", results, ppy=252, placebo_fn=placebo, horizon=1, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["H37_svxy_vrp_rule"] = h37_svxy_vrp_rule

@@ -285,3 +285,16 @@
 {"hid":"H36_svxy_vixm_term","run":"2026-12-24T15:17:46+00:00","cfg":"h50_curve","sr":0.045170002820291974,"T":3575}
 {"hid":"H36_svxy_vixm_term","run":"2026-12-24T15:17:46+00:00","cfg":"h100","sr":0.026537976398265533,"T":3575}
 {"hid":"H36_svxy_vixm_term","run":"2026-12-24T15:17:46+00:00","cfg":"h100_curve","sr":0.037280456871425914,"T":3575}
+{"hid":"H37_svxy_vrp_rule","run":"2026-12-24T16:12:11+00:00","cfg":"thr0_full","sr":0.0,"T":3575}
+{"hid":"H37_svxy_vrp_rule","run":"2026-12-24T16:12:11+00:00","cfg":"thr0_tv35","sr":0.0,"T":3575}
+{"hid":"H37_svxy_vrp_rule","run":"2026-12-24T16:12:11+00:00","cfg":"thr3_full","sr":0.0,"T":3575}
+{"hid":"H37_svxy_vrp_rule","run":"2026-12-24T16:12:11+00:00","cfg":"thr3_tv35","sr":0.0,"T":3575}
+{"hid":"H37_svxy_vrp_rule","run":"2026-12-24T16:12:11+00:00","cfg":"thr6_full","sr":0.0,"T":3575}
+{"hid":"H37_svxy_vrp_rule","run":"2026-12-24T16:12:11+00:00","cfg":"thr6_tv35","sr":0.0,"T":3575}
+{"hid":"H37_svxy_vrp_rule","void_run":"2026-12-24T16:12:11+00:00","reason":"bug: month-end refit never ran (Timestamp vs numpy datetime64 membership test), so the HAR forecast was all NaN and every config stayed in cash. Fixed; its 6 trials stay in the DSR."}
+{"hid":"H37_svxy_vrp_rule","run":"2026-12-24T16:12:27+00:00","cfg":"thr0_full","sr":0.0339789779439557,"T":3575}
+{"hid":"H37_svxy_vrp_rule","run":"2026-12-24T16:12:27+00:00","cfg":"thr0_tv35","sr":0.03281692476485842,"T":3575}
+{"hid":"H37_svxy_vrp_rule","run":"2026-12-24T16:12:27+00:00","cfg":"thr3_full","sr":0.01961857857368729,"T":3575}
+{"hid":"H37_svxy_vrp_rule","run":"2026-12-24T16:12:27+00:00","cfg":"thr3_tv35","sr":0.025509229134601283,"T":3575}
+{"hid":"H37_svxy_vrp_rule","run":"2026-12-24T16:12:27+00:00","cfg":"thr6_full","sr":0.01648958579937754,"T":3575}
+{"hid":"H37_svxy_vrp_rule","run":"2026-12-24T16:12:27+00:00","cfg":"thr6_tv35","sr":0.024181004015546778,"T":3575}
