@@ -1,4 +1,4 @@
-# H25_vrp_adaptive · Sell S&P volatility only when a re-estimated model says the VIX overprices next month's realised vol
+# H27_vrp_adaptive · Sell S&P volatility only when a re-estimated model says the VIX overprices next month's realised vol
 
 Run 2026-12-24T14:07:53+00:00 UTC · status **rejected** (DSR 0.08 < 0.95; PBO 0.87 > 0.3; bootstrap p 0.305 > 0.05; placebo p 0.199 > 0.05)
 

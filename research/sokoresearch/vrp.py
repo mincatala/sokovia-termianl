@@ -1,4 +1,4 @@
-"""H25: the variance risk premium, timed by a regression that is re-estimated as data arrive (Quant Guild video,
+"""H27: the variance risk premium, timed by a regression that is re-estimated as data arrive (Quant Guild video,
 "How to Quant Trade in 3 Minutes"). Also the descriptive facts the video rests on: implied vs realised vol, the
 regression, the variance-swap carry and its structural breaks. Not investment advice."""
 import numpy as np
@@ -97,7 +97,7 @@ def describe(D):
             "reg_by_4y": roll_b}
 
 
-def h25_vrp_adaptive(yd, yv):
+def h27_vrp_adaptive(yd, yv):
     D = frame(yd, yv)
     T = D[D.svxy.notna()].copy()                          # tradable since Oct 2011
     px = (1 + T.short_vol_ret.fillna(0.0)).cumprod()
@@ -145,7 +145,7 @@ def h25_vrp_adaptive(yd, yv):
         f"Cboe PutWrite ^PUT vs SPY since 1996: beta {beta_put:.2f}, annual alpha {resid.mean() * 252:.1%} (t {resid.mean() / resid.std() * np.sqrt(len(resid)):.1f}).\n\n"
         f"Average time in the trade by config: { {k: round(v, 2) for k, v in gross.items()} }. "
         f"Results above are the excess over always-short at the same past average exposure (timing and adaptation only).")
-    return gate.evaluate("H25_vrp_adaptive", results, ppy=252, placebo_fn=placebo, horizon=H, holdout_days=365, notes=notes)
+    return gate.evaluate("H27_vrp_adaptive", results, ppy=252, placebo_fn=placebo, horizon=H, holdout_days=365, notes=notes)
 
 
 def _excess(res, bh):

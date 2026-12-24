@@ -486,7 +486,7 @@ VOL_SYMS = ("^VIX", "^VIX3M", "^VIX9D", "^VVIX", "SVXY", "VXX", "^PUT", "SPY")
 
 
 def yahoo_vol():
-    """Volatility instruments (H25): VIX family (index closes at 16:15 ET, inside the 21:00 UTC tk), SVXY (-1x short
+    """Volatility instruments (H27): VIX family (index closes at 16:15 ET, inside the 21:00 UTC tk), SVXY (-1x short
     VIX futures until 27 Feb 2018, -0.5x after), VXX (2018+), Cboe PutWrite ^PUT, SPY."""
     return yahoo_daily(VOL_SYMS, "yahoo_vol")
 

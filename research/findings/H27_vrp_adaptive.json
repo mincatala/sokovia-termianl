@@ -1,5 +1,5 @@
 {
- "hid": "H25_vrp_adaptive",
+ "hid": "H27_vrp_adaptive",
  "title": "Sell S&P volatility only when a re-estimated model says the VIX overprices next month's realised vol",
  "run": "2026-12-24T14:07:53+00:00",
  "configs": 12,

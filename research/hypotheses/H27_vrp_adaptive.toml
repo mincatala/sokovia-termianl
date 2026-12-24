@@ -1,4 +1,4 @@
-id = "H25_vrp_adaptive"
+id = "H27_vrp_adaptive"
 title = "Sell S&P volatility only when a re-estimated model says the VIX overprices next month's realised vol"
 hypothesis = """The VIX overstates the S&P 500's realised volatility over the next 21 trading days on average (the variance
 risk premium). A regression of that future realised vol on today's VIX and last month's realised vol gives an
