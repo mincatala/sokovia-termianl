@@ -825,3 +825,29 @@ def h16_polymarket_favourites():
 
 
 EXPERIMENTS["H16_polymarket_favourites"] = h16_polymarket_favourites
+
+
+def h17_polymarket_price_moves():
+    from . import polymacro as P
+    M_ = P.move_panel()
+    clean = M_[M_.clean & M_.pn.notna()]
+    idx = pd.date_range(clean["T"].min(), clean["T"].max(), freq="12h")
+    ppy = 730
+    results, lines = {}, ["| Config | Trades | Hit | Final $ (2 c) | Final $ (4 c) |", "|---|---|---|---|---|"]
+    for direction in ("momentum", "reversal"):
+        for k in (1, 2):
+            for thr in (0.03, 0.06):
+                name = f"{direction}_k{k}_thr{thr:.2f}"
+                r, tr = P.rule_moves(M_, direction, k, thr)
+                r = r.reindex(idx).fillna(0.0)
+                r4 = P.rule_moves(M_, direction, k, thr, cost=0.04)[0].reindex(idx).fillna(0.0)
+                held = (r != 0).astype(float)
+                results[name] = bt.Result(r, r, r * 0, r * 0, held, ppy, held)
+                lines.append(f"| `{name}` | {len(tr)} | {(tr.ret > 0).mean():.0%} | {200 * (1 + r).prod():.0f} | {200 * (1 + r4).prod():.0f} |")
+    notes = f"{clean.token.nunique()} markets, {len(clean)} tradable 12-hour steps, {idx.min():%d %b %Y} → {idx.max():%d %b %Y}. $200 compounding, 20 % gross per 12 hours, whole sample (holdout included):\n\n" + "\n".join(lines)
+    r = gate.evaluate("H17_polymarket_price_moves", results, ppy, holdout_days=180, n_folds=5, horizon=1, notes=notes)
+    gate._log([{"hid": "H17_polymarket_price_moves", "run": r["run"], "holdout_opened": True, "note": "whole-sample table in the findings note"}])
+    return r
+
+
+EXPERIMENTS["H17_polymarket_price_moves"] = h17_polymarket_price_moves

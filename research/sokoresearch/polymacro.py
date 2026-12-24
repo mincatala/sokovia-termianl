@@ -654,3 +654,49 @@ def rule_favourite(O_, lo, hi=0.97, cost=0.02, frac=0.03):
             out.append({"day": r.day, "fam": r.series, "m": r.m, "event": r.event, "side": "yes", "price": r.p + cost,
                         "frac": frac, "won": r.y == 1.0, "p_mkt": r.p})
     return pd.DataFrame(out)
+
+
+# ------------------------------------------------------------------ H17: trade the price, not the outcome
+def move_panel():
+    """One row per token and 12-hour bucket: price, the moves over the last 1 and 2 buckets, the next bucket's price,
+    and whether the next bucket closes at least 24 h before the market's end date. Consecutive buckets only."""
+    tabs = []
+    for mname, pname in (("pm_macro_markets", "pm_macro_prices"), ("pm_fed_markets", "pm_fed_prices"), ("pm_other_markets", "pm_other_prices")):
+        mk, px = _hist(mname), _hist(pname)
+        end = {}
+        for r in mk.itertuples():
+            e = pd.Timestamp(r.end) if r.end else pd.NaT
+            if pd.isna(e):
+                continue
+            end[r.token] = e.tz_convert("UTC") if e.tzinfo else e.tz_localize("UTC")
+        px = px[px.token.isin(end)].sort_values(["token", "ts"]).copy()
+        px["end"] = px.token.map(end)
+        tabs.append(px)
+    px = pd.concat(tabs)
+    g = px.groupby("token")
+    step = pd.Timedelta(hours=12)
+    px["p1"] = g.p.shift(1)
+    px["p2"] = g.p.shift(2)
+    px["pn"] = g.p.shift(-1)
+    ok1 = (px.ts - g.ts.shift(1)) == step
+    ok2 = ok1 & ((g.ts.shift(1) - g.ts.shift(2)) == step)
+    okn = (g.ts.shift(-1) - px.ts) == step
+    px["d1"] = (px.p - px.p1).where(ok1)
+    px["d2"] = (px.p - px.p2).where(ok2)
+    px["pn"] = px.pn.where(okn)
+    px["T"] = px.tk  # decision time: this bucket's price has just become final
+    px["clean"] = (px["T"] + step) <= (px.end - pd.Timedelta(hours=24))  # the trade is closed a day before the end date
+    return px[["token", "T", "p", "d1", "d2", "pn", "clean"]]
+
+
+def rule_moves(M_, direction, k, thr, cost=0.02, gross=0.20):
+    """Per decision time: mean return of the trades opened then, times the gross exposure. Returns a Series by T."""
+    d = M_[M_.clean & M_.pn.notna() & M_.p.between(0.05, 0.95)]
+    mv = d[f"d{k}"]
+    d = d[mv.abs() > thr].copy()
+    sgn = np.sign(d[f"d{k}"]) * (1 if direction == "momentum" else -1)
+    long_yes = sgn > 0
+    entry = np.where(long_yes, d.p, 1 - d.p)
+    exitp = np.where(long_yes, d.pn, 1 - d.pn)
+    d["ret"] = (exitp - entry - cost) / entry
+    return d.groupby("T").ret.mean() * gross, d

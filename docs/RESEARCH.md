@@ -120,6 +120,7 @@ Nothing has passed. Every line is out of sample, net of costs; details in `resea
 | H14 | Long-shot buckets overpriced, buy No | -1.30 | 0.00 | 0.97 | 0.98 | rejected; prices under 15 % are well calibrated (1.3 % priced, 1.5 % won) |
 | H15 | Fed funds futures (ZQ front month) vs Polymarket FOMC buckets | 0.86 | 0.76 | — | 1.00 | rejected: 14 usable meetings, 3 bets; futures slightly better calibrated (Brier 0.0084 vs 0.0098), a diagnostic only |
 | H16 | Favourite underpriced the day before, on 821 never-used buckets (non-US central banks, non-US inflation and GDP) | -0.16 | 0.25 | 0.03 | 0.63 | rejected: the H10 hint did not replicate, buckets at 0.60-0.75 won 45 % |
+| H17 | Trade the price move (momentum or reversal over 12 h), never hold through the release | -2.00 | 0.00 | 0.00 | 0.98 | rejected: momentum loses gross; reversal earns 1.2-1.9 cents gross, the bid-ask bounce, less than a 2-cent round trip |
 
 Reading: the textbook premia (trend, carry, momentum, positioning) are weak or gone in liquid ETFs and futures
 since 2000 once costs, out-of-sample selection and every trial are counted. H2 and H7 are the only ones near the
