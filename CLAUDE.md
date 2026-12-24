@@ -1,6 +1,6 @@
 # Sokovia Partners · Terminal macro
 
-A Bloomberg-style macro terminal published as a Claude artifact. This repo holds every file in the artifact, at v49 (23 Dec 2026).
+A Bloomberg-style macro terminal published as a Claude artifact. This repo holds every file in the artifact, at v50 (24 Dec 2026).
 
 - Artifact: https://claude.ai/artifact/VsNQjxLVjnzMwb3sjV3fNR (slug e9c843d3-40dc-4d7e-b641-8a74f1ddda02).
 - To update it from Claude Code, give Claude this URL. Without it, a new session creates a new artifact instead of updating this one.
@@ -89,6 +89,7 @@ A Bloomberg-style macro terminal published as a Claude artifact. This repo holds
   - Tested through the gate: H3 macro-surprise drift, H4 GEX regime, H5 energy carry, H6 CFTC contrarian, H7 multi-asset trend, H8 momentum/low-vol screener over country and sector ETFs, H9 FX carry. **All rejected**, so nothing was added to Brain (Pau: only validated signals go in). Closest: H7 (OOS 0.37, boot p 0.065) and H2.
   - `python -m sokoresearch signals freeze|score|show`: append-only `db/signals.ndjson` with a hash chain; freezes the daily decision of every promoted or candidate hypothesis and scores it after its horizon. Empty until something passes.
   - Gate fixes: holdout lines no longer crash the DSR; `void_run` registry lines (used once, for H5's buggy first run) keep the trials but free the holdout.
+- **v50: TRIANGLE you can read.** Three tiles (next print with a model · Sokovia vs consensus · market vs Sokovia, C models last), then 1 · NEXT PRINTS: one card per release model (`triCards`/`triCard`: forecast ± miss, grade, number line Sokovia band / consensus / last print, last 12 out-of-sample periods, last print vs Sokovia ✓/✗), always shown even when the week's calendar has no consensus (the calendar is ForexFactory's current week only; the line under the title says how many US releases it holds); other US releases this week as chips. 2 · POLICY: one row per variable with a number line (market · Sokovia · anchor · yours; recession anchor = base rate). Click a card or row → panel (`triPanel`, `TRS`) with what Sokovia expects, method, «How valid», 2y impact, override input and a history chart (`triDetChart`, from `fchist`). 3 · GDP nowcasts unchanged. Method text in «How the Sokovia view is built».
 - **SOKO:** the analyst drawer (◆ SOKO, Ctrl+J). It uses Groq only, model `openai/gpt-oss-120b`.
 - **Engine health (18 Dec):** FRED 181 series OK. Errors: ForexFactory 429, Google News 429, GDELT, and Cboe NDX 403.
 - **Shared copy of `mkt`, `gex`, `surp`:** a database document holds at most 256 KiB. `mkt` (63 series × 520 days, ~800 KB raw) is packed as [first date, day gaps, closes] and split over `live/mkt` (with `n` = parts) and `live/mkt_1…mkt_3`; `gex` numbers are rounded; `surp` is sent every minute (throttled) when it changed, not only on a new print. `gex` still needs Cboe to answer (403).
