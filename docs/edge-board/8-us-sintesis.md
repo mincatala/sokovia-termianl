@@ -37,3 +37,20 @@ Not investment advice.
 Fed funds futures "over-pricing hikes" (term premium), short vol, trend, the inversion-recession trade,
 post-release drift (H3), COT, GEX direction (H4), "Fed liquidity drives the S&P", pre-FOMC drift (published,
 largely gone), Polymarket release buckets (H10-H17).
+
+## Is item 1 profitable? (simulation, `tools/sim_judgement_log.py`, synthetic, 0 trials)
+Model: the market price p is calibrated; the true probability is p + w·(Pau − p), where **w** is how much weight
+Pau deserves next to the market (H11 found w = 0.10-0.15 for the Sokovia models). Bet one contract on the side of
+Pau whenever he differs by 10-25 points, held to resolution, cost 1-2 cents.
+
+| w (weight on Pau) | Net EV per $1 contract, 2 c / 1 c | Power (t > 1.96) at 25 · 60 · 130 · 500 · 1000 calls, 2 c |
+|---|---|---|
+| 0.10 (like Sokovia) | -0.1 c / +0.6 c | 3 % at every n: **not profitable** |
+| 0.20 | +1.4 c / +2.4 c | 5 · 5 · 6 · 12 · 17 % |
+| 0.30 | +3.1 c / +4.2 c | 8 · 8 · 13 · 34 · 61 % |
+| 0.50 | +6.6 c / +7.8 c | 12 · 22 · 40 · 91 · 100 % |
+
+* **Break-even:** w ≈ 0.12 at 2 cents. Pau has to be clearly more informative than our models (w ≥ 0.2-0.3) to earn anything worth the time.
+* **Size (guess):** €100 per call, ~130 disagreement calls a year → about €350/yr at w = 0.2, €800 at 0.3, €1,700 at 0.5, before tax.
+* **Time to know:** even at w = 0.5 (very skilled), 25 calls detect it only 12 % of the time; it takes about 500 calls (~4 years at 130 a year). So the 31 March kill rule can only catch obvious lack of skill, never confirm skill.
+* **Faster:** score every call by Brier against the market (not only disagreements), and add more short questions that resolve within weeks (20+ a week), so the sample grows 4× faster.
