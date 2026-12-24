@@ -91,8 +91,30 @@ def views(con):
     PC-off gaps, data store and the hash-chain check."""
     EXPORT.mkdir(parents=True, exist_ok=True)
     r2 = lambda v: None if v is None or v != v else round(float(v), 2)
+    if run(con, "select count(*) from hl_candles where coin='xyz:EUR' and interval='1d'")[0][0] < 60:   # first run: the dollar's legs
+        M1.load_hl_candles(con, "1d", 200, list(M1.DXY_LEGS))
+        M1.load_hl_candles(con, "1h", 22, list(M1.DXY_LEGS))
     # daily chart: both HL oils (OHLC), Yahoo Brent and DXY closes, on one date axis, last 180 days
     hl = con.execute("select coin, cast(t as date) d, open, high, low, close from hl_candles where interval='1d' and t >= now() - interval 200 day").df()
+
+    def hl_dollar(df, kf, keys):
+        """Dollar index from Hyperliquid's EUR, JPY and GBP perps with DXY's own weights (missing legs held flat),
+        scaled to Yahoo's DXY on the last common day so the level reads like DXY."""
+        legs = {c: {kf(r): r.close for r in df[df.coin == c].itertuples()} for c in M1.DXY_LEGS}
+        out, last = [], {}
+        for t in keys:
+            for c in legs:
+                if t in legs[c]:
+                    last[c] = legs[c][t]
+            if "xyz:EUR" in last and "xyz:JPY" in last:
+                v = 1.0
+                for c, w in M1.DXY_LEGS.items():
+                    v *= (last.get(c) or 1.28) ** w   # GBP listed only since May 2026
+                out.append(v)
+            else:
+                out.append(None)
+        return out
+
     yf = con.execute("select sym, date d, close from yf_daily where sym in ('BZ=F','DX-Y.NYB','CL=F') and date >= current_date - 200").df()
     days = sorted({str(d)[:10] for d in hl.d} | {str(d)[:10] for d in yf.d})[-180:]
     def ohlc(coin):
@@ -101,19 +123,23 @@ def views(con):
     def close(sym):
         m = {str(r.d)[:10]: r2(r.close) for r in yf[yf.sym == sym].itertuples()}
         return [m.get(d) for d in days]
-    chart = {"days": days, "cl": ohlc("xyz:CL"), "br": ohlc("xyz:BRENTOIL"), "bz": close("BZ=F"), "dxy": close("DX-Y.NYB")}
+    raw = hl_dollar(hl, lambda r: str(r.d)[:10], days)
+    yd = close("DX-Y.NYB")
+    k = next((y / r for r, y in zip(reversed(raw), reversed(yd)) if r and y), None)
+    hl_dx = k is not None and sum(1 for r in raw if r) > 20
+    dxy = [round(r * k, 2) if r else None for r in raw] if hl_dx else yd
+    chart = {"days": days, "cl": ohlc("xyz:CL"), "br": ohlc("xyz:BRENTOIL"), "bz": close("BZ=F"), "dxy": dxy,
+             "dxy_src": "HL dollar (EUR·JPY·GBP perps, DXY weights)" if hl_dx else "DX-Y.NYB (Yahoo)"}
     # hourly, last 30 days (on demand)
-    h1 = con.execute("select coin, t, open, high, low, close from hl_candles where interval='1h' and t >= now() - interval 31 day order by t").df()
+    h1 = con.execute("select coin, t, open, high, low, close from hl_candles where interval='1h' and t >= now() - interval 21 day order by t").df()
     hours = sorted({str(t)[:16] for t in h1.t})
     def ohlc1(coin):
         m = {str(r.t)[:16]: [r2(r.open), r2(r.high), r2(r.low), r2(r.close)] for r in h1[h1.coin == coin].itertuples()}
         return [m.get(h) for h in hours]
-    dmap = dict(zip(days, chart["dxy"]))
-    last, dx = None, []
-    for h in hours:          # daily DXY carried over the hours of each day
-        last = dmap.get(h[:10], last)
-        dx.append(last)
-    (EXPORT / "chart_1h.json").write_text(json.dumps({"t": hours, "cl": ohlc1("xyz:CL"), "br": ohlc1("xyz:BRENTOIL"), "dxy": dx}), encoding="utf-8")
+    r1 = hl_dollar(h1, lambda r: str(r.t)[:16], hours)
+    dx = [round(r * k, 3) if (r and k) else None for r in r1]
+    h1 = {"t": hours, "cl": ohlc1("xyz:CL"), "br": ohlc1("xyz:BRENTOIL"), "dxy": dx}
+    (EXPORT / "chart_1h.json").write_text(json.dumps(h1), encoding="utf-8")
     # PC-off gaps: > 15 min without a live row, last 90 days
     ts = [r[0] for r in run(con, "select distinct date_trunc('minute', t) from hl_live where t >= now() - interval 90 day order by 1")]
     gaps = [[str(a)[:16], str(b)[:16]] for a, b in zip(ts, ts[1:]) if (b - a).total_seconds() > 900][-50:]
@@ -131,7 +157,7 @@ def views(con):
     for t, c in STORE_TABLES:
         n, a, b = run(con, f"select count(*), min({c}), max({c}) from {t}")[0]
         store.append([t, int(n), None if a is None else str(a)[:16], None if b is None else str(b)[:16]])
-    update_state(chart=chart, gaps=gaps, trades=trades[-60:], trades_n=len(trades), store=store, chain=_chain_check(),
+    update_state(chart=chart, chart1h=h1, gaps=gaps, trades=trades[-60:], trades_n=len(trades), store=store, chain=_chain_check(),
                  export=str(EXPORT))
     return len(trades)
 

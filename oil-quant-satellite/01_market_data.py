@@ -23,6 +23,8 @@ L = log("01_market_data")
 YF_SYMBOLS = ["CL=F", "BZ=F", "RB=F", "HO=F", "DX-Y.NYB"]
 HL_URL = "https://api.hyperliquid.xyz/info"
 HL_COINS = [v[1] for v in INSTRUMENTS.values()]
+DXY_LEGS = {"xyz:EUR": -0.576, "xyz:JPY": 0.136, "xyz:GBP": -0.119}   # DXY weights of the legs Hyperliquid lists (xyz:DXY is delisted)
+CHART_COINS = HL_COINS + list(DXY_LEGS)   # the dollar on Hyperliquid, for the terminal's chart only (not a model input)
 EIA_SERIES = "W_EPC0_SAX_YCUOK_MBBL"   # Cushing, OK ending stocks of crude oil excluding SPR, thousand barrels
 UA = {"User-Agent": "oil-quant-satellite/1.0"}
 UA_CURL = {"User-Agent": "curl/8.5.0"}   # EIA's pages answer curl's default agent only
@@ -130,11 +132,11 @@ def hl(body):
     return r.json()
 
 
-def load_hl_candles(con, interval="1d", days=None):
+def load_hl_candles(con, interval="1d", days=None, coins=None):
     n = 0
     end = int(time.time() * 1000)
     start = end - int((days or 400) * 86400e3)
-    for coin in HL_COINS:
+    for coin in coins or CHART_COINS:
         c = _retry(lambda: hl({"type": "candleSnapshot", "req": {"coin": coin, "interval": interval, "startTime": start, "endTime": end}}),
                    f"HL candles {coin} {interval}")
         if not c:
@@ -174,7 +176,7 @@ def load_hl_live(con):
     meta, ctxs = res
     t, mids, rows = now_utc().replace(tzinfo=None), {}, []
     for a, x in zip(meta["universe"], ctxs):
-        if a["name"] in HL_COINS:
+        if a["name"] in CHART_COINS:
             f = lambda k: float(x[k]) if x.get(k) not in (None, "") else None
             mid = f("midPx") or f("markPx")
             mids[a["name"]] = mid
