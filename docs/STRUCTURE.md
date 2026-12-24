@@ -296,3 +296,54 @@ Checked against `docs/STRUCTURE.md` and `index.html` on 24 Dec 2026. Section of 
 | Forward record | `brain/track` is for macro release models; research `signals.ndjson` holds only promoted/candidate hypotheses | own record in the tab; not shown in Brain, Today or TRACK (H41 rejected: only validated signals go into Brain) |
 
 What the user notices: one new tab in Commodities between POSITIONING and WHO SUPPLIES; `OIL`/`OILM`/`PAPER` jump there. Nothing else moves. Labels say paper signal, scenarios only, «Not investment advice».
+
+## (i) Oil model · see everything (owner's request, 24 Dec 2026)
+
+Pau: see the traded Hyperliquid asset in a double chart with the dollar and Brent, the brain, the satellite pictures, the history of all stored data and of every trade, and connect the Hyperliquid testnet. Replaces the (h) rule «no price chart in `oil`»: this chart is not a market screen, it is the trade record drawn on prices (markers, stops, gaps); the curve, carry and price context stay in `cmdty/curve`. Everything stays inside `cmdty/oil`: no new view, no F-key, no side-menu entry (still `SUBS('cmdty')`), nothing in Brain, Today or TRACK (H41 rejected; only validated signals go to Brain).
+
+### Layout (`cmOil` split into four sub-tabs)
+Sub-tab strip `#ol-tabs` (`.sectabs` style, arrow keys like other tabs), state `OLT.tab`, localStorage `oltab`, hash third segment like `mxRoute`: `#cmdty/oil` = LIVE, `#cmdty/oil/brain`, `#cmdty/oil/sat`, `#cmdty/oil/hist`. `route()` passes the third segment to `oilTab(k)`; `cmOil(el)` renders the header + `OILR[tab](el)`.
+
+Header on every sub-tab (one place, never repeated below):
+- `.oilb` badge (unchanged text: H41 rejected · forward paper only · Not investment advice).
+- Status line `#ol-mode` (`oilModeLine(O)`): `PAPER` or `TESTNET` chip · account value (paper equity, or testnet account value) · heartbeat age · «Runs only while this PC is on and the terminal is connected. Grey bands = PC off; a missed 00:03 UTC freeze is not back-filled.» · «Change mode in Sources ›».
+- `.oltd` TO DO box, only when not empty (unchanged).
+
+| Sub-tab | Content (render function) | From where today |
+|---|---|---|
+| LIVE (`oilLive`) | double chart `#ol-ch` (`oilChart`), then tiles `.kp` (WTI, Brent, account), open positions table, 6-step flow `.ofw` + validation bar `.ofv` | tiles, positions, flow: same tab |
+| BRAIN (`oilBrain`) | `oilWhy` bars + diary `.obj` (full 150), model inputs table (`OILF`), HOW IT WORKS | same tab |
+| SATELLITE (`oilSatTab`) | quicklook `#ol-img` + chips, archive: every scene grouped by month, shadow-index line `#ol-sarch` (`oilSarChart`) with EIA Cushing weekly as a thin second line (link «EIA Cushing → Inventories ›», no table repeated) | chips: same tab (was last 12) |
+| HISTORY (`oilHist`) | trade log `#ol-trades`, frozen predictions (moved here), equity chart `#cm-oileq` (moved here), data store `#ol-store`, hash-chain line | partly new |
+
+Removed: the «Data sources» list (its lines become `#ol-store` rows; step 1 of the flow keeps the one-line summary). The forward-record `<p>` under the tiles stays only in step 6 (it said the same thing twice).
+
+### Double chart (`#ol-ch`, `oilChart(svg, O.chart)`) — light SVG in the tab, not the Charts canvas
+Reason: Charts is Hyperliquid-only, cannot draw paper trades or frozen signals without touching `gcDraw` internals (charts-specialist territory), and the owner wants the record and prices on one picture. A link «Open xyz:CL in Charts ›» calls `gcSet('xyz:CL')` and goes to `#studio` for real chart work.
+- Coin switch `WTI · xyz:CL` / `Brent · xyz:BRENTOIL` (`OLT.coin`), range `30D · 1h` / `180D · 1d` (`OLT.tf`).
+- Pane 1 (70 %): candles of the selected coin; the other oil as a line on the same $/bbl axis (Brent `BZ=F` daily, or `xyz:BRENTOIL` hourly), so the spread is visible. Markers from `paper_trades`: ▲/▼ entry at `entry_t`, ✕ exit at `exit_t` (colour by net P&L), dashed SL/TP segments from entry to exit, tooltip with size, reason, net USDC, mode. Frozen 00:03 UTC signals as small dots on the pane floor (LONG green, SHORT red, flat grey). Grey bands for `O.gaps`.
+- Pane 2 (30 %): DXY (`DX-Y.NYB` daily) line, own axis, same x.
+- Uses `tickFmt`/`axEdge`, tagged `wm` (watermark); no new colours (candles from `COLCFG.candle`).
+
+Data, keeping `live/oil` under 235 KB (target ≤ 120 KB):
+- In the state (pipeline writes, also in `live/oil` and `snapshot.json`, so the public copy shows the daily chart): `chart.d = {t0, cl:[[o,h,l,c]…], bz:[…], br:[c…], dxy:[c…]}` 180 daily bars, prices in cents as ints (≈ 12 KB); `trades` last 60 closed + open, compact arrays (≈ 9 KB); `gaps` ≤ 50 `[t0,t1]` intervals > 15 min without an `hl_live` row, last 90 d (≈ 2 KB); `sar.scenes` all `[day, index]` (≈ 2 KB/yr); journal stays at 150.
+- On demand (engine on only, like `oilImg`): `{cmd:'oilSer', coin, tf:'1h'}` → `{t:'oilser'}` (`oilSerSet`), engine reads `data/processed/export/chart_1h.json` (30 d × 2 coins, written hourly by `run_paper.py`). Never in `live/*`.
+- Engine `slimOil(st)` before `dbPut('oil')`: if JSON > 230 KB, cut journal to 50, then trades to 20, then drop `chart`.
+
+### History (`oilHist`)
+- Trade log `#ol-trades`: every row of `paper_trades` (id, mode, model, coin, day, side, size, entry time/price, SL, TP, exit time/price, reason, fees, funding, net). Filters: mode (paper / testnet), coin, month, won/lost. Footer: n, hit %, net USDC. CSV button → `saveFile('oil-trades.csv', …)` (downloads capability, already declared).
+- Frozen predictions table (moved from the main page) with the same CSV button (`oil-predictions.csv`), and the hash-chain line: «paper_log.ndjson · N lines · chain verified ✓ / broken at line k · last hash abcd…» (`record.chain`, verified by `run_paper.py` daily).
+- Data store `#ol-store`: one row per DuckDB table (`yf_daily`, `eia_cushing`, `hl_candles` 1d/1h, `hl_funding`, `hl_live`, `ais_tanker`, `sar_cushing`, `predictions`, `paper_trades`): rows, first, last, source status (the old sources list). CSV only for small tables (`yf_daily`, `sar_cushing`, `eia_cushing`); large ones show the file path (`data/processed/oil_quant.duckdb`) to query with DuckDB.
+- Full data on demand: `{cmd:'oilHist'}` → `{t:'oilhist'}` (`oilHistSet`): engine relays `data/processed/export/{trades.csv, predictions.csv, store.json, small tables}` written by `run_paper.py` at 00:05 UTC and after each exit. Without the engine, HISTORY shows the 60 trades in the state and says so (`emptyState`).
+- Satellite archive lives in SATELLITE (not repeated here).
+
+### Testnet connection (one home: Sources)
+- Sources form (`#cfg`, `loadCfg`/save): select `oilBotMode` (paper | testnet), `hlTestAddr` (public testnet account address), `hlTestSecret` (password field: «Hyperliquid TESTNET API wallet private key. Create it yourself at app.hyperliquid-testnet.xyz › API. Testnet only, never a mainnet key.»). The owner types it; saved only in config.json on his PC; never in code, chat or `live/*`.
+- Engine passes `OIL_BOT_MODE`, `HL_TESTNET_ADDR`, `HL_TESTNET_SECRET` as env to `run_paper.py` on restart. Bot keeps the hard guard: base URL must be `TESTNET_API_URL`, otherwise stay paper.
+- Bot writes `bot.testnet = {addr: 0x12…ab, value, margin, at, error}` (account value from `clearinghouseState` incl. the `xyz` dex). `#ol-mode` shows TESTNET · value · last error (e.g. «xyz:CL not listed on testnet: staying paper»). Paper and testnet trades stay separate by `mode`; account tile follows the active mode.
+
+### Navigation (nav_check must pass)
+- `OIL`, `OILM`, `PAPER` → `#cmdty/oil` (LIVE, unchanged). New in `CMDS0`: `OILH` → `#cmdty/oil/hist`, `OILSAT` → `#cmdty/oil/sat`. Old `#cmdty/oil` keeps working.
+- Search hashes added for the three sub-tabs; no F-key, no `SIDE` change.
+
+What the user notices: OIL MODEL · PAPER opens on LIVE with the oil chart, trades and signals drawn on it and the dollar underneath; BRAIN, SATELLITE and HISTORY tabs; a status line saying PAPER or TESTNET and that it runs only while the PC is on; CSV downloads of trades and predictions. Nothing outside the tab moves.

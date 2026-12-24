@@ -1933,6 +1933,9 @@ process.stdin.on('data', async (ch) => {
       if (c.cmd === 'oih') oiHist(c).catch((e) => out({ t: 'oih', rid: c.rid, coin: c.coin, interval: c.interval, venues: {}, err: { engine: String(e.message || e) } }));
       if (c.cmd === 'yq') yqLoad().catch(() => {});
       if (c.cmd === 'oil') oilEmit(true);
+      if (c.cmd === 'oilSer' || c.cmd === 'oilHist') { const X = path.join(OIL.dir, 'data', 'processed', 'export'), rd = (f) => { try { return fs.readFileSync(path.join(X, f), 'utf8'); } catch { return null; } };
+        if (c.cmd === 'oilSer') { let d = null; try { d = JSON.parse(rd('chart_1h.json')); } catch {} out({ t: 'oilser', tf: '1h', d }); }
+        else out({ t: 'oilhist', trades: rd('trades.csv'), preds: rd('predictions.csv'), sar: rd('sar_cushing.csv'), eia: rd('eia_cushing.csv') }); }
       if (c.cmd === 'oilImg' && /^\d{4}-\d\d-\d\d$/.test(c.day || '')) { const f = (x) => { try { return fs.readFileSync(path.join(OIL.dir, 'data', 'processed', 'sar', c.day + x + '.jpg')).toString('base64'); } catch { return null; } }; out({ t: 'oilimg', day: c.day, g: f(''), m: f('_m') }); }
       if (c.cmd === 'oilLogin') oilLogin().catch((e) => out({ t: 'oillogin', line: e.message, done: true, ok: false }));
       if (c.cmd === 'llm') llmChat(c);
@@ -2540,7 +2543,7 @@ async function oilSpawn() {
   if (!OIL.py) { status('Oil model (Python)', 'error', 'Python 3.10+ not found (install it from python.org, or set "python" in config.json)'); return; }
   if (!await oilDeps(OIL.py)) { setTimeout(oilSpawn, 6 * 3600e3); return; }
   const { spawn } = await import('node:child_process');
-  const env = { ...process.env, OIL_WATCH_STDIN: '1', OIL_BOT_MODE: 'paper', PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8', EIA_API_KEY: CFG.eiaKey || '', BW_CLIENT_ID: CFG.bwClientId || '', BW_CLIENT_SECRET: CFG.bwSecret || '' };
+  const env = { ...process.env, OIL_WATCH_STDIN: '1', OIL_BOT_MODE: CFG.oilBotMode === 'testnet' ? 'testnet' : 'paper', HL_TESTNET_ADDR: CFG.hlTestAddr || '', HL_TESTNET_SECRET: CFG.hlTestSecret || '', PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8', EIA_API_KEY: CFG.eiaKey || '', BW_CLIENT_ID: CFG.bwClientId || '', BW_CLIENT_SECRET: CFG.bwSecret || '' };
   const p = spawn(OIL.py, ['run_paper.py'], { cwd: OIL.dir, env, windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] }); // stdin stays open: when the engine dies the pipe closes and Python exits
   OIL.proc = p; let err = '';
   p.stderr.on('data', (d) => { err = (err + d).slice(-2000); });

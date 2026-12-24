@@ -80,6 +80,36 @@ class Testnet:
 
 
 _TESTNET = None
+_TN_SEEN = 0
+
+
+def testnet_status():
+    """Account value of the testnet address (public info call, no key). Every 5 minutes at most."""
+    global _TN_SEEN
+    import time
+    addr = os.environ.get("HL_TESTNET_ADDR", "").strip()
+    if MODE != "testnet" or time.time() - _TN_SEEN < 300:
+        return None
+    _TN_SEEN = time.time()
+    out = {"addr": (addr[:6] + "…" + addr[-4:]) if addr else None, "at": now_utc().isoformat(timespec="seconds")}
+    try:
+        import requests
+        if not addr:
+            raise RuntimeError("add your testnet account address in Sources")
+        val, mar = 0.0, 0.0
+        for dex in ("", "xyz"):
+            r = requests.post("https://api.hyperliquid-testnet.xyz/info", json={"type": "clearinghouseState", "user": addr, **({"dex": dex} if dex else {})}, timeout=20)
+            r.raise_for_status()
+            ms = (r.json() or {}).get("marginSummary") or {}
+            val += float(ms.get("accountValue") or 0)
+            mar += float(ms.get("totalMarginUsed") or 0)
+        out.update(value=round(val, 2), margin=round(mar, 2), error=None)
+        if not os.environ.get("HL_TESTNET_SECRET"):
+            out["error"] = "no testnet key in Sources: orders stay paper"
+    except Exception as e:
+        out["error"] = str(e)[:160]
+    update_state(bot={"testnet": out})
+    return out
 
 
 def venue():
@@ -177,6 +207,7 @@ def tick(con, mids, funding=None):
 
 
 def summary(con, mids=None):
+    testnet_status()
     tr = con.execute("select * from paper_trades where mode=? order by entry_t", [MODE]).df()
     done = tr[tr.exit_t.notna()]
     net = (done.pnl_usd - done.fees_usd + done.funding_usd) if len(done) else pd.Series(dtype=float)

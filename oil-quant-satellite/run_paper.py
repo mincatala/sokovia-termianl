@@ -10,6 +10,7 @@
 Everything lands in data/processed/oil_quant.duckdb, paper_log.ndjson (hash chain) and oil_state.json (read by the
 terminal). Not investment advice."""
 import asyncio
+import json
 import datetime as dt
 import importlib
 import math
@@ -59,6 +60,80 @@ def record(con):
                                 "green": bool(r.close > r.open), "ret": round(float(r.close / r.open - 1), 5)} for r in a.tail(30).itertuples()]}
     update_state(record=out, validation={"n": VALID_N, "p": VALID_P})
     return out
+
+
+EXPORT = M4.DATA / "export"
+STORE_TABLES = [("yf_daily", "date"), ("eia_cushing", "week_end"), ("hl_candles", "t"), ("hl_funding", "t"), ("hl_live", "t"),
+                ("ais_tanker", "t"), ("sar_cushing", "date"), ("predictions", "day"), ("paper_trades", "entry_t")]
+
+
+def _chain_check():
+    """Re-hash paper_log.ndjson: ok, or the first line that does not match."""
+    import hashlib
+    if not M4.PAPER_LOG.exists():
+        return {"n": 0, "ok": True}
+    prev, n = "", 0
+    for line in M4.PAPER_LOG.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        n += 1
+        row = json.loads(line)
+        h = row.pop("h", "")
+        body = json.dumps(row, sort_keys=True, separators=(",", ":"), default=str)
+        if hashlib.sha256((prev + body).encode()).hexdigest()[:16] != h:
+            return {"n": n, "ok": False, "bad": n}
+        prev = h
+    return {"n": n, "ok": True, "last": prev}
+
+
+def views(con):
+    """What the terminal draws: daily chart (state), hourly chart and full history (files the engine relays on demand),
+    PC-off gaps, data store and the hash-chain check."""
+    EXPORT.mkdir(parents=True, exist_ok=True)
+    r2 = lambda v: None if v is None or v != v else round(float(v), 2)
+    # daily chart: both HL oils (OHLC), Yahoo Brent and DXY closes, on one date axis, last 180 days
+    hl = con.execute("select coin, cast(t as date) d, open, high, low, close from hl_candles where interval='1d' and t >= now() - interval 200 day").df()
+    yf = con.execute("select sym, date d, close from yf_daily where sym in ('BZ=F','DX-Y.NYB','CL=F') and date >= current_date - 200").df()
+    days = sorted({str(d)[:10] for d in hl.d} | {str(d)[:10] for d in yf.d})[-180:]
+    def ohlc(coin):
+        m = {str(r.d)[:10]: [r2(r.open), r2(r.high), r2(r.low), r2(r.close)] for r in hl[hl.coin == coin].itertuples()}
+        return [m.get(d) for d in days]
+    def close(sym):
+        m = {str(r.d)[:10]: r2(r.close) for r in yf[yf.sym == sym].itertuples()}
+        return [m.get(d) for d in days]
+    chart = {"days": days, "cl": ohlc("xyz:CL"), "br": ohlc("xyz:BRENTOIL"), "bz": close("BZ=F"), "dxy": close("DX-Y.NYB")}
+    # hourly, last 30 days (on demand)
+    h1 = con.execute("select coin, t, open, high, low, close from hl_candles where interval='1h' and t >= now() - interval 31 day order by t").df()
+    hours = sorted({str(t)[:16] for t in h1.t})
+    def ohlc1(coin):
+        m = {str(r.t)[:16]: [r2(r.open), r2(r.high), r2(r.low), r2(r.close)] for r in h1[h1.coin == coin].itertuples()}
+        return [m.get(h) for h in hours]
+    dmap = dict(zip(days, chart["dxy"]))
+    last, dx = None, []
+    for h in hours:          # daily DXY carried over the hours of each day
+        last = dmap.get(h[:10], last)
+        dx.append(last)
+    (EXPORT / "chart_1h.json").write_text(json.dumps({"t": hours, "cl": ohlc1("xyz:CL"), "br": ohlc1("xyz:BRENTOIL"), "dxy": dx}), encoding="utf-8")
+    # PC-off gaps: > 15 min without a live row, last 90 days
+    ts = [r[0] for r in run(con, "select distinct date_trunc('minute', t) from hl_live where t >= now() - interval 90 day order by 1")]
+    gaps = [[str(a)[:16], str(b)[:16]] for a, b in zip(ts, ts[1:]) if (b - a).total_seconds() > 900][-50:]
+    # all trades (state keeps the last 60, the csv everything)
+    tr = con.execute("select * from paper_trades order by entry_t").df()
+    tr.to_csv(EXPORT / "trades.csv", index=False)
+    con.execute("select * from predictions order by day, model").df().to_csv(EXPORT / "predictions.csv", index=False)
+    for t in ("sar_cushing", "eia_cushing", "yf_daily"):
+        con.execute(f"select * from {t}").df().to_csv(EXPORT / f"{t}.csv", index=False)
+    trades = [[t.id, t.mode, t.model, t.coin, str(t.day)[:10], t.side, r2(t.size_bbl), str(t.entry_t)[:16], r2(t.entry), r2(t.sl), r2(t.tp),
+               None if t.exit_t != t.exit_t or t.exit_t is None else str(t.exit_t)[:16], r2(t.exit), t.reason,
+               r2((t.pnl_usd or 0) - (t.fees_usd or 0) + (t.funding_usd or 0)) if t.exit_t == t.exit_t and t.exit_t is not None else None,
+               r2(t.fees_usd), r2(t.funding_usd)] for t in tr.itertuples()]
+    store = []
+    for t, c in STORE_TABLES:
+        n, a, b = run(con, f"select count(*), min({c}), max({c}) from {t}")[0]
+        store.append([t, int(n), None if a is None else str(a)[:16], None if b is None else str(b)[:16]])
+    update_state(chart=chart, gaps=gaps, trades=trades[-60:], trades_n=len(trades), store=store, chain=_chain_check(),
+                 export=str(EXPORT))
+    return len(trades)
 
 
 async def every(sec, fn, name, first=0):
@@ -115,6 +190,11 @@ async def main():
     live = {}
     journal("start", f"Pipeline {VERSION} started in {M5.MODE} mode: AIS feeds, Hyperliquid every minute, retrain and freeze at 00:03 UTC, Sentinel-1 every 6 h.")
 
+    try:
+        views(con.cursor())
+    except Exception as e:
+        L.warning("views: %s", e)
+
     def bot_tick():
         cur = con.cursor()
         mids = M1.load_hl_live(cur)
@@ -129,6 +209,7 @@ async def main():
         M1.load_hl_candles(cur, "1h", 2)
         M1.load_hl_funding(cur)
         record(cur)
+        views(cur)
 
     tasks = [asyncio.create_task(M2.main(con.cursor())), asyncio.create_task(daily(con)),
              asyncio.create_task(every(60, bot_tick, "bot", 20)), asyncio.create_task(every(900, light, "light", 60)),
