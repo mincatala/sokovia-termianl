@@ -18,7 +18,7 @@ import os
 import sys
 import time
 
-from oq_common import connect, journal, log, now_utc, update_state
+from oq_common import DATA, connect, journal, log, now_utc, update_state
 
 L = log("02_ais_collector")
 NO_HOST = os.environ.get("AIS_NO_HOST", "153.44.253.27")
@@ -80,9 +80,10 @@ class Fleet:
                 d = draught - prev
                 self.notes.append(f"Tanker {mmsi} at {term}: draught {prev:.1f} → {draught:.1f} m ({'loading, cargo leaving' if d > 0 else 'unloading'}).")
 
-    def position(self, src, mmsi, lat, lon, sog):
+    def position(self, src, mmsi, lat, lon, sog, cog=None, hdg=None):
         s = self.ships.setdefault(mmsi, {})
-        s.update(lat=lat, lon=lon, sog=sog, seen=time.time(), src=src)
+        crs = hdg if isinstance(hdg, (int, float)) and 0 <= hdg < 360 else cog if isinstance(cog, (int, float)) and 0 <= cog < 360 else None
+        s.update(lat=lat, lon=lon, sog=sog, seen=time.time(), src=src, crs=crs)
         if not is_tanker(s.get("type")):
             return
         term = nearest_terminal(lat, lon)
@@ -129,13 +130,14 @@ def _bw_apply(fleet, rows):
             d = d / 10
         fleet.static("no", int(mmsi), v.get("shipType"), d, v.get("name"), v.get("destination"))
         if v.get("latitude") is not None and v.get("longitude") is not None:
-            fleet.position("no", int(mmsi), float(v["latitude"]), float(v["longitude"]), v.get("speedOverGround"))
+            fleet.position("no", int(mmsi), float(v["latitude"]), float(v["longitude"]), v.get("speedOverGround"),
+                           v.get("courseOverGround"), v.get("trueHeading"))
     fleet.count["no"] += n
     return n
 
 
-async def barentswatch(fleet, stop, every=120):
-    """Latest position + static data (Full model, with draught) for every ship in Norwegian waters, every 2 minutes."""
+async def barentswatch(fleet, stop, every=60):
+    """Latest position + static data (Full model, with draught) for every ship in Norwegian waters, every minute (the terminal map asks for it every 15 s)."""
     token, exp, since = None, 0, (now_utc() - timedelta(hours=6)).strftime("%Y-%m-%dT%H:%M:%SZ")
     while not stop.is_set():
         try:
@@ -143,7 +145,7 @@ async def barentswatch(fleet, stop, every=120):
                 token, exp = await asyncio.to_thread(_bw_token)
             t0 = now_utc()
             n = _bw_apply(fleet, await asyncio.to_thread(_bw_latest, token, since))
-            since = (t0 - timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            since = (t0 - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
             update_state(ais={"no_connected": True, "no_via": "BarentsWatch API", "no_error": None, "no_last": n})
         except PermissionError:
             token = None
@@ -172,7 +174,7 @@ def _decode_no(fleet, parts):
     elif t == 24 and m.get("ship_type") is not None:
         fleet.static("no", mmsi, m.get("ship_type"))
     elif t in (1, 2, 3, 18, 19):
-        fleet.position("no", mmsi, m.get("lat"), m.get("lon"), m.get("speed"))
+        fleet.position("no", mmsi, m.get("lat"), m.get("lon"), m.get("speed"), m.get("course"), m.get("heading"))
 
 
 async def norway(fleet, stop):
@@ -247,7 +249,7 @@ def finland(fleet, loop, stop):
             dr = d.get("draught")
             loop.call_soon_threadsafe(fleet.static, "fi", mmsi, d.get("type"), dr / 10 if dr else None, d.get("name"), d.get("destination"))  # decimetres
         else:
-            loop.call_soon_threadsafe(fleet.position, "fi", mmsi, d.get("lat"), d.get("lon"), d.get("sog"))
+            loop.call_soon_threadsafe(fleet.position, "fi", mmsi, d.get("lat"), d.get("lon"), d.get("sog"), d.get("cog"), d.get("heading"))
 
     cli.on_connect, cli.on_message, cli.on_disconnect = on_connect, on_message, on_disconnect
     cli.reconnect_delay_set(5, 300)
@@ -260,7 +262,7 @@ def finland(fleet, loop, stop):
 
 
 # ------------------------------------------------------------------ writer
-async def flush_loop(fleet, con, stop, every=30):
+async def flush_loop(fleet, con, stop, every=15):
     while not stop.is_set():
         await asyncio.sleep(every)
         rows, fleet.rows = fleet.rows, []
@@ -276,8 +278,15 @@ async def flush_loop(fleet, con, stop, every=30):
         vs = sorted(((m, s) for m, s in fleet.ships.items() if is_tanker(s.get("type")) and s.get("lat") is not None
                      and now - s.get("seen", 0) < 6 * 3600), key=lambda x: -x[1].get("seen", 0))[:400]
         vessels = [[m, s.get("name"), round(s["lat"], 3), round(s["lon"], 3), s.get("sog"), s.get("draught"), s.get("dest"),
-                    nearest_terminal(s["lat"], s["lon"]), s.get("src"), int(now - s.get("seen", now))] for m, s in vs]
+                    nearest_terminal(s["lat"], s["lon"]), s.get("src"), int(now - s.get("seen", now)),
+                    None if s.get("crs") is None else round(s["crs"])] for m, s in vs]
         update_state(vessels=vessels)
+        try:   # small file the engine serves live to the map ({cmd:'oilVes'}), without waiting for the full state
+            tmp = DATA / "vessels.json.tmp"
+            tmp.write_text(json.dumps({"at": now_utc().isoformat(timespec="seconds"), "v": vessels}), encoding="utf-8")
+            os.replace(tmp, DATA / "vessels.json")
+        except Exception as e:
+            L.info("vessels.json: %s", e)
         update_state(ais={"msgs_no": fleet.count["no"], "msgs_fi": fleet.count["fi"], "draught_events": fleet.count["events"],
                           "tankers_known": tankers, "last_flush": now_utc().isoformat(timespec="seconds")})
 

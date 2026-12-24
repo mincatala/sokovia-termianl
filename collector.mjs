@@ -1933,6 +1933,7 @@ process.stdin.on('data', async (ch) => {
       if (c.cmd === 'oih') oiHist(c).catch((e) => out({ t: 'oih', rid: c.rid, coin: c.coin, interval: c.interval, venues: {}, err: { engine: String(e.message || e) } }));
       if (c.cmd === 'yq') yqLoad().catch(() => {});
       if (c.cmd === 'oil') oilEmit(true);
+      if (c.cmd === 'oilVes') { try { const j = JSON.parse(fs.readFileSync(path.join(OIL.dir, 'data', 'processed', 'vessels.json'), 'utf8')); out({ t: 'oilves', at: j.at, v: j.v }); } catch {} }
       if (c.cmd === 'oilSer' || c.cmd === 'oilHist') { const X = path.join(OIL.dir, 'data', 'processed', 'export'), rd = (f) => { try { return fs.readFileSync(path.join(X, f), 'utf8'); } catch { return null; } };
         if (c.cmd === 'oilSer') { let d = null; try { d = JSON.parse(rd('chart_1h.json')); } catch {} out({ t: 'oilser', tf: '1h', d }); }
         else out({ t: 'oilhist', trades: rd('trades.csv'), preds: rd('predictions.csv'), sar: rd('sar_cushing.csv'), eia: rd('eia_cushing.csv') }); }
