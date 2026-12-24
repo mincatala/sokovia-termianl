@@ -1638,9 +1638,10 @@ async function estatLoad(q) {
 }
 async function ecbLoad(key) {
   const t = await getText(`https://data-api.ecb.europa.eu/service/data/${key}?format=csvdata&detail=dataonly&startPeriod=1999-01-01`, { timeout: 90000, headers: { Accept: 'text/csv' } });
-  const L = t.trim().split('\n'), h = L[0].split(','), it = h.indexOf('TIME_PERIOD'), iv = h.indexOf('OBS_VALUE');
-  if (it < 0 || iv < 0) throw new Error('bad csv');
-  return { obs: L.slice(1).map((l) => l.split(',')).map((c) => [c[it], +c[iv]]).filter((x) => x[0] && x[1] !== '' && isFinite(x[1])).sort((a, b) => a[0] < b[0] ? -1 : 1), pub: null };
+  const cl = (s) => s.trim().replace(/^"|"$/g, ''); // tolerate BOM, CRLF line ends and quoted fields
+  const L = t.replace(/^\uFEFF/, '').trim().split(/\r?\n/), h = L[0].split(',').map(cl), it = h.indexOf('TIME_PERIOD'), iv = h.indexOf('OBS_VALUE');
+  if (it < 0 || iv < 0) throw new Error('bad csv: ' + L[0].slice(0, 50).replace(/[^\x20-\x7e]/g, '?'));
+  return { obs: L.slice(1).map((l) => l.split(',').map(cl)).map((c) => [c[it], +c[iv]]).filter((x) => x[0] && x[1] !== '' && isFinite(x[1])).sort((a, b) => a[0] < b[0] ? -1 : 1), pub: null };
 }
 const ffDaily = (obs) => { if (!obs.length) return obs; const out = [], m = new Map(obs); let v = obs[0][1]; const d = new Date(obs[0][0] + 'T00:00:00Z'), end = new Date();
   for (; d <= end; d.setUTCDate(d.getUTCDate() + 1)) { const k = d.toISOString().slice(0, 10); if (m.has(k)) v = m.get(k); const w = d.getUTCDay(); if (w > 0 && w < 6) out.push([k, v]); } return out; };
