@@ -616,3 +616,41 @@ def rule_fed(F_, edge, cost=0.01, kelly=0.25, cap=0.05):
                 out.append({"day": r.day, "fam": "fed", "m": r.m, "event": r.event, "side": side, "price": c,
                             "frac": min(cap, kelly * max(0.0, (qs - c) / (1 - c))), "won": won, "p_mkt": r.p, "g": r.g})
     return pd.DataFrame(out)
+
+
+# ------------------------------------------------------------------ H16: favourites on markets never used before
+def other_panel(max_close_lag_days=3):
+    """Every H16 bucket at 12:00 UTC the day before its end date. Markets that closed more than max_close_lag_days after
+    their end date are dropped: their end date may not be the day the outcome became known."""
+    mk, px = _hist("pm_other_markets"), _hist("pm_other_prices")
+    pxs = {t: g.sort_values("tk") for t, g in px.groupby("token")}
+    rows = []
+    for m in mk.itertuples():
+        if m.yes_won not in (0.0, 1.0) or not m.end or pd.isna(pd.Timestamp(m.end)):
+            continue
+        end = pd.Timestamp(m.end)
+        end = end.tz_convert("UTC") if end.tzinfo else end.tz_localize("UTC")
+        if m.closed and not pd.isna(pd.Timestamp(str(m.closed).replace(" ", "T").replace("+00", "+00:00"))):
+            cl = pd.Timestamp(str(m.closed).replace(" ", "T").replace("+00", "+00:00"))
+            cl = cl.tz_convert("UTC") if cl.tzinfo else cl.tz_localize("UTC")
+            if cl - end > pd.Timedelta(days=max_close_lag_days) or cl < end - pd.Timedelta(days=2):
+                continue
+            first = min(end, cl)
+        else:
+            first = end
+        tau = first.normalize() - pd.Timedelta(days=1) + pd.Timedelta(hours=12)
+        p = price_at(pxs.get(m.token), tau, max_age_h=24)
+        if p is None:
+            continue
+        rows.append({"series": m.series, "event": m.event, "token": m.token, "q_text": m.q, "p": p, "y": m.yes_won,
+                     "day": tau.normalize(), "fam": m.series, "m": str(tau.date())})
+    return pd.DataFrame(rows)
+
+
+def rule_favourite(O_, lo, hi=0.97, cost=0.02, frac=0.03):
+    out = []
+    for r in O_.itertuples():
+        if lo <= r.p <= hi and r.p + cost < 1:
+            out.append({"day": r.day, "fam": r.series, "m": r.m, "event": r.event, "side": "yes", "price": r.p + cost,
+                        "frac": frac, "won": r.y == 1.0, "p_mkt": r.p})
+    return pd.DataFrame(out)

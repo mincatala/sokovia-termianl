@@ -512,12 +512,53 @@ def polymarket_fed():
     return _save("zq_daily", z, ("ts",))
 
 
+PM_OTHER = ("ecb-interest-rates", "bank-of-england-decision", "bank-of-japan", "bank-of-brazil-decision", "bank-of-canada-decision",
+            "bank-of-mexico-decision", "central-bank-of-colombia-decision", "reserve-bank-of-australia-decision",
+            "bank-of-korea-decision", "bank-of-russia-decision", "bank-of-israel-decision", "reserve-bank-of-new-zealand-decision",
+            "reserve-bank-of-india-decision", "south-africa-reserve-bank-decision", "peoples-bank-of-china", "inflation-uk-annual",
+            "inflation-canada-monthly", "inflation-canada-annual", "inflation-china-annual", "unemployment-rate-uk", "euro-gdp",
+            "china-gdp", "mexico-gdp", "germany-gdp", "japan-gdp", "canada-gdp-mom", "inflation-argentina-monthly")
+
+
+def polymarket_other():
+    """H16's universe, never used before it: non-US central bank decisions and non-US inflation, jobs and GDP markets,
+    every bucket with its resolution, end and close times and 12-hour prices. Datasets pm_other_markets, pm_other_prices."""
+    mk, rows = [], []
+    for s in PM_OTHER:
+        off = 0
+        while True:
+            d = _curl_json(f"https://gamma-api.polymarket.com/events?closed=true&limit=50&offset={off}&series_slug={s}")
+            for e in d:
+                for m in e.get("markets") or []:
+                    try:
+                        tok, res = json.loads(m["clobTokenIds"])[0], json.loads(m.get("outcomePrices") or "[]")
+                    except Exception:
+                        continue
+                    mk.append({"series": s, "event": str(e["id"]), "title": e.get("title"), "q": m.get("question"), "token": tok,
+                               "yes_won": float(res[0]) if res else float("nan"), "end": m.get("endDate"), "closed": m.get("closedTime")})
+            if len(d) < 50:
+                break
+            off += 50
+    mk = pd.DataFrame(mk).drop_duplicates("token")
+    for t in mk.token:
+        d = _curl_json(f"https://data-api.polymarket.com/v2/prices-history?token_id={t}&interval=max")
+        rows += [(t, x["timestamp"], float(x["price"]), int(x.get("resolution_seconds") or 43200)) for x in d.get("data", [])]
+        time.sleep(0.1)
+    px = pd.DataFrame(rows, columns=["token", "t", "p", "res"]).drop_duplicates(["token", "t"])
+    px["ts"] = pd.to_datetime(px.t, unit="s", utc=True)
+    px["tk"] = px.ts + pd.to_timedelta(px.res, unit="s")
+    mk["ts"] = pd.to_datetime(mk.end, utc=True, errors="coerce")
+    _save("pm_other_markets", mk, ("token",))
+    return _save("pm_other_prices", px[["token", "ts", "p", "tk"]], ("token", "ts"))
+
+
 SOURCES = {"stablecoins": stablecoins, "coinmetrics": coinmetrics, "hl_funding": hl_funding, "hl_candles": hl_candles,
            "binance_funding": binance_funding, "binance_klines": binance_klines, "etf_flows": etf_flows,
            "fred_daily": fred_daily, "alfred_releases": alfred_releases, "eia_futures": eia_futures,
            "cftc_legacy": cftc_legacy, "squeeze_gex": squeeze_gex, "yahoo_daily": yahoo_daily, "rates_3m": rates_3m,
            "alfred_more": alfred_more, "fred_weekly": fred_weekly, "polymarket_macro": polymarket_macro,
-           "polymarket_fed": polymarket_fed}
+           "polymarket_fed": polymarket_fed,
+           "polymarket_other": polymarket_other}
 
 
 def run(names):

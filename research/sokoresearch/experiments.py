@@ -793,3 +793,35 @@ def h15_polymarket_fed_vs_futures():
 
 
 EXPERIMENTS["H15_polymarket_fed_vs_futures"] = h15_polymarket_fed_vs_futures
+
+
+def h16_polymarket_favourites():
+    from . import polymacro as P
+    O_ = P.other_panel()
+    days = sorted(O_.day.unique())
+    idx = pd.DatetimeIndex(days)
+    ppy = len(idx) / max((idx.max() - idx.min()).days / 365.25, 0.5)
+    cal = []
+    for lo, hi in ((0, .05), (.05, .15), (.15, .30), (.30, .60), (.60, .75), (.75, .90), (.90, .97), (.97, 1.01)):
+        g = O_[(O_.p >= lo) & (O_.p < hi)]
+        cal.append(f"| {lo:.2f}-{hi:.2f} | {len(g)} | {g.p.mean():.3f} | {g.y.mean():.3f} |")
+    lines = [f"{O_.event.nunique()} events, {len(O_)} buckets, {O_.series.nunique()} series, {idx.min():%d %b %Y} → {idx.max():%d %b %Y}.", "",
+             "| Yes price | Buckets | Mean price | Won |", "|---|---|---|---|", *cal, "", "| Config | Bets | Hit | Final $ | Max DD |", "|---|---|---|---|---|"]
+    results, logs = {}, []
+    for lo in (0.60, 0.75):
+        b = P.rule_favourite(O_, lo)
+        r, log, eq = P.simulate(b, days)
+        held = pd.Series([float(len(b) > 0 and (b.day == x).any()) for x in idx], index=idx)
+        results[f"lo{lo:.2f}"] = bt.Result(r, r, r * 0, r * 0, held, ppy, held)
+        lines.append(f"| `lo{lo:.2f}` | {len(log)} | {log.won.mean() if len(log) else 0:.0%} | {eq.iloc[-1]:.0f} | {float((eq / eq.cummax() - 1).min()):.0%} |")
+        if len(log):
+            logs.append(log.assign(cfg=f"lo{lo:.2f}"))
+    if logs:
+        pd.concat(logs).to_csv(paths.FINDINGS / "H16_bets.csv", index=False)
+    lines += ["", "The tables cover the holdout too. Prices are last-trade 12-hour buckets: an executable check on live books is needed before anything else."]
+    r = gate.evaluate("H16_polymarket_favourites", results, ppy, holdout_days=180, n_folds=4, horizon=1, notes="\n".join(lines))
+    gate._log([{"hid": "H16_polymarket_favourites", "run": r["run"], "holdout_opened": True, "note": "whole-sample table in the findings note"}])
+    return r
+
+
+EXPERIMENTS["H16_polymarket_favourites"] = h16_polymarket_favourites
