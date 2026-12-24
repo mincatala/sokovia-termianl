@@ -1,0 +1,25 @@
+id = "H33_svxy_premium_managed"
+title = "Harvest the volatility premium in SVXY with volatility targeting and a VIX-curve exit"
+hypothesis = """Pau's question: knowing the premium is real (H27: VIX above next-month realised vol 86 % of days), can a
+strategy in SVXY itself make money with survivable risk? Rule: hold SVXY (the real instrument: -1x short-term VIX
+futures until Feb 2018, -0.5x after) with weight = target volatility / SVXY's trailing 21-day realised volatility,
+capped at 1 (no leverage), and in one arm flat whenever VIX >= VIX3M (curve inverted, the break detector). Decided
+at the close, held from the next close. Net of costs it has a positive out-of-sample Sharpe in absolute terms
+(benchmark zero), with a drawdown far smaller than holding SVXY."""
+rationale = """The premium is paid by buyers of crash insurance (VIX futures and index puts trade above expected realised vol;
+Carr and Wu 2009; Simon and Campasano 2014 on VIX futures roll). It is a risk premium, not skill: it is paid
+because it crashes. Sizing by recent volatility and leaving when the curve inverts cut exposure before most
+crashes, at the cost of missing some rebounds. Judged in absolute terms because the question is whether the
+strategy is worth running, not whether it times better than always-short (H27 said no)."""
+payer = "crash-insurance buyers (VIX futures and put holders): a risk premium"
+euro_value_if_true = "guess: depends entirely on size; tail risk stays"
+data = ["hist_yahoo_vol SVXY adjusted (Oct 2011+), ^VIX, ^VIX3M"]
+universe = ["SVXY"]
+bar = "1d"
+horizons_bars = [1]
+grid = "Fixed: target vol 20 % or 35 % a year x curve filter none or VIX >= VIX3M flat (4 configs). Weight capped at 1."
+costs = "ETF 5 bp a side (SVXY is less liquid than SPY; expense ratio is inside the price)"
+benchmark = "zero (absolute return)"
+kill = "OOS net Sharpe <= 0, or wrong sign in 2 of 3 subperiods: rejected, no variants."
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-24"

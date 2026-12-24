@@ -1,0 +1,23 @@
+id = "H30_factor_residual_reversal"
+title = "Fade the part of an ETF's move that stocks, bonds, dollar, credit, gold and commodities do not explain"
+hypothesis = """Each ETF's daily return is explained by six tradable factors (SPY, IEF, UUP, GLD, DBC, HYG), betas from a
+rolling 252-day regression known the day before. The rest is the residual: the move the factors do not explain.
+When an ETF's residual over the last L days is large (z-score beyond a fixed entry level against its own 60-day
+residual volatility), it tends to come back: holding the ETF against its residual, hedged with the factor betas,
+for one day at a time, earns money net of costs out of sample. Benchmark zero (market and factor neutral)."""
+rationale = """This is the video's step 3 applied to the attribution: the factor model is the expectation, the residual is the
+gap between price and expectation, and mean reversion trades it. Payer: liquidity demanders who move one ETF
+(creation/redemption flows, country or sector rebalancing, stale NAV arbitrage) and pay the providers who absorb
+it (Avellaneda and Lee 2010, statistical arbitrage on ETF residuals; Lehmann 1990 short-term reversal)."""
+payer = "single-ETF liquidity demanders (flows, rebalancing) paying the liquidity provider"
+euro_value_if_true = "guess: small; costs on two legs decide it"
+data = ["hist_yahoo_daily adjusted closes of 46 ETFs (2007+, when UUP and HYG start)"]
+universe = ["QQQ IWM EFA EEM EWJ TLT SHY LQD TIP SLV USO VNQ FXE FXY + 9 sector SPDRs + 16 country ETFs (factors excluded)"]
+bar = "1d, decided at the close, held to the next close"
+horizons_bars = [1]
+grid = "Fixed: residual lookback L = 5 or 10 days x entry |z| >= 1.0 or 1.5 (4 configs). Equal weight across active names, gross 1."
+costs = "ETF 2 bp a side on the ETF leg and on the hedge legs (turnover x (1 + sum |beta|))"
+benchmark = "zero (factor-neutral long-short)"
+kill = "OOS net Sharpe <= 0, or wrong sign in 2 of 3 subperiods: rejected, no variants."
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-24"

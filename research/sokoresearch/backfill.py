@@ -259,7 +259,7 @@ def _curl(url, tries=5):
     raise RuntimeError(f"curl failed {tries} times: {url[:120]}")
 
 
-FRED_DAILY = ("DGS2", "DGS10", "DTWEXBGS", "DEXUSEU", "DEXJPUS", "DEXUSUK", "DEXSZUS", "DEXCAUS", "DEXUSAL")
+FRED_DAILY = ("DGS2", "DGS10", "DTWEXBGS", "DEXUSEU", "DEXJPUS", "DEXUSUK", "DEXSZUS", "DEXCAUS", "DEXUSAL", "DTB3", "DFII10")
 
 
 def fred_daily(ids=FRED_DAILY):
@@ -385,7 +385,7 @@ ETF_XS = ("XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY", "EWA", 
           "EWZ", "EWT", "EWY", "EWP", "EWI", "EWQ", "EWL", "EWN", "EWD")
 
 
-def yahoo_daily(symbols=("^GSPC", "GC=F") + ETF_TREND + ETF_XS):
+def yahoo_daily(symbols=("^GSPC", "GC=F") + ETF_TREND + ETF_XS, name="yahoo_daily"):
     """Yahoo daily OHLC. The open of day d is known at 14:30 UTC, the close at 21:00 UTC (stored as tk_open, tk)."""
     rows = []
     for s in symbols:
@@ -402,7 +402,7 @@ def yahoo_daily(symbols=("^GSPC", "GC=F") + ETF_TREND + ETF_XS):
     df = pd.DataFrame(rows)
     df["tk_open"] = df.ts + pd.Timedelta(hours=14, minutes=30)
     df["tk"] = df.ts + pd.Timedelta(hours=21)
-    return _save("yahoo_daily", df, ("sym", "ts"))
+    return _save(name, df, ("sym", "ts"))
 
 
 def yahoo_btc_1h():
@@ -480,6 +480,36 @@ def binance_vision_btc(sym="BTCUSDT", start="2020-01-01", workers=8):
     oi = m.groupby("ts").agg(oi=("sum_open_interest_value", "last"), oi_btc=("sum_open_interest", "last")).reset_index()
     oi["tk"] = oi.ts + pd.Timedelta(hours=1)  # last 5-minute sample of the hour, known by the hour's end
     return _save("binance_btc_oi", oi)
+
+
+VOL_SYMS = ("^VIX", "^VIX3M", "^VIX9D", "^VVIX", "SVXY", "VXX", "^PUT", "SPY")
+
+
+VIX_ETP_SYMS = ("VIXY", "VIXM", "UVXY", "SVIX", "VXZ", "^VIX6M")
+
+
+def yahoo_vix_etp():
+    """Other VIX ETPs: VIXY (+1x short-term futures), VIXM (+1x mid-term, months 4-7), UVXY (+2x until Feb 2018, +1.5x
+    after), SVIX (-1x short-term, 2022+), VXZ (mid-term ETN, 2018+) and the 6-month VIX index."""
+    return yahoo_daily(VIX_ETP_SYMS, "yahoo_vix_etp")
+
+
+def yahoo_vol():
+    """Volatility instruments (H27): VIX family (index closes at 16:15 ET, inside the 21:00 UTC tk), SVXY (-1x short
+    VIX futures until 27 Feb 2018, -0.5x after), VXX (2018+), Cboe PutWrite ^PUT, SPY."""
+    return yahoo_daily(VOL_SYMS, "yahoo_vol")
+
+
+def fred_cpi():
+    """CPI-U, seasonally adjusted (FRED CPIAUCSL), monthly since 1947. Month m is published mid month m+1:
+    taken as known at the end of month m+1 (F6, edge board 19)."""
+    d = pd.read_csv(io.StringIO(_curl("https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL")))
+    d.columns = ["date", "v"]
+    d["v"] = pd.to_numeric(d.v, errors="coerce")
+    d = d.dropna()
+    d["ts"] = pd.to_datetime(d.date, utc=True)
+    d["tk"] = d.ts + pd.offsets.MonthEnd(2) + pd.Timedelta(hours=21)
+    return _save("fred_cpi", d[["ts", "v", "tk"]])
 
 
 OECD_3M = {"USD": "IR3TIB01USM156N", "EUR": "IR3TIB01EZM156N", "JPY": "IR3TIB01JPM156N", "GBP": "IR3TIB01GBM156N",
@@ -698,13 +728,129 @@ def polymarket_other():
     return _save("pm_other_prices", px[["token", "ts", "p", "tk"]], ("token", "ts"))
 
 
+# ---------------------------------------------------------------- Polymarket universe (niche markets, Pau 24 Dec)
+def pm_universe(max_pages=6000):
+    """Every closed Polymarket binary market from the Gamma API (keyset pages of 100): question, event, dates, volume,
+    resolution (outcomePrices of a resolved binary market are 1/0), first token id, neg-risk flag and fee type.
+    Known at closedTime. Saves a checkpoint every 200 pages."""
+    rows, cur = [], None
+
+    def save():
+        df = pd.DataFrame(rows)
+        df["ts"] = pd.to_datetime(df.closed, utc=True, errors="coerce", format="mixed")
+        return _save("pm_universe", df.dropna(subset=["ts"]), ("id",))
+
+    for k in range(max_pages):
+        url = "https://gamma-api.polymarket.com/markets/keyset?closed=true&limit=100" + (f"&after_cursor={cur}" if cur else "")
+        try:
+            d = json.loads(_text(url, UA_WEB))
+        except Exception as e:  # noqa: BLE001
+            print("page", k, e, flush=True); time.sleep(5); continue
+        ms = d.get("markets") or []
+        for m in ms:
+            try:
+                out = json.loads(m.get("outcomes") or "[]"); pr = json.loads(m.get("outcomePrices") or "[]")
+                tok = json.loads(m.get("clobTokenIds") or "[]")
+            except Exception:  # noqa: BLE001
+                continue
+            if len(out) != 2 or len(pr) != 2 or not tok:
+                continue
+            ev = (m.get("events") or [{}])[0]
+            rows.append({"id": m.get("id"), "q": m.get("question"), "slug": m.get("slug"), "event": ev.get("ticker"),
+                         "series": ev.get("seriesSlug") or "", "start": m.get("startDate"), "end": m.get("endDate"),
+                         "closed": m.get("closedTime"), "volume": float(m.get("volumeNum") or 0),
+                         "out0": out[0], "p0": float(pr[0] or 0), "token": tok[0], "neg": bool(m.get("negRisk")),
+                         "fee": m.get("feeType") or "", "uma": m.get("umaResolutionStatus") or ""})
+        cur = d.get("next_cursor")
+        if k % 200 == 0:
+            print("page", k, len(rows), ms[-1].get("id") if ms else None, flush=True)
+            if rows:
+                save()
+        if not cur or not ms:
+            break
+        time.sleep(0.1)
+    return save()
+
+
+def pm_universe_prices(n_other=6000, n_auto=2000, seed=11):
+    """12-hour price history (data-api v2, first outcome token) for uniform random samples of pm_universe binary
+    markets resolved cleanly (p0 in {0, 1}): n_other ordinary markets and n_auto auto-generated crypto price markets
+    (up/down, multistrike, price-of), sampled separately. Uniform within each, so lifetime volume (known only at the
+    end) does not select the sample. Price at t known at t + resolution. Checkpoint every 1,000 markets."""
+    u = pd.read_parquet(paths.HIST / "pm_universe.parquet")
+    u = u[u.p0.isin([0.0, 1.0])].copy()
+    u["auto"] = u.slug.str.contains(r"-up-or-down|updown|multistrike|-up-|price-of-|above-|-hit-", regex=True)
+    smp = pd.concat([u[~u.auto].sample(min(n_other, (~u.auto).sum()), random_state=seed),
+                     u[u.auto].sample(min(n_auto, u.auto.sum()), random_state=seed)])
+    _save("pm_universe_sample", smp, ("id",))
+    rows = []
+
+    def save():
+        px = pd.DataFrame(rows, columns=["token", "t", "p", "res"]).drop_duplicates(["token", "t"])
+        px["ts"] = pd.to_datetime(px.t, unit="s", utc=True)
+        px["tk"] = px.ts + pd.to_timedelta(px.res, unit="s")
+        return _save("pm_universe_prices", px[["token", "ts", "p", "tk"]], ("token", "ts"))
+
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(t):
+        try:
+            d = _curl_json(f"https://data-api.polymarket.com/v2/prices-history?token_id={t}&interval=max")
+        except Exception:  # noqa: BLE001
+            return []
+        return [(t, x["timestamp"], float(x["price"]), int(x.get("resolution_seconds") or 43200)) for x in d.get("data", [])]
+
+    toks = list(smp.token)
+    with ThreadPoolExecutor(8) as ex:
+        for i, r in enumerate(ex.map(one, toks)):
+            rows += r
+            if i % 1000 == 999:
+                print(i + 1, len(rows), flush=True)
+                save()
+    return save()
+
+def pm_fresh_prices(n=12000, seed=29):
+    """H41: a NEW uniform random sample of ordinary pm_universe binary markets (resolved 0/1, not auto crypto), excluding
+    every market already in pm_universe_sample; 12-hour price histories as in pm_universe_prices."""
+    from concurrent.futures import ThreadPoolExecutor
+    u = pd.read_parquet(paths.HIST / "pm_universe.parquet")
+    used = set(pd.read_parquet(paths.HIST / "pm_universe_sample.parquet").id)
+    u = u[u.p0.isin([0.0, 1.0]) & ~u.id.isin(used)]
+    u = u[~u.slug.str.contains(r"-up-or-down|updown|multistrike|-up-|price-of-|above-|-hit-", regex=True)]
+    smp = u.sample(min(n, len(u)), random_state=seed)
+    _save("pm_fresh_sample", smp, ("id",))
+
+    def one(t):
+        try:
+            d = _curl_json(f"https://data-api.polymarket.com/v2/prices-history?token_id={t}&interval=max")
+        except Exception:  # noqa: BLE001
+            return []
+        return [(t, x["timestamp"], float(x["price"]), int(x.get("resolution_seconds") or 43200)) for x in d.get("data", [])]
+
+    rows = []
+
+    def save():
+        px = pd.DataFrame(rows, columns=["token", "t", "p", "res"]).drop_duplicates(["token", "t"])
+        px["ts"] = pd.to_datetime(px.t, unit="s", utc=True)
+        px["tk"] = px.ts + pd.to_timedelta(px.res, unit="s")
+        return _save("pm_fresh_prices", px[["token", "ts", "p", "tk"]], ("token", "ts"))
+
+    with ThreadPoolExecutor(10) as ex:
+        for i, r in enumerate(ex.map(one, list(smp.token))):
+            rows += r
+            if i % 2000 == 1999:
+                print(i + 1, len(rows), flush=True)
+                save()
+    return save()
+
+
 SOURCES = {"stablecoins": stablecoins, "coinmetrics": coinmetrics, "hl_funding": hl_funding, "hl_candles": hl_candles,
            "binance_funding": binance_funding, "binance_klines": binance_klines, "etf_flows": etf_flows,
            "fred_daily": fred_daily, "alfred_releases": alfred_releases, "eia_futures": eia_futures,
-           "cftc_legacy": cftc_legacy, "squeeze_gex": squeeze_gex, "yahoo_daily": yahoo_daily, "rates_3m": rates_3m,
+           "cftc_legacy": cftc_legacy, "squeeze_gex": squeeze_gex, "yahoo_daily": yahoo_daily, "yahoo_vol": yahoo_vol, "yahoo_vix_etp": yahoo_vix_etp, "fred_cpi": fred_cpi, "rates_3m": rates_3m,
            "alfred_more": alfred_more, "fred_weekly": fred_weekly, "polymarket_macro": polymarket_macro,
            "polymarket_fed": polymarket_fed,
-           "polymarket_other": polymarket_other,
+           "polymarket_other": polymarket_other, "pm_universe": pm_universe, "pm_universe_prices": pm_universe_prices, "pm_fresh_prices": pm_fresh_prices,
            "hl_daily": hl_daily_all, "yahoo_btc_1h": yahoo_btc_1h, "binance_vision_btc": binance_vision_btc, "hl_funding_all": hl_funding_universe}
 
 
