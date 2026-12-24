@@ -485,6 +485,15 @@ def binance_vision_btc(sym="BTCUSDT", start="2020-01-01", workers=8):
 VOL_SYMS = ("^VIX", "^VIX3M", "^VIX9D", "^VVIX", "SVXY", "VXX", "^PUT", "SPY")
 
 
+VIX_ETP_SYMS = ("VIXY", "VIXM", "UVXY", "SVIX", "VXZ", "^VIX6M")
+
+
+def yahoo_vix_etp():
+    """Other VIX ETPs: VIXY (+1x short-term futures), VIXM (+1x mid-term, months 4-7), UVXY (+2x until Feb 2018, +1.5x
+    after), SVIX (-1x short-term, 2022+), VXZ (mid-term ETN, 2018+) and the 6-month VIX index."""
+    return yahoo_daily(VIX_ETP_SYMS, "yahoo_vix_etp")
+
+
 def yahoo_vol():
     """Volatility instruments (H27): VIX family (index closes at 16:15 ET, inside the 21:00 UTC tk), SVXY (-1x short
     VIX futures until 27 Feb 2018, -0.5x after), VXX (2018+), Cboe PutWrite ^PUT, SPY."""
@@ -722,7 +731,7 @@ def polymarket_other():
 SOURCES = {"stablecoins": stablecoins, "coinmetrics": coinmetrics, "hl_funding": hl_funding, "hl_candles": hl_candles,
            "binance_funding": binance_funding, "binance_klines": binance_klines, "etf_flows": etf_flows,
            "fred_daily": fred_daily, "alfred_releases": alfred_releases, "eia_futures": eia_futures,
-           "cftc_legacy": cftc_legacy, "squeeze_gex": squeeze_gex, "yahoo_daily": yahoo_daily, "yahoo_vol": yahoo_vol, "fred_cpi": fred_cpi, "rates_3m": rates_3m,
+           "cftc_legacy": cftc_legacy, "squeeze_gex": squeeze_gex, "yahoo_daily": yahoo_daily, "yahoo_vol": yahoo_vol, "yahoo_vix_etp": yahoo_vix_etp, "fred_cpi": fred_cpi, "rates_3m": rates_3m,
            "alfred_more": alfred_more, "fred_weekly": fred_weekly, "polymarket_macro": polymarket_macro,
            "polymarket_fed": polymarket_fed,
            "polymarket_other": polymarket_other,
