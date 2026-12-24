@@ -1405,3 +1405,20 @@ def h29_bond_hedge_corr():
 
 
 EXPERIMENTS["H29_bond_hedge_corr"] = h29_bond_hedge_corr
+
+
+# ---------------------------------------------------------------- H30: fade the unexplained move (attribution, 24 Dec)
+def h30_factor_residual_reversal():
+    from . import attribution
+    return attribution.h30()
+
+
+EXPERIMENTS["H30_factor_residual_reversal"] = h30_factor_residual_reversal
+
+
+def h31_factor_residual_weekly():
+    from . import attribution
+    return attribution.h30(weekly=True)
+
+
+EXPERIMENTS["H31_factor_residual_weekly"] = h31_factor_residual_weekly

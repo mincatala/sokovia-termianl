@@ -159,6 +159,8 @@ Nothing has passed. Every line is out of sample, net of costs; details in `resea
 | H28 | BTC only when the dollar weakened over 13 weeks (first lead of the relationship scan, §0) | 0.84 | 0.94 | 0.21 | 0.032 | rejected by the DSR alone (0.94 < 0.95): the closest of all, placebo p 0.003, 3 of 3 subperiods positive. Raw: Sharpe 0.9-1.1 at 34-62 % exposure, max drawdown -66 to -79 % vs buy and hold 1.22 / -88 %. It came out of a 1,783-pair scan, so the DSR's 4 trials flatter it; re-test on 2027 data only |
 | F1-F7 | Relationship family 19 (four thinkers, fixed before the test; `findings/_relations_19.md`) | — | — | — | — | **3 valid**: F1 VIX adds to HAR for 5-day variance (control, −20 % QLIKE both halves), F2 stock-bond correlation persists (MSE −17 % / −39 %), F3 CPI and payroll days carry 1.7x / 2.7x the 2y variance. F4-F7 not valid; F7 (energy index roll) was strong to 2018 and faded after |
 | H29 | 60/40 bond leg only while SPY/IEF correlation is below a threshold (strategy from F2) | -0.32 | 0.01 | 0.65 | 0.93 | rejected: the correlation is predictable, the bond leg's return is not (2022: −14 % vs −16 % static) |
+| H30 | Fade each ETF's residual against six tradable factors (attribution map `findings/_attribution.md`), daily | -0.91 | 0.00 | 0.17 | 1.00 | rejected: the reversal is real gross (+5 % a year, placebo p 0.003) but two-leg costs take 11-17 % |
+| H31 | H30 rebalanced weekly (child, written after H30) | -0.35 | 0.05 | 0.15 | 0.89 | rejected: the reversal is gone within the week (gross +2 % / −4 %) |
 
 Reading: the textbook premia (trend, carry, momentum, positioning) are weak or gone in liquid ETFs and futures
 since 2000 once costs, out-of-sample selection and every trial are counted. H2 and H7 are the only ones near the
