@@ -491,6 +491,18 @@ def yahoo_vol():
     return yahoo_daily(VOL_SYMS, "yahoo_vol")
 
 
+def fred_cpi():
+    """CPI-U, seasonally adjusted (FRED CPIAUCSL), monthly since 1947. Month m is published mid month m+1:
+    taken as known at the end of month m+1 (F6, edge board 19)."""
+    d = pd.read_csv(io.StringIO(_curl("https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL")))
+    d.columns = ["date", "v"]
+    d["v"] = pd.to_numeric(d.v, errors="coerce")
+    d = d.dropna()
+    d["ts"] = pd.to_datetime(d.date, utc=True)
+    d["tk"] = d.ts + pd.offsets.MonthEnd(2) + pd.Timedelta(hours=21)
+    return _save("fred_cpi", d[["ts", "v", "tk"]])
+
+
 OECD_3M = {"USD": "IR3TIB01USM156N", "EUR": "IR3TIB01EZM156N", "JPY": "IR3TIB01JPM156N", "GBP": "IR3TIB01GBM156N",
            "CHF": "IR3TIB01CHM156N", "CAD": "IR3TIB01CAM156N", "AUD": "IR3TIB01AUM156N"}
 
@@ -710,7 +722,7 @@ def polymarket_other():
 SOURCES = {"stablecoins": stablecoins, "coinmetrics": coinmetrics, "hl_funding": hl_funding, "hl_candles": hl_candles,
            "binance_funding": binance_funding, "binance_klines": binance_klines, "etf_flows": etf_flows,
            "fred_daily": fred_daily, "alfred_releases": alfred_releases, "eia_futures": eia_futures,
-           "cftc_legacy": cftc_legacy, "squeeze_gex": squeeze_gex, "yahoo_daily": yahoo_daily, "yahoo_vol": yahoo_vol, "rates_3m": rates_3m,
+           "cftc_legacy": cftc_legacy, "squeeze_gex": squeeze_gex, "yahoo_daily": yahoo_daily, "yahoo_vol": yahoo_vol, "fred_cpi": fred_cpi, "rates_3m": rates_3m,
            "alfred_more": alfred_more, "fred_weekly": fred_weekly, "polymarket_macro": polymarket_macro,
            "polymarket_fed": polymarket_fed,
            "polymarket_other": polymarket_other,

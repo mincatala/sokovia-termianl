@@ -1361,3 +1361,47 @@ def h28_btc_dollar():
 
 
 EXPERIMENTS["H28_btc_dollar"] = h28_btc_dollar
+
+
+# ---------------------------------------------------------------- H29: bond hedge by the stock-bond correlation (edge board 19, F2)
+def h29_bond_hedge_corr():
+    y = _hist("yahoo_daily")
+    px = {s: bt.bars_from(y[y.sym == s], price="ac") for s in ("SPY", "IEF", "SHY")}
+    P = pd.DataFrame(px).dropna()
+    r = P.pct_change()
+    leg = (1 + (r.IEF - r.SHY).fillna(0.0)).cumprod()          # the bond leg's excess over cash
+    bh = leg.pct_change()
+    lr = np.log(P).diff()
+    cost = bt.COSTS_BPS["spot_etf"]
+    results, sigs = {}, {}
+
+    def pos_from(c, thr):
+        p = (c < thr).astype(float)
+        p[c.isna()] = 0.0
+        return p
+
+    for win in (63, 126):
+        c = lr.SPY.rolling(win).corr(lr.IEF)
+        for thr in (0.0, 0.2):
+            k = f"win{win}_thr{thr:+.1f}"
+            sigs[k] = (c, thr)
+            results[k] = _excess(bt.backtest(pos_from(c, thr), leg, cost, ppy=252), bh)
+
+    def placebo(name):
+        c, thr = sigs[name]
+        return (lambda s: stats.sharpe(_excess(bt.backtest(pos_from(s, thr), leg, cost, ppy=252), bh).pnl)), c
+
+    # context: the 60/40 with and without the rule (raw, not excess)
+    c0, t0 = sigs["win126_thr+0.0"]
+    held = pos_from(c0, t0).shift(1).fillna(0.0)
+    p_rule = 0.6 * r.SPY + 0.4 * (held * r.IEF + (1 - held) * r.SHY)
+    p_stat = 0.6 * r.SPY + 0.4 * r.IEF
+    def mm(x):
+        x = x.dropna(); eq = (1 + x).cumprod()
+        return f"Sharpe {x.mean() / x.std() * np.sqrt(252):.2f}, max DD {(eq / eq.cummax() - 1).min():.0%}, 2022 {((1 + x[x.index.year == 2022]).prod() - 1):.0%}"
+    notes = (f"Context (raw, win126 thr 0): 60/40 with the rule: {mm(p_rule)}; static 60/40: {mm(p_stat)}. "
+             f"Share of days in IEF: {held.mean():.0%}.")
+    return gate.evaluate("H29_bond_hedge_corr", results, ppy=252, placebo_fn=placebo, horizon=20, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["H29_bond_hedge_corr"] = h29_bond_hedge_corr

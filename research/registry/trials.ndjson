@@ -254,3 +254,8 @@
 {"hid":"H28_btc_dollar","run":"2026-12-24T14:16:55+00:00","cfg":"broad_thr+0.0","sr":0.10597439133502828,"T":802}
 {"hid":"H28_btc_dollar","run":"2026-12-24T14:16:55+00:00","cfg":"broad_thr+0.5","sr":0.15313654208525,"T":802}
 {"hid":"_explore_scan","run":"2026-12-24T14:17:38+00:00","kind":"scan","pairs":1783,"bh_disc":3,"holds":0}
+{"hid":"_relations_family_19","run":"2026-12-24T14:28:28+00:00","kind":"relationship_family","m":7,"valid":["F1","F2","F3"]}
+{"hid":"H29_bond_hedge_corr","run":"2026-12-24T14:28:58+00:00","cfg":"win63_thr+0.0","sr":0.0007277695407090499,"T":5888}
+{"hid":"H29_bond_hedge_corr","run":"2026-12-24T14:28:58+00:00","cfg":"win63_thr+0.2","sr":-0.010222572880773835,"T":5888}
+{"hid":"H29_bond_hedge_corr","run":"2026-12-24T14:28:58+00:00","cfg":"win126_thr+0.0","sr":-0.001936663319528322,"T":5888}
+{"hid":"H29_bond_hedge_corr","run":"2026-12-24T14:28:58+00:00","cfg":"win126_thr+0.2","sr":-0.006284708244194013,"T":5888}
