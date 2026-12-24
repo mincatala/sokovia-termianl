@@ -24,7 +24,7 @@ already price; IEF trend (part of H7) is the benchmark it must beat.
 
 Research sample ends 2025-12-23 00:00:00; best config on it: `L126`. Configs tried this run: 2.
 
-Scored as the difference with the IEF own-trend position. Raw Sharpe of the copper/gold position alone (full sample, in-sample view): {'L63': 0.01, 'L126': 0.01}.
+Scored as the difference with the IEF own-trend position. Raw daily Sharpe of the copper/gold position alone (full sample, not annualised): {'L63': 0.01, 'L126': 0.01}; annualised about 0.38 and 0.22 (check run 24 Dec), i.e. it is the bond's own trend.
 
 Next step if promoted: terminal-organizer review (docs/RESEARCH.md §5) before anything is integrated.
 

@@ -1301,9 +1301,9 @@ def h26_copper_gold_rates():
             rr = bt.backtest(p, ief, cost)
             return stats.sharpe(rr.pnl - b.pnl.reindex(rr.pnl.index).fillna(0.0))
         return stat, rows
-    raw = {k: round(stats.sharpe(bt.backtest(_every((-np.sign(ratio.diff(int(k[1:])))).fillna(0.0).to_frame("IEF"), 21)["IEF"], ief, cost).pnl), 2) for k in results}
+    raw = {k: round(np.sqrt(252) * stats.sharpe(bt.backtest(_every((-np.sign(ratio.diff(int(k[1:])))).fillna(0.0).to_frame("IEF"), 21)["IEF"], ief, cost).pnl), 2) for k in results}
     return gate.evaluate("H26_copper_gold_rates", results, ppy=252, placebo_fn=placebo, horizon=21, holdout_days=365,
-                         notes=f"Scored as the difference with the IEF own-trend position. Raw Sharpe of the copper/gold position alone (full sample, in-sample view): {raw}.")
+                         notes=f"Scored as the difference with the IEF own-trend position. Raw annualised Sharpe of the copper/gold position alone (full sample, in-sample view): {raw}.")
 
 
 EXPERIMENTS["H26_copper_gold_rates"] = h26_copper_gold_rates
