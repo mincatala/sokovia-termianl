@@ -1735,3 +1735,83 @@ def h37_svxy_vrp_rule():
 
 
 EXPERIMENTS["H37_svxy_vrp_rule"] = h37_svxy_vrp_rule
+
+
+# ---------------------------------------------------------------- H38: SVXY + monthly OTM VIX calls (model prices, Pau)
+def _b76_call(F, K, T, iv):
+    from scipy.stats import norm
+    if T <= 0:
+        return max(F - K, 0.0)
+    s = iv * np.sqrt(T / 365)
+    d1 = (np.log(F / K) + s * s / 2) / s
+    return F * norm.cdf(d1) - K * norm.cdf(d1 - s)
+
+
+def _vix_call(vix, vix3, vvix, K, dte):
+    F = vix3 + (vix - vix3) * np.exp(-dte / 45)
+    iv = vvix / 100 * (30 / max(dte, 5)) ** 0.25 + 0.4 * max(np.log(K / F), 0.0)
+    return _b76_call(F, K, dte, iv), F
+
+
+def h38_svxy_vix_calls():
+    v = _hist("yahoo_vol")
+    px = bt.bars_from(v[v.sym == "SVXY"], price="ac")
+    idx = px.index
+    g = lambda s: bt.bars_from(v[v.sym == s], price="c").reindex(idx).ffill()
+    vix, vix3, vvix = g("^VIX"), g("^VIX3M"), g("^VVIX")
+    r = px.pct_change().fillna(0.0)
+    month = pd.Series(idx.year * 100 + idx.month, index=idx)
+    roll = month.ne(month.shift()).to_numpy()
+    half_spread, etf = 0.05, 5e-4
+
+    def run(b, mny):
+        eq, sv, n, K, expiry = 1.0, 0.0, 0.0, 0.0, None
+        out = []
+        for i, t in enumerate(idx):
+            sv *= 1 + r.iloc[i]
+            opt = 0.0
+            if n:
+                dte = (expiry - t).days
+                opt = n * _vix_call(vix.iloc[i], vix3.iloc[i], vvix.iloc[i], K, dte)[0]
+            eq = sv + opt
+            if roll[i] and np.isfinite(vvix.iloc[i]) and i > 0:
+                cash = sv + opt * (1 - half_spread) - (eq - opt) * 0 
+                eq = cash
+                prem, F = _vix_call(vix.iloc[i], vix3.iloc[i], vvix.iloc[i], 0.0 + mny * (vix3.iloc[i]), 75)
+                K = mny * F
+                prem = _vix_call(vix.iloc[i], vix3.iloc[i], vvix.iloc[i], K, 75)[0]
+                spend = b * eq
+                n = spend / (prem * (1 + half_spread)) if prem > 1e-6 else 0.0
+                new_sv = eq - spend
+                eq_cost = abs(new_sv - sv) * etf
+                sv = new_sv - eq_cost
+                expiry = t + pd.Timedelta(days=75)
+                eq = sv + n * prem
+            elif i == 0:
+                sv = 1.0
+                eq = 1.0
+            out.append(eq)
+        e = pd.Series(out, index=idx)
+        p = e.pct_change().iloc[1:]
+        z = pd.Series(1.0, index=p.index)
+        zero = p * 0
+        return bt.Result(p, p, zero, zero, z, 252, z)
+
+    results = {}
+    for b in (0.005, 0.01):
+        for mny in (1.3, 1.8):
+            results[f"b{b * 1000:.0f}pm_k{mny}"] = run(b, mny)
+    hold = run(0.0, 1.3)
+    cal = []
+    for t in pd.to_datetime(["2015-06-01", "2017-11-01", "2018-02-01", "2020-03-02", "2024-08-01"]).tz_localize("UTC"):
+        i = idx.searchsorted(t)
+        c, F = _vix_call(vix.iloc[i], vix3.iloc[i], vvix.iloc[i], 1.3 * vix3.iloc[i], 75)
+        cal.append(f"{idx[i].date()}: VIX {vix.iloc[i]:.1f}, F {F:.1f}, K {1.3 * F:.1f}, call {c:.2f}")
+    lines = [f"- {k}: {_tails(r)}" for k, r in results.items()] + [f"- SVXY held (same loop, b = 0): {_tails(hold)}"]
+    notes = ("MODEL PRICES (no VIX option data): Black-76 on F(T) = VIX3M + (VIX - VIX3M) exp(-T/45), IV = VVIX (30/T)^0.25 "
+             "+ 0.4 ln(K/F), 5 % of premium each side. Sample 75-day call prices: " + "; ".join(cal) +
+             ".\n\nRaw (absolute) results and tails, full sample:\n\n" + "\n".join(lines))
+    return gate.evaluate("H38_svxy_vix_calls", results, ppy=252, placebo_fn=None, horizon=1, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["H38_svxy_vix_calls"] = h38_svxy_vix_calls
