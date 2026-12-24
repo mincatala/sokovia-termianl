@@ -1824,3 +1824,63 @@ def h39_vol_light():
 
 
 EXPERIMENTS["H39_vol_light"] = h39_vol_light
+
+
+# ---------------------------------------------------------------- H40: the video's traffic light, as rules (Pau)
+def h40_vol_light_rules():
+    v, e, d = _hist("yahoo_vol"), _hist("yahoo_vix_etp"), _hist("yahoo_daily")
+    sv = bt.bars_from(v[v.sym == "SVXY"], price="ac")
+    idx = sv.index
+    P = {"SVXY": sv, "GLD": bt.bars_from(d[d.sym == "GLD"], price="ac").reindex(idx).ffill(),
+         "VIXM": bt.bars_from(e[e.sym == "VIXM"], price="ac").reindex(idx).ffill()}
+    vixs = bt.bars_from(v[v.sym == "^VIX"], price="c")
+    vix3s = bt.bars_from(v[v.sym == "^VIX3M"], price="c")
+    full = pd.DataFrame({"vix": vixs, "vix3": vix3s}).ffill()
+    full["ratio"] = full.vix / full.vix3
+    cost = 5.0
+
+    def pct(s):                      # expanding percentile of today's reading, history since 1990 / 2006
+        s = s.dropna()
+        out = s.expanding(500).apply(lambda x: (x[:-1] < x[-1]).mean() if len(x) > 1 else np.nan, raw=True)
+        return out.reindex(idx).ffill()
+
+    pcts = {"vix": pct(full.vix), "ratio": pct(full.ratio)}
+
+    def light(p):
+        s = pd.Series(np.nan, index=idx)
+        s[p < 0.60] = 1; s[(p >= 0.60) & (p < 0.9735)] = 2; s[p >= 0.9735] = 3
+        return s
+
+    def run(lt, delay):
+        parts = []
+        for j, a in enumerate(("SVXY", "GLD", "VIXM"), start=1):
+            parts.append(bt.backtest((lt == j).astype(float), P[a], cost, delay=delay, ppy=252))
+        tot = lambda k: sum(getattr(p, k) for p in parts)
+        return bt.Result(tot("pnl"), tot("gross"), tot("cost"), tot("carry"), tot("held"), 252, lt)
+
+    results, sigs = {}, {}
+    for m in ("vix", "ratio"):
+        for delay, nm in ((1, "close"), (2, "next")):
+            k = f"{m}_{nm}"
+            sigs[k] = (m, delay)
+            results[k] = run(light(pcts[m]), delay)
+
+    def placebo(name):
+        m, delay = sigs[name]
+        return (lambda s: stats.sharpe(run(light(s), delay).pnl)), pcts[m]
+
+    legs = []
+    for m in ("vix", "ratio"):
+        lt = light(pcts[m])
+        sh = {a: float((lt == j).mean()) for j, a in enumerate(("SVXY", "GLD", "VIXM"), start=1)}
+        for j, a in enumerate(("SVXY", "GLD", "VIXM"), start=1):
+            r = bt.backtest((lt == j).astype(float), P[a], cost, delay=1, ppy=252)
+            legs.append(f"  - {m} · {a} only in its state ({sh[a]:.0%} of days): {_tails(r)}")
+    hold = bt.backtest(pd.Series(1.0, index=idx), P["SVXY"], cost, ppy=252)
+    lines = [f"- {k}: {_tails(r)}" for k, r in results.items()] + [f"- SVXY held: {_tails(hold)}"]
+    notes = ("Raw results and tails, full sample since 2011 (VIXM for the long-vol leg):\n\n" + "\n".join(lines) +
+             "\n\nEach leg alone (rest of the time in cash), same-close execution:\n\n" + "\n".join(legs))
+    return gate.evaluate("H40_vol_light_rules", results, ppy=252, placebo_fn=placebo, horizon=1, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["H40_vol_light_rules"] = h40_vol_light_rules
