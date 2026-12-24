@@ -11,3 +11,5 @@ Where to look for edge after 23 rejected hypotheses. Thinking and voting only: n
 | `5-thinker-*.md` | Thinkers board (critical thinking, `.claude/agents/edge-thinker.md`): first principles, pre-mortem, base rates, red team |
 | `6-sintesis.md` | **The amended focus and the owner's questions** |
 | `7-us-*.md`, `8-us-sintesis.md` | **US markets and macro (owner preference): the plan** |
+| `9-ideas-*.md`, `10-shortlist.md` | 52 US/macro ideas, 12-idea shortlist |
+| `11-hoa-*.md`, `12-hoa-sintesis.md` | Ideas grounded in the House of Arbitrage libraries, checked against our results |
