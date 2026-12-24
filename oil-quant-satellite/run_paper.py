@@ -12,6 +12,7 @@ terminal). Not investment advice."""
 import asyncio
 import datetime as dt
 import importlib
+import math
 import sys
 import time
 import traceback
@@ -23,6 +24,16 @@ from oq_common import connect, log, now_utc, run, update_state
 L = log("run_paper")
 M1, M2, M3, M4, M5 = (importlib.import_module(n) for n in ("01_market_data", "02_ais_collector", "03_satellite_sar", "04_train_model", "05_hyperliquid_bot"))
 VERSION = "1.0"
+
+
+VALID_N, VALID_P = 60, 0.05   # forward validation: >= 60 signal days, one-sided binomial p <= 0.05 vs a coin, paper P&L > 0
+
+
+def binom_p(k, n):
+    """P(X >= k) for X ~ Binomial(n, 0.5): could the signal-day hit rate be luck?"""
+    if n == 0:
+        return None
+    return float(sum(math.comb(n, i) for i in range(k, n + 1)) / 2 ** n)
 
 
 def record(con):
@@ -40,11 +51,13 @@ def record(con):
         call = a.prob_green > 0.5
         sig = a[a.signal.isin(["LONG", "SHORT"])]
         sg = sig.close > sig.open
+        hits = int(((sig.signal == "LONG") == sg).sum()) if len(sig) else 0
         out[model] = {"days": int(len(a)), "dir_hit": float((call == green).mean()), "base_green": float(green.mean()),
-                      "signals": int(len(sig)), "sig_hit": float(((sig.signal == "LONG") == sg).mean()) if len(sig) else None,
+                      "signals": int(len(sig)), "sig_hit": float(hits / len(sig)) if len(sig) else None, "sig_hits": hits,
+                      "p_binom": binom_p(hits, int(len(sig))),
                       "last": [{"day": str(r.day)[:10], "prob": round(float(r.prob_green), 3), "signal": r.signal,
                                 "green": bool(r.close > r.open), "ret": round(float(r.close / r.open - 1), 5)} for r in a.tail(30).itertuples()]}
-    update_state(record=out)
+    update_state(record=out, validation={"n": VALID_N, "p": VALID_P})
     return out
 
 
