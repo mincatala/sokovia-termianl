@@ -1570,3 +1570,52 @@ def h34_svxy_markov_exit():
 
 
 EXPERIMENTS["H34_svxy_markov_exit"] = h34_svxy_markov_exit
+
+
+# ---------------------------------------------------------------- H35: short-vol premium in spot ETFs, small drawdown (Pau)
+def h35_svxy_spot_lowdd():
+    v, d = _hist("yahoo_vol"), _hist("yahoo_daily")
+    px = bt.bars_from(v[v.sym == "SVXY"], price="ac")
+    idx = px.index
+    other = {s: bt.bars_from(d[d.sym == s], price="ac").reindex(idx).ffill() for s in ("IEF", "GLD")}
+    vix = bt.bars_from(v[v.sym == "^VIX"], price="c").reindex(idx).ffill()
+    vix3 = bt.bars_from(v[v.sym == "^VIX3M"], price="c").reindex(idx).ffill()
+    inverted = vix >= vix3
+    closes = {"SVXY": px, **other}
+    rets = pd.DataFrame({k: c.pct_change() for k, c in closes.items()})
+    cost = 5.0
+
+    def weights(tv, div, inv):
+        cols = ["SVXY", "IEF", "GLD"] if div else ["SVXY"]
+        iv = 1 / rets[cols].rolling(63).std()
+        w = iv.div(iv.sum(1), axis=0)
+        port_vol = (rets[cols] * w.shift(1)).sum(1).rolling(63).std() * np.sqrt(252)
+        w = w.mul((tv / port_vol).clip(upper=1e9), axis=0)
+        w = w.div(w.sum(1).clip(lower=1.0), axis=0)          # no leverage
+        w["SVXY"] = w["SVXY"].where(~inv, 0.0)
+        return w.fillna(0.0)
+
+    def run(tv, div, inv=inverted):
+        w = weights(tv, div, inv)
+        parts = [bt.backtest(w[c], closes[c], cost, ppy=252) for c in w.columns]
+        r0 = parts[0]
+        tot = lambda a: sum(getattr(p, a) for p in parts)
+        return bt.Result(tot("pnl"), tot("gross"), tot("cost"), tot("carry"), tot("held"), 252, sum(p.pos for p in parts))
+
+    results, sigs = {}, {}
+    for tv in (0.10, 0.15):
+        for div in (False, True):
+            k = f"tv{int(tv * 100)}{'_ief_gld' if div else '_svxy'}"
+            sigs[k] = (tv, div)
+            results[k] = run(tv, div)
+
+    def placebo(name):
+        tv, div = sigs[name]
+        return (lambda s: stats.sharpe(run(tv, div, s.astype(bool)).pnl)), inverted.astype(float)
+
+    lines = [f"- {k}: {_tails(r)}" for k, r in results.items()]
+    notes = "Raw (absolute) results and tails, full sample since 2012:\n\n" + "\n".join(lines)
+    return gate.evaluate("H35_svxy_spot_lowdd", results, ppy=252, placebo_fn=placebo, horizon=1, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["H35_svxy_spot_lowdd"] = h35_svxy_spot_lowdd
