@@ -128,3 +128,52 @@ def hb12_treasury_month_end(hid="HB12_treasury_month_end"):
 
 
 EXPERIMENTS["HB12_treasury_month_end"] = hb12_treasury_month_end
+
+
+def _par_excess(tenor="DGS2", years=2.0):
+    y = _hist("fred_cmt_yields")
+    Y = y.pivot_table(index="ts", columns="sid", values="v").sort_index() / 100
+    Y.index = pd.to_datetime(Y.index, utc=True)
+    bill = Y["DGS3MO"].fillna(Y["DGS1"])
+    yy = Y[tenor].dropna()
+    y0, dy = yy.shift(1), yy.diff()
+    D = (1 - (1 + y0 / 2) ** (-2 * years)) / y0
+    r = (y0 / 252 - D * dy + 0.5 * D ** 2 * dy ** 2) - bill.reindex(yy.index).ffill().shift(1) / 252
+    return r.dropna()
+
+
+def fe_book(r, sig_m, ls, cost_bps=1.0):
+    """sig_m: monthly signal indexed by month-end date (known at that close). Daily position from the next day."""
+    p = sig_m.reindex(r.index, method="ffill").shift(1).fillna(0.0)
+    p = np.sign(p) if ls else (p > 0).astype(float)
+    pnl = p * r - p.diff().abs().fillna(0.0) * cost_bps / 1e4
+    bench = p.expanding().mean().shift(1).fillna(0.0) * r
+    idx = r.index + pd.Timedelta(hours=21)
+    f = lambda s: pd.Series(s.to_numpy(), index=idx)
+    return bt.Result(f(pnl - bench), f(p * r - bench), f(p.diff().abs().fillna(0.0) * cost_bps / 1e4), f(r * 0), f(p), 252)
+
+
+def hb13_front_end_trend(hid="HB13_front_end_trend"):
+    r = _par_excess()
+    r = r[r.index >= pd.Timestamp("1990-01-01", tz="UTC")]
+    m = r.groupby(r.index.to_period("M")).sum()
+    me_dates = r.groupby(r.index.to_period("M")).apply(lambda s: s.index[-1])
+    results, sigs = {}, {}
+    for L in (6, 12):
+        s = m.rolling(L).sum()
+        s.index = pd.DatetimeIndex(me_dates.reindex(s.index).to_numpy())
+        for ls in (True, False):
+            k = f"L{L}_{'LS' if ls else 'LF'}"
+            sigs[k] = (s, ls)
+            results[k] = fe_book(r, s, ls)
+
+    def placebo(name):
+        s, ls = sigs[name]
+        rows = pd.Series(np.arange(len(s)), index=s.index)
+        return (lambda q: stats.sharpe(fe_book(r, pd.Series(s.to_numpy()[q.to_numpy()], index=s.index), ls).pnl)), rows
+
+    return gate.evaluate(hid, results, ppy=252, placebo_fn=placebo, horizon=21, holdout_days=365,
+                         notes="Par-bond 2-year excess returns rebuilt from FRED constant-maturity yields (model returns, not traded prices).")
+
+
+EXPERIMENTS["HB13_front_end_trend"] = hb13_front_end_trend

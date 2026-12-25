@@ -304,3 +304,8 @@
 {"hid":"HB12_treasury_month_end","run":"2026-12-25T21:38:13+00:00","cfg":"TLT_last5","sr":0.03988663021042601,"T":5890}
 {"hid":"HB12_treasury_month_end","run":"2026-12-25T21:38:13+00:00","cfg":"IEF_last3","sr":0.04724084458723827,"T":5890}
 {"hid":"HB12_treasury_month_end","run":"2026-12-25T21:38:13+00:00","cfg":"IEF_last5","sr":0.04076598603438991,"T":5890}
+{"hid":"HB13_front_end_trend","run":"2026-12-25T22:22:23+00:00","cfg":"L6_LS","sr":0.01410994993570958,"T":8999}
+{"hid":"HB13_front_end_trend","run":"2026-12-25T22:22:23+00:00","cfg":"L6_LF","sr":0.01836306993224308,"T":8999}
+{"hid":"HB13_front_end_trend","run":"2026-12-25T22:22:23+00:00","cfg":"L12_LS","sr":0.037385262545290295,"T":8999}
+{"hid":"HB13_front_end_trend","run":"2026-12-25T22:22:23+00:00","cfg":"L12_LF","sr":0.04227686227589257,"T":8999}
+{"hid":"HB13_front_end_trend","run":"2026-12-25T22:22:23+00:00","holdout_opened":true}
