@@ -61,10 +61,19 @@ const FEED = `(()=>{let seed=11;const rnd=()=>{seed=(seed*16807)%2147483647;retu
   await p.click('#bn-svg [data-n="infl"]'); await p.waitForTimeout(600);
   const pn = await p.locator('#bn-p').innerText(); ok(/What it is/i.test(pn) && /Sokovia forecast/i.test(pn) && /Connected to/i.test(pn), 'node panel rows'); ok(!/NaN|undefined/.test(pn), 'node panel shows NaN/undefined');
   await p.screenshot({ path: path.join(out, 'net.png'), fullPage: true });
+  // v60: RECORD moved to Edge › MODEL HONESTY; #brain/track redirects there
   await p.evaluate(() => { location.hash = '#brain/track'; }); await p.waitForTimeout(1200);
-  const tr = await p.locator('#br-track').innerText(); ok(/Scorecard/i.test(tr) && /Headline CPI/.test(tr), 'track scorecard'); ok(!/NaN|undefined/.test(tr), 'track shows NaN/undefined');
-  ok(await p.locator('#tr-ch path').count() > 0, 'track chart drawn');
-  await p.screenshot({ path: path.join(out, 'track.png'), fullPage: true });
+  ok(await p.evaluate(() => location.hash) === '#edge/honesty', '#brain/track must redirect to #edge/honesty');
+  const tr = await p.locator('#edge-honesty').innerText(); ok(/Every Sokovia model/i.test(tr) && /Headline CPI/.test(tr), 'honesty scorecard'); ok(!/NaN|undefined/.test(tr), 'honesty shows NaN/undefined');
+  await p.screenshot({ path: path.join(out, 'honesty.png'), fullPage: true });
+  for (const k of ['gate', 'ledger', 'mine']) {
+    await p.evaluate(k => { location.hash = '#edge/' + k; }, k); await p.waitForTimeout(900);
+    const t = await p.locator('#edge-' + k).innerText(); ok(t.length > 200, 'edge/' + k + ' empty'); ok(!/NaN|undefined/.test(t), 'edge/' + k + ' shows NaN/undefined');
+    await p.screenshot({ path: path.join(out, 'edge-' + k + '.png'), fullPage: true });
+  }
+  ok(/VALIDATED EDGE/.test(await p.locator('#edge-gate').innerText()), 'gate tiles');
+  ok(await p.locator('#edge-ledger tbody tr').count() >= 40, 'ledger lists the hypotheses');
+  ok(await p.locator('[data-sec="track"]').count() === 0, 'RECORD tab must be gone from Brain');
   const ms = await E(`(()=>{XA.c={};const t=performance.now();xaCalc();return Math.round(performance.now()-t)})()`);
   ok(ms < 4000, 'cross-asset calc too slow: ' + ms + ' ms');
   // edit the portfolio: add a market and change a weight

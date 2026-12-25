@@ -1,0 +1,13 @@
+{
+  "name": "E1 BTC daily · trend/vol/liquidity TCN",
+  "family": "edgelab-btc",
+  "thesis": "Crypto perp flows are pro-cyclical: leveraged trend followers and liquidations extend moves, funding pays the side that absorbs crowding. Payers: late trend chasers and liquidated longs/shorts. Expect returns to depend on vol-scaled momentum conditioned on volatility regime and funding.",
+  "data": {"kind": "ohlcv", "path": "$SOKO_DB/hist/binance_btc_1h.parquet", "freq": "1D", "resample": "1D", "start": "2020-01-01"},
+  "features": {"windows": [1, 5, 21, 63], "vol_window": 21, "z_window": 252, "seq_len": 32},
+  "labels": {"pt_mult": 1.5, "sl_mult": 1.5, "max_h": 10, "dynamic_h": true},
+  "split": {"scheme": "cpcv", "n_groups": 6, "k_test": 2, "embargo_frac": 0.01},
+  "model": {"kind": "nn", "channels": 16, "levels": 4, "kernel": 3, "dropout": 0.2, "epochs": 40, "patience": 6},
+  "costs": {"taker_bps": 4.5, "maker_bps": 1.5, "taker_share": 1.0, "spread_bps": 1.0, "spread_vol_k": 0.02, "slip_k": 0.1, "funding_bps_bar": 1.0, "latency_bars": 0},
+  "sizing": {"capital": 1000000, "vol_target": 0.15, "kelly_frac": 0.25, "max_leverage": 2.0, "dd_stop": 0.25, "dd_cool": 10},
+  "seed": 7
+}

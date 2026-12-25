@@ -434,3 +434,11 @@ Pau: «lo de la regression no le veo el sentido; mira cómo analiza Nomura y haz
 - Code: `SYS_X`, `sysCta`, `sysRp`, `sysCalc` (cache in `XA.c`), `sysRead`, `sysHTML`, `sysCharts`, `sysOpen`; inputs shared with Machines (`CTAP.spx`, `VCP.aum`) plus `SYSP.rp` (localStorage `sysp`). Evidence key `brain/xasset/sys` (descriptive).
 - Entry points: commands NOMURA, SYS, SYSTEMATIC, RP, RISKPARITY, POSITIONING, MCE (`CMDFN` → `sysOpen`); search entry «Systematic positioning (Nomura-style)». REL, RELATIONS, BETA, LAB, REG, REGRESION, OLS removed (old `#lab` hash still redirects to CROSS-ASSET).
 - Kept from Relations: the series catalogue (`relList`, `relRaw`, `relHas`, `relName`, `relFq`) that RECORD › MY SCENARIOS uses. Deleted: the Relations UI and its maths (`relRun`, `labTr`/`labShift`/`labFill`, `adf`, `adfNoC`, `hacAuto`), the «Try other pairs in Relations» link under net liquidity and «Open in Relations» in the chart modal.
+
+## (l) v60 · EDGE in ANALYSIS, RECORD removed from Brain (25 Dec 2026, Pau + council `docs/council/v60/`)
+- New view `v-edge` (`#edge`, ANALYSIS 4 of 7 entries): GATE (tiles, quarantine list, how the gate judges, red flags) · LEDGER (every H and E hypothesis with verdict, OOS Sharpe, DSR, PBO, trials and main reason; filter by family) · MODEL HONESTY (honest first-print test, every model's grade with its basis, latest prints when there are any) · MY FORECASTS (the old MY SCENARIOS, unchanged, same localStorage `scn`).
+- Brain loses RECORD (7 → 6 tabs). Removed with it: OIL PAPER copy (lives in Commodities › Oil model), the per-model chart and rolling miss ratio (TRIANGLE's panel already draws the history; its «last 12 tests» line moved there as `trackLast`).
+- Redirect `#brain/track` → `#edge/honesty`; TRACK/RECORD/VALID/SCORE/ACCURACY → honesty; new EDGE, GATE, LEDGER, HYP, HYPOTHESES, PMEDGE, HONEST, PIT, MINE, SCN, SCENARIOS.
+- Data: static `edge.json` from `python -m src.pipeline report` (research/edgelab), merging the EdgeLab ledger and `research/findings/H*.json`.
+- Rule change: (g)#2 said rejected findings are never shown. Pau asked for an EDGE section «to add this», so rejected ideas are shown **only here**, as an audit trail, never as signals elsewhere. Only PASS may feed other screens.
+
