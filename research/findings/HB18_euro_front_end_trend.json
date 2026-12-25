@@ -1,0 +1,98 @@
+{
+ "hid": "HB18_euro_front_end_trend",
+ "title": "Euro front-end trend: the HB13 rule, unchanged, on the euro-area AAA 2-year yield",
+ "run": "2026-12-25T22:42:53+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-24 09:00:00",
+ "chosen": [
+  [
+   "2013-03-06 09:00:00",
+   "L6_LF",
+   0.062468
+  ],
+  [
+   "2015-09-26 09:00:00",
+   "L6_LF",
+   0.050429
+  ],
+  [
+   "2018-04-20 09:00:00",
+   "L6_LF",
+   0.046417
+  ],
+  [
+   "2020-11-14 09:00:00",
+   "L6_LF",
+   0.033603
+  ],
+  [
+   "2023-06-06 09:00:00",
+   "L6_LF",
+   0.038584
+  ]
+ ],
+ "best_cfg": "L6_LF",
+ "oos": {
+  "sharpe_ann": -0.024475,
+  "ret_ann": -0.000149,
+  "vol_ann": 0.006083,
+  "sortino_ann": -0.028158,
+  "max_dd": -0.029878,
+  "turnover_ann": 3.237687,
+  "hit": 0.492432,
+  "exposure": 0.565922,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.08222,
+  "T": 3269
+ },
+ "dsr": {
+  "dsr": 0.126948,
+  "sr": -0.001542,
+  "sr0": 0.018402,
+  "n_trials": 4,
+  "T": 3269,
+  "skew": -0.957438,
+  "kurt": 24.786661
+ },
+ "pbo": {
+  "pbo": 0.943,
+  "n_comb": 2000,
+  "logit_median": -1.386294
+ },
+ "subperiods_sharpe": [
+  0.337621,
+  -1.443133,
+  0.274729
+ ],
+ "boot_p": 0.513487,
+ "placebo": {
+  "obs": 0.025995,
+  "p": 0.026578,
+  "null_mean": -0.006864,
+  "null_p95": 0.020178
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.412656,
+  "ret_ann": 0.00263,
+  "vol_ann": 0.006374,
+  "sortino_ann": 0.507716,
+  "max_dd": -0.029878,
+  "turnover_ann": 2.209751,
+  "hit": 0.511411,
+  "exposure": 0.545598,
+  "cost_ann": 0.000221,
+  "carry_ann": 0.0,
+  "nw_t": 1.830191,
+  "T": 5702
+ },
+ "notes": "Par-bond 2-year excess returns rebuilt from the ECB AAA curve (model returns, not traded prices).",
+ "status": "rejected",
+ "why": [
+  "DSR 0.13 < 0.95",
+  "PBO 0.94 > 0.3",
+  "OOS Sharpe <= 0",
+  "bootstrap p 0.513 > 0.05"
+ ]
+}

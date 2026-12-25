@@ -177,3 +177,262 @@ def hb13_front_end_trend(hid="HB13_front_end_trend"):
 
 
 EXPERIMENTS["HB13_front_end_trend"] = hb13_front_end_trend
+
+
+def _energy_spreads():
+    d = _hist("eia_futures")
+    d = d.copy(); d["ts"] = pd.to_datetime(d.ts, utc=True)
+    out = {}
+    for sym in ("wti", "rbob"):
+        P = d[d.sym == sym].pivot_table(index="ts", columns="c", values="px").sort_index().dropna()
+        P = P[(P[1] > 0) & (P[2] > 0)]
+        out[sym] = (np.log(P[2]).diff() - np.log(P[1]).diff())
+    S = pd.DataFrame(out)
+    S = S[S.index >= pd.Timestamp("1990-01-01", tz="UTC")]
+    return S
+
+
+def roll_book(S, flag, mkts, cost_bps=1.5):
+    r = S[list(mkts)].mean(axis=1, skipna=True).fillna(0.0)
+    p = flag.reindex(r.index).fillna(0.0)
+    pnl = p * r - p.diff().abs().fillna(0.0) * cost_bps / 1e4
+    bench = p.expanding().mean().shift(1).fillna(0.0) * r
+    idx = r.index + pd.Timedelta(hours=22)
+    f = lambda s: pd.Series(s.to_numpy(), index=idx)
+    return bt.Result(f(pnl - bench), f(p * r - bench), f(p.diff().abs().fillna(0.0) * cost_bps / 1e4), f(r * 0), f(p), 252)
+
+
+def hb14_energy_index_roll(hid="HB14_energy_index_roll"):
+    S = _energy_spreads()
+    idx = S.index
+    bd = pd.Series(pd.Series(np.arange(len(idx)), index=idx).groupby(idx.tz_localize(None).to_period("M")).cumcount().to_numpy() + 1, index=idx)
+    results, flags = {}, {}
+    for lo, hi in ((1, 5), (3, 6)):
+        fl = ((bd > lo) & (bd <= hi)).astype(float)          # pos[t] earns r[t]: held from close BD lo to close BD hi (calendar known)
+        for mk in (("wti",), ("wti", "rbob")):
+            k = f"BD{lo}-{hi}_{'+'.join(mk)}"
+            flags[k] = (fl, mk)
+            results[k] = roll_book(S, fl, mk)
+
+    def placebo(name):
+        fl, mk = flags[name]
+        rows = pd.Series(np.arange(len(fl)), index=fl.index)
+        return (lambda q: stats.sharpe(roll_book(S, pd.Series(fl.to_numpy()[q.to_numpy()], index=fl.index), mk).pnl)), rows
+
+    return gate.evaluate(hid, results, ppy=252, placebo_fn=placebo, horizon=5, holdout_days=365,
+                         notes="EIA daily settlements of NYMEX contracts 1-2; business days 2-9 avoid contract changes. Data end Apr 2024.")
+
+
+EXPERIMENTS["HB14_energy_index_roll"] = hb14_energy_index_roll
+
+
+def _fx_me():
+    fd = _hist("fred_daily").copy()
+    fd["d"] = pd.to_datetime(fd.ts, utc=True).dt.normalize()
+    F = fd.pivot_table(index="d", columns="sid", values="v").sort_index()
+    fx = pd.DataFrame({"EUR": F.DEXUSEU, "GBP": F.DEXUSUK, "AUD": F.DEXUSAL, "JPY": 1 / F.DEXJPUS, "CHF": 1 / F.DEXSZUS, "CAD": 1 / F.DEXCAUS})
+    r = np.log(fx).diff()
+    r = r[r.index >= pd.Timestamp("1990-01-01", tz="UTC")].dropna(how="all")
+    y = _hist("yahoo_daily")
+    sp = y[y.sym == "^GSPC"].assign(d=lambda x: pd.to_datetime(x.ts, utc=True).dt.normalize()).set_index("d").ac.sort_index()
+    return r, sp
+
+
+def fx_signal(r, sp):
+    """Monthly sign of the S&P month-to-date return at the close of business day -4, indexed by month."""
+    idx = r.index
+    ym = idx.tz_localize(None).to_period("M")
+    spx = sp.reindex(idx).ffill()
+    out = {}
+    months = pd.Series(idx, index=idx).groupby(ym)
+    prev_end = None
+    for m, g in months:
+        gi = pd.DatetimeIndex(g.to_numpy())
+        if prev_end is not None and len(gi) >= 6:
+            out[m] = np.sign(spx[gi[-4]] / spx[prev_end] - 1)
+        prev_end = gi[-1]
+    return pd.Series(out)
+
+
+def fx_book(r, sig, n, cols, cost_bps=1.0):
+    idx = r.index
+    ym = idx.tz_localize(None).to_period("M")
+    k = pd.Series(np.arange(len(idx)), index=idx)
+    fe = k.groupby(ym).transform("count").to_numpy() - k.groupby(ym).cumcount().to_numpy()
+    s = pd.Series(sig.reindex(ym).to_numpy(), index=idx).fillna(0.0)
+    p = s.where(fe <= n, 0.0)
+    rr = r[list(cols)].mean(axis=1, skipna=True).fillna(0.0)
+    pnl = p * rr - p.diff().abs().fillna(0.0) * cost_bps / 1e4
+    bench = p.expanding().mean().shift(1).fillna(0.0) * rr
+    ix = idx + pd.Timedelta(hours=17)
+    f = lambda q: pd.Series(q.to_numpy(), index=ix)
+    return bt.Result(f(pnl - bench), f(p * rr - bench), f(p.diff().abs().fillna(0.0) * cost_bps / 1e4), f(rr * 0), f(p), 252)
+
+
+def hb15_fx_month_end_hedge(hid="HB15_fx_month_end_hedge"):
+    r, sp = _fx_me()
+    sig = fx_signal(r, sp)
+    results, cfg = {}, {}
+    for n in (2, 3):
+        for cols in (("EUR", "GBP", "JPY", "CHF", "CAD", "AUD"), ("EUR",)):
+            k = f"last{n}_{'basket' if len(cols) > 1 else 'EUR'}"
+            cfg[k] = (n, cols)
+            results[k] = fx_book(r, sig, n, cols)
+
+    def placebo(name):
+        n, cols = cfg[name]
+        rows = pd.Series(np.arange(len(sig)), index=sig.index)
+        return (lambda q: stats.sharpe(fx_book(r, pd.Series(sig.to_numpy()[q.to_numpy()], index=sig.index), n, cols).pnl)), rows
+
+    return gate.evaluate(hid, results, ppy=252, placebo_fn=placebo, horizon=3, holdout_days=365,
+                         notes="FRED H.10 noon New York rates; S&P month-to-date at the close of business day -4.")
+
+
+EXPERIMENTS["HB15_fx_month_end_hedge"] = hb15_fx_month_end_hedge
+
+
+def _eu_bonds():
+    d = _hist("yahoo_eu_bonds").copy()
+    d["ts"] = pd.to_datetime(d.ts, utc=True)
+    return d.pivot_table(index="ts", columns="sym", values="ac").sort_index()
+
+
+def eu_me_book(c, n, cost_bps=3.0):
+    c = c.dropna()
+    r = np.log(c).diff().fillna(0.0)
+    r = r.where(r.abs() < 0.05, 0.0)
+    idx = r.index
+    ym = idx.tz_localize(None).to_period("M")
+    k = pd.Series(np.arange(len(idx)), index=idx)
+    fe = k.groupby(ym).transform("count").to_numpy() - k.groupby(ym).cumcount().to_numpy()
+    last = ym == ym[-1]                                     # an unfinished last month has no known month end
+    p = pd.Series(((fe <= n) & ~last).astype(float), index=idx)   # pos[t] earns r[t]: bought at the close n+1 days before month end
+    cost = p.diff().abs().fillna(0.0) * cost_bps / 1e4
+    bench = p.expanding().mean().shift(1).fillna(0.0) * r
+    return bt.Result(p * r - cost - bench, p * r - bench, cost, r * 0, p, 252)
+
+
+def hb16_euro_govt_month_end(hid="HB16_euro_govt_month_end"):
+    P = _eu_bonds()
+    results, cfg = {}, {}
+    for n in (2, 3):
+        for s in ("EXX6.DE", "EXHF.DE"):
+            k = f"last{n}_{s.split('.')[0]}"
+            cfg[k] = (n, s)
+            results[k] = eu_me_book(P[s], n)
+
+    def placebo(name):
+        n, s = cfg[name]
+        base = eu_me_book(P[s], n)
+        c = P[s].dropna()
+        rr = np.log(c).diff().fillna(0.0); rr = rr.where(rr.abs() < 0.05, 0.0)
+        pos = base.held
+        rows = pd.Series(np.arange(len(pos)), index=pos.index)
+        def stat(q):
+            p = pd.Series(pos.to_numpy()[q.to_numpy()], index=pos.index)
+            return stats.sharpe(p * rr - p.diff().abs().fillna(0.0) * 3e-4 - p.expanding().mean().shift(1).fillna(0.0) * rr)
+        return stat, rows
+
+    return gate.evaluate(hid, results, ppy=252, placebo_fn=placebo, horizon=3, holdout_days=365,
+                         notes="Yahoo adjusted Xetra closes; 2026 is the unseen holdout.")
+
+
+EXPERIMENTS["HB16_euro_govt_month_end"] = hb16_euro_govt_month_end
+
+
+def _yd(sym):
+    y = _hist("yahoo_daily")
+    s = y[y.sym == sym].assign(d=lambda x: pd.to_datetime(x.ts, utc=True).dt.normalize()).set_index("d").ac.sort_index()
+    return s[~s.index.duplicated(keep="last")]
+
+
+def pension_signal(eq, bd):
+    """Monthly -sign(equity MTD - bond MTD) at the close of business day -4, indexed by month."""
+    idx = eq.index
+    ym = idx.tz_localize(None).to_period("M")
+    B = bd.reindex(idx).ffill()
+    out, pe = {}, None
+    for m, g in pd.Series(idx, index=idx).groupby(ym):
+        gi = pd.DatetimeIndex(g.to_numpy())
+        if pe is not None and len(gi) >= 6 and not np.isnan(B[pe]):
+            out[m] = -np.sign((eq[gi[-4]] / eq[pe] - 1) - (B[gi[-4]] / B[pe] - 1))
+        pe = gi[-1]
+    return pd.Series(out)
+
+
+def pension_book(eq, sig, n, cost_bps=1.0):
+    r = np.log(eq).diff().fillna(0.0)
+    idx = r.index
+    ym = idx.tz_localize(None).to_period("M")
+    k = pd.Series(np.arange(len(idx)), index=idx)
+    fe = k.groupby(ym).transform("count").to_numpy() - k.groupby(ym).cumcount().to_numpy()
+    last = ym == ym[-1]
+    s = pd.Series(sig.reindex(ym).to_numpy(), index=idx).fillna(0.0)
+    p = s.where((fe <= n) & ~last, 0.0)
+    cost = p.diff().abs().fillna(0.0) * cost_bps / 1e4
+    bench = p.expanding().mean().shift(1).fillna(0.0) * r
+    ix = idx + pd.Timedelta(hours=21)
+    f = lambda q: pd.Series(q.to_numpy(), index=ix)
+    return bt.Result(f(p * r - cost - bench), f(p * r - bench), f(cost), f(r * 0), f(p), 252)
+
+
+def hb17_pension_rebalance_month_end(hid="HB17_pension_rebalance_month_end"):
+    spy = _yd("SPY")
+    results, cfg = {}, {}
+    for b in ("TLT", "IEF"):
+        bd = _yd(b)
+        eq = spy[spy.index >= bd.index[0]]
+        sig = pension_signal(eq, bd)
+        for n in (2, 3):
+            k = f"{b}_last{n}"
+            cfg[k] = (eq, sig, n)
+            results[k] = pension_book(eq, sig, n)
+
+    def placebo(name):
+        eq, sig, n = cfg[name]
+        rows = pd.Series(np.arange(len(sig)), index=sig.index)
+        return (lambda q: stats.sharpe(pension_book(eq, pd.Series(sig.to_numpy()[q.to_numpy()], index=sig.index), n).pnl)), rows
+
+    return gate.evaluate(hid, results, ppy=252, placebo_fn=placebo, horizon=3, holdout_days=365,
+                         notes="Yahoo adjusted closes; signal at the close of business day -4; 2026 is the unseen holdout.")
+
+
+EXPERIMENTS["HB17_pension_rebalance_month_end"] = hb17_pension_rebalance_month_end
+
+
+def _ea_par_excess(years=2.0):
+    y = _hist("ecb_aaa_yields")
+    Y = y.pivot_table(index="ts", columns="sid", values="v").sort_index() / 100
+    Y.index = pd.to_datetime(Y.index, utc=True)
+    yy = Y[f"EA_AAA_PY_{int(years)}Y"].dropna()
+    cash = Y["EA_AAA_SR_3M"].reindex(yy.index).ffill()
+    y0, dy = yy.shift(1), yy.diff()
+    safe = y0.where(y0.abs() > 1e-6, 1e-6)
+    D = (1 - (1 + safe / 2) ** (-2 * years)) / safe
+    r = (y0 / 252 - D * dy + 0.5 * D ** 2 * dy ** 2) - cash.shift(1) / 252
+    return r.dropna()
+
+
+def hb18_euro_front_end_trend(hid="HB18_euro_front_end_trend"):
+    r = _ea_par_excess()
+    m = r.groupby(r.index.to_period("M")).sum()
+    me_dates = r.groupby(r.index.to_period("M")).apply(lambda s: s.index[-1])
+    results, sigs = {}, {}
+    for L in (6, 12):
+        s = m.rolling(L).sum()
+        s.index = pd.DatetimeIndex(me_dates.reindex(s.index).to_numpy())
+        for ls in (True, False):
+            k = f"L{L}_{'LS' if ls else 'LF'}"
+            sigs[k] = (s, ls)
+            results[k] = fe_book(r, s, ls)
+
+    def placebo(name):
+        s, ls = sigs[name]
+        rows = pd.Series(np.arange(len(s)), index=s.index)
+        return (lambda q: stats.sharpe(fe_book(r, pd.Series(s.to_numpy()[q.to_numpy()], index=s.index), ls).pnl)), rows
+
+    return gate.evaluate(hid, results, ppy=252, placebo_fn=placebo, horizon=21, holdout_days=365,
+                         notes="Par-bond 2-year excess returns rebuilt from the ECB AAA curve (model returns, not traded prices).")
+
+
+EXPERIMENTS["HB18_euro_front_end_trend"] = hb18_euro_front_end_trend

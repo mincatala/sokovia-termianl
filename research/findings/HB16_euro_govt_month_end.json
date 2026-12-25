@@ -1,0 +1,96 @@
+{
+ "hid": "HB16_euro_govt_month_end",
+ "title": "Euro government bond month-end: long euro sovereign bonds over the last business days of each month",
+ "run": "2026-12-25T22:35:56+00:00",
+ "configs": 4,
+ "trials_total": 8,
+ "research_end": "2025-12-23 16:30:00",
+ "chosen": [
+  [
+   "2015-10-22 16:30:00",
+   "last3_EXX6",
+   0.087652
+  ],
+  [
+   "2017-11-02 16:30:00",
+   "last3_EXX6",
+   0.062368
+  ],
+  [
+   "2019-11-20 16:30:00",
+   "last3_EXX6",
+   0.059168
+  ],
+  [
+   "2021-12-03 16:30:00",
+   "last3_EXX6",
+   0.051971
+  ],
+  [
+   "2023-12-12 16:30:00",
+   "last3_EXX6",
+   0.048668
+  ]
+ ],
+ "best_cfg": "last3_EXX6",
+ "oos": {
+  "sharpe_ann": 0.429865,
+  "ret_ann": 0.01623,
+  "vol_ann": 0.037755,
+  "sortino_ann": 0.543786,
+  "max_dd": -0.060293,
+  "turnover_ann": 23.662921,
+  "hit": 0.531335,
+  "exposure": 0.176037,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 1.508293,
+  "T": 2492
+ },
+ "dsr": {
+  "dsr": 0.456945,
+  "sr": 0.027079,
+  "sr0": 0.029232,
+  "n_trials": 8,
+  "T": 2492,
+  "skew": 0.550655,
+  "kurt": 16.675041
+ },
+ "pbo": {
+  "pbo": 0.017,
+  "n_comb": 2000,
+  "logit_median": 1.386294
+ },
+ "subperiods_sharpe": [
+  -0.142395,
+  0.522099,
+  0.781506
+ ],
+ "boot_p": 0.07992,
+ "placebo": {
+  "obs": 0.04834,
+  "p": 0.003322,
+  "null_mean": -0.012869,
+  "null_p95": 0.009038
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.767379,
+  "ret_ann": 0.02878,
+  "vol_ann": 0.037504,
+  "sortino_ann": 1.016396,
+  "max_dd": -0.060293,
+  "turnover_ann": 24.779328,
+  "hit": 0.565891,
+  "exposure": 0.147496,
+  "cost_ann": 0.007434,
+  "carry_ann": 0.0,
+  "nw_t": 3.401936,
+  "T": 4373
+ },
+ "notes": "Yahoo adjusted Xetra closes; 2026 is the unseen holdout.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.46 < 0.95",
+  "bootstrap p 0.080 > 0.05"
+ ]
+}
