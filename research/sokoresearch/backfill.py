@@ -1303,13 +1303,109 @@ def deribit_options(currencies=("BTC", "ETH"), start="2025-01-25", end="2025-12-
     return _save(out, df, ("n",))
 
 
+PM_UPDOWN = ("btc-up-or-down-5m", "eth-up-or-down-5m", "sol-up-or-down-5m", "xrp-up-or-down-5m")
+
+
+def pm_updown(series=PM_UPDOWN, out="pm_updown5"):
+    """Every closed Polymarket «Up or Down» 5-minute market of the series above (gamma events keyset, gzip): asset,
+    window start / end (UTC), condition id, Up / Down tokens, up (1 = resolved Up, nan = unresolved), volume, fees,
+    resolution source (the Chainlink stream; later markets use a 60 s TWAP stream), event version, price to beat and
+    final price (Chainlink values from eventMetadata, when present) and the taker fee schedule (rate, exponent).
+    ts = window end = when the outcome is known (resolution itself comes minutes later)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(ser):
+        rows, cur = [], None
+        while True:
+            u = f"https://gamma-api.polymarket.com/events/keyset?series_slug={ser}&closed=true&limit=100" + (f"&after_cursor={cur}" if cur else "")
+            d = None
+            for k in range(5):
+                try:
+                    d = _curl_json(u)
+                    break
+                except Exception:  # noqa: BLE001
+                    time.sleep(3 * (k + 1))
+            if d is None:
+                break
+            for e in d.get("events", []):
+                for m in e.get("markets", []):
+                    try:
+                        op = [float(x) for x in json.loads(m.get("outcomePrices") or "[]")]
+                        tok = json.loads(m.get("clobTokenIds") or "[]")
+                    except ValueError:
+                        continue
+                    up = 1.0 if op[:2] == [1.0, 0.0] else 0.0 if op[:2] == [0.0, 1.0] else np.nan
+                    em = e.get("eventMetadata") or {}
+                    fs = m.get("feeSchedule") or {}
+                    rows.append((ser.split("-")[0].upper(), str(m["id"]), m.get("eventStartTime") or e.get("startTime"), m.get("endDate"),
+                                 m.get("conditionId"), tok[0] if tok else None, tok[1] if len(tok) > 1 else None, up,
+                                 float(m.get("volume") or 0), bool(m.get("feesEnabled")), e.get("resolutionSource"), e.get("version"),
+                                 em.get("priceToBeat"), em.get("finalPrice"), fs.get("rate"), fs.get("exponent")))
+            cur = d.get("next_cursor")
+            if not cur or not d.get("events"):
+                break
+        return rows
+
+    with ThreadPoolExecutor(len(series)) as ex:
+        rows = [r for res in ex.map(one, series) for r in res]
+    df = pd.DataFrame(rows, columns=["asset", "id", "start", "end", "cond", "tok_up", "tok_down", "up", "volume", "fees", "src", "ver",
+                                     "ptb", "final", "fee_rate", "fee_exp"])
+    df["start"] = pd.to_datetime(df.start, utc=True, format="mixed")
+    df["ts"] = pd.to_datetime(df.end, utc=True, format="mixed")
+    df["tk"] = df.ts
+    return _save(out, df.drop(columns="end"), ("id",))
+
+
+def binance_spot_1s(symbols=("BTCUSDT",), start="2026-01", end=None, workers=3):
+    """1-second spot klines from data.binance.vision (monthly zips, daily zips for months not yet packed), one parquet
+    per symbol-month under hist/binance_1s/: t (UTC seconds of the candle close = when known), c (close), v (base
+    volume), tb (taker-buy base volume). For the 5-minute Up or Down markets."""
+    import zipfile
+    from concurrent.futures import ThreadPoolExecutor
+    end = end or pd.Timestamp.utcnow().strftime("%Y-%m")
+    outd = paths.HIST / "binance_1s"
+    outd.mkdir(parents=True, exist_ok=True)
+
+    def get(url):
+        r = subprocess.run(["curl", "-sf", "--max-time", "900", url], capture_output=True)
+        if r.returncode:
+            return None
+        with zipfile.ZipFile(io.BytesIO(r.stdout)) as z:
+            d = pd.read_csv(z.open(z.namelist()[0]), header=None, usecols=[0, 4, 5, 9])
+        d.columns = ["t", "c", "v", "tb"]
+        return d
+
+    def one(job):
+        s, mo = job
+        f = outd / f"{s[:-4]}_{mo}.parquet"
+        if f.exists():
+            return
+        base = "https://data.binance.vision/data/spot"
+        d = get(f"{base}/monthly/klines/{s}/1s/{s}-1s-{mo}.zip")
+        if d is None:
+            days = [get(f"{base}/daily/klines/{s}/1s/{s}-1s-{day:%Y-%m-%d}.zip") for day in pd.date_range(mo.start_time, mo.end_time.normalize())]
+            days = [x for x in days if x is not None]
+            if not days:
+                return
+            d = pd.concat(days)
+        t = np.where(d.t > 1e14, d.t // 1000, d.t) // 1000 + 1
+        pd.DataFrame({"t": t.astype("int64"), "c": d.c.astype("float32"), "v": d.v.astype("float32"),
+                      "tb": d.tb.astype("float32")}).to_parquet(f, index=False)
+        print(f"  {f.name}: {len(d)} rows", flush=True)
+
+    jobs = [(s, mo) for s in symbols for mo in pd.period_range(start, end, freq="M")]
+    with ThreadPoolExecutor(workers) as ex:
+        list(ex.map(one, jobs))
+    return sorted(outd.glob("*.parquet"))
+
+
 SOURCES = {"stablecoins": stablecoins, "coinmetrics": coinmetrics, "hl_funding": hl_funding, "hl_candles": hl_candles,
            "binance_funding": binance_funding, "binance_klines": binance_klines, "etf_flows": etf_flows,
            "fred_daily": fred_daily, "alfred_releases": alfred_releases, "eia_futures": eia_futures,
            "cftc_legacy": cftc_legacy, "squeeze_gex": squeeze_gex, "yahoo_daily": yahoo_daily, "yahoo_vol": yahoo_vol, "yahoo_vix_etp": yahoo_vix_etp, "fred_cpi": fred_cpi, "rates_3m": rates_3m,
            "alfred_more": alfred_more, "fred_weekly": fred_weekly, "polymarket_macro": polymarket_macro,
            "polymarket_fed": polymarket_fed,
-           "polymarket_other": polymarket_other, "pm_universe": pm_universe, "pm_universe_prices": pm_universe_prices, "pm_fresh_prices": pm_fresh_prices, "pm_third_prices": pm_third_prices, "pm_crypto_prices": pm_crypto_prices, "pm_crypto26": pm_crypto26, "binance_spot_1h": binance_spot_1h, "nbm_klga": nbm_klga, "pm_weather": pm_weather, "pm_trades": pm_trades, "binance_spot_1m": binance_spot_1m, "deribit_dvol": deribit_dvol, "deribit_options": deribit_options,
+           "polymarket_other": polymarket_other, "pm_universe": pm_universe, "pm_universe_prices": pm_universe_prices, "pm_fresh_prices": pm_fresh_prices, "pm_third_prices": pm_third_prices, "pm_crypto_prices": pm_crypto_prices, "pm_crypto26": pm_crypto26, "binance_spot_1h": binance_spot_1h, "nbm_klga": nbm_klga, "pm_weather": pm_weather, "pm_trades": pm_trades, "binance_spot_1m": binance_spot_1m, "deribit_dvol": deribit_dvol, "deribit_options": deribit_options, "pm_updown": pm_updown, "binance_spot_1s": binance_spot_1s,
            "hl_daily": hl_daily_all, "yahoo_btc_1h": yahoo_btc_1h, "binance_vision_btc": binance_vision_btc, "hl_funding_all": hl_funding_universe}
 
 
