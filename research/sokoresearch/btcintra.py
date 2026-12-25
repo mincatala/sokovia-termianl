@@ -293,3 +293,56 @@ def hb4_btc_drift_vol_regime(hid="HB4_btc_drift_vol_regime"):
 
 
 EXPERIMENTS["HB4_btc_drift_vol_regime"] = hb4_btc_drift_vol_regime
+
+
+def ny_positions(d, theta, sym):
+    lr = np.log(d.c).diff()
+    sig = lr.rolling(168, min_periods=100).std().to_numpy()
+    et = d.index.tz_convert("America/New_York")
+    hr, day, wd = et.hour.to_numpy(), et.date, et.dayofweek.to_numpy()
+    o, c = d.o.to_numpy(), d.c.to_numpy()
+    pos = np.zeros(len(d))
+    t = 0
+    n = len(d)
+    while t < n:
+        if hr[t] == 9 and wd[t] < 5:
+            o9, dd = o[t], day[t]
+            side = 0.0
+            j = t + 1
+            while j < n and day[j] == dd and hr[j] < 16:
+                if side == 0.0 and 10 <= hr[j] <= 13 and np.isfinite(sig[j]):
+                    D = np.log(c[j] / o9) / (sig[j] * np.sqrt(hr[j] + 1 - 9))
+                    if D <= -theta:
+                        side = -1.0
+                    elif sym and D >= theta:
+                        side = 1.0
+                pos[j] = side          # decided at close j, held over bar j+1 (via simulate's delay)
+                j += 1
+            # the 15:00 ET bar's decision must already be flat so the position is closed at the 16:00 open
+            k = j - 1
+            if k >= 0 and day[k] == dd and hr[k] == 15:
+                pos[k] = 0.0
+            t = j
+        else:
+            t += 1
+    return pd.Series(pos, index=d.index)
+
+
+def hb5_btc_ny_downside_continuation(hid="HB5_btc_ny_downside_continuation"):
+    d = bars()
+    results, sig = {}, {}
+    for theta in (1.5, 2.0):
+        for sym in (False, True):
+            tg = ny_positions(d, theta, sym)
+            k = f"th{theta}_{'sym' if sym else 'down'}"
+            results[k], sig[k] = excess(simulate(d, tg, "taker", band=0.5), d), tg
+
+    def placebo(name):
+        tg = sig[name]
+        return (lambda s: stats.sharpe(excess(simulate(d, s, "taker", band=0.5), d).pnl)), tg
+
+    notes = "Event rule fixed from the 25 Dec NY-session study; entry next open after the trigger, exit at the 16:00 ET open."
+    return gate.evaluate(hid, results, ppy=8760, placebo_fn=placebo, horizon=5, holdout_days=365, n_folds=5, notes=notes)
+
+
+EXPERIMENTS["HB5_btc_ny_downside_continuation"] = hb5_btc_ny_downside_continuation

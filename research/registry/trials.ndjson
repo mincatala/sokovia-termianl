@@ -273,3 +273,7 @@
 {"hid":"HB4_btc_drift_vol_regime","run":"2026-12-25T20:45:18+00:00","cfg":"VT168","sr":-0.0035888817698788667,"T":43632}
 {"hid":"HB4_btc_drift_vol_regime","run":"2026-12-25T20:45:18+00:00","cfg":"REG","sr":-0.015080812784394073,"T":43632}
 {"hid":"HB4_btc_drift_vol_regime","run":"2026-12-25T20:45:18+00:00","cfg":"BAND","sr":-0.02144936238587584,"T":43632}
+{"hid":"HB5_btc_ny_downside_continuation","run":"2026-12-25T20:49:51+00:00","cfg":"th1.5_down","sr":0.005356648353234515,"T":52416}
+{"hid":"HB5_btc_ny_downside_continuation","run":"2026-12-25T20:49:51+00:00","cfg":"th1.5_sym","sr":0.00260071478426988,"T":52416}
+{"hid":"HB5_btc_ny_downside_continuation","run":"2026-12-25T20:49:51+00:00","cfg":"th2.0_down","sr":0.006660531300310728,"T":52416}
+{"hid":"HB5_btc_ny_downside_continuation","run":"2026-12-25T20:49:51+00:00","cfg":"th2.0_sym","sr":0.004204249876399768,"T":52416}
