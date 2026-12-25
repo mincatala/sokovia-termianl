@@ -53,3 +53,25 @@ A live Chainlink feed (paid data streams) and low latency, i.e. competing with t
 infrastructure, not a model. The spot-era reversal is gone with the TWAP.
 
 Scripts: `research/checks/h46_*.py`; module `sokoresearch/polyupdown.py`.
+
+## Follow-up: what the winning takers do (same sample, wallets from data-api v2 `proxy_wallet`)
+Each data-api trade record is one taker fill (one record per transaction), so this sees takers only; makers are not
+visible. 50,029 wallets, 1.48 million trades, $20.1 million.
+
+- Takers as a whole lose 0.78 % of what they trade (makers win). Occasional wallets (< 100 markets in the sample) lose
+  2.3 %; active ones make +0.4 %; 49 wallets with ≥ 300 markets are positive in both periods (+$83k on $2.8 million).
+  Persistence is weak overall (Spearman of ROI between periods −0.003) but the top decile of Aug-Oct makes 4.0 % in
+  Oct-Nov vs 1.7 % for the rest.
+- The 15 best: 96 % of their trades are buys, 65 % between 60 and 240 s into the window, few at extreme prices
+  (11 % below 0.10 or above 0.90, vs 23 % for occasional wallets), ROI 3.4 %.
+- They react to the spot: in the 3 s before their trade Binance moved in their direction by 0.99 one-second sigmas on
+  average (occasional wallets 0.13), with little continuation afterwards (0.19 in the next 3 s). They lift asks that
+  are stale after a spot move.
+- Speed is the edge: their buys net +1.34 c a share at their own price; the next ask of the same outcome revealed 1 s
+  later or more nets −0.46 c (−0.47 to −0.51 c at 2-20 s). Trade timestamps are Polygon block times (≈ 2 s), so the
+  advantage lives inside one block.
+
+So «knowing more» here means a live Chainlink view (free on Polymarket's RTDS websocket) plus sub-second reaction to
+Binance/Coinbase. Whether a Windows PC in Madrid can be fast enough can only be measured live (record RTDS, Binance and
+the Polymarket book with local timestamps); there is no free history for it. Scripts `research/checks/h46_wallets_w*.py`.
+No wallet addresses are stored in the repository.

@@ -1107,11 +1107,12 @@ def pm_weather(series="nyc-daily-weather", until=None, after=None, tag="pm_wx_ny
     return _save(f"{tag}_prices", px[["token", "ts", "p", "tk"]], ("token", "ts"))
 
 
-def pm_trades(markets="pm_crypto_markets", out="pm_crypto_trades", max_pages=100, workers=10):
+def pm_trades(markets="pm_crypto_markets", out="pm_crypto_trades", max_pages=100, workers=10, wallets=False):
     """Full trade tape (data-api v2 trades?condition_id=, newest first, cursor pages of 500) of every market in
     `markets`: id, ts (UTC), first (trade on the first-outcome token), buy (taker side BUY), price, size. A trade is
     known at its own timestamp. Condition ids come from gamma /markets?id=... in batches of 40. Each market is cached
-    as its own parquet under db/cache/<out>/ so a cut download resumes."""
+    as its own parquet under db/cache/<out>/ so a cut download resumes. wallets=True also keeps the trader's proxy
+    wallet and the transaction hash (public on-chain data; never joined to names here)."""
     from concurrent.futures import ThreadPoolExecutor
     cache = paths.HIST.parent / "cache" / out
     cache.mkdir(parents=True, exist_ok=True)
@@ -1147,11 +1148,12 @@ def pm_trades(markets="pm_crypto_markets", out="pm_crypto_trades", max_pages=100
             if d is None:
                 return 0  # not cached: retried on the next run
             x = d.get("data") or []
-            rows += [(t["timestamp"], t["token_id"] == tok0, t["side"] == "BUY", t["price"], t["size"]) for t in x]
+            rows += [(t["timestamp"], t["token_id"] == tok0, t["side"] == "BUY", t["price"], t["size"])
+                     + ((t.get("proxy_wallet"), t.get("transaction_hash")) if wallets else ()) for t in x]
             cur = (d.get("pagination") or {}).get("next_cursor")
             if not x or not cur or not (d.get("pagination") or {}).get("has_more", True):
                 break
-        df = pd.DataFrame(rows, columns=["t", "first", "buy", "price", "size"])
+        df = pd.DataFrame(rows, columns=["t", "first", "buy", "price", "size"] + (["wallet", "tx"] if wallets else []))
         df = df.astype({"t": "int64", "first": bool, "buy": bool, "price": "float32", "size": "float32"})
         df.to_parquet(cache / f"{i}.parquet", index=False)
         return 1
