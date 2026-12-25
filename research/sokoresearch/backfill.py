@@ -1401,13 +1401,95 @@ def binance_spot_1s(symbols=("BTCUSDT",), start="2026-01", end=None, workers=3):
     return sorted(outd.glob("*.parquet"))
 
 
+def ecmwf_points(start="2026-02-01", end="2026-12-15", runs=("00",), steps=tuple(range(9, 85, 3)), params=("mx2t3", "mn2t3"),
+                 stations="wx_stations", workers=8):
+    """ECMWF IFS HRES open data (Google Cloud mirror ecmwf-open-data; the AWS bucket throttles with 503 SlowDown; 0.25 deg) at the Polymarket weather stations: for each run,
+    step and parameter, byte-range download of that one GRIB2 field (from the step's .index), bilinear value at every
+    station, in kelvin. mx2t3 / mn2t3 = max / min 2 m temperature over the 3 h ending at the step. A run is public about
+    7-8 h after its nominal time (use run + 8 h as known). Each run is cached under db/cache/ecmwf_pts/; needs eccodes."""
+    import eccodes
+    from concurrent.futures import ThreadPoolExecutor
+    B = "https://storage.googleapis.com/ecmwf-open-data"
+    cache = paths.HIST.parent / "cache" / "ecmwf_pts"
+    cache.mkdir(parents=True, exist_ok=True)
+    st = pd.read_csv(paths.HIST / f"{stations}.csv")
+    lat, lon = st.lat.to_numpy(float), st.lon.to_numpy(float)
+
+    def get(url, rng=None, tries=12):
+        # the bucket throttles (503 SlowDown): exponential backoff with jitter
+        for k in range(tries):
+            req = urllib.request.Request(url, headers={"Range": f"bytes={rng[0]}-{rng[1]}"} if rng else {})
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    return r.read()
+            except Exception:  # noqa: BLE001
+                time.sleep(min(30.0, 0.5 * 2 ** k) * (0.5 + np.random.rand()))
+        return None
+
+    def values(buf):
+        h = eccodes.codes_new_from_message(buf)
+        ni, nj = eccodes.codes_get(h, "Ni"), eccodes.codes_get(h, "Nj")
+        la1, lo1 = eccodes.codes_get(h, "latitudeOfFirstGridPointInDegrees"), eccodes.codes_get(h, "longitudeOfFirstGridPointInDegrees")
+        v = eccodes.codes_get_values(h).reshape(nj, ni)
+        eccodes.codes_release(h)
+        y = (la1 - lat) / 0.25
+        x = ((lon - lo1) / 0.25) % ni
+        i0, j0 = np.floor(y).astype(int), np.floor(x).astype(int)
+        fy, fx = y - i0, x - j0
+        i1, j1 = np.minimum(i0 + 1, nj - 1), (j0 + 1) % ni
+        return (v[i0, j0] * (1 - fy) * (1 - fx) + v[i1, j0] * fy * (1 - fx) + v[i0, j1] * (1 - fy) * fx + v[i1, j1] * fy * fx)
+
+    def one(run):
+        f = cache / f"{run:%Y%m%d%H}.parquet"
+        if f.exists():
+            return 1
+        rows = []
+        for stp in steps:
+            stem = f"{B}/{run:%Y%m%d}/{run:%H}z/ifs/0p25/oper/{run:%Y%m%d%H}0000-{stp}h-oper-fc"
+            ix = get(stem + ".index")
+            if ix is None:
+                return 0
+            fl = []
+            for line in ix.decode().splitlines():
+                try:
+                    d = json.loads(line)
+                except Exception:  # noqa: BLE001
+                    continue
+                if d.get("param") in params:
+                    fl.append(d)
+            if not fl:
+                continue
+            a, z = min(d["_offset"] for d in fl), max(d["_offset"] + d["_length"] for d in fl)
+            buf = get(stem + ".grib2", (a, z - 1))  # one request for all wanted fields of the step
+            if buf is None:
+                return 0
+            for d in fl:
+                o = d["_offset"] - a
+                for c, k in zip(st.city, values(buf[o:o + d["_length"]])):
+                    rows.append((run, stp, d["param"], c, float(k)))
+        pd.DataFrame(rows, columns=["run", "step", "param", "city", "k"]).astype({"step": "int16", "k": "float32"}).to_parquet(f, index=False)
+        return 1
+
+    todo = [pd.Timestamp(f"{d:%Y-%m-%d} {h}:00") for d in pd.date_range(start, end) for h in runs]
+    done = 0
+    with ThreadPoolExecutor(workers) as ex:
+        for n, r in enumerate(ex.map(one, todo)):
+            done += r
+            if n % 25 == 0:
+                print(f"  {n}/{len(todo)} runs", flush=True)
+    fr = [pd.read_parquet(f) for f in sorted(cache.glob("*.parquet"))]
+    out = pd.concat(fr, ignore_index=True)
+    out.to_parquet(paths.HIST / "ecmwf_pts.parquet", index=False)
+    print(f"ecmwf_points: {done}/{len(todo)} runs, {len(out)} rows → hist/ecmwf_pts.parquet", flush=True)
+
+
 SOURCES = {"stablecoins": stablecoins, "coinmetrics": coinmetrics, "hl_funding": hl_funding, "hl_candles": hl_candles,
            "binance_funding": binance_funding, "binance_klines": binance_klines, "etf_flows": etf_flows,
            "fred_daily": fred_daily, "alfred_releases": alfred_releases, "eia_futures": eia_futures,
            "cftc_legacy": cftc_legacy, "squeeze_gex": squeeze_gex, "yahoo_daily": yahoo_daily, "yahoo_vol": yahoo_vol, "yahoo_vix_etp": yahoo_vix_etp, "fred_cpi": fred_cpi, "rates_3m": rates_3m,
            "alfred_more": alfred_more, "fred_weekly": fred_weekly, "polymarket_macro": polymarket_macro,
            "polymarket_fed": polymarket_fed,
-           "polymarket_other": polymarket_other, "pm_universe": pm_universe, "pm_universe_prices": pm_universe_prices, "pm_fresh_prices": pm_fresh_prices, "pm_third_prices": pm_third_prices, "pm_crypto_prices": pm_crypto_prices, "pm_crypto26": pm_crypto26, "binance_spot_1h": binance_spot_1h, "nbm_klga": nbm_klga, "pm_weather": pm_weather, "pm_trades": pm_trades, "binance_spot_1m": binance_spot_1m, "deribit_dvol": deribit_dvol, "deribit_options": deribit_options, "pm_updown": pm_updown, "binance_spot_1s": binance_spot_1s,
+           "polymarket_other": polymarket_other, "pm_universe": pm_universe, "pm_universe_prices": pm_universe_prices, "pm_fresh_prices": pm_fresh_prices, "pm_third_prices": pm_third_prices, "pm_crypto_prices": pm_crypto_prices, "pm_crypto26": pm_crypto26, "binance_spot_1h": binance_spot_1h, "nbm_klga": nbm_klga, "pm_weather": pm_weather, "pm_trades": pm_trades, "binance_spot_1m": binance_spot_1m, "deribit_dvol": deribit_dvol, "deribit_options": deribit_options, "pm_updown": pm_updown, "binance_spot_1s": binance_spot_1s, "ecmwf_points": ecmwf_points,
            "hl_daily": hl_daily_all, "yahoo_btc_1h": yahoo_btc_1h, "binance_vision_btc": binance_vision_btc, "hl_funding_all": hl_funding_universe}
 
 
