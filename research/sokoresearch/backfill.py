@@ -991,13 +991,129 @@ def binance_spot_1h(symbols=("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT"), years=
     return _save("binance_spot_1h", df[["ts", "sym", "c", "tk"]], ("sym", "ts"))
 
 
+def nbm_klga(start="2025-01-10", end=None, cycles=(9, 21), station="KLGA"):
+    """NOAA National Blend of Models station text (NBS) from the AWS open bucket: daytime max temperature forecast TXN
+    and its spread XND for one station, every day, at the given cycles. Only the station's block is fetched (HTTP
+    range around its usual offset, widened if needed). tk = cycle time + 2 h (the text is out ~1 h after the cycle).
+    valid = local date of the daytime max (the TXN column at 00Z belongs to the previous UTC date)."""
+    from concurrent.futures import ThreadPoolExecutor
+    end = end or (pd.Timestamp.utcnow().normalize() - DAY).strftime("%Y-%m-%d")
+    base = "https://noaa-nbm-grib2-pds.s3.amazonaws.com/blend.{d}/{c:02d}/text/blend_nbstx.t{c:02d}z"
+
+    def block(txt):
+        i = txt.find(f" {station} ")
+        while i >= 0 and "NBS GUIDANCE" not in txt[i:i + 80]:
+            i = txt.find(f" {station} ", i + 1)
+        if i < 0:
+            return None
+        return txt[i:i + 4000].split("\n")
+
+    def one(arg):
+        d, c = arg
+        url = base.format(d=d.strftime("%Y%m%d"), c=c)
+        for lo, hi in ((16_600_000, 18_600_000), (14_000_000, 21_500_000), (0, 31_000_000)):
+            r = subprocess.run(["curl", "-sf", "--max-time", "60", "-r", f"{lo}-{hi}", url], capture_output=True)
+            if r.returncode:
+                return []
+            b = block(r.stdout.decode("latin-1"))
+            if b:
+                break
+        else:
+            return []
+        rows = {ln[:5].strip(): ln for ln in b[1:25]}
+        if "FHR" not in rows or "TXN" not in rows:
+            return []
+        run = pd.Timestamp(d, tz="UTC") + pd.Timedelta(hours=c)
+        fhr = {m.end(): int(m.group()) for m in re.finditer(r"\d+", rows["FHR"][5:])}
+        xnd = {m.end(): int(m.group()) for m in re.finditer(r"-?\d+", rows.get("XND", "")[5:])}
+        out = []
+        for m in re.finditer(r"-?\d+", rows["TXN"][5:]):
+            if m.end() not in fhr:
+                continue
+            v = run + pd.Timedelta(hours=fhr[m.end()])
+            if v.hour not in (0, 1):      # daytime max columns sit at 00Z (01Z in winter on some cycles)
+                continue
+            out.append({"run": run, "valid": (v - DAY).date().isoformat(), "fhr": fhr[m.end()], "txn": int(m.group()),
+                        "xnd": xnd.get(m.end())})
+        return out
+
+    args = [(d, c) for d in pd.date_range(start, end) for c in cycles]
+    rows = []
+    with ThreadPoolExecutor(8) as ex:
+        for r in ex.map(one, args):
+            rows += r
+    df = pd.DataFrame(rows)
+    df["ts"] = df.run
+    df["tk"] = df.run + pd.Timedelta(hours=2)
+    df["station"] = station
+    return _save(f"nbm_{station.lower()}", df, ("run", "valid"))
+
+
+def pm_weather(series="nyc-daily-weather", until=None, after=None, tag="pm_wx_nyc"):
+    """Polymarket daily highest-temperature markets of one city (gamma events keyset, gzip): <tag>_markets with the
+    bucket bounds parsed from the question, and 12-hour first-outcome prices <tag>_prices (price AT its timestamp).
+    `until` / `after` (YYYY-MM-DD) select events by end date, so a test year can be downloaded only after registration."""
+    from concurrent.futures import ThreadPoolExecutor
+    rows, cur = [], None
+    while True:
+        u = f"https://gamma-api.polymarket.com/events/keyset?series_slug={series}&closed=true&limit=100" + (f"&after_cursor={cur}" if cur else "")
+        d = json.loads(subprocess.run(["curl", "-s", "--compressed", "--max-time", "60", u], capture_output=True, text=True).stdout)
+        for e in d.get("events", []):
+            ed = (e.get("endDate") or "")[:10]
+            if (until and ed > until) or (after and ed <= after):
+                continue
+            for m in e.get("markets", []):
+                try:
+                    tok = json.loads(m["clobTokenIds"])[0]
+                    op = [float(x) for x in json.loads(m["outcomePrices"])]
+                except Exception:  # noqa: BLE001
+                    continue
+                q = m.get("question", "")
+                lo = hi = None
+                r1 = re.search(r"between (-?\d+)-(-?\d+)°F", q)
+                r2 = re.search(r"(-?\d+)°F or (below|lower)", q)
+                r3 = re.search(r"(-?\d+)°F or (higher|above)", q)
+                r4 = re.search(r"be (-?\d+)°F on", q)
+                if r1: lo, hi = int(r1.group(1)), int(r1.group(2))
+                elif r2: lo, hi = -99, int(r2.group(1))
+                elif r3: lo, hi = int(r3.group(1)), 199
+                elif r4: lo = hi = int(r4.group(1))
+                rows.append({"id": str(m["id"]), "q": q, "event": e.get("slug", ""), "end": e.get("endDate"), "token": tok,
+                             "p0": op[0], "lo": lo, "hi": hi, "ts": pd.Timestamp(m.get("closedTime") or e.get("endDate"))})
+        cur = d.get("next_cursor")
+        if not cur or not d.get("events"):
+            break
+    mk = pd.DataFrame(rows)
+    mk["ts"] = pd.to_datetime(mk.ts, utc=True, format="mixed")
+    mk = mk[mk.p0.isin([0.0, 1.0])].drop_duplicates("id")
+    _save(f"{tag}_markets", mk, ("id",))
+
+    def one(t):
+        for k in range(3):
+            try:
+                d = _curl_json(f"https://data-api.polymarket.com/v2/prices-history?token_id={t}&interval=max")
+                return [(t, x["timestamp"], float(x["price"])) for x in d.get("data", [])]
+            except Exception:  # noqa: BLE001
+                time.sleep(2 * (k + 1))
+        return []
+
+    out = []
+    with ThreadPoolExecutor(10) as ex:
+        for r in ex.map(one, list(mk.token)):
+            out += r
+    px = pd.DataFrame(out, columns=["token", "t", "p"]).drop_duplicates(["token", "t"])
+    px["ts"] = pd.to_datetime(px.t, unit="s", utc=True)
+    px["tk"] = px.ts
+    return _save(f"{tag}_prices", px[["token", "ts", "p", "tk"]], ("token", "ts"))
+
+
 SOURCES = {"stablecoins": stablecoins, "coinmetrics": coinmetrics, "hl_funding": hl_funding, "hl_candles": hl_candles,
            "binance_funding": binance_funding, "binance_klines": binance_klines, "etf_flows": etf_flows,
            "fred_daily": fred_daily, "alfred_releases": alfred_releases, "eia_futures": eia_futures,
            "cftc_legacy": cftc_legacy, "squeeze_gex": squeeze_gex, "yahoo_daily": yahoo_daily, "yahoo_vol": yahoo_vol, "yahoo_vix_etp": yahoo_vix_etp, "fred_cpi": fred_cpi, "rates_3m": rates_3m,
            "alfred_more": alfred_more, "fred_weekly": fred_weekly, "polymarket_macro": polymarket_macro,
            "polymarket_fed": polymarket_fed,
-           "polymarket_other": polymarket_other, "pm_universe": pm_universe, "pm_universe_prices": pm_universe_prices, "pm_fresh_prices": pm_fresh_prices, "pm_third_prices": pm_third_prices, "pm_crypto_prices": pm_crypto_prices, "pm_crypto26": pm_crypto26, "binance_spot_1h": binance_spot_1h,
+           "polymarket_other": polymarket_other, "pm_universe": pm_universe, "pm_universe_prices": pm_universe_prices, "pm_fresh_prices": pm_fresh_prices, "pm_third_prices": pm_third_prices, "pm_crypto_prices": pm_crypto_prices, "pm_crypto26": pm_crypto26, "binance_spot_1h": binance_spot_1h, "nbm_klga": nbm_klga, "pm_weather": pm_weather,
            "hl_daily": hl_daily_all, "yahoo_btc_1h": yahoo_btc_1h, "binance_vision_btc": binance_vision_btc, "hl_funding_all": hl_funding_universe}
 
 

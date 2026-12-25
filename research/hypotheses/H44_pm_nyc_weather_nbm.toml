@@ -1,0 +1,26 @@
+id = "H44_pm_nyc_weather_nbm"
+title = "Polymarket NYC daily high temperature buckets: NOAA's NBM forecast beats the price more than a day ahead; trade the gap (2026 data only)"
+hypothesis = """In Polymarket's «highest temperature in NYC on <date>» bucket markets (LaGuardia), take each 12-hour price point
+(price AT its timestamp) more than 24 hours before 20:00 UTC of that date, and the latest NBM station forecast for
+KLGA (TXN, daytime max) whose text was out (cycle + 2 h) by then. Model: Normal(TXN - 0.35 F, sigma by lead:
+2.75 F to 36 h, 2.9 F to 48 h, 3.1 F to 72 h, 3.3 F beyond) integrated over the bucket +-0.5 F. Exclude p = 0.5
+exactly, the market's first price point and a price unchanged since the previous point. Bet when |model - p| >
+theta on the model's side at price + half-spread + fee; one bet per market (first qualifying snapshot); price paid
+0.02-0.98. TESTED ONLY ON EVENTS ENDING AFTER 10 Dec 2025 (pm_wx_nyc26_*), downloaded after this file was committed."""
+rationale = """Discovery, 2025 events (317): the market beats NBM within 24 h (Brier 0.094 vs 0.106 Jan-Jul) but not
+beyond (0.119 vs 0.112 at 24-48 h); logit of outcome on logit(p) and logit(model) - logit(p): 0.54 (SE 0.10) and
+0.63 (SE 0.19). Lead > 24 h, 1 c half-spread + fee: theta 0.08 +10.7 c (SE 1.5) Jan-Jul, +2.7 c (SE 1.5)
+Aug-Dec; theta 0.12 +13.4 c (1.9) and +7.1 c (2.2). Decaying: the market got better through 2025. Mostly the «No»
+side (named bucket overpriced), as in H41-H43. Bias and sigmas were fitted on all of 2025."""
+payer = "retail buyers of a named temperature bucket days ahead, before forecasts converge"
+euro_value_if_true = "small: ~7 buckets a day, one city; depth unknown until live books are checked"
+data = ["hist_pm_wx_nyc26_markets, hist_pm_wx_nyc26_prices (events after 2025-12-10)", "hist_nbm_klga (NOAA NBM NBS text, AWS open data)"]
+universe = ["Polymarket NYC daily high temperature buckets"]
+bar = "1d (snapshot day)"
+horizons_bars = [1]
+grid = "theta in {0.08, 0.12}. Stake 1 % of bankroll per bet, at most 20 % per day, compounding."
+costs = "half-spread 1.5 c + taker fee 0.05 * q * (1 - q) (weather rate; some pages list 0.01). Stress: half-spread 3 c."
+benchmark = "zero (cash)"
+kill = "Gate status not 'passed', or mean net per share <= 0 at the 3 c stress half-spread for the best config: closed, no variants."
+decision = "If passed: forward register on live books before anything reaches the terminal."
+registered = "2026-12-25"

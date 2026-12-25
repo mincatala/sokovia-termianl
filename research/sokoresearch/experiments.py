@@ -1900,3 +1900,11 @@ def h43_pm_crypto_vol_model():
 
 
 EXPERIMENTS["H43_pm_crypto_vol_model"] = h43_pm_crypto_vol_model
+
+
+def h44_pm_nyc_weather_nbm():
+    from . import polywx
+    return polywx.h44()
+
+
+EXPERIMENTS["H44_pm_nyc_weather_nbm"] = h44_pm_nyc_weather_nbm
