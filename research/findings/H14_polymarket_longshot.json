@@ -1,0 +1,89 @@
+{
+ "hid": "H14_polymarket_longshot",
+ "title": "Long-shot buckets on Polymarket macro markets are overpriced",
+ "run": "2026-12-24T11:11:22+00:00",
+ "configs": 3,
+ "trials_total": 3,
+ "research_end": "2026-06-13 00:00:00",
+ "chosen": [
+  [
+   "2025-02-07 00:00:00",
+   "thr0.10",
+   -0.257423
+  ],
+  [
+   "2025-05-13 00:00:00",
+   "thr0.05",
+   -0.213623
+  ],
+  [
+   "2025-09-11 00:00:00",
+   "thr0.05",
+   -0.163025
+  ],
+  [
+   "2026-03-06 00:00:00",
+   "thr0.05",
+   -0.204255
+  ]
+ ],
+ "best_cfg": "thr0.15",
+ "oos": {
+  "sharpe_ann": -1.298692,
+  "ret_ann": -0.043418,
+  "vol_ann": 0.033432,
+  "sortino_ann": -78.235576,
+  "max_dd": -0.05038,
+  "turnover_ann": 0.0,
+  "hit": 0.774194,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -1.957092,
+  "T": 31
+ },
+ "dsr": {
+  "dsr": 0.000484,
+  "sr": -0.271679,
+  "sr0": 0.155969,
+  "n_trials": 3,
+  "T": 31,
+  "skew": -2.149536,
+  "kurt": 5.761483
+ },
+ "pbo": {
+  "pbo": 0.971429,
+  "n_comb": 70,
+  "logit_median": -1.098612
+ },
+ "subperiods_sharpe": [
+  -2.218556,
+  -1.267715,
+  4.905771
+ ],
+ "boot_p": 0.978022,
+ "placebo": null,
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.962587,
+  "ret_ann": -0.042748,
+  "vol_ann": 0.04441,
+  "sortino_ann": -1.415257,
+  "max_dd": -0.119111,
+  "turnover_ann": 5.077954,
+  "hit": 0.711538,
+  "exposure": 0.825397,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -1.889646,
+  "T": 63
+ },
+ "notes": "Calibration of the price: Yes price 0.00-0.05: n 334, mean price 0.013, won 0.015; Yes price 0.05-0.10: n 95, mean price 0.069, won 0.074; Yes price 0.10-0.15: n 48, mean price 0.123, won 0.125; Yes price 0.15-0.30: n 134, mean price 0.220, won 0.179; Yes price 0.30-0.60: n 143, mean price 0.401, won 0.371; Yes price 0.60-1.01: n 23, mean price 0.777, won 0.870.\n\n$200 simulated over the whole sample (research + holdout):\n\n| Config | Bets | Hit | Final $ | Max DD |\n|---|---|---|---|---|\n| `thr0.05` | 90 | 97% | 193 | -5% |\n| `thr0.10` | 185 | 95% | 182 | -9% |\n| `thr0.15` | 233 | 93% | 177 | -12% |\n\nThe table covers the holdout too, so the holdout is spent once read. No placebo for these rules (they have no signal series to shift); the other checks apply. Prices are the last traded 12-hour price, not an executable quote.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.00 < 0.95",
+  "PBO 0.97 > 0.3",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.978 > 0.05"
+ ]
+}

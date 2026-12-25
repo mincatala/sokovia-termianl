@@ -1,0 +1,100 @@
+{
+ "hid": "H20_crypto_funding_carry",
+ "title": "Cross-sectional funding carry across Hyperliquid perps",
+ "run": "2026-12-24T11:43:22+00:00",
+ "configs": 6,
+ "trials_total": 6,
+ "research_end": "2025-12-24 00:00:00",
+ "chosen": [
+  [
+   "2024-05-31 00:00:00",
+   "W7_reb7",
+   -0.057671
+  ],
+  [
+   "2024-09-22 00:00:00",
+   "W7_reb7",
+   -0.05107
+  ],
+  [
+   "2025-01-15 00:00:00",
+   "W7_reb7",
+   -0.009701
+  ],
+  [
+   "2025-05-09 00:00:00",
+   "W7_reb7",
+   -0.002503
+  ],
+  [
+   "2025-09-01 00:00:00",
+   "W7_reb7",
+   -0.021791
+  ]
+ ],
+ "best_cfg": "W3_reb7",
+ "oos": {
+  "sharpe_ann": -0.126598,
+  "ret_ann": -0.074294,
+  "vol_ann": 0.586852,
+  "sortino_ann": -0.184931,
+  "max_dd": -0.805503,
+  "turnover_ann": 0.0,
+  "hit": 0.490401,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.15348,
+  "T": 573
+ },
+ "dsr": {
+  "dsr": 0.072402,
+  "sr": -0.006626,
+  "sr0": 0.054315,
+  "n_trials": 6,
+  "T": 573,
+  "skew": -0.136054,
+  "kurt": 4.557079
+ },
+ "pbo": {
+  "pbo": 0.5595,
+  "n_comb": 2000,
+  "logit_median": -0.287682
+ },
+ "subperiods_sharpe": [
+  1.59755,
+  -0.796006,
+  -0.905568
+ ],
+ "boot_p": 0.532468,
+ "placebo": {
+  "obs": -0.018882,
+  "p": 0.534884,
+  "null_mean": -0.018152,
+  "null_p95": 0.029318
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.360731,
+  "ret_ann": -0.203556,
+  "vol_ann": 0.564287,
+  "sortino_ann": -0.496566,
+  "max_dd": -0.851937,
+  "turnover_ann": 0.55303,
+  "hit": 0.480127,
+  "exposure": 0.95303,
+  "cost_ann": 0.071475,
+  "carry_ann": 0.320049,
+  "nw_t": -0.6367,
+  "T": 1320
+ },
+ "notes": "Annual price leg / funding received / costs per config (whole sample): W3_reb1 (-0.887, 0.436, 0.207); W3_reb7 (-0.452, 0.32, 0.071); W7_reb1 (-0.697, 0.416, 0.13); W7_reb7 (-0.513, 0.308, 0.064); W14_reb1 (-0.623, 0.397, 0.086); W14_reb7 (-0.684, 0.327, 0.045). The funding leg is what the carry trade is paid; the price leg is what the crowded coins did to it.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.07 < 0.95",
+  "PBO 0.56 > 0.3",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.532 > 0.05",
+  "placebo p 0.535 > 0.05"
+ ]
+}

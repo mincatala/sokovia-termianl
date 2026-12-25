@@ -1,0 +1,20 @@
+id = "H15_polymarket_fed_vs_futures"
+title = "Fed funds futures price FOMC decisions better than Polymarket"
+hypothesis = """On the morning of each FOMC decision (12:00 UTC), the decision probabilities implied by the front fed funds
+future (CBOT ZQ, last close known) differ from Polymarket's bucket prices, and buying the side the futures favour by more
+than the edge earns money net of costs."""
+rationale = """Fed funds futures are the professional market (CME FedWatch method). Polymarket's crowd may lean on headlines
+or Fed-speak. Who pays: Polymarket bettors on the wrong side of the futures. Prior: weak, the Fed markets trade hundreds of
+millions of dollars and should be arbitraged."""
+method = """Implied post-meeting rate r1 = (F - (d/N) r0) / (1 - d/N), F = 100 - ZQ=F close the day before (front contract =
+meeting month), r0 = effective fed funds rate (FRED DFF) two days before (the last one public at the decision), d =
+days of the month before the decision takes effect, N = days in the month. Meetings with fewer than 8 days left in the
+month are skipped (the contract barely sees the new rate). Change in 25 bp steps, probability split linearly between the
+two nearest steps. Polymarket price = last 12-hour bucket ended by 12:00 UTC on decision day."""
+configs = "edge {0.03, 0.05}: 2 configurations; quarter Kelly, 5 % per market, 15 % per meeting, 1 cent per share"
+data = ["Yahoo ZQ=F daily", "FRED DFF", "Polymarket fed-interest-rates and fomc series (Dec 2023 on)"]
+universe = ["FOMC meetings Dec 2023 - Dec 2026 with buckets (No change, 25 bp cut / hike, 50+ bp)"]
+costs = "1 cent per share (these books are deep)"
+benchmark = "zero; diagnostic: Brier of futures-implied vs Polymarket"
+decision = "docs/RESEARCH.md gate; with under 30 meetings the bootstrap cannot pass, so a good result goes to the live register"
+registered = "2026-12-24"

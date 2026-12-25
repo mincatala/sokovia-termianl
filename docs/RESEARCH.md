@@ -4,6 +4,24 @@ The terminal collects a lot of data. This is how it is kept over time and how an
 become, part of the terminal. The rule: **only a result that passes the gate is integrated, and the
 terminal-organizer decides where it goes.** Not investment advice.
 
+## 0. The workflow (Pau, 24 Dec: «data first, relationships, then strategies»)
+
+Taken from Quant Guild's "How to Quant Trade in 3 Minutes" and kept as the standard order of work:
+
+1. **Look at the data for relationships** before having a strategy: `python -m sokoresearch explore` scans every
+   feature × target × horizon (weekly bars, point in time, discovery to 2018, confirmation 2019 on, re-estimated
+   regression, OOS R² against the historical mean, BH over every pair) → `research/findings/_explore_scan.md`.
+   The scan itself is logged in the trial registry (`_explore_scan`, number of pairs).
+2. **Specify and parameterise a model of the expected value** for a relationship that holds in both samples and
+   has a payer (who loses, and why). Write it in `research/hypotheses/<id>.toml` before testing.
+3. **Trade the gap between price and expectation** as a fixed rule, and send it through the gate (§3-4).
+4. **Watch for structural breaks and re-estimate.** Every relationship carries its IC by thirds, over the last
+   3 years and the date of the largest slope change; a model in the live register is re-checked by `explore` on
+   each run. A relationship whose last-3-year sign flipped is not traded until it is re-tested on new data.
+
+What it showed on day one: of 1,783 pairs, 3 pass BH on discovery and none holds in confirmation; 18 are
+consistent at |t| ≥ 2 (about 12 expected by chance). The best lead, dollar → BTC, became H28 (§7).
+
 ## 1. Database (on the PC, never in the repo)
 
 ```
@@ -29,6 +47,16 @@ terminal-organizer decides where it goes.** Not investment advice.
   Hub and RBOB (`eia_futures`, 1983-2024: EIA stopped publishing them), CFTC legacy COT for 10 markets since 1986
   (`cftc_legacy`, known the Monday after the report), SqueezeMetrics GEX since 2011 (`squeeze_gex`) and Yahoo daily
   OHLC for ^GSPC and GC=F (`yahoo_daily`). FRED, ALFRED and EIA answer curl but not urllib or a custom user agent.
+  Since v51 (crypto): every Hyperliquid perp ever listed, delisted ones included, daily from listing (`hl_daily`);
+  hourly Hyperliquid funding for every coin while it was in the point-in-time top 30 by volume (`hl_funding_all`,
+  133 coins); and the Binance BTCUSDT perp from the public dump data.binance.vision (the API answers 451 from US
+  clouds): 1 h klines with taker buy volume and funding since 2020 (`binance_btc_1h`) and open interest, last
+  5-minute sample of each hour, since Sep 2020 (`binance_btc_oi`). Copies sit in the project's `research-hist/`.
+  Yahoo BTC-USD 1 h (`yahoo_btc_1h`) reports zero volume in half of the hours: do not use its volume.
+  For H10 (v51): ALFRED vintages of headline and food CPI since 2008 and ADP since its 2022 relaunch (`alfred_more`),
+  weekly gasoline and claims with their publication lag (`fred_weekly`), and every closed Polymarket market on US CPI,
+  core CPI, payrolls and unemployment with its resolution and 12-hour price history (`polymarket_macro`, 820
+  markets since March 2024; gamma-api, data-api v2; the old CLOB price endpoint is retired).
 * **Query:** `python -m sokoresearch sql "select coin, avg(funding) from raw_hluniv group by 1 order by 2 desc limit 10"`.
   Views: `raw_<type>` and `hist_<dataset>`.
 
@@ -93,7 +121,7 @@ Funding crowding (H1) and liquidity (H2, H2b) first because their history is fre
 them. Machine learning (regularised linear → gradient boosting → neural nets, meta-labelling on surviving
 signals) only after a simple version has passed the gate, and through the same gate.
 
-## 7. Results so far (23 Dec 2026, `python -m sokoresearch status`)
+## 7. Results so far (24 Dec 2026, `python -m sokoresearch status`)
 
 Nothing has passed. Every line is out of sample, net of costs; details in `research/findings/<id>.md`.
 
@@ -109,7 +137,50 @@ Nothing has passed. Every line is out of sample, net of costs; details in `resea
 | H7 | Trend across 20 ETFs vs same-risk long-only | 0.37 | 0.47 | 0.52 | 0.065 | rejected (closest overall) |
 | H8 | Screener: relative momentum / low vol, 26 country and sector ETFs | -0.23 | 0.00 | 0.45 | 0.87 | rejected |
 | H9 | Currency carry with OECD 3-month rates | 0.00 | 0.15 | 0.65 | 0.49 | rejected |
+| H10 | Sokovia release forecasts vs Polymarket US macro buckets, $200 quarter Kelly | -0.51 | 0.04 | 0.49 | 0.81 | rejected; the market's prices are better calibrated (Brier 0.093 vs Sokovia 0.110, CPI worst). Payrolls and unemployment made money, CPI lost it: a labour-only variant chosen after seeing this needs new releases (2027+) to be tested |
+| H11 | H10 recalibrated (last 24 errors) and pooled with the price | -0.25 | 0.09 | 0.26 | 0.68 | rejected; the pool puts only 10-15 % weight on Sokovia |
+| H12 | CPI m/m vs y/y markets priced off each other | -2.14 | 0.00 | 0.53 | 1.00 | rejected |
+| H13 | Bucket prices not summing to 100 % (arbitrage) | 1.85 | 1.00 | 0.00 | 0.004 | rejected: the pass is the bid-ask spread in last-trade prices; live books show no executable arbitrage, holdout too short |
+| H14 | Long-shot buckets overpriced, buy No | -1.30 | 0.00 | 0.97 | 0.98 | rejected; prices under 15 % are well calibrated (1.3 % priced, 1.5 % won) |
+| H15 | Fed funds futures (ZQ front month) vs Polymarket FOMC buckets | 0.86 | 0.76 | — | 1.00 | rejected: 14 usable meetings, 3 bets; futures slightly better calibrated (Brier 0.0084 vs 0.0098), a diagnostic only |
+| H16 | Favourite underpriced the day before, on 821 never-used buckets (non-US central banks, non-US inflation and GDP) | -0.16 | 0.25 | 0.03 | 0.63 | rejected: the H10 hint did not replicate, buckets at 0.60-0.75 won 45 % |
+| H17 | Trade the price move (momentum or reversal over 12 h), never hold through the release | -2.00 | 0.00 | 0.00 | 0.98 | rejected: momentum loses gross; reversal earns 1.2-1.9 cents gross, the bid-ask bounce, less than a 2-cent round trip |
+| H18 | BTC / ETH above their 20-200 day average, else flat, vs same-exposure holding (2015+) | 0.24 | 0.20 | 0.64 | 0.26 | rejected as timing skill; it does cut risk (raw net Sharpe 1.1-1.4 vs 0.95 buy and hold), placebo p 0.003 |
+| H19 | Cross-sectional momentum, point-in-time top 30 Hyperliquid perps, 6 long / 6 short (2023+) | 0.45 | 0.23 | 0.35 | 0.28 | rejected, but the closest crypto one: placebo p 0.007, last two subperiods 1.3-1.4, first -1.3; 3.5 years is too short to tell |
+| H20 | Funding carry across the same perps: short the highest funding, long the lowest | -0.13 | 0.07 | 0.56 | 0.53 | rejected: funding pays ~0.3-0.4 a year, the crowded coins' price moves take 0.45-0.9 back (it is anti-momentum) |
+| H21 | BTC toward liquidation magnets, volume model of the Charts heatmap (Binance 1 h, 2020+) | -0.29 | 0.01 | 0.11 | 0.71 | rejected: the magnet runs the other way |
+| H21b | Same with the open-interest model (Binance OI, Sep 2020+) | 0.13 | 0.02 | 0.11 | 0.40 | rejected: same sign as H21 |
+| H22 | GEX decides the S&P opening gap: fade if long gamma, follow if short (edge board, `docs/edge-board/`) | -0.39 | 0.00 | 0.82 | 0.88 | rejected on SPY. A first run on ^GSPC nearly passed (0.80, DSR 0.92) but was the stale official open of the cash index: voided |
+| H23 | Forecast test: GEX + OpEx + fragility added to HAR + VIX for 5-day SPY variance (QLIKE) | — | — | — | DM p 0.47 | rejected: +0.16 % QLIKE in 2018+, the VIX already holds it; vol-forecast line closed |
+| H24 | Term-premium-driven 10y shock → half S&P exposure 20 days (Morgan Stanley framework, sell-side papers) | 0.11 | 0.49 | 0.17 | 0.25 | rejected: right sign in all three subperiods, too small (64 / 29 episodes since 1993) |
+| H25 | Same-calendar-month seasonality, 45 ETFs long-short (Pictet; Heston-Sadka) | 0.01 | 0.15 | 0.38 | 0.48 | rejected: no spread out of sample; not momentum in disguise (corr −0.09) |
+| H26 | Copper/gold 3-6m momentum → short/long IEF, vs IEF's own trend (Simon White) | 0.01 | 0.31 | 0.42 | 0.46 | rejected: adds nothing to the bond's own trend |
+| H27 | Variance risk premium timed by a re-estimated VIX → realised-vol regression, VIX-curve break filter (Quant Guild video) | 0.10 | 0.08 | 0.87 | 0.31 | rejected as timing: the premium is real (VIX above next-month realised vol 86 % of days since 1990, +4.1 vol points; var-swap carry Sharpe 1.17) but the model says «sell» 97-100 % of days, so it is always-short (SVXY-equivalent Sharpe 0.54, max drawdown -98 %). Re-estimating (expanding, rolling) did no better than a model fixed on 1990-2010; only the VIX ≥ VIX3M filter helps a little (+0.2 Sharpe, not significant) |
+| H28 | BTC only when the dollar weakened over 13 weeks (first lead of the relationship scan, §0) | 0.84 | 0.94 | 0.21 | 0.032 | rejected by the DSR alone (0.94 < 0.95): the closest of all, placebo p 0.003, 3 of 3 subperiods positive. Raw: Sharpe 0.9-1.1 at 34-62 % exposure, max drawdown -66 to -79 % vs buy and hold 1.22 / -88 %. It came out of a 1,783-pair scan, so the DSR's 4 trials flatter it; re-test on 2027 data only |
+| F1-F7 | Relationship family 19 (four thinkers, fixed before the test; `findings/_relations_19.md`) | — | — | — | — | **3 valid**: F1 VIX adds to HAR for 5-day variance (control, −20 % QLIKE both halves), F2 stock-bond correlation persists (MSE −17 % / −39 %), F3 CPI and payroll days carry 1.7x / 2.7x the 2y variance. F4-F7 not valid; F7 (energy index roll) was strong to 2018 and faded after |
+| H29 | 60/40 bond leg only while SPY/IEF correlation is below a threshold (strategy from F2) | -0.32 | 0.01 | 0.65 | 0.93 | rejected: the correlation is predictable, the bond leg's return is not (2022: −14 % vs −16 % static) |
+| H30 | Fade each ETF's residual against six tradable factors (attribution map `findings/_attribution.md`), daily | -0.91 | 0.00 | 0.17 | 1.00 | rejected: the reversal is real gross (+5 % a year, placebo p 0.003) but two-leg costs take 11-17 % |
+| H31 | H30 rebalanced weekly (child, written after H30) | -0.35 | 0.05 | 0.15 | 0.89 | rejected: the reversal is gone within the week (gross +2 % / −4 %) |
+| H32 | Volatility-managed SPY: exposure = target / forecast variance (F1 model or VIX²), weekly | -0.00 | 0.14 | 0.66 | 0.48 | rejected as timing (as Cederburg et al. 2020 found): VIX-only sizing keeps SPY's Sharpe (0.64) with lower vol (13 % vs 19 %) and drawdown (−42 % vs −55 %), but adds no return per unit of exposure |
+| H33 | SVXY premium, vol-targeted (20 / 35 %), flat when VIX ≥ VIX3M, absolute benchmark (Pau) | 0.38 | 0.52 | 0.31 | 0.145 | rejected, but the best-behaved premium strategy so far: tv35 + curve exit 19.6 %/yr, Sharpe 0.61, max DD −39 % (Feb 2018 −8 %, Mar 2020 −13 %) vs SVXY held 29.9 %/yr, max DD −95 % (Feb 2018 −90 %). 14 years of a crash-prone premium are not enough to prove it; candidate for a paper log |
+| H34 | H33 + exit when a 2-state Markov model on the VIX (refit each January) says P(high vol tomorrow) > 0.5 / 0.3 (Pau) | -0.01 | 0.14 | 0.25 | 0.51 | rejected: the high state (VIX ≈ 24 vs 14) covers 40 % of days, which is where the premium is richest; returns fall to 0-4 %/yr and the tails do not shrink (worst week −20.9 %, the same jump-from-calm week as H33). The curve exit is the better break detector |
+| H35 | Short-vol premium in spot ETFs only: SVXY (curve exit) alone or with IEF+GLD by inverse vol, vol target 10/15 %, no leverage (Pau) | 0.29 | 0.42 | 0.70 | 0.19 | rejected; full sample SVXY tv10 6.3 %/yr max DD −18 %, SVXY+IEF+GLD 4.9 %/yr max DD −16 %, worst week −4.3 % (IEF+GLD alone 2.9 %, DD −21 %). The small drawdown is reachable; the edge is not proven |
+| H36 | Spot VIX ETP term spread: SVXY + VIXM (h 0.5 / 1.0), vol target 15 %, curve exit on/off (Pau; backfill `yahoo_vix_etp`: VIXY, VIXM, UVXY, SVIX, VXZ, ^VIX6M) | 0.41 | 0.55 | 0.58 | 0.13 | rejected; placebo p 0.047 (the curve exit carries information). Full sample h50 + curve 8.4 %/yr, max DD −20 %, worst week −9 %: about the same as SVXY alone at a 10 % vol target (H35), so VIXM adds little beyond sizing. VIXY −50 %/yr, UVXY −79 %/yr, VIXM −18 %/yr held |
+| H37 | The video's VRP rule traded with SVXY: hold when VIX − HAR forecast of 21-day realised vol > 0 / 3 / 6 points, full or 35 % vol target (Pau) | 0.02 | 0.06 | 0.78 | 0.52 | rejected (first run void: HAR refit bug). The gap is widest when the VIX has just jumped, so the rule was in on 5 Feb 2018 (−83 %): the premium measure says «sell» right before the crash. Only thr6 + tv35 keeps max DD at −28 % (4.8 %/yr) |
+| H38 | SVXY held + 0.5 / 1 % of equity a month in 75-day OTM VIX calls (K 1.3x / 1.8x forward), MODEL prices (Black-76 on VIX/VIX3M forward, VVIX vol + skew, 5 % spread a side) (Pau) | 0.09 | 0.22 | 0.35 | 0.46 | rejected: the hedge is far too small for a full SVXY position. Feb 2018 −87/−88 % vs −90 % held, max DD −91/−93 %, return 28-29 %/yr vs 30 % (arithmetic). Calls pay ~9x in Feb 2018, so 1 % a month covers ~10 % of the loss |
+| H39 | Volatility traffic light (Pau, video WZ9yQO08ATc; edge board 21-23): per-asset OLS of SVXY/GLD/VIXM returns on ln(VIX3M/VIX), VIX − realised, ln VIX + controls (SPY trend, Δ real yield, release days), NW + block bootstrap, discovery to 2018 / confirmation 2019+; monthly light = argmax predicted return/risk, 3 configs | −0.10 | 0.12 | 0.65 | 0.66 | rejected. 18 signed slopes all Holm p = 1; OOS R² < 0 in all 6 cells; SVXY-on-curve is t 1.9 on the same-day return (16:00 vs 16:15) and t 0.9 one day later. Only release days (a control) were significant to 2018 (SVXY +37 bp/day) and faded after. H33 with the same 1-day skip: 4.0 %/yr, DD −27 % (vs 6.3 %, −18 %) |
+| H40 | The video's traffic light as rules (Pau): expanding percentile of VIX or VIX/VIX3M; < 60 % → SVXY, 60-97.35 % → GLD, top 2.65 % → VIXM; executed at the signal close or the next close | 0.55 | 0.71 | 0.18 | 0.08 | rejected, but the closest of the vol family (placebo p 0.060). Full sample ratio at the close 29.6 %/yr, Sharpe 0.73, max DD −55 %, Feb 2018 −8 %, Mar 2020 +164 %; at the next close 26.0 %, DD −62 %, Feb 2018 −42 %. The edge depends on deciding with ~15:55 values: needs intraday VIX/VIX3M to confirm. Re-test with 2027 data |
+| H41 | WTI day direction (open→close): crack spread, DXY, momentum, Cushing; LightGBM and logit (24 Dec, Pau's oil model) | 0.12 | 0.14 | 0.75 | 0.35 | rejected; AUC 0.50, hit 50-52 % on high-conviction days vs 51.4 % green days. Satellite and AIS inputs have no free history; Hyperliquid xyz:CL funding starts Jan 2026 |
 
 Reading: the textbook premia (trend, carry, momentum, positioning) are weak or gone in liquid ETFs and futures
 since 2000 once costs, out-of-sample selection and every trial are counted. H2 and H7 are the only ones near the
 line; re-testing them needs data newer than their runs, and every new variant counts as a trial.
+
+Crypto (24 Dec, H18-H21b): nothing passes. Two things worth knowing. (1) Cross-sectional momentum among Hyperliquid
+perps (H19) is the only one with a placebo far in the tail; it needs more history, not more variants: re-test it
+once 2027 adds a year. (2) The liquidation-magnet idea is wrong in sign: with either map, more estimated short
+liquidations above than long ones below predicts a *lower* BTC price over the next 1-24 h (rank IC -0.05 to -0.07
+at 1 h, t -12 to -17; beyond a 2x ratio the next 6 h go toward the bigger side only 47 % of the time). The effect is
+about 4 bp an hour, below a 14 bp round trip, and was found after looking: a contrarian version would be a new
+hypothesis on data newer than this run. Reading the heatmap as «price is pulled to the biggest cluster» is not
+supported; it describes where forced orders sit, not where price goes next.

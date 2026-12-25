@@ -1,0 +1,99 @@
+{
+ "hid": "H31_factor_residual_weekly",
+ "title": "H30's residual reversal rebalanced weekly, to pay less for it",
+ "run": "2026-12-24T14:47:30+00:00",
+ "configs": 2,
+ "trials_total": 2,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2015-06-23 21:00:00",
+   "L10_z1.5",
+   -0.016958
+  ],
+  [
+   "2017-07-27 21:00:00",
+   "L10_z1.5",
+   -0.013181
+  ],
+  [
+   "2019-09-04 21:00:00",
+   "L10_z1.5",
+   -0.023616
+  ],
+  [
+   "2021-10-07 21:00:00",
+   "L10_z1.5",
+   -0.017003
+  ],
+  [
+   "2023-11-14 21:00:00",
+   "L10_z1.5",
+   -0.017183
+  ]
+ ],
+ "best_cfg": "L10_z1.5",
+ "oos": {
+  "sharpe_ann": -0.345874,
+  "ret_ann": -0.032475,
+  "vol_ann": 0.093892,
+  "sortino_ann": -0.418829,
+  "max_dd": -0.390434,
+  "turnover_ann": 4.76731,
+  "hit": 0.489197,
+  "exposure": 0.928112,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -1.20061,
+  "T": 2643
+ },
+ "dsr": {
+  "dsr": 0.048942,
+  "sr": -0.021788,
+  "sr0": 0.010111,
+  "n_trials": 2,
+  "T": 2643,
+  "skew": -0.948284,
+  "kurt": 17.332357
+ },
+ "pbo": {
+  "pbo": 0.1475,
+  "n_comb": 2000,
+  "logit_median": 0.693147
+ },
+ "subperiods_sharpe": [
+  -0.386318,
+  -0.171812,
+  -0.551469
+ ],
+ "boot_p": 0.894106,
+ "placebo": {
+  "obs": -0.017079,
+  "p": 0.156146,
+  "null_mean": -0.031858,
+  "null_p95": -0.008987
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.271122,
+  "ret_ann": -0.026307,
+  "vol_ann": 0.097029,
+  "sortino_ann": -0.354808,
+  "max_dd": -0.59288,
+  "turnover_ann": 4.656639,
+  "hit": 0.487956,
+  "exposure": 0.936614,
+  "cost_ann": 0.046249,
+  "carry_ann": 0.0,
+  "nw_t": -1.310141,
+  "T": 4654
+ },
+ "notes": "Gross vs cost per year by config: L10_z1.5: gross 2.0%, cost 4.6%; L10_z2.0: gross -3.7%, cost 3.3%. Universe 39 ETFs, factors SPY, IEF, UUP, GLD, DBC, HYG, betas 252 days, residual vol 60 days.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.05 < 0.95",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.894 > 0.05",
+  "placebo p 0.156 > 0.05"
+ ]
+}

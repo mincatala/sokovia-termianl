@@ -1638,9 +1638,10 @@ async function estatLoad(q) {
 }
 async function ecbLoad(key) {
   const t = await getText(`https://data-api.ecb.europa.eu/service/data/${key}?format=csvdata&detail=dataonly&startPeriod=1999-01-01`, { timeout: 90000, headers: { Accept: 'text/csv' } });
-  const L = t.trim().split('\n'), h = L[0].split(','), it = h.indexOf('TIME_PERIOD'), iv = h.indexOf('OBS_VALUE');
-  if (it < 0 || iv < 0) throw new Error('bad csv');
-  return { obs: L.slice(1).map((l) => l.split(',')).map((c) => [c[it], +c[iv]]).filter((x) => x[0] && x[1] !== '' && isFinite(x[1])).sort((a, b) => a[0] < b[0] ? -1 : 1), pub: null };
+  const cl = (s) => s.trim().replace(/^"|"$/g, ''); // tolerate BOM, CRLF line ends and quoted fields
+  const L = t.replace(/^\uFEFF/, '').trim().split(/\r?\n/), h = L[0].split(',').map(cl), it = h.indexOf('TIME_PERIOD'), iv = h.indexOf('OBS_VALUE');
+  if (it < 0 || iv < 0) throw new Error('bad csv: ' + L[0].slice(0, 50).replace(/[^\x20-\x7e]/g, '?'));
+  return { obs: L.slice(1).map((l) => l.split(',').map(cl)).map((c) => [c[it], +c[iv]]).filter((x) => x[0] && x[1] !== '' && isFinite(x[1])).sort((a, b) => a[0] < b[0] ? -1 : 1), pub: null };
 }
 const ffDaily = (obs) => { if (!obs.length) return obs; const out = [], m = new Map(obs); let v = obs[0][1]; const d = new Date(obs[0][0] + 'T00:00:00Z'), end = new Date();
   for (; d <= end; d.setUTCDate(d.getUTCDate() + 1)) { const k = d.toISOString().slice(0, 10); if (m.has(k)) v = m.get(k); const w = d.getUTCDay(); if (w > 0 && w < 6) out.push([k, v]); } return out; };
@@ -1929,7 +1930,15 @@ process.stdin.on('data', async (ch) => {
       const c = JSON.parse(line);
       if (c.cmd === 'hlc') { try { await hlCandles(c); } catch (e) { out({ t: 'hlc', rid: c.rid, coin: c.coin, error: e.message }); } }
       if (c.cmd === 'hluniv') await hlUniverse();
+      if (c.cmd === 'oih') oiHist(c).catch((e) => out({ t: 'oih', rid: c.rid, coin: c.coin, interval: c.interval, venues: {}, err: { engine: String(e.message || e) } }));
       if (c.cmd === 'yq') yqLoad().catch(() => {});
+      if (c.cmd === 'oil') oilEmit(true);
+      if (c.cmd === 'oilVes') { try { const j = JSON.parse(fs.readFileSync(path.join(OIL.dir, 'data', 'processed', 'vessels.json'), 'utf8')); out({ t: 'oilves', at: j.at, v: j.v }); } catch {} }
+      if (c.cmd === 'oilSer' || c.cmd === 'oilHist') { const X = path.join(OIL.dir, 'data', 'processed', 'export'), rd = (f) => { try { return fs.readFileSync(path.join(X, f), 'utf8'); } catch { return null; } };
+        if (c.cmd === 'oilSer') { let d = null; try { d = JSON.parse(rd('chart_1h.json')); } catch {} out({ t: 'oilser', tf: '1h', d }); }
+        else out({ t: 'oilhist', trades: rd('trades.csv'), preds: rd('predictions.csv'), sar: rd('sar_cushing.csv'), eia: rd('eia_cushing.csv') }); }
+      if (c.cmd === 'oilImg' && /^\d{4}-\d\d-\d\d$/.test(c.day || '')) { const f = (x) => { try { return fs.readFileSync(path.join(OIL.dir, 'data', 'processed', 'sar', c.day + x + '.jpg')).toString('base64'); } catch { return null; } }; out({ t: 'oilimg', day: c.day, g: f(''), m: f('_m') }); }
+      if (c.cmd === 'oilLogin') oilLogin().catch((e) => out({ t: 'oillogin', line: e.message, done: true, ok: false }));
       if (c.cmd === 'llm') llmChat(c);
       if (c.cmd === 'llmStop') LLMC.get(c.id)?.abort();
       if (c.cmd === 'hlsub') { hlLive(c.coin, c.interval); if (CF_COINS.includes(c.coin) && CF.sel !== c.coin) { CF.sel = c.coin; cfWalls(c.coin).then(cfEmit); } }
@@ -2149,15 +2158,17 @@ async function llmChat(c) {
 
 /* ---------- CRIPTO: flujo por exchange (CVD), liquidaciones agregadas, muros del libro y carteras buenas de Hyperliquid ---------- */
 const CF_COINS = ['BTC', 'ETH', 'SOL'];
-const CF = { m: {}, liq: {}, walls: {}, hm: {}, big: {}, sel: 'BTC' };   // hm[coin] = [[minute, mid, [[px, bidUSD, askUSD]...]]] book heatmap, 24 h; big[coin] = large liquidations with price   // m[coin][venue] = Map(minuto -> [compraUSD, ventaUSD]); liq[coin] = Map(minuto -> [largosUSD, cortosUSD])
+const CF = { m: {}, liq: {}, liqv: {}, walls: {}, hm: {}, big: {}, hloi: {}, sel: 'BTC' };   // liqv[coin][venue] = Map(minute -> [longUSD, shortUSD, long px·usd, short px·usd]); hloi[coin] = [[minute, oiUSD]] Hyperliquid, own 1-minute record
+   // hm[coin] = [[minute, mid, [[px, bidUSD, askUSD]...]]] book heatmap, 24 h; big[coin] = large liquidations with price   // m[coin][venue] = Map(minuto -> [compraUSD, ventaUSD]); liq[coin] = Map(minuto -> [largosUSD, cortosUSD])
 const cfMin = (t) => Math.floor(t / 60000) * 60000;
 function cfAdd(coin, venue, t, usd, buy) {
   if (!CF_COINS.includes(coin)) return;
   const v = ((CF.m[coin] ||= {})[venue] ||= new Map()); const k = cfMin(t); const a = v.get(k) || [0, 0]; a[buy ? 0 : 1] += usd; v.set(k, a);
 }
-function cfLiq(coin, t, usd, longLiq, px, venue) { if (!CF_COINS.includes(coin) || !(usd > 0)) return; const v = (CF.liq[coin] ||= new Map()); const k = cfMin(t); const a = v.get(k) || [0, 0, 0, 0]; a[longLiq ? 0 : 1] += usd; if (px > 0) a[longLiq ? 2 : 3] += usd * px; v.set(k, a);
+function cfLiq(coin, t, usd, longLiq, px, venue) { if (!CF_COINS.includes(coin) || !(usd > 0)) return; const k = cfMin(t);
+  for (const v of [(CF.liq[coin] ||= new Map()), ((CF.liqv[coin] ||= {})[venue || '?'] ||= new Map())]) { const a = v.get(k) || [0, 0, 0, 0]; a[longLiq ? 0 : 1] += usd; if (px > 0) a[longLiq ? 2 : 3] += usd * px; v.set(k, a); }
   if (usd >= 50000 && px > 0) { const b = (CF.big[coin] ||= []); b.push([t, Math.round(usd), +px, longLiq ? 1 : 0, venue || '']); if (b.length > 400) b.splice(0, b.length - 400); } }
-function cfPrune() { const lim = Date.now() - 3 * 864e5; for (const c in CF.m) for (const v in CF.m[c]) for (const k of CF.m[c][v].keys()) if (k < lim) CF.m[c][v].delete(k); for (const c in CF.liq) for (const k of CF.liq[c].keys()) if (k < lim) CF.liq[c].delete(k); const lh = Date.now() - 864e5; for (const c in CF.hm) { const h = CF.hm[c]; while (h.length && h[0][0] < lh) h.shift(); } }
+function cfPrune() { const lim = Date.now() - 3 * 864e5; for (const c in CF.m) for (const v in CF.m[c]) for (const k of CF.m[c][v].keys()) if (k < lim) CF.m[c][v].delete(k); for (const c in CF.liq) for (const k of CF.liq[c].keys()) if (k < lim) CF.liq[c].delete(k); for (const c in CF.liqv) for (const v in CF.liqv[c]) for (const k of CF.liqv[c][v].keys()) if (k < lim) CF.liqv[c][v].delete(k); for (const c in CF.hloi) { const h = CF.hloi[c]; while (h.length && h[0][0] < lim) h.shift(); } const lh = Date.now() - 864e5; for (const c in CF.hm) { const h = CF.hm[c]; while (h.length && h[0][0] < lh) h.shift(); } }
 function wsKeep(name, url, onopen, onmsg, ping) {
   if (typeof WebSocket === 'undefined') return;
   let ws, alive = 0, pt = null, wait = 5000;
@@ -2184,20 +2195,64 @@ function startCryptoFlow() {
   wsKeep('bybit', 'wss://stream.bybit.com/v5/public/linear', (ws) => { ws.send(JSON.stringify({ op: 'subscribe', args: CF_COINS.flatMap((c) => ['publicTrade.' + c + 'USDT', 'allLiquidation.' + c + 'USDT']) })); },
     (x) => { if (!x.topic || !x.data) return; const c = symCoin(x.topic.split('.')[1]);
       if (x.topic.startsWith('publicTrade')) for (const t of x.data) cfAdd(c, 'Bybit futures', t.T, +t.p * +t.v, t.S === 'Buy');
-      else for (const l of x.data) cfLiq(c, l.T, +l.p * +l.v, l.S === 'Sell', +l.p, 'Bybit'); }, '{"op":"ping"}');
+      else for (const l of x.data) cfLiq(c, l.T, +l.p * +l.v, l.S === 'Buy', +l.p, 'Bybit')   /* allLiquidation: S = position side, Buy = a long was liquidated */; }, '{"op":"ping"}');
   // Hyperliquid: operaciones (side = agresor)
   wsKeep('hl-trades', 'wss://api.hyperliquid.xyz/ws', (ws) => { CF_COINS.forEach((c) => ws.send(JSON.stringify({ method: 'subscribe', subscription: { type: 'trades', coin: c } }))); },
     (x) => { if (x.channel !== 'trades') return; for (const t of x.data) cfAdd(t.coin, 'Hyperliquid', t.time, +t.px * +t.sz, t.side === 'B'); }, '{"method":"ping"}');
+  // OKX perpetuals (v51): trades (side = taker) and liquidations; sz is in contracts, ctVal from the instrument list
+  okxCtVal().then(() => wsKeep('okx', 'wss://ws.okx.com:8443/ws/v5/public', (ws) => { ws.send(JSON.stringify({ op: 'subscribe', args: [...CF_COINS.map((c) => ({ channel: 'trades', instId: c + '-USDT-SWAP' })), { channel: 'liquidation-orders', instType: 'SWAP' }] })); },
+    (x) => { const ch = x.arg?.channel; if (!ch || !x.data) return;
+      if (ch === 'trades') for (const t of x.data) { const c = t.instId.split('-')[0]; cfAdd(c, 'OKX futures', +t.ts, +t.px * +t.sz * okxCt(t.instId), t.side === 'buy'); }
+      else if (ch === 'liquidation-orders') for (const d of x.data) { if (!/-USDT-SWAP$/.test(d.instId || '')) continue; const c = d.instId.split('-')[0]; if (!CF_COINS.includes(c)) continue;
+        for (const l of d.details || []) cfLiq(c, +l.ts, +l.bkPx * +l.sz * okxCt(d.instId), l.posSide === 'long' || (l.posSide !== 'short' && l.side === 'sell'), +l.bkPx, 'OKX'); } }, 'ping'));
+  // Hyperliquid open interest: no public history, so the engine keeps its own 1-minute record
+  setInterval(hlOiSample, 60000); setTimeout(hlOiSample, 3000);
   setInterval(cfEmit, 5000); setInterval(cfPrune, 600000); setInterval(cfWallsAll, 20000); setTimeout(cfWallsAll, 4000);
 }
+const OKXCT = { 'BTC-USDT-SWAP': 0.01, 'ETH-USDT-SWAP': 0.1, 'SOL-USDT-SWAP': 1 };
+const okxCt = (id) => OKXCT[id] || 1;
+async function okxCtVal() { try { const j = await getJSON('https://www.okx.com/api/v5/public/instruments?instType=SWAP'); for (const r of j.data || []) if (r.ctVal && /-USDT-SWAP$/.test(r.instId)) OKXCT[r.instId] = +r.ctVal; status('OKX', 'ok', Object.keys(OKXCT).length + ' perpetuals'); } catch (e) { status('OKX', 'error', 'instruments ' + e.message); } }
+async function hlOiSample() {
+  try { const [meta, ctx] = await hl({ type: 'metaAndAssetCtxs' }); const mk = cfMin(Date.now()); const want = new Set([...CF_COINS, CF.sel, ...(OIH.want || [])]);
+    meta.universe.forEach((u, i) => { if (!want.has(u.name) || !ctx[i]) return; const h = (CF.hloi[u.name] ||= []); const v = Math.round(+ctx[i].openInterest * +ctx[i].markPx); if (!(v > 0)) return; if (h.length && h[h.length - 1][0] === mk) h[h.length - 1][1] = v; else h.push([mk, v]); });
+  } catch {}
+}
+// v51: open-interest history by exchange for the Charts liquidation heatmap. {cmd:'oih',coin,interval,rid} → {t:'oih',…}
+// Binance (30 days max, 500 rows), Bybit (200 per page), OKX (5m/1H/1D, 100 per page), Hyperliquid (own record). Cached 60 s.
+const OIH = { c: new Map(), want: new Set() };
+const OIH_P = (iv) => { const m = { '1m': 3e5, '3m': 3e5, '5m': 3e5, '15m': 9e5, '30m': 18e5, '1h': 36e5, '2h': 36e5, '4h': 144e5, '8h': 144e5, '12h': 144e5 }; return m[iv] || 864e5; };
+async function oiHist(c) {
+  const coin = String(c.coin || '').toUpperCase(); if (!coin || coin.includes(':')) return; const iv = c.interval || '1h', key = coin + '|' + iv; OIH.want.add(coin);
+  const hit = OIH.c.get(key); if (hit && Date.now() - hit.at < 60000) { out({ ...hit.m, rid: c.rid }); return; }
+  const p = OIH_P(iv), venues = {}, err = {};
+  const bP = { 3e5: '5m', 9e5: '15m', 18e5: '30m', 36e5: '1h', 144e5: '4h', 864e5: '1d' }[p];
+  const yP = { 3e5: '5min', 9e5: '15min', 18e5: '30min', 36e5: '1h', 144e5: '4h', 864e5: '1d' }[p];
+  const oP = p < 36e5 ? '5m' : p < 864e5 ? '1H' : '1D';
+  const jobs = [
+    ['Binance', async () => { const j = await getJSON(`https://fapi.binance.com/futures/data/openInterestHist?symbol=${coin}USDT&period=${bP}&limit=500`); if (!Array.isArray(j)) throw new Error(j?.msg || 'no data'); return j.map((r) => [+r.timestamp, Math.round(+r.sumOpenInterestValue)]); }],
+    ['Bybit', async () => { let rows = [], cur = ''; for (let pg = 0; pg < 3; pg++) { const j = await getJSON(`https://api.bybit.com/v5/market/open-interest?category=linear&symbol=${coin}USDT&intervalTime=${yP}&limit=200${cur ? '&cursor=' + encodeURIComponent(cur) : ''}`); if (j.retCode) throw new Error(j.retMsg || 'error ' + j.retCode); rows = rows.concat(j.result?.list || []); cur = j.result?.nextPageCursor; if (!cur) break; }
+      // Bybit reports OI in coins: value it at the Hyperliquid candle close of the same time when we have it, else at the latest mark
+      const px = (await hlPxAt(coin, rows.map((r) => +r.timestamp))); return rows.map((r) => [+r.timestamp, Math.round(+r.openInterest * (px.get(+r.timestamp) || px.last || 0))]).filter((r) => r[1] > 0); }],
+    ['OKX', async () => { let rows = [], end = ''; for (let pg = 0; pg < 5; pg++) { const j = await getJSON(`https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-history?instId=${coin}-USDT-SWAP&period=${oP}&limit=100${end ? '&end=' + end : ''}`); if (j.code !== '0') throw new Error(j.msg || 'error ' + j.code); const d = j.data || []; if (!d.length) break; rows = rows.concat(d); end = d[d.length - 1][0]; if (d.length < 100) break; await sleep(250); } return rows.map((r) => [+r[0], Math.round(+r[3])]); }],
+  ];
+  await Promise.all(jobs.map(async ([v, f]) => { try { const r = await f(); const m = new Map(); r.forEach(([t, x]) => { if (t > 0 && x > 0) m.set(t, x); }); if (m.size) venues[v] = [...m.entries()].sort((a, b) => a[0] - b[0]); else err[v] = 'no data'; } catch (e) { err[v] = String(e.message || e).slice(0, 80); } }));
+  const h = CF.hloi[coin]; if (h?.length) { const b = new Map(); for (const [t, x] of h) b.set(Math.floor(t / p) * p, x); venues.Hyperliquid = p <= 6e4 ? h.slice() : [...b.entries()]; } else err.Hyperliquid = 'recording since the engine started';
+  const m = { t: 'oih', coin, interval: iv, p, venues, err }; OIH.c.set(key, { at: Date.now(), m }); out({ ...m, rid: c.rid });
+  status('OI by exchange', Object.keys(venues).length ? 'ok' : 'error', coin + ' ' + iv + ': ' + (Object.keys(venues).join(', ') || Object.values(err).join(' · ')));
+}
+// closes of the Hyperliquid 5-minute/1-hour candles to value Bybit's OI (given in coins)
+async function hlPxAt(coin, ts) { const M = new Map(); if (!ts.length) return M; try { const lo = Math.min(...ts), hi = Math.max(...ts), iv = hi - lo > 15 * 864e5 ? '1h' : '5m', ms = iv === '1h' ? 36e5 : 3e5;
+  const r = await hl({ type: 'candleSnapshot', req: { coin, interval: iv, startTime: lo - ms, endTime: hi + ms } }); const K = (r || []).map((k) => [k.t, +k.c]);
+  let j = 0; for (const t of [...ts].sort((a, b) => a - b)) { while (j + 1 < K.length && K[j + 1][0] <= t) j++; if (K[j]) M.set(t, K[j][1]); } M.last = K.length ? K[K.length - 1][1] : 0; } catch {} return M; }
 function cfEmit() {
   const c = CF.sel; if (!CF_COINS.includes(c)) return; const chg = cfEmit.coin !== c; const full = chg || Date.now() - (cfEmit.at || 0) > 60000; if (full) { cfEmit.coin = c; cfEmit.at = Date.now(); } const since = full ? Date.now() - 3 * 864e5 : Date.now() - 180000;
   const venues = Object.fromEntries(Object.entries(CF.m[c] || {}).map(([v, mp]) => [v, [...mp.entries()].filter(([k]) => k >= since).sort((a, b) => a[0] - b[0]).map(([k, a]) => [k, Math.round(a[0]), Math.round(a[1])])]));
   const liq = [...(CF.liq[c] || new Map()).entries()].sort((a, b) => a[0] - b[0]).map(([k, a]) => [k, Math.round(a[0]), Math.round(a[1]), a[0] ? Math.round(a[2] / a[0] * 100) / 100 : 0, a[1] ? Math.round(a[3] / a[1] * 100) / 100 : 0]);
   const liq2 = full ? liq : liq.filter(([k]) => k >= since);
+  const liqv = Object.fromEntries(Object.entries(CF.liqv[c] || {}).map(([v, mp]) => [v, [...mp.entries()].filter(([k]) => full || k >= since).sort((a, b) => a[0] - b[0]).map(([k, a]) => [k, Math.round(a[0]), Math.round(a[1]), a[0] ? Math.round(a[2] / a[0] * 100) / 100 : 0, a[1] ? Math.round(a[3] / a[1] * 100) / 100 : 0])]));
   // book heatmap: the whole day when the coin changes, then only the new minutes
   const H = CF.hm[c] || []; const sent = chg ? 0 : (cfEmit.hs?.[c] || 0); const hm = H.filter((x) => x[0] > sent); (cfEmit.hs ||= {})[c] = H.length ? H[H.length - 1][0] : sent;
-  out({ t: 'cflow', coin: c, inc: !full, venues, liq: liq2, walls: CF.walls[c] || null, hm, hmAll: !sent, big: (CF.big[c] || []).slice(full ? -400 : -40) });
+  out({ t: 'cflow', coin: c, inc: !full, venues, liq: liq2, liqv, walls: CF.walls[c] || null, hm, hmAll: !sent, big: (CF.big[c] || []).slice(full ? -400 : -40) });
 }
 async function cfWallsAll() { for (const c of [CF.sel, ...CF_COINS.filter((x) => x !== CF.sel)]) { await cfWalls(c); await sleep(400); } }
 async function cfWalls(coin) {
@@ -2461,6 +2516,71 @@ function startCmdty() {
   job('inv', 6 * 3600e3, 'EIA inventories', eiaLoad);
   job('cot', 12 * 3600e3, 'CFTC commodities (disaggregated)', ccotLoad);
 }
+/* ---------- OIL MODEL · PAPER (v53): Pau's oil-quant-satellite pipeline (Python, oil-quant-satellite/ in the repo).
+   The page writes the .py files into DIR/oil-quant-satellite (SHA-256 checked, OIL_SHA). Here: install its Python
+   packages once per requirements.txt, keep run_paper.py running 24/7 (paper mode, no keys, no orders), and relay its
+   oil_state.json as {t:'oil'} (the page shares it as live/oil). "oil": false in config.json turns it off. ---------- */
+const OIL = { dir: path.join(DIR, 'oil-quant-satellite'), proc: null, fails: 0, py: null, last: '' };
+const oilExec = (cmd, args, ms) => new Promise((res) => import('node:child_process').then(({ execFile }) => execFile(cmd, args, { cwd: OIL.dir, timeout: ms, maxBuffer: 2e7, windowsHide: true }, (e, so, se) => res({ ok: !e, out: String(so || '') + String(se || '') }))));
+async function oilPython() {
+  const c = CFG.python ? [CFG.python] : process.platform === 'win32' ? ['py', 'python', 'python3'] : ['python3', 'python'];
+  for (const p of c) { const r = await oilExec(p, ['-c', 'import sys;print(sys.version_info[:2]>=(3,10))'], 20000); if (r.ok && r.out.includes('True')) return p; }
+  return null;
+}
+async function oilDeps(py) {
+  const req = path.join(OIL.dir, 'requirements.txt');
+  const h = createHash('sha256').update(fs.readFileSync(req)).digest('hex').slice(0, 12), mark = path.join(OIL.dir, 'data', '.deps-' + h);
+  if (fs.existsSync(mark)) return true;
+  status('Oil model (Python)', 'warn', 'installing Python packages (first run, a few minutes)…');
+  const r = await oilExec(py, ['-m', 'pip', 'install', '--user', '--disable-pip-version-check', '-q', '-r', 'requirements.txt'], 30 * 60e3);
+  if (!r.ok) { status('Oil model (Python)', 'error', 'pip install failed: ' + r.out.slice(-150)); return false; }
+  fs.mkdirSync(path.dirname(mark), { recursive: true }); fs.writeFileSync(mark, new Date().toISOString());
+  return true;
+}
+async function oilSpawn() {
+  if (OIL.proc) return;
+  if (!fs.existsSync(path.join(OIL.dir, 'run_paper.py'))) { status('Oil model (Python)', 'off', 'not installed yet: reconnect the engine from the page'); return; }
+  OIL.py = OIL.py || await oilPython();
+  if (!OIL.py) { status('Oil model (Python)', 'error', 'Python 3.10+ not found (install it from python.org, or set "python" in config.json)'); return; }
+  if (!await oilDeps(OIL.py)) { setTimeout(oilSpawn, 6 * 3600e3); return; }
+  const { spawn } = await import('node:child_process');
+  const env = { ...process.env, OIL_WATCH_STDIN: '1', OIL_BOT_MODE: CFG.oilBotMode === 'testnet' ? 'testnet' : 'paper', HL_TESTNET_ADDR: CFG.hlTestAddr || '', HL_TESTNET_SECRET: CFG.hlTestSecret || '', PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8', EIA_API_KEY: CFG.eiaKey || '', BW_CLIENT_ID: CFG.bwClientId || '', BW_CLIENT_SECRET: CFG.bwSecret || '' };
+  const p = spawn(OIL.py, ['run_paper.py'], { cwd: OIL.dir, env, windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] }); // stdin stays open: when the engine dies the pipe closes and Python exits
+  OIL.proc = p; let err = '';
+  p.stderr.on('data', (d) => { err = (err + d).slice(-2000); });
+  p.on('exit', (code) => { OIL.proc = null; OIL.fails++; const tail = err.trim().split('\n').filter((l) => / ERROR |Traceback|Error:/.test(l)).slice(-1)[0] || ''; status('Oil model (Python)', 'error', `stopped (${code}) ${tail}`.slice(0, 180)); setTimeout(oilSpawn, Math.min(60e3 * 2 ** Math.min(OIL.fails, 6), 3600e3)); });
+  status('Oil model (Python)', 'ok', 'paper pipeline running · ' + OIL.py);
+  setTimeout(() => { if (OIL.proc === p) OIL.fails = 0; }, 30 * 60e3);
+}
+function oilEmit(force) {
+  try {
+    const txt = fs.readFileSync(path.join(OIL.dir, 'data', 'processed', 'oil_state.json'), 'utf8');
+    if (!force && txt === OIL.last) return; OIL.last = txt;
+    out({ t: 'oil', at: Date.now(), st: JSON.parse(txt) });
+  } catch {}
+}
+/* SIGN IN button (page → {cmd:'oilLogin'}): runs `03_satellite_sar.py --login` and relays its lines (the
+   Copernicus device link with the code) as {t:'oillogin'}. The account is created and signed in by the owner. */
+async function oilLogin() {
+  if (OIL.login) return;
+  OIL.py = OIL.py || await oilPython();
+  if (!OIL.py) { out({ t: 'oillogin', line: 'Python 3.10+ not found', done: true, ok: false }); return; }
+  const { spawn } = await import('node:child_process');
+  const p = spawn(OIL.py, ['03_satellite_sar.py', '--login'], { cwd: OIL.dir, windowsHide: true, env: { ...process.env, PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8' } });
+  OIL.login = p; let buf = '';
+  const on = (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (l && !/WARNING|DEBUG/.test(l)) out({ t: 'oillogin', line: l.slice(0, 400) }); } };
+  p.stdout.on('data', on); p.stderr.on('data', (d) => { if (/Error|LOGIN/.test(String(d))) on(d); });
+  p.on('exit', (code) => { OIL.login = null; out({ t: 'oillogin', done: true, ok: code === 0 }); setTimeout(() => oilEmit(true), 90e3); });
+  setTimeout(() => { try { p.kill(); } catch {} }, 6 * 60e3);
+}
+function startOil() {
+  if (CFG.oil === false) { status('Oil model (Python)', 'off', 'turned off in config.json'); return; }
+  setTimeout(oilSpawn, 15000);
+  setInterval(oilEmit, 60000); setTimeout(() => oilEmit(true), 20000);
+  const stop = () => { try { OIL.proc?.kill(); } catch {} };
+  process.on('exit', stop); process.on('SIGTERM', () => { stop(); process.exit(0); }); process.on('SIGINT', () => { stop(); process.exit(0); });
+}
+
 /* ---------- FLUJOS MECÁNICOS (ingeniería inversa de las notas de Nomura Cross-Asset) ----------
    1) ETF apalancados: reequilibrio al cierre = AUM · (L−1) · rentabilidad del ETF en el día  (≡ AUM · L(L−1) · r subyacente)
    2) Gamma de los dealers en opciones del S&P 500 con la cadena retrasada 15 min de Cboe (gratuita) */
@@ -2743,7 +2863,7 @@ else {
     for (const l of lines) { try { const o = JSON.parse(l); if (o.t === 'news') recent.push({ ...o, tk: tokens(o.title || '') }); out({ ...o, old: true, replay: true }); } catch {} }
   } catch {}
   startHyperliquid(); startPolymarket(); startFeeds(); startTelegram(); startGdelt(); startFirms(); startAis(); startUsgs();
-  startMacro(); startNowcasts(); startPmHistory(); startMarket(); startCryptoFlow(); startChain(); startCmdty();
+  startMacro(); startNowcasts(); startPmHistory(); startMarket(); startCryptoFlow(); startChain(); startCmdty(); startOil();
   setTimeout(hlUniverse, 8000); setInterval(hlUniverse, 5 * 60000);
   setInterval(scan, 60000); setTimeout(scan, 25000);
   detectOllama().then(aiLoop);

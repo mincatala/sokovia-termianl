@@ -1,0 +1,98 @@
+{
+ "hid": "H30_factor_residual_reversal",
+ "title": "Fade the part of an ETF's move that stocks, bonds, dollar, credit, gold and commodities do not explain",
+ "run": "2026-12-24T14:47:03+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2015-06-23 21:00:00",
+   "L10_z1.5",
+   -0.050703
+  ],
+  [
+   "2017-07-27 21:00:00",
+   "L10_z1.5",
+   -0.049304
+  ],
+  [
+   "2019-09-04 21:00:00",
+   "L10_z1.5",
+   -0.065263
+  ],
+  [
+   "2021-10-07 21:00:00",
+   "L10_z1.5",
+   -0.053077
+  ],
+  [
+   "2023-11-14 21:00:00",
+   "L10_z1.5",
+   -0.056783
+  ]
+ ],
+ "best_cfg": "L10_z1.5",
+ "oos": {
+  "sharpe_ann": -0.908418,
+  "ret_ann": -0.090783,
+  "vol_ann": 0.099935,
+  "sortino_ann": -1.103136,
+  "max_dd": -0.652192,
+  "turnover_ann": 18.30647,
+  "hit": 0.458876,
+  "exposure": 0.929247,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -3.20853,
+  "T": 2643
+ },
+ "dsr": {
+  "dsr": 2.6e-05,
+  "sr": -0.057225,
+  "sr0": 0.020482,
+  "n_trials": 4,
+  "T": 2643,
+  "skew": -0.980375,
+  "kurt": 38.41805
+ },
+ "pbo": {
+  "pbo": 0.174,
+  "n_comb": 2000,
+  "logit_median": 1.386294
+ },
+ "subperiods_sharpe": [
+  -1.46836,
+  -0.633258,
+  -0.893187
+ ],
+ "boot_p": 0.999001,
+ "placebo": {
+  "obs": -0.051236,
+  "p": 0.003322,
+  "null_mean": -0.095813,
+  "null_p95": -0.073091
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.813351,
+  "ret_ann": -0.085738,
+  "vol_ann": 0.105413,
+  "sortino_ann": -1.024194,
+  "max_dd": -0.856001,
+  "turnover_ann": 15.810915,
+  "hit": 0.457507,
+  "exposure": 0.94306,
+  "cost_ann": 0.135621,
+  "carry_ann": 0.0,
+  "nw_t": -3.877051,
+  "T": 4654
+ },
+ "notes": "Gross vs cost per year by config: L5_z1.0: gross 5.0%, cost 14.8%; L5_z1.5: gross 5.0%, cost 17.0%; L10_z1.0: gross 4.6%, cost 11.4%; L10_z1.5: gross 5.0%, cost 13.6%. Universe 39 ETFs, factors SPY, IEF, UUP, GLD, DBC, HYG, betas 252 days, residual vol 60 days.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.00 < 0.95",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.999 > 0.05"
+ ]
+}

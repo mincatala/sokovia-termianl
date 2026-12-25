@@ -1,0 +1,99 @@
+{
+ "hid": "H26_copper_gold_rates",
+ "title": "Copper/gold momentum → 10-year Treasury direction (Simon White, Bloomberg, via ZeroHedge)",
+ "run": "2026-12-24T14:06:55+00:00",
+ "configs": 2,
+ "trials_total": 2,
+ "research_end": "2025-12-23 00:00:00",
+ "chosen": [
+  [
+   "2012-01-30 00:00:00",
+   "L126",
+   0.016077
+  ],
+  [
+   "2014-11-10 00:00:00",
+   "L126",
+   0.014139
+  ],
+  [
+   "2017-08-22 00:00:00",
+   "L126",
+   0.011206
+  ],
+  [
+   "2020-06-04 00:00:00",
+   "L126",
+   0.007827
+  ],
+  [
+   "2023-03-16 00:00:00",
+   "L126",
+   0.005135
+  ]
+ ],
+ "best_cfg": "L126",
+ "oos": {
+  "sharpe_ann": 0.007473,
+  "ret_ann": 0.000523,
+  "vol_ann": 0.070054,
+  "sortino_ann": 0.006221,
+  "max_dd": -0.241966,
+  "turnover_ann": 4.608,
+  "hit": 0.133143,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.02963,
+  "T": 3500
+ },
+ "dsr": {
+  "dsr": 0.311392,
+  "sr": 0.000471,
+  "sr0": 0.008785,
+  "n_trials": 2,
+  "T": 3500,
+  "skew": 0.634875,
+  "kurt": 19.266649
+ },
+ "pbo": {
+  "pbo": 0.418,
+  "n_comb": 2000,
+  "logit_median": 0.693147
+ },
+ "subperiods_sharpe": [
+  -0.021613,
+  -0.056757,
+  0.047761
+ ],
+ "boot_p": 0.458541,
+ "placebo": {
+  "obs": 0.007786,
+  "p": 0.20598,
+  "null_mean": -0.000928,
+  "null_p95": 0.016312
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.124872,
+  "ret_ann": 0.009341,
+  "vol_ann": 0.074802,
+  "sortino_ann": 0.111518,
+  "max_dd": -0.268706,
+  "turnover_ann": 4.47907,
+  "hit": 0.14853,
+  "exposure": 0.999834,
+  "cost_ann": 0.000896,
+  "carry_ann": 0.0,
+  "nw_t": 0.639072,
+  "T": 6020
+ },
+ "notes": "Scored as the difference with the IEF own-trend position. Raw daily Sharpe of the copper/gold position alone (full sample, not annualised): {'L63': 0.01, 'L126': 0.01}; annualised about 0.38 and 0.22 (check run 24 Dec), i.e. it is the bond's own trend.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.31 < 0.95",
+  "PBO 0.42 > 0.3",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.459 > 0.05",
+  "placebo p 0.206 > 0.05"
+ ]
+}

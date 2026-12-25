@@ -1,0 +1,17 @@
+id = "H11_polymarket_blend"
+title = "Sokovia, recalibrated and pooled with the Polymarket price, beats the price alone"
+hypothesis = """H10 showed the market's bucket prices are better calibrated than Sokovia alone, and Sokovia's spread is too
+wide in 2024-26. Two fixes made only from information known at each decision: (1) the spread is the RMSE of the
+model's last 24 out-of-sample errors instead of all of them; (2) the probability bet on is a pool of Sokovia and the
+market, with the weight w on Sokovia chosen on earlier release days only (expanding, at least 10 days; w = 0 before).
+Bet when the pool differs from the price by more than the edge. If Sokovia adds any information the market lacks
+(payrolls and core y/y looked close in H10), the pool beats the price net of costs."""
+rationale = """Forecast combination (Bates-Granger, Timmermann 2006): a weaker forecaster with partly independent errors still
+improves a stronger one. Who pays: bettors who price buckets off headlines rather than claims, ADP and gasoline."""
+configs = "h 24 × edge {0.03, 0.05} × pool {linear, logit}: 4 configurations; quarter Kelly, caps 5 % per market, 15 % per release, 2-cent cost"
+data = ["pm_macro_markets", "pm_macro_prices", "alfred_releases", "alfred_more", "fred_weekly"]
+universe = ["cpi_mom", "cpi_yoy", "core_mom", "core_yoy", "nfp", "ur"]
+costs = "2 cents per share on entry"
+benchmark = "zero"
+decision = "docs/RESEARCH.md gate, holdout 180 days; registered after H10's results were seen (disclosed)"
+registered = "2026-12-24"

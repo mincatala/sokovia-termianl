@@ -1,0 +1,22 @@
+id = "H29_bond_hedge_corr"
+title = "Hold the bond hedge only while stocks and bonds have been moving opposite"
+hypothesis = """From the relationship family (edge board 19, F2, valid in both samples): the SPY/IEF correlation over the
+next 20 days is predicted by its trailing value (MSE gain 17 % in 2005-2018, 39 % in 2019-2026). As a rule: in a
+60/40 SPY/IEF portfolio, hold the 40 % in IEF while the trailing SPY/IEF daily-return correlation is below a fixed
+threshold, and in SHY (cash-like) when it is above, checked daily. Judged on the bond leg's timing: IEF minus SHY
+held when the rule says so, against holding it with the same average exposure, net of costs, out of sample."""
+rationale = """When inflation shocks dominate, stocks and bonds fall together and the bond hedge costs money exactly when it is
+needed (2022). The correlation regime is slow (it lives for years), so the recent past is a forecast. This is risk
+management, not a counterparty's loss: a 60/40 holder who ignores the regime pays in drawdowns."""
+payer = "none: a risk relationship used for allocation (judged on the timing excess and on drawdown)"
+euro_value_if_true = "guess: lower drawdown of a balanced portfolio in inflation regimes"
+data = ["hist_yahoo_daily SPY, IEF, SHY adjusted closes (2002+)"]
+universe = ["IEF vs SHY (the bond leg of a 60/40)"]
+bar = "1d"
+horizons_bars = [20]
+grid = "Fixed: trailing window 63 or 126 days x threshold 0.0 or +0.2 (4 configs, in IEF when corr < threshold)."
+costs = "ETF 2 bp a side"
+benchmark = "IEF minus SHY held with the rule's own past average exposure (timing skill only)"
+kill = "OOS net Sharpe of the excess <= 0, or wrong sign in 2 of 3 subperiods: rejected, no variants."
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-24"
