@@ -41,7 +41,8 @@ fig,ax=plt.subplots(figsize=(11,6),dpi=110)
 for (k,s),c in zip(S.items(),cols):
     eq=CAP+s.cumsum(); eq=pd.concat([pd.Series([CAP],index=[pd.Timestamp(START)]),eq])
     ax.step(eq.index,eq.values,where='post',color=c,lw=2.2 if 'ZN' in k else 1.8,label=k)
-    ax.annotate(f"{eq.iloc[-1]-CAP:+,.0f} €".replace(',','.'),(eq.index[-1],eq.iloc[-1]),xytext=(6,0),textcoords='offset points',fontsize=9,va='center')
+    if k.startswith('IBKR · DTLE'): continue
+    ax.annotate((f"{eq.iloc[-1]-CAP:+,.0f} €" if 'ZN' in k else "≈ +6.000 € (los dos DTLE)").replace(',','.'),(eq.index[-1],eq.iloc[-1]),xytext=(6,0),textcoords='offset points',fontsize=9,va='center')
 ax.axhline(CAP,color='#bbb',lw=0.8); ax.grid(axis='y',color='#eee')
 for sp in ('top','right'): ax.spines[sp].set_visible(False)
 ax.set_ylabel('Capital (€), sin reinvertir')
