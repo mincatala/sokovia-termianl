@@ -275,3 +275,120 @@ def build(year):
     m, tr = tape(mk, tk)
     E = events(m, tr, S, RV, coefs, Z)
     return m, tr, E, coefs, Z
+
+
+# ------------------------------------------------------------------ implied volatility from Deribit option trades
+SMILE_STEP, SMILE_LOOK = 900, 7200
+
+
+def smile_grid(opt, step=SMILE_STEP, look=SMILE_LOOK):
+    """Every `step` seconds and expiry: weighted quadratic fit of implied vol on log-moneyness ln(K / index) from the
+    option trades of the last `look` seconds (known at the grid time). Fewer than 3 strikes or 6 trades → flat at the
+    amount-weighted median. Returns {(sym, g): (expiries s, coefs (n,3), m range (n,2), index)}."""
+    out = {}
+    for sym, d in opt.groupby("sym"):
+        d = d.dropna(subset=["iv"]).sort_values("ts")
+        t = _secs(d.ts)
+        x = _secs(d.expiry)
+        k, iv, idx, amt = d.k.to_numpy(), d.iv.to_numpy() / 100, d.idx.to_numpy(), d.amt.to_numpy()
+        for g in range((t.min() // step + 1) * step, t.max() + 1, step):
+            i0, i1 = np.searchsorted(t, g - look, "right"), np.searchsorted(t, g, "right")
+            if i1 - i0 < 5:
+                continue
+            ix = idx[i1 - 1]
+            xs, cs, rs = [], [], []
+            for xe in np.unique(x[i0:i1]):
+                if xe <= g + 1800:
+                    continue
+                s = slice(i0, i1)
+                sel = x[s] == xe
+                kk, vv, ww = k[s][sel], iv[s][sel], np.sqrt(amt[s][sel])
+                m = np.log(kk / ix)
+                ok = (vv > 0.05) & (vv < 5)
+                m, vv, ww = m[ok], vv[ok], ww[ok]
+                if len(vv) == 0:
+                    continue
+                if len(np.unique(kk[ok])) >= 3 and len(vv) >= 6:
+                    A = np.c_[np.ones(len(m)), m, m ** 2] * ww[:, None]
+                    c = np.linalg.lstsq(A, vv * ww, rcond=None)[0]
+                    if c[2] < 0:     # a concave smile is noise: refit linear
+                        c = np.r_[np.linalg.lstsq(A[:, :2], vv * ww, rcond=None)[0], 0.0]
+                    rs.append((m.min(), m.max()))
+                else:
+                    c = np.array([np.median(vv), 0.0, 0.0])
+                    rs.append((0.0, 0.0))
+                xs.append(xe)
+                cs.append(c)
+            if xs:
+                out[(sym, g)] = (np.array(xs), np.array(cs), np.array(rs), ix)
+    return out
+
+
+def _iv_at(c, r, m):
+    mm = np.clip(m, r[0], r[1]) if r[1] > r[0] else 0.0 * m
+    return np.maximum(c[0] + c[1] * mm + c[2] * mm ** 2, 0.05)
+
+
+def rn_prob_above(G, sym, t, T, K, S0):
+    """Risk-neutral P(S_T > K) from the Deribit smile known at the last grid time <= t: total variance interpolated in
+    calendar time between the expiries around T, digital by finite difference of Black prices (smile included).
+    K is an array; returns nan if no smile."""
+    from scipy.stats import norm
+    g = (t // SMILE_STEP) * SMILE_STEP
+    v = G.get((sym, g))
+    if v is None:
+        return np.full(len(K), np.nan)
+    xs, cs, rs, ix = v
+    F = S0
+    tauT = (T - t) / (365.25 * 86400)
+
+    def w_at(KK):
+        m = np.log(KK / ix)
+        lo = np.where(xs <= T)[0]
+        hi = np.where(xs >= T)[0]
+        if len(hi) == 0:
+            j = len(xs) - 1
+            return _iv_at(cs[j], rs[j], m) ** 2 * tauT
+        j2 = hi[np.argmin(xs[hi])]
+        w2 = _iv_at(cs[j2], rs[j2], m) ** 2 * (xs[j2] - t) / (365.25 * 86400)
+        if len(lo) == 0:
+            return w2 * (T - t) / (xs[j2] - t)
+        j1 = lo[np.argmax(xs[lo])]
+        w1 = _iv_at(cs[j1], rs[j1], m) ** 2 * (xs[j1] - t) / (365.25 * 86400)
+        a = (T - xs[j1]) / max(xs[j2] - xs[j1], 1)
+        return np.maximum(w1 + a * (w2 - w1), 1e-8)
+
+    def call(KK):
+        w = w_at(KK)
+        sw = np.sqrt(w)
+        d1 = (np.log(F / KK) + 0.5 * w) / sw
+        return F * norm.cdf(d1) - KK * norm.cdf(d1 - sw)
+
+    h = 0.001 * F
+    return np.clip(-(call(K + h) - call(K - h)) / (2 * h), 0.0, 1.0)
+
+
+def add_rn(E, m, G):
+    """Risk-neutral probability of each event's first outcome (BTC and ETH only; nan elsewhere or with no smile)."""
+    E = E.copy()
+    E["rn"] = np.nan
+    mm = m[["lo", "hi"]]
+    idx = np.where(E.asset.isin(["BTC", "ETH"]))[0]
+    lo = mm.lo.reindex(E.id.iloc[idx]).to_numpy()
+    hi = mm.hi.reindex(E.id.iloc[idx]).to_numpy()
+    out = np.full(len(idx), np.nan)
+    a, t, T, S0 = E.asset.to_numpy()[idx], E.t.to_numpy()[idx], E["T"].to_numpy()[idx], E.S.to_numpy()[idx]
+    for j in range(len(idx)):
+        Ks = []
+        if lo[j] > 0:
+            Ks.append(lo[j])
+        if np.isfinite(hi[j]):
+            Ks.append(hi[j])
+        p = rn_prob_above(G, a[j], t[j], T[j], np.array(Ks, dtype=float), S0[j])
+        if np.isnan(p).any():
+            continue
+        pa_lo = p[0] if lo[j] > 0 else 1.0
+        pa_hi = p[-1] if np.isfinite(hi[j]) else 0.0
+        out[j] = pa_lo - pa_hi
+    E.loc[E.index[idx], "rn"] = np.clip(out, 0.001, 0.999)
+    return E

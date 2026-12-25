@@ -62,8 +62,34 @@ Dec; in A it loses in 8 of 9 months. Market-clustered standard errors are 1.2-2.
 - Together with H43 (void): mispricings on Polymarket crypto strike markets sit on quotes nobody trades; prices that
   trade are about as well calibrated as a good volatility model.
 
-## What would change this
-An implied-volatility input (Deribit DVOL or option surfaces), which is what professional makers quote from, needs a
-host this environment does not allow, and would likely bring the model closer to the market rather than away from it.
+## Follow-up: Deribit implied volatility (same day, still discovery)
+Pau allowed `www.deribit.com` and `history.deribit.com`. New backfills `deribit_dvol` (hourly DVOL, BTC/ETH) and
+`deribit_options` (4.4 million BTC/ETH option trades of 2025 with expiry within 10 days, with their implied vol).
+`polytape.smile_grid` fits a quadratic smile per expiry every 15 min from the last 2 h of trades; `rn_prob_above` interpolates
+total variance between the Deribit expiries around the Polymarket close and takes the digital from Black prices with the
+smile. 5,569 BTC/ETH markets, 1.78 million trade events.
 
-Scripts: `research/checks/h45_disc.py`, `h45_disc2.py`, `h45_feat.py`, `h45_gbm.py`, `h45_maker.py`.
+| Brier | Polymarket price | Deribit risk-neutral | HAR model |
+|---|---|---|---|
+| A (Feb-Aug) | 0.0963 | **0.0951** | 0.0970 |
+| B (Aug-Dec) | 0.0626 | **0.0616** | 0.0625 |
+
+Deribit is the best forecaster in both halves, but Polymarket follows it closely (correlation 0.99). Taker at later real
+asks with the raw Deribit probability (nothing fitted):
+
+| Threshold | A | B |
+|---|---|---|
+| 0.03 | +0.31 c (2,574 fills, se 2.67) | +0.47 c (1,453, se 1.77) |
+| 0.05 | −1.43 c (992, se 3.83) | +2.96 c (488, se 3.09) |
+| 0.08 | −1.06 c (310, se 5.33) | +9.79 c (125, se 6.44) |
+
+Waiting 300 s, a 10-minute window or no price tolerance changes nothing. A logistic recalibration looked positive in both
+halves, but only because the intercept fitted on Aug-Dec (−0.44: fewer «yes» outcomes while BTC fell) was applied to
+Feb-Aug; the raw probabilities show the same sign flip as before. ETH −5.1 c, BTC +2.0 c; months alternate. As maker it
+loses in 8 of 9 months of A.
+
+Conclusion for crypto strike markets after three model generations (H43 lognormal, H45 HAR + fat tails + blend +
+boosting, Deribit smile): the prices that trade on Polymarket are the options market's prices with a little noise;
+there is nothing left after the fee and a 60-second delay.
+
+Scripts: `research/checks/h45_disc.py`, `h45_disc2.py`, `h45_feat.py`, `h45_gbm.py`, `h45_maker.py`, `h45_rn_build.py`, `h45_rn_disc.py`, `h45_rn_raw.py`.

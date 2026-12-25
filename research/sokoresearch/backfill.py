@@ -1219,13 +1219,97 @@ def binance_spot_1m(symbols=("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT"), start=
     return _save("binance_spot_1m", df[["ts", "sym", "c", "tk"]], ("sym", "ts"))
 
 
+def deribit_dvol(currencies=("BTC", "ETH"), start="2024-12-01", end=None):
+    """Deribit DVOL (30-day implied volatility index, annualised %), hourly OHLC. ts = hour close = when known."""
+    end = pd.Timestamp(end or pd.Timestamp.utcnow()).tz_localize(None) if end else pd.Timestamp.utcnow().tz_localize(None)
+    rows = []
+    for c in currencies:
+        t1 = int(end.timestamp() * 1000)
+        t0 = int(pd.Timestamp(start).timestamp() * 1000)
+        while t1 > t0:
+            d = _curl_json(f"https://www.deribit.com/api/v2/public/get_volatility_index_data?currency={c}&start_timestamp={t0}"
+                           f"&end_timestamp={t1}&resolution=3600")["result"]
+            x = d.get("data") or []
+            if not x:
+                break
+            rows += [(c, r[0], r[4]) for r in x]
+            t1 = min(r[0] for r in x) - 1
+            if not d.get("continuation"):
+                break
+    df = pd.DataFrame(rows, columns=["sym", "t", "dvol"])
+    df["ts"] = pd.to_datetime(df.t, unit="ms", utc=True) + pd.Timedelta(hours=1)
+    df["tk"] = df.ts
+    return _save("deribit_dvol", df[["ts", "sym", "dvol", "tk"]], ("sym", "ts"))
+
+
+def deribit_options(currencies=("BTC", "ETH"), start="2025-01-25", end="2025-12-10", max_days=10, workers=8, out="deribit_opt"):
+    """Deribit option trades (history.deribit.com, public) with expiry at most `max_days` after the trade: ts, sym,
+    expiry (08:00 UTC), strike, cp, iv (%), index price, amount. One cached parquet per currency-day under
+    db/cache/<out>/ so the download resumes. A trade is known at its timestamp."""
+    from concurrent.futures import ThreadPoolExecutor
+    cache = paths.HIST.parent / "cache" / out
+    cache.mkdir(parents=True, exist_ok=True)
+    MON = {m: i + 1 for i, m in enumerate(["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"])}
+
+    def expiry(name):
+        dd = name.split("-")[1]
+        return pd.Timestamp(year=2000 + int(dd[-2:]), month=MON[dd[-5:-2]], day=int(dd[:-5]), hour=8, tz="UTC").value // 10**6
+
+    def one(job):
+        c, day = job
+        f = cache / f"{c}_{day:%Y%m%d}.parquet"
+        if f.exists():
+            return
+        s = int(day.timestamp() * 1000)
+        e = s + 86400000 - 1
+        rows = []
+        while True:
+            d = None
+            for k in range(5):
+                try:
+                    d = _curl_json(f"https://history.deribit.com/api/v2/public/get_last_trades_by_currency_and_time?currency={c}"
+                                   f"&kind=option&start_timestamp={s}&end_timestamp={e}&count=1000&sorting=desc")["result"]
+                    break
+                except Exception:  # noqa: BLE001
+                    time.sleep(2 * (k + 1))
+            if d is None:
+                return
+            tr = d.get("trades") or []
+            for t in tr:
+                nm = t["instrument_name"]
+                x = expiry(nm)
+                if x - t["timestamp"] <= max_days * 86400000:
+                    p = nm.split("-")
+                    rows.append((t["timestamp"], x, float(p[2]), p[3] == "C", t.get("iv"), t["index_price"], t["amount"], t["price"]))
+            if not d.get("has_more") or not tr:
+                break
+            e = tr[-1]["timestamp"] - 1
+        pd.DataFrame(rows, columns=["t", "x", "k", "call", "iv", "idx", "amt", "px"]).to_parquet(f, index=False)
+
+    jobs = [(c, d) for c in currencies for d in pd.date_range(start, end, tz="UTC")]
+    with ThreadPoolExecutor(workers) as ex:
+        list(ex.map(one, jobs))
+    fr = []
+    for f in sorted(cache.glob("*.parquet")):
+        d = pd.read_parquet(f)
+        d["sym"] = f.stem.split("_")[0]
+        fr.append(d)
+    df = pd.concat(fr, ignore_index=True)
+    df["ts"] = pd.to_datetime(df.t, unit="ms", utc=True)
+    df["expiry"] = pd.to_datetime(df.x, unit="ms", utc=True)
+    df["tk"] = df.ts
+    df = df.drop(columns=["t", "x"])
+    df["n"] = np.arange(len(df))
+    return _save(out, df, ("n",))
+
+
 SOURCES = {"stablecoins": stablecoins, "coinmetrics": coinmetrics, "hl_funding": hl_funding, "hl_candles": hl_candles,
            "binance_funding": binance_funding, "binance_klines": binance_klines, "etf_flows": etf_flows,
            "fred_daily": fred_daily, "alfred_releases": alfred_releases, "eia_futures": eia_futures,
            "cftc_legacy": cftc_legacy, "squeeze_gex": squeeze_gex, "yahoo_daily": yahoo_daily, "yahoo_vol": yahoo_vol, "yahoo_vix_etp": yahoo_vix_etp, "fred_cpi": fred_cpi, "rates_3m": rates_3m,
            "alfred_more": alfred_more, "fred_weekly": fred_weekly, "polymarket_macro": polymarket_macro,
            "polymarket_fed": polymarket_fed,
-           "polymarket_other": polymarket_other, "pm_universe": pm_universe, "pm_universe_prices": pm_universe_prices, "pm_fresh_prices": pm_fresh_prices, "pm_third_prices": pm_third_prices, "pm_crypto_prices": pm_crypto_prices, "pm_crypto26": pm_crypto26, "binance_spot_1h": binance_spot_1h, "nbm_klga": nbm_klga, "pm_weather": pm_weather, "pm_trades": pm_trades, "binance_spot_1m": binance_spot_1m,
+           "polymarket_other": polymarket_other, "pm_universe": pm_universe, "pm_universe_prices": pm_universe_prices, "pm_fresh_prices": pm_fresh_prices, "pm_third_prices": pm_third_prices, "pm_crypto_prices": pm_crypto_prices, "pm_crypto26": pm_crypto26, "binance_spot_1h": binance_spot_1h, "nbm_klga": nbm_klga, "pm_weather": pm_weather, "pm_trades": pm_trades, "binance_spot_1m": binance_spot_1m, "deribit_dvol": deribit_dvol, "deribit_options": deribit_options,
            "hl_daily": hl_daily_all, "yahoo_btc_1h": yahoo_btc_1h, "binance_vision_btc": binance_vision_btc, "hl_funding_all": hl_funding_universe}
 
 
