@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panel de Claude · Sokovia</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0d10;--pn:#12151a;--ln:#232831;--ink:#e6e8eb;--mut:#8a93a0;--ac:#d97757;--ok:#16c784;--bad:#ea3943;--blu:#5aa9ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--ln);position:sticky;top:0;background:var(--bg);z-index:2}
+h1{font-size:16px;margin:0 8px 0 0}
+input,button,select{font:inherit;color:var(--ink);background:var(--pn);border:1px solid var(--ln);border-radius:6px;padding:5px 9px}
+button{cursor:pointer}button:hover{border-color:var(--ac)}
+#st{color:var(--mut);font-size:12px;margin-left:auto}
+main{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);height:calc(100vh - 53px)}
+@media(max-width:900px){main{grid-template-columns:1fr;height:auto}}
+aside{border-right:1px solid var(--ln);overflow:auto;padding:8px 10px}
+section#det{overflow:auto;padding:14px 18px}
+h2{font-size:12px;color:var(--mut);font-weight:600;margin:14px 4px 6px}
+.it{padding:8px 10px;border:1px solid transparent;border-radius:8px;cursor:pointer}
+.it:hover{background:var(--pn)}.it.sel{border-color:var(--ac);background:var(--pn)}
+.t{font-weight:600}.m{color:var(--mut);font-size:12px}
+.tag{display:inline-block;font-size:11px;padding:0 6px;border-radius:9px;border:1px solid var(--ln);margin-right:4px}
+.open{color:var(--ok);border-color:var(--ok)}.merged{color:#a78bfa;border-color:#a78bfa}.closed{color:var(--bad);border-color:var(--bad)}.draft{color:var(--mut)}
+.pend{color:#e3b341;border-color:#e3b341}.fail{color:var(--bad);border-color:var(--bad)}.pass{color:var(--ok);border-color:var(--ok)}
+.new{box-shadow:inset 3px 0 0 var(--ac)}
+pre{background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:10px;overflow:auto;white-space:pre-wrap;font:12px/1.4 Consolas,monospace}
+.diff{white-space:pre;padding:0}.diff div{padding:0 10px}
+.a{background:#0f2e20;color:#9fe3be}.d{background:#3a1416;color:#f2a7aa}.h{color:var(--blu)}
+details{border:1px solid var(--ln);border-radius:8px;margin:6px 0}summary{padding:6px 10px;cursor:pointer}
+.plus{color:var(--ok)}.minus{color:var(--bad)}
+a{color:var(--blu)}
+.empty{color:var(--mut);padding:30px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>Panel de Claude</h1>
+  <input id="repo" size="28" aria-label="Repositorio">
+  <button id="go">Actualizar</button>
+  <label class="m"><input type="checkbox" id="auto" checked> auto (90 s)</label>
+  <span id="st">Cargando…</span>
+</header>
+<main>
+  <aside id="list"></aside>
+  <section id="det"><p class="empty">Elige un PR o un push a la izquierda para ver qué cambió Claude: commits, ficheros y el diff.</p></section>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const cache={};let rate='',seen=+(LS.get('cp_seen')||Date.now()),timer=null,sel=null;
+$('repo').value=LS.get('cp_repo')||'mincatala/sokovia-termianl';
+
+// GET with ETag: answers 304 when nothing changed, which does not count against GitHub's limit.
+async function gh(path){
+  const url='https://api.github.com/'+path, c=cache[url], h={Accept:'application/vnd.github+json'};
+  if(c)h['If-None-Match']=c.etag;
+  const r=await fetch(url,{headers:h});
+  const rem=r.headers.get('x-ratelimit-remaining');if(rem!=null)rate=rem+' llamadas libres';
+  if(r.status===304&&c)return c.data;
+  if(!r.ok)throw new Error(r.status===403||r.status===429?'Límite de GitHub alcanzado, espera unos minutos':'GitHub '+r.status+' en '+path);
+  const data=await r.json();cache[url]={etag:r.headers.get('etag'),data};return data;
+}
+const fmt=d=>new Date(d).toLocaleString('es-ES',{timeZone:'Europe/Madrid',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+function ago(d){const s=(Date.now()-new Date(d))/1e3;return s<60?'ahora':s<3600?'hace '+Math.round(s/60)+' min':s<86400?'hace '+Math.round(s/3600)+' h':fmt(d)}
+const short=b=>String(b||'').replace(/^refs\/heads\//,'');
+
+let prs=[],ev=[];
+async function load(){
+  const repo=$('repo').value.trim();LS.set('cp_repo',repo);
+  $('st').textContent='Actualizando…';
+  try{
+    [prs,ev]=await Promise.all([gh(`repos/${repo}/pulls?state=all&sort=updated&direction=desc&per_page=30`),gh(`repos/${repo}/events?per_page=60`)]);
+    render();
+    $('st').textContent='Actualizado '+fmt(Date.now())+' · '+rate;
+  }catch(e){$('st').textContent=e.message}
+}
+function prState(p){return p.merged_at?['merged','fusionado']:p.state==='open'?(p.draft?['draft','borrador']:['open','abierto']):['closed','cerrado']}
+function render(){
+  const open=prs.filter(p=>p.state==='open'), done=prs.filter(p=>p.state!=='open').slice(0,12);
+  const pushes=ev.filter(e=>e.type==='PushEvent').sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,25);
+  const row=(p)=>{const [c,l]=prState(p);const isNew=new Date(p.updated_at)>seen;
+    return `<div class="it${isNew?' new':''}${sel==='pr'+p.number?' sel':''}" data-k="pr${p.number}"><div class="t">#${p.number} ${esc(p.title)}</div><div class="m"><span class="tag ${c}">${l}</span>${esc(short(p.head.ref))} → ${esc(p.base.ref)} · ${ago(p.updated_at)}</div></div>`};
+  const prow=e=>{const isNew=new Date(e.created_at)>seen;
+    return `<div class="it${isNew?' new':''}${sel==='ev'+e.id?' sel':''}" data-k="ev${e.id}"><div class="t">push a ${esc(short(e.payload.ref))}</div><div class="m">${esc(e.actor.login)} · ${ago(e.created_at)} · ${esc(String(e.payload.head||'').slice(0,7))}</div></div>`};
+  $('list').innerHTML=
+    `<h2>EN CURSO · PRs abiertos (${open.length})</h2>`+(open.map(row).join('')||'<p class="m">Ninguno.</p>')+
+    `<h2>ÚLTIMOS PUSHES</h2>`+(pushes.map(prow).join('')||'<p class="m">Sin pushes recientes.</p>')+
+    `<h2>PRs CERRADOS RECIENTES</h2>`+done.map(row).join('');
+}
+$('list').addEventListener('click',e=>{const it=e.target.closest('.it');if(!it)return;sel=it.dataset.k;
+  document.querySelectorAll('.it.sel').forEach(x=>x.classList.remove('sel'));it.classList.add('sel');
+  sel.startsWith('pr')?showPR(+sel.slice(2)):showPush(sel.slice(2))});
+
+function files(fs){
+  const add=fs.reduce((s,f)=>s+f.additions,0),del=fs.reduce((s,f)=>s+f.deletions,0);
+  return `<h2>FICHEROS (${fs.length}) · <span class="plus">+${add}</span> <span class="minus">−${del}</span></h2>`+fs.map(f=>{
+    const lines=(f.patch||'(diff demasiado grande o binario: ábrelo en GitHub)').split('\n').map(l=>`<div class="${l[0]==='+'?'a':l[0]==='-'?'d':l.startsWith('@@')?'h':''}">${esc(l)||' '}</div>`).join('');
+    return `<details><summary>${esc(f.filename)} <span class="plus">+${f.additions}</span> <span class="minus">−${f.deletions}</span> <span class="m">${esc(f.status)}</span></summary><pre class="diff">${lines}</pre></details>`}).join('');
+}
+const commitList=cs=>`<h2>COMMITS (${cs.length})</h2>`+cs.map(c=>`<div class="it" style="cursor:default"><div class="t">${esc(c.commit.message.split('\n')[0])}</div><div class="m">${esc(c.sha.slice(0,7))} · ${fmt(c.commit.author.date)}</div></div>`).join('');
+
+async function checks(repo,sha){
+  try{const r=await gh(`repos/${repo}/commits/${sha}/check-runs?per_page=50`);if(!r.total_count)return '';
+    const f=r.check_runs.filter(x=>x.conclusion&&!['success','skipped','neutral'].includes(x.conclusion)).length,p=r.check_runs.filter(x=>x.status!=='completed').length;
+    return f?`<span class="tag fail">${f} checks fallan</span>`:p?`<span class="tag pend">${p} checks en curso</span>`:`<span class="tag pass">checks OK</span>`}catch(e){return ''}
+}
+async function showPR(n){
+  const repo=$('repo').value.trim(),p=prs.find(x=>x.number===n);$('det').innerHTML='<p class="m">Cargando…</p>';
+  try{
+    const [cs,fs,ck]=await Promise.all([gh(`repos/${repo}/pulls/${n}/commits?per_page=100`),gh(`repos/${repo}/pulls/${n}/files?per_page=100`),checks(repo,p.head.sha)]);
+    const [c,l]=prState(p);
+    $('det').innerHTML=`<h1 style="font-size:20px">#${n} ${esc(p.title)}</h1>
+      <p class="m"><span class="tag ${c}">${l}</span>${ck} ${esc(p.head.ref)} → ${esc(p.base.ref)} · creado ${fmt(p.created_at)} · actualizado ${ago(p.updated_at)} · <a href="${esc(p.html_url)}" target="_blank" rel="noopener">abrir en GitHub</a></p>
+      <details open><summary>Descripción</summary><pre>${esc(p.body||'(sin descripción)')}</pre></details>`+commitList(cs)+files(fs);
+  }catch(e){$('det').innerHTML=`<p class="m">${esc(e.message)}</p>`}
+}
+async function showPush(id){
+  const repo=$('repo').value.trim(),e=ev.find(x=>x.id===id);$('det').innerHTML='<p class="m">Cargando…</p>';
+  try{
+    const b=e.payload.before,h=e.payload.head;let body;
+    if(!b||/^0+$/.test(b)){const c=await gh(`repos/${repo}/commits/${h}`);body=commitList([c])+files(c.files||[])}
+    else{const c=await gh(`repos/${repo}/compare/${b}...${h}`);body=commitList(c.commits)+files(c.files||[])}
+    $('det').innerHTML=`<h1 style="font-size:20px">Push a ${esc(short(e.payload.ref))}</h1><p class="m">${esc(e.actor.login)} · ${fmt(e.created_at)} · <a href="https://github.com/${esc(repo)}/commit/${esc(h)}" target="_blank" rel="noopener">abrir en GitHub</a></p>`+body;
+  }catch(err){$('det').innerHTML=`<p class="m">${esc(err.message)}</p>`}
+}
+function sched(){clearInterval(timer);if($('auto').checked)timer=setInterval(()=>{if(!document.hidden)load()},90000)}
+$('go').addEventListener('click',load);$('auto').addEventListener('change',sched);
+$('repo').addEventListener('keydown',e=>{if(e.key==='Enter')load()});
+addEventListener('beforeunload',()=>LS.set('cp_seen',String(Date.now())));
+load();sched();
+}
+</script>
+</body>
+</html>
