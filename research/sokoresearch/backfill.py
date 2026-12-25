@@ -3,12 +3,14 @@
 Each dataset is a Parquet in db/hist with `ts` (UTC time the value refers to) and `tk` (the earliest UTC time
 we could have known it). For daily data `tk` is set conservatively to the end of the day plus a lag, so a
 backtest that joins on `tk` cannot peek. Run from the PC: `python -m sokoresearch backfill <name|all>`."""
+import io
 import json
 import re
 import time
 import urllib.parse
 import urllib.request
 
+import numpy as np
 import pandas as pd
 
 from . import paths
@@ -881,13 +883,121 @@ def pm_third_prices(n=20000, seed=47):
     return save()
 
 
+PM_CRYPTO = r"multi-strikes-weekly|neg-risk-weekly|daily-neg-risk|weekly-brackets|multi-strikes-daily|above-daily"
+
+
+def pm_crypto_prices():
+    """Every pm_universe crypto price market that resolves a day or more after listing (weekly multi-strikes, weekly
+    and daily price ranges): pm_crypto_markets, and 12-hour price histories of the first outcome as pm_crypto_prices."""
+    from concurrent.futures import ThreadPoolExecutor
+    u = pd.read_parquet(paths.HIST / "pm_universe.parquet")
+    c = u[u.series.fillna("").str.contains(PM_CRYPTO, regex=True) & u.p0.isin([0.0, 1.0])]
+    _save("pm_crypto_markets", c, ("id",))
+
+    def one(t):
+        for k in range(3):
+            try:
+                d = _curl_json(f"https://data-api.polymarket.com/v2/prices-history?token_id={t}&interval=max")
+                return [(t, x["timestamp"], float(x["price"]), int(x.get("resolution_seconds") or 43200)) for x in d.get("data", [])]
+            except Exception:  # noqa: BLE001
+                time.sleep(2 * (k + 1))
+        return []
+
+    rows = []
+    with ThreadPoolExecutor(10) as ex:
+        for r in ex.map(one, list(c.token)):
+            rows += r
+    px = pd.DataFrame(rows, columns=["token", "t", "p", "res"]).drop_duplicates(["token", "t"])
+    px["ts"] = pd.to_datetime(px.t, unit="s", utc=True)
+    px["tk"] = px.ts + pd.to_timedelta(px.res, unit="s")
+    return _save("pm_crypto_prices", px[["token", "ts", "p", "tk"]], ("token", "ts"))
+
+
+PM_CRYPTO26 = ("btc-multi-strikes-weekly", "ethereum-multi-strikes-weekly", "solana-multi-strikes-weekly", "xrp-multi-strikes-weekly",
+               "bitcoin-neg-risk-weekly", "ethereum-neg-risk-weekly", "solana-neg-risk-weekly", "xrp-neg-risk-weekly")
+
+
+def pm_crypto26(since="2025-12-10"):
+    """H43 test data: every closed event of the crypto price series above that resolves after `since` (gamma events
+    keyset, gzip), its markets resolved 0/1 (pm_crypto26_markets) and 12-hour first-outcome prices (pm_crypto26_prices)."""
+    from concurrent.futures import ThreadPoolExecutor
+    rows = []
+    for ser in PM_CRYPTO26:
+        cur = None
+        while True:
+            u = f"https://gamma-api.polymarket.com/events/keyset?series_slug={ser}&closed=true&limit=100" + (f"&after_cursor={cur}" if cur else "")
+            r = subprocess.run(["curl", "-s", "--compressed", "--max-time", "60", u], capture_output=True, text=True)
+            d = json.loads(r.stdout)
+            for e in d.get("events", []):
+                if (e.get("endDate") or "") <= since:
+                    continue
+                for m in e.get("markets", []):
+                    try:
+                        tok = json.loads(m["clobTokenIds"])[0]
+                        op = [float(x) for x in json.loads(m["outcomePrices"])]
+                    except Exception:  # noqa: BLE001
+                        continue
+                    rows.append({"id": str(m["id"]), "q": m.get("question", ""), "slug": m.get("slug", ""), "event": e.get("slug", ""),
+                                 "series": ser, "end": m.get("endDate") or e.get("endDate"), "token": tok, "p0": op[0],
+                                 "ts": pd.Timestamp(m.get("closedTime") or e.get("endDate"))})
+            cur = d.get("next_cursor")
+            if not cur or not d.get("events"):
+                break
+    mk = pd.DataFrame(rows)
+    mk["ts"] = pd.to_datetime(mk.ts, utc=True, format="mixed")
+    mk = mk[mk.p0.isin([0.0, 1.0])].drop_duplicates("id")
+    _save("pm_crypto26_markets", mk, ("id",))
+
+    def one(t):
+        for k in range(3):
+            try:
+                d = _curl_json(f"https://data-api.polymarket.com/v2/prices-history?token_id={t}&interval=max")
+                return [(t, x["timestamp"], float(x["price"]), int(x.get("resolution_seconds") or 43200)) for x in d.get("data", [])]
+            except Exception:  # noqa: BLE001
+                time.sleep(2 * (k + 1))
+        return []
+
+    out = []
+    with ThreadPoolExecutor(10) as ex:
+        for r in ex.map(one, list(mk.token)):
+            out += r
+    px = pd.DataFrame(out, columns=["token", "t", "p", "res"]).drop_duplicates(["token", "t"])
+    px["ts"] = pd.to_datetime(px.t, unit="s", utc=True)
+    px["tk"] = px.ts  # the 12-hour point is the price AT its timestamp (checked on 1-minute data, 25 Dec 2026)
+    return _save("pm_crypto26_prices", px[["token", "ts", "p", "tk"]], ("token", "ts"))
+
+
+def binance_spot_1h(symbols=("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT"), years=(2024, 2025, 2026)):
+    """Hourly spot klines from data.binance.vision monthly zips (then daily zips for the current month).
+    ts = candle close time = when the close is known."""
+    import zipfile
+    fr = []
+    for s in symbols:
+        for y in years:
+            for m in range(1, 13):
+                url = f"https://data.binance.vision/data/spot/monthly/klines/{s}/1h/{s}-1h-{y}-{m:02d}.zip"
+                r = subprocess.run(["curl", "-sf", "--max-time", "120", url], capture_output=True)
+                if r.returncode:
+                    continue
+                with zipfile.ZipFile(io.BytesIO(r.stdout)) as z:
+                    d = pd.read_csv(z.open(z.namelist()[0]), header=None, usecols=[0, 4])
+                d.columns = ["t", "c"]
+                d["sym"] = s[:-4]
+                fr.append(d)
+    df = pd.concat(fr)
+    df["t"] = np.where(df.t > 1e14, df.t // 1000, df.t)  # 2025+ files are in microseconds
+    df["ts"] = pd.to_datetime(df.t, unit="ms", utc=True) + pd.Timedelta(hours=1)
+    df["tk"] = df.ts
+    return _save("binance_spot_1h", df[["ts", "sym", "c", "tk"]], ("sym", "ts"))
+
+
 SOURCES = {"stablecoins": stablecoins, "coinmetrics": coinmetrics, "hl_funding": hl_funding, "hl_candles": hl_candles,
            "binance_funding": binance_funding, "binance_klines": binance_klines, "etf_flows": etf_flows,
            "fred_daily": fred_daily, "alfred_releases": alfred_releases, "eia_futures": eia_futures,
            "cftc_legacy": cftc_legacy, "squeeze_gex": squeeze_gex, "yahoo_daily": yahoo_daily, "yahoo_vol": yahoo_vol, "yahoo_vix_etp": yahoo_vix_etp, "fred_cpi": fred_cpi, "rates_3m": rates_3m,
            "alfred_more": alfred_more, "fred_weekly": fred_weekly, "polymarket_macro": polymarket_macro,
            "polymarket_fed": polymarket_fed,
-           "polymarket_other": polymarket_other, "pm_universe": pm_universe, "pm_universe_prices": pm_universe_prices, "pm_fresh_prices": pm_fresh_prices, "pm_third_prices": pm_third_prices,
+           "polymarket_other": polymarket_other, "pm_universe": pm_universe, "pm_universe_prices": pm_universe_prices, "pm_fresh_prices": pm_fresh_prices, "pm_third_prices": pm_third_prices, "pm_crypto_prices": pm_crypto_prices, "pm_crypto26": pm_crypto26, "binance_spot_1h": binance_spot_1h,
            "hl_daily": hl_daily_all, "yahoo_btc_1h": yahoo_btc_1h, "binance_vision_btc": binance_vision_btc, "hl_funding_all": hl_funding_universe}
 
 

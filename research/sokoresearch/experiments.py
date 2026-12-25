@@ -1892,3 +1892,11 @@ def h42_pm_fade_first_outcome():
 
 
 EXPERIMENTS["H42_pm_fade_first_outcome"] = h42_pm_fade_first_outcome
+
+
+def h43_pm_crypto_vol_model():
+    from . import polycrypto
+    return polycrypto.h43()
+
+
+EXPERIMENTS["H43_pm_crypto_vol_model"] = h43_pm_crypto_vol_model
