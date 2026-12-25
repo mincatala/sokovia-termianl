@@ -1,0 +1,32 @@
+id = "H42_pm_fade_first_outcome"
+title = "Polymarket: buy the second outcome when the first trades 0.15-0.70 one day before closing, net of half-spread and taker fee (third untouched sample)"
+hypothesis = """Stage 2 of the H41 lead. In ordinary binary markets (not auto-generated crypto price markets), at
+closing time minus 1 day take the last 12-hour price p of the first outcome with tk <= that time. If the price
+moved in the previous 72 hours (not stale) and p is in the config's range, buy the SECOND outcome at
+1 - p + half-spread + taker fee and hold to resolution. Tested ONLY on a third uniform random sample of pm_universe
+that excludes every market in pm_universe_sample and pm_fresh_sample (pm_third_sample / pm_third_prices, downloaded
+after this file was written). Checked on 25 Dec 2026 against live books: the data-api price is the order-book
+midpoint (7 of 10 markets with a spread >= 2 c matched it exactly; none matched the last trade), so entry costs half
+the spread plus the fee, not a full round trip."""
+rationale = """H41 (fresh sample): first outcome at 0.15-0.70 the day before closing wins 4.3 c less than its price,
+p = 3e-8, same in both halves. Seen while designing (stage 1 + fresh samples, already used): Yes/No questions
+-7.4 c in both halves, sports -3.7 c in both halves, weather/tweet ranges +1.3 c. That design look is why the
+test runs on a sample nobody has seen."""
+payer = "hope / fan bettors who buy the named outcome (Yes, the team listed first) as takers"
+euro_value_if_true = "small: median depth within 2 c ~ $480 per market (24 Dec books); several markets a day"
+data = ["hist_pm_universe", "hist_pm_third_sample, hist_pm_third_prices (new sample, 20,000 markets, seed 47)"]
+universe = ["Polymarket ordinary binary markets"]
+bar = "1d (snapshot day = closing time - 1 day)"
+horizons_bars = [1]
+grid = """Three configs, fixed: all_30_70 (every ordinary market, p in [0.30, 0.70)); yes_15_70 (first outcome
+named Yes, p in [0.15, 0.70)); sport_30_70 (sports: series or question matches the sports list in the code,
+p in [0.30, 0.70)). Stake 1 % of bankroll per bet, at most 20 % per day, compounding."""
+costs = """half-spread 1.5 c (median live spread 3 c, 24 Dec) plus today's taker fee 0.05 * q * (1 - q) per share,
+q = price paid (highest category rate on docs.polymarket.com/trading/fees, applied to every market, old ones too).
+Stress: half-spread 3 c."""
+benchmark = "zero (cash); the gate's annualised Sharpe on the daily bankroll return"
+kill = """Gate status not 'passed' (DSR, PBO, OOS Sharpe, subperiods, bootstrap, holdout), or the best config's
+mean net return per share <= 0 at the 3 c stress half-spread: the line is closed except for a forward test on
+live books."""
+decision = "If passed: freeze daily decisions in db/signals.ndjson and check 4-8 weeks on live order books before anything reaches the terminal."
+registered = "2026-12-25"
