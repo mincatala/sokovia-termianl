@@ -311,3 +311,15 @@
 {"hid":"H40_vol_light_rules","run":"2026-12-24T16:48:42+00:00","cfg":"ratio_next","sr":0.0440221118415093,"T":3574}
 {"hid":"_pm_niche_25","run":"2026-12-24T17:38:35+00:00","kind":"relationship_family","m":69,"valid":[]}
 {"hid":"H41_pm_first_outcome_overpriced","run":"2026-12-24T17:51:00+00:00","kind":"relationship_test","m":1,"valid":true,"gap":-0.042859975669099756,"p":3.47185275991252e-08}
+{"hid":"H42_pm_fade_first_outcome","run":"2026-12-25T08:31:48+00:00","cfg":"all_30_70","sr":0.04971932306092063,"T":631}
+{"hid":"H42_pm_fade_first_outcome","run":"2026-12-25T08:31:48+00:00","cfg":"yes_15_70","sr":0.09700515645740228,"T":631}
+{"hid":"H42_pm_fade_first_outcome","run":"2026-12-25T08:31:48+00:00","cfg":"sport_30_70","sr":0.03431840550421145,"T":631}
+{"hid":"H43_pm_crypto_vol_model","run":"2026-12-25T09:12:23+00:00","cfg":"theta0.05","sr":0.06271861901966869,"T":167}
+{"hid":"H43_pm_crypto_vol_model","run":"2026-12-25T09:12:23+00:00","cfg":"theta0.08","sr":0.22304957111442786,"T":167}
+{"hid":"H43_pm_crypto_vol_model","run":"2026-12-25T09:12:23+00:00","holdout_opened":true}
+{"hid":"H44_pm_nyc_weather_nbm","run":"2026-12-25T09:32:20+00:00","cfg":"theta0.08","sr":-0.17018335572834922,"T":190}
+{"hid":"H44_pm_nyc_weather_nbm","run":"2026-12-25T09:32:20+00:00","cfg":"theta0.12","sr":-0.14557966957805168,"T":190}
+{"hid":"H47_pm_weather_cheap_maker","run":"2026-12-25T12:14:03+00:00","cfg":"b03_15_d01","sr":-0.1515110908202622,"T":212}
+{"hid":"H47_pm_weather_cheap_maker","run":"2026-12-25T12:14:03+00:00","cfg":"b03_15_d03","sr":0.026178118348534406,"T":212}
+{"hid":"H47_pm_weather_cheap_maker","run":"2026-12-25T12:14:03+00:00","cfg":"b15_40_d01","sr":-0.24966777067488086,"T":212}
+{"hid":"H47_pm_weather_cheap_maker","run":"2026-12-25T12:14:03+00:00","cfg":"b15_40_d03","sr":-0.13124292189544798,"T":212}

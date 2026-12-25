@@ -1,0 +1,89 @@
+{
+ "hid": "H44_pm_nyc_weather_nbm",
+ "title": "Polymarket NYC daily high temperature buckets: NOAA's NBM forecast beats the price more than a day ahead; trade the gap (2026 data only)",
+ "run": "2026-12-25T09:32:20+00:00",
+ "configs": 2,
+ "trials_total": 2,
+ "research_end": "2026-08-18 00:00:00",
+ "chosen": [
+  [
+   "2026-03-04 00:00:00",
+   "theta0.12",
+   -0.122637
+  ],
+  [
+   "2026-04-05 00:00:00",
+   "theta0.12",
+   -0.107726
+  ],
+  [
+   "2026-05-15 00:00:00",
+   "theta0.12",
+   -0.139647
+  ],
+  [
+   "2026-07-18 00:00:00",
+   "theta0.12",
+   -0.127692
+  ]
+ ],
+ "best_cfg": "theta0.12",
+ "oos": {
+  "sharpe_ann": -2.621982,
+  "ret_ann": -0.773491,
+  "vol_ann": 0.295003,
+  "sortino_ann": -6.363868,
+  "max_dd": -0.356313,
+  "turnover_ann": 98.735122,
+  "hit": 0.376471,
+  "exposure": 0.745614,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -1.583144,
+  "T": 114
+ },
+ "dsr": {
+  "dsr": 0.071777,
+  "sr": -0.150329,
+  "sr0": 0.048954,
+  "n_trials": 2,
+  "T": 114,
+  "skew": 5.523568,
+  "kurt": 48.298457
+ },
+ "pbo": {
+  "pbo": 0.571429,
+  "n_comb": 70,
+  "logit_median": -0.693147
+ },
+ "subperiods_sharpe": [
+  -1.279142,
+  -3.327932,
+  -6.748836
+ ],
+ "boot_p": 0.964036,
+ "placebo": null,
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -4.478606,
+  "ret_ann": -1.578819,
+  "vol_ann": 0.352525,
+  "sortino_ann": -10.434011,
+  "max_dd": -0.83706,
+  "turnover_ann": 53.163073,
+  "hit": 0.291513,
+  "exposure": 0.877023,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -4.022469,
+  "T": 309
+ },
+ "notes": "Test data: 3577 markets, 6491 filtered snapshots (lead > 24 h), 10 Dec 2025 → 16 Dec 2026. Brier: market 0.0629, model 0.0754.\n\n| Config | Bets | Events | Won | Net c/share (1.5 c) | SE | Net c (3 c stress) | Yes / No c |\n|---|---|---|---|---|---|---|---|\n| `theta0.08` | 1026 | 307 | 0.447 | -2.75 | 1.00 | -4.25 | -4.6 / -1.6 |\n| `theta0.12` | 678 | 271 | 0.448 | -1.77 | 1.28 | -3.27 | -4.7 / -0.3 |",
+ "status": "rejected",
+ "why": [
+  "DSR 0.07 < 0.95",
+  "PBO 0.57 > 0.3",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.964 > 0.05"
+ ]
+}

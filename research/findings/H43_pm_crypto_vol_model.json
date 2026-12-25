@@ -1,0 +1,88 @@
+{
+ "hid": "H43_pm_crypto_vol_model",
+ "title": "Polymarket crypto strike and range markets: a zero-drift lognormal model on Binance realised vol beats the price; trade the gap (2026 data only)",
+ "run": "2026-12-25T09:12:23+00:00",
+ "configs": 2,
+ "trials_total": 2,
+ "research_end": "2026-06-04 00:00:00",
+ "chosen": [
+  [
+   "2026-02-18 00:00:00",
+   "theta0.08",
+   -0.098365
+  ],
+  [
+   "2026-03-16 00:00:00",
+   "theta0.08",
+   -0.106498
+  ],
+  [
+   "2026-04-12 00:00:00",
+   "theta0.08",
+   -0.029402
+  ],
+  [
+   "2026-05-10 00:00:00",
+   "theta0.08",
+   0.081134
+  ]
+ ],
+ "best_cfg": "theta0.08",
+ "oos": {
+  "sharpe_ann": 9.834821,
+  "ret_ann": 8.536426,
+  "vol_ann": 0.86798,
+  "sortino_ann": 13.97727,
+  "max_dd": -0.276401,
+  "turnover_ann": 66.215326,
+  "hit": 0.715909,
+  "exposure": 0.871287,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 3.745215,
+  "T": 101
+ },
+ "dsr": {
+  "dsr": 0.999985,
+  "sr": 0.524208,
+  "sr0": 0.058925,
+  "n_trials": 2,
+  "T": 101,
+  "skew": 0.083493,
+  "kurt": 5.122726
+ },
+ "pbo": {
+  "pbo": 0.0,
+  "n_comb": 70,
+  "logit_median": 0.693147
+ },
+ "subperiods_sharpe": [
+  3.697782,
+  8.55847,
+  19.944685
+ ],
+ "boot_p": 0.001998,
+ "placebo": null,
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 9.047978,
+  "ret_ann": 12.050079,
+  "vol_ann": 1.331798,
+  "sortino_ann": 15.913444,
+  "max_dd": -0.582655,
+  "turnover_ann": 61.215084,
+  "hit": 0.727273,
+  "exposure": 0.892754,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 6.306567,
+  "T": 345
+ },
+ "notes": "Test data: 30293 markets resolving after 10 Dec 2025, 176608 filtered snapshots, 08 Dec 2025 → 01 Dec 2026. Brier on filtered snapshots: market 0.0563, model 0.0518.\n\n| Config | Bets | Events | Won | Net c/share (1 c) | SE (event-clustered) | Net c (2 c stress) | Yes / No side c |\n|---|---|---|---|---|---|---|---|\n| `theta0.05` | 8231 | 1276 | 0.680 | +13.64 | 0.60 | +12.64 | +5.3 / +17.7 |\n| `theta0.08` | 5742 | 1033 | 0.754 | +19.68 | 0.66 | +18.68 | +11.2 / +22.4 |\n\nOne bet per market (first qualifying snapshot); positions resolve 12-96 h after the snapshot day, so daily returns overlap a little. Fee 0.07 q(1-q) on every bet.",
+ "holdout": {
+  "sharpe_ann": 13.135276,
+  "T": 178,
+  "from": "2026-06-04 00:00:00"
+ },
+ "status": "passed",
+ "why": []
+}

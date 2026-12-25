@@ -3,12 +3,14 @@
 Each dataset is a Parquet in db/hist with `ts` (UTC time the value refers to) and `tk` (the earliest UTC time
 we could have known it). For daily data `tk` is set conservatively to the end of the day plus a lag, so a
 backtest that joins on `tk` cannot peek. Run from the PC: `python -m sokoresearch backfill <name|all>`."""
+import io
 import json
 import re
 import time
 import urllib.parse
 import urllib.request
 
+import numpy as np
 import pandas as pd
 
 from . import paths
@@ -844,13 +846,650 @@ def pm_fresh_prices(n=12000, seed=29):
     return save()
 
 
+def pm_third_prices(n=20000, seed=47):
+    """H42: a THIRD uniform random sample of ordinary pm_universe binary markets (resolved 0/1, not auto crypto),
+    excluding every market in pm_universe_sample and pm_fresh_sample; 12-hour price histories as in pm_fresh_prices."""
+    from concurrent.futures import ThreadPoolExecutor
+    u = pd.read_parquet(paths.HIST / "pm_universe.parquet")
+    used = set(pd.read_parquet(paths.HIST / "pm_universe_sample.parquet").id) | set(pd.read_parquet(paths.HIST / "pm_fresh_sample.parquet").id)
+    u = u[u.p0.isin([0.0, 1.0]) & ~u.id.isin(used)]
+    u = u[~u.slug.str.contains(r"-up-or-down|updown|multistrike|-up-|price-of-|above-|-hit-", regex=True)]
+    smp = u.sample(min(n, len(u)), random_state=seed)
+    _save("pm_third_sample", smp, ("id",))
+
+    def one(t):
+        for k in range(3):
+            try:
+                d = _curl_json(f"https://data-api.polymarket.com/v2/prices-history?token_id={t}&interval=max")
+                return [(t, x["timestamp"], float(x["price"]), int(x.get("resolution_seconds") or 43200)) for x in d.get("data", [])]
+            except Exception:  # noqa: BLE001
+                time.sleep(2 * (k + 1))
+        return []
+
+    rows = []
+
+    def save():
+        px = pd.DataFrame(rows, columns=["token", "t", "p", "res"]).drop_duplicates(["token", "t"])
+        px["ts"] = pd.to_datetime(px.t, unit="s", utc=True)
+        px["tk"] = px.ts + pd.to_timedelta(px.res, unit="s")
+        return _save("pm_third_prices", px[["token", "ts", "p", "tk"]], ("token", "ts"))
+
+    with ThreadPoolExecutor(10) as ex:
+        for i, r in enumerate(ex.map(one, list(smp.token))):
+            rows += r
+            if i % 2000 == 1999:
+                print(i + 1, len(rows), flush=True)
+                save()
+    return save()
+
+
+PM_CRYPTO = r"multi-strikes-weekly|neg-risk-weekly|daily-neg-risk|weekly-brackets|multi-strikes-daily|above-daily"
+
+
+def pm_crypto_prices():
+    """Every pm_universe crypto price market that resolves a day or more after listing (weekly multi-strikes, weekly
+    and daily price ranges): pm_crypto_markets, and 12-hour price histories of the first outcome as pm_crypto_prices."""
+    from concurrent.futures import ThreadPoolExecutor
+    u = pd.read_parquet(paths.HIST / "pm_universe.parquet")
+    c = u[u.series.fillna("").str.contains(PM_CRYPTO, regex=True) & u.p0.isin([0.0, 1.0])]
+    _save("pm_crypto_markets", c, ("id",))
+
+    def one(t):
+        for k in range(3):
+            try:
+                d = _curl_json(f"https://data-api.polymarket.com/v2/prices-history?token_id={t}&interval=max")
+                return [(t, x["timestamp"], float(x["price"]), int(x.get("resolution_seconds") or 43200)) for x in d.get("data", [])]
+            except Exception:  # noqa: BLE001
+                time.sleep(2 * (k + 1))
+        return []
+
+    rows = []
+    with ThreadPoolExecutor(10) as ex:
+        for r in ex.map(one, list(c.token)):
+            rows += r
+    px = pd.DataFrame(rows, columns=["token", "t", "p", "res"]).drop_duplicates(["token", "t"])
+    px["ts"] = pd.to_datetime(px.t, unit="s", utc=True)
+    px["tk"] = px.ts + pd.to_timedelta(px.res, unit="s")
+    return _save("pm_crypto_prices", px[["token", "ts", "p", "tk"]], ("token", "ts"))
+
+
+PM_CRYPTO26 = ("btc-multi-strikes-weekly", "ethereum-multi-strikes-weekly", "solana-multi-strikes-weekly", "xrp-multi-strikes-weekly",
+               "bitcoin-neg-risk-weekly", "ethereum-neg-risk-weekly", "solana-neg-risk-weekly", "xrp-neg-risk-weekly")
+
+
+def pm_crypto26(since="2025-12-10"):
+    """H43 test data: every closed event of the crypto price series above that resolves after `since` (gamma events
+    keyset, gzip), its markets resolved 0/1 (pm_crypto26_markets) and 12-hour first-outcome prices (pm_crypto26_prices)."""
+    from concurrent.futures import ThreadPoolExecutor
+    rows = []
+    for ser in PM_CRYPTO26:
+        cur = None
+        while True:
+            u = f"https://gamma-api.polymarket.com/events/keyset?series_slug={ser}&closed=true&limit=100" + (f"&after_cursor={cur}" if cur else "")
+            r = subprocess.run(["curl", "-s", "--compressed", "--max-time", "60", u], capture_output=True, text=True)
+            d = json.loads(r.stdout)
+            for e in d.get("events", []):
+                if (e.get("endDate") or "") <= since:
+                    continue
+                for m in e.get("markets", []):
+                    try:
+                        tok = json.loads(m["clobTokenIds"])[0]
+                        op = [float(x) for x in json.loads(m["outcomePrices"])]
+                    except Exception:  # noqa: BLE001
+                        continue
+                    rows.append({"id": str(m["id"]), "q": m.get("question", ""), "slug": m.get("slug", ""), "event": e.get("slug", ""),
+                                 "series": ser, "end": m.get("endDate") or e.get("endDate"), "token": tok, "p0": op[0],
+                                 "ts": pd.Timestamp(m.get("closedTime") or e.get("endDate"))})
+            cur = d.get("next_cursor")
+            if not cur or not d.get("events"):
+                break
+    mk = pd.DataFrame(rows)
+    mk["ts"] = pd.to_datetime(mk.ts, utc=True, format="mixed")
+    mk = mk[mk.p0.isin([0.0, 1.0])].drop_duplicates("id")
+    _save("pm_crypto26_markets", mk, ("id",))
+
+    def one(t):
+        for k in range(3):
+            try:
+                d = _curl_json(f"https://data-api.polymarket.com/v2/prices-history?token_id={t}&interval=max")
+                return [(t, x["timestamp"], float(x["price"]), int(x.get("resolution_seconds") or 43200)) for x in d.get("data", [])]
+            except Exception:  # noqa: BLE001
+                time.sleep(2 * (k + 1))
+        return []
+
+    out = []
+    with ThreadPoolExecutor(10) as ex:
+        for r in ex.map(one, list(mk.token)):
+            out += r
+    px = pd.DataFrame(out, columns=["token", "t", "p", "res"]).drop_duplicates(["token", "t"])
+    px["ts"] = pd.to_datetime(px.t, unit="s", utc=True)
+    px["tk"] = px.ts  # the 12-hour point is the price AT its timestamp (checked on 1-minute data, 25 Dec 2026)
+    return _save("pm_crypto26_prices", px[["token", "ts", "p", "tk"]], ("token", "ts"))
+
+
+def binance_spot_1h(symbols=("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT"), years=(2024, 2025, 2026)):
+    """Hourly spot klines from data.binance.vision monthly zips (then daily zips for the current month).
+    ts = candle close time = when the close is known."""
+    import zipfile
+    fr = []
+    for s in symbols:
+        for y in years:
+            for m in range(1, 13):
+                url = f"https://data.binance.vision/data/spot/monthly/klines/{s}/1h/{s}-1h-{y}-{m:02d}.zip"
+                r = subprocess.run(["curl", "-sf", "--max-time", "120", url], capture_output=True)
+                if r.returncode:
+                    continue
+                with zipfile.ZipFile(io.BytesIO(r.stdout)) as z:
+                    d = pd.read_csv(z.open(z.namelist()[0]), header=None, usecols=[0, 4])
+                d.columns = ["t", "c"]
+                d["sym"] = s[:-4]
+                fr.append(d)
+    df = pd.concat(fr)
+    df["t"] = np.where(df.t > 1e14, df.t // 1000, df.t)  # 2025+ files are in microseconds
+    df["ts"] = pd.to_datetime(df.t, unit="ms", utc=True) + pd.Timedelta(hours=1)
+    df["tk"] = df.ts
+    return _save("binance_spot_1h", df[["ts", "sym", "c", "tk"]], ("sym", "ts"))
+
+
+def nbm_klga(start="2025-01-10", end=None, cycles=(9, 21), station="KLGA"):
+    """NOAA National Blend of Models station text (NBS) from the AWS open bucket: daytime max temperature forecast TXN
+    and its spread XND for one station, every day, at the given cycles. Only the station's block is fetched (HTTP
+    range around its usual offset, widened if needed). tk = cycle time + 2 h (the text is out ~1 h after the cycle).
+    valid = local date of the daytime max (the TXN column at 00Z belongs to the previous UTC date)."""
+    from concurrent.futures import ThreadPoolExecutor
+    end = end or (pd.Timestamp.utcnow().normalize() - DAY).strftime("%Y-%m-%d")
+    base = "https://noaa-nbm-grib2-pds.s3.amazonaws.com/blend.{d}/{c:02d}/text/blend_nbstx.t{c:02d}z"
+
+    def block(txt):
+        i = txt.find(f" {station} ")
+        while i >= 0 and "NBS GUIDANCE" not in txt[i:i + 80]:
+            i = txt.find(f" {station} ", i + 1)
+        if i < 0:
+            return None
+        return txt[i:i + 4000].split("\n")
+
+    def one(arg):
+        d, c = arg
+        url = base.format(d=d.strftime("%Y%m%d"), c=c)
+        for lo, hi in ((16_600_000, 18_600_000), (14_000_000, 21_500_000), (0, 31_000_000)):
+            r = subprocess.run(["curl", "-sf", "--max-time", "60", "-r", f"{lo}-{hi}", url], capture_output=True)
+            if r.returncode:
+                return []
+            b = block(r.stdout.decode("latin-1"))
+            if b:
+                break
+        else:
+            return []
+        rows = {ln[:5].strip(): ln for ln in b[1:25]}
+        if "FHR" not in rows or "TXN" not in rows:
+            return []
+        run = pd.Timestamp(d, tz="UTC") + pd.Timedelta(hours=c)
+        fhr = {m.end(): int(m.group()) for m in re.finditer(r"\d+", rows["FHR"][5:])}
+        xnd = {m.end(): int(m.group()) for m in re.finditer(r"-?\d+", rows.get("XND", "")[5:])}
+        out = []
+        for m in re.finditer(r"-?\d+", rows["TXN"][5:]):
+            if m.end() not in fhr:
+                continue
+            v = run + pd.Timedelta(hours=fhr[m.end()])
+            if v.hour not in (0, 1):      # daytime max columns sit at 00Z (01Z in winter on some cycles)
+                continue
+            out.append({"run": run, "valid": (v - DAY).date().isoformat(), "fhr": fhr[m.end()], "txn": int(m.group()),
+                        "xnd": xnd.get(m.end())})
+        return out
+
+    args = [(d, c) for d in pd.date_range(start, end) for c in cycles]
+    rows = []
+    with ThreadPoolExecutor(8) as ex:
+        for r in ex.map(one, args):
+            rows += r
+    df = pd.DataFrame(rows)
+    df["ts"] = df.run
+    df["tk"] = df.run + pd.Timedelta(hours=2)
+    df["station"] = station
+    return _save(f"nbm_{station.lower()}", df, ("run", "valid"))
+
+
+def pm_weather(series="nyc-daily-weather", until=None, after=None, tag="pm_wx_nyc"):
+    """Polymarket daily highest-temperature markets of one city (gamma events keyset, gzip): <tag>_markets with the
+    bucket bounds parsed from the question, and 12-hour first-outcome prices <tag>_prices (price AT its timestamp).
+    `until` / `after` (YYYY-MM-DD) select events by end date, so a test year can be downloaded only after registration."""
+    from concurrent.futures import ThreadPoolExecutor
+    rows, cur = [], None
+    while True:
+        u = f"https://gamma-api.polymarket.com/events/keyset?series_slug={series}&closed=true&limit=100" + (f"&after_cursor={cur}" if cur else "")
+        d = json.loads(subprocess.run(["curl", "-s", "--compressed", "--max-time", "60", u], capture_output=True, text=True).stdout)
+        for e in d.get("events", []):
+            ed = (e.get("endDate") or "")[:10]
+            if (until and ed > until) or (after and ed <= after):
+                continue
+            for m in e.get("markets", []):
+                try:
+                    tok = json.loads(m["clobTokenIds"])[0]
+                    op = [float(x) for x in json.loads(m["outcomePrices"])]
+                except Exception:  # noqa: BLE001
+                    continue
+                q = m.get("question", "")
+                lo = hi = None
+                r1 = re.search(r"between (-?\d+)-(-?\d+)°F", q)
+                r2 = re.search(r"(-?\d+)°F or (below|lower)", q)
+                r3 = re.search(r"(-?\d+)°F or (higher|above)", q)
+                r4 = re.search(r"be (-?\d+)°F on", q)
+                if r1: lo, hi = int(r1.group(1)), int(r1.group(2))
+                elif r2: lo, hi = -99, int(r2.group(1))
+                elif r3: lo, hi = int(r3.group(1)), 199
+                elif r4: lo = hi = int(r4.group(1))
+                rows.append({"id": str(m["id"]), "q": q, "event": e.get("slug", ""), "end": e.get("endDate"), "token": tok,
+                             "p0": op[0], "lo": lo, "hi": hi, "ts": pd.Timestamp(m.get("closedTime") or e.get("endDate"))})
+        cur = d.get("next_cursor")
+        if not cur or not d.get("events"):
+            break
+    mk = pd.DataFrame(rows)
+    mk["ts"] = pd.to_datetime(mk.ts, utc=True, format="mixed")
+    mk = mk[mk.p0.isin([0.0, 1.0])].drop_duplicates("id")
+    _save(f"{tag}_markets", mk, ("id",))
+
+    def one(t):
+        for k in range(3):
+            try:
+                d = _curl_json(f"https://data-api.polymarket.com/v2/prices-history?token_id={t}&interval=max")
+                return [(t, x["timestamp"], float(x["price"])) for x in d.get("data", [])]
+            except Exception:  # noqa: BLE001
+                time.sleep(2 * (k + 1))
+        return []
+
+    out = []
+    with ThreadPoolExecutor(10) as ex:
+        for r in ex.map(one, list(mk.token)):
+            out += r
+    px = pd.DataFrame(out, columns=["token", "t", "p"]).drop_duplicates(["token", "t"])
+    px["ts"] = pd.to_datetime(px.t, unit="s", utc=True)
+    px["tk"] = px.ts
+    return _save(f"{tag}_prices", px[["token", "ts", "p", "tk"]], ("token", "ts"))
+
+
+def pm_trades(markets="pm_crypto_markets", out="pm_crypto_trades", max_pages=100, workers=10, wallets=False):
+    """Full trade tape (data-api v2 trades?condition_id=, newest first, cursor pages of 500) of every market in
+    `markets`: id, ts (UTC), first (trade on the first-outcome token), buy (taker side BUY), price, size. A trade is
+    known at its own timestamp. Condition ids come from gamma /markets?id=... in batches of 40. Each market is cached
+    as its own parquet under db/cache/<out>/ so a cut download resumes. wallets=True also keeps the trader's proxy
+    wallet and the transaction hash (public on-chain data; never joined to names here)."""
+    from concurrent.futures import ThreadPoolExecutor
+    cache = paths.HIST.parent / "cache" / out
+    cache.mkdir(parents=True, exist_ok=True)
+    mk = pd.read_parquet(paths.HIST / f"{markets}.parquet")
+    ids = [str(x) for x in mk.id if not (cache / f"{x}.parquet").exists()]
+    cond = {}
+
+    def batch(chunk):
+        q = "&".join(f"id={x}" for x in chunk)
+        r = subprocess.run(["curl", "-s", "--compressed", "--max-time", "60", f"https://gamma-api.polymarket.com/markets?{q}&limit=50&closed=true"], capture_output=True, text=True)
+        try:
+            return [(str(m["id"]), m["conditionId"], json.loads(m["clobTokenIds"])[0]) for m in json.loads(r.stdout)]
+        except Exception:  # noqa: BLE001
+            return []
+
+    with ThreadPoolExecutor(6) as ex:
+        for res in ex.map(batch, [ids[i:i + 40] for i in range(0, len(ids), 40)]):
+            for i, c, t in res:
+                cond[i] = (c, t)
+    print(f"pm_trades: {len(cond)} of {len(ids)} markets to fetch", flush=True)
+
+    def one(i):
+        c, tok0 = cond[i]
+        rows, cur = [], None
+        for _ in range(max_pages):
+            d = None
+            for k in range(4):
+                try:
+                    d = _curl_json(f"https://data-api.polymarket.com/v2/trades?condition_id={c}&limit=500" + (f"&cursor={cur}" if cur else ""))
+                    break
+                except Exception:  # noqa: BLE001
+                    time.sleep(2 * (k + 1))
+            if d is None:
+                return 0  # not cached: retried on the next run
+            x = d.get("data") or []
+            rows += [(t["timestamp"], t["token_id"] == tok0, t["side"] == "BUY", t["price"], t["size"])
+                     + ((t.get("proxy_wallet"), t.get("transaction_hash")) if wallets else ()) for t in x]
+            cur = (d.get("pagination") or {}).get("next_cursor")
+            if not x or not cur or not (d.get("pagination") or {}).get("has_more", True):
+                break
+        df = pd.DataFrame(rows, columns=["t", "first", "buy", "price", "size"] + (["wallet", "tx"] if wallets else []))
+        df = df.astype({"t": "int64", "first": bool, "buy": bool, "price": "float32", "size": "float32"})
+        df.to_parquet(cache / f"{i}.parquet", index=False)
+        return 1
+
+    done = 0
+    with ThreadPoolExecutor(workers) as ex:
+        for k, r in enumerate(ex.map(one, list(cond))):
+            done += r
+            if k % 250 == 0:
+                print(f"  {k}/{len(cond)}", flush=True)
+    fr = []
+    for f in cache.glob("*.parquet"):
+        d = pd.read_parquet(f)
+        d["id"] = f.stem
+        d["n"] = np.arange(len(d), dtype="int32")  # tape position (0 = newest): identical fills in one second stay apart
+        fr.append(d)
+    df = pd.concat(fr, ignore_index=True)
+    df["ts"] = pd.to_datetime(df.t, unit="s", utc=True)
+    df["tk"] = df.ts
+    return _save(out, df.drop(columns="t"), ("id", "n"))
+
+
+def binance_spot_1m(symbols=("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT"), start="2024-12", end=None):
+    """1-minute spot closes from data.binance.vision: monthly zips, then daily zips for months not yet packed.
+    ts = candle close time = when the close is known. Needed for trade-level tests, where an hourly close can be
+    an hour stale."""
+    import zipfile
+    from concurrent.futures import ThreadPoolExecutor
+    end = end or pd.Timestamp.utcnow().strftime("%Y-%m")
+
+    def get(url):
+        r = subprocess.run(["curl", "-sf", "--max-time", "300", url], capture_output=True)
+        if r.returncode:
+            return None
+        with zipfile.ZipFile(io.BytesIO(r.stdout)) as z:
+            d = pd.read_csv(z.open(z.namelist()[0]), header=None, usecols=[0, 4])
+        d.columns = ["t", "c"]
+        return d
+
+    jobs = []
+    for s in symbols:
+        for mo in pd.period_range(start, end, freq="M"):
+            jobs.append((s, mo))
+
+    def one(job):
+        s, mo = job
+        base = "https://data.binance.vision/data/spot"
+        d = get(f"{base}/monthly/klines/{s}/1m/{s}-1m-{mo}.zip")
+        if d is None:
+            days = [get(f"{base}/daily/klines/{s}/1m/{s}-1m-{day:%Y-%m-%d}.zip") for day in pd.date_range(mo.start_time, mo.end_time.normalize())]
+            days = [x for x in days if x is not None]
+            if not days:
+                return None
+            d = pd.concat(days)
+        d["sym"] = s[:-4]
+        return d
+
+    with ThreadPoolExecutor(6) as ex:
+        fr = [x for x in ex.map(one, jobs) if x is not None]
+    df = pd.concat(fr)
+    df["t"] = np.where(df.t > 1e14, df.t // 1000, df.t)
+    df["ts"] = pd.to_datetime(df.t, unit="ms", utc=True) + pd.Timedelta(minutes=1)
+    df["tk"] = df.ts
+    df["c"] = df.c.astype("float32")
+    return _save("binance_spot_1m", df[["ts", "sym", "c", "tk"]], ("sym", "ts"))
+
+
+def deribit_dvol(currencies=("BTC", "ETH"), start="2024-12-01", end=None):
+    """Deribit DVOL (30-day implied volatility index, annualised %), hourly OHLC. ts = hour close = when known."""
+    end = pd.Timestamp(end or pd.Timestamp.utcnow()).tz_localize(None) if end else pd.Timestamp.utcnow().tz_localize(None)
+    rows = []
+    for c in currencies:
+        t1 = int(end.timestamp() * 1000)
+        t0 = int(pd.Timestamp(start).timestamp() * 1000)
+        while t1 > t0:
+            d = _curl_json(f"https://www.deribit.com/api/v2/public/get_volatility_index_data?currency={c}&start_timestamp={t0}"
+                           f"&end_timestamp={t1}&resolution=3600")["result"]
+            x = d.get("data") or []
+            if not x:
+                break
+            rows += [(c, r[0], r[4]) for r in x]
+            t1 = min(r[0] for r in x) - 1
+            if not d.get("continuation"):
+                break
+    df = pd.DataFrame(rows, columns=["sym", "t", "dvol"])
+    df["ts"] = pd.to_datetime(df.t, unit="ms", utc=True) + pd.Timedelta(hours=1)
+    df["tk"] = df.ts
+    return _save("deribit_dvol", df[["ts", "sym", "dvol", "tk"]], ("sym", "ts"))
+
+
+def deribit_options(currencies=("BTC", "ETH"), start="2025-01-25", end="2025-12-10", max_days=10, workers=8, out="deribit_opt"):
+    """Deribit option trades (history.deribit.com, public) with expiry at most `max_days` after the trade: ts, sym,
+    expiry (08:00 UTC), strike, cp, iv (%), index price, amount. One cached parquet per currency-day under
+    db/cache/<out>/ so the download resumes. A trade is known at its timestamp."""
+    from concurrent.futures import ThreadPoolExecutor
+    cache = paths.HIST.parent / "cache" / out
+    cache.mkdir(parents=True, exist_ok=True)
+    MON = {m: i + 1 for i, m in enumerate(["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"])}
+
+    def expiry(name):
+        dd = name.split("-")[1]
+        return pd.Timestamp(year=2000 + int(dd[-2:]), month=MON[dd[-5:-2]], day=int(dd[:-5]), hour=8, tz="UTC").value // 10**6
+
+    def one(job):
+        c, day = job
+        f = cache / f"{c}_{day:%Y%m%d}.parquet"
+        if f.exists():
+            return
+        s = int(day.timestamp() * 1000)
+        e = s + 86400000 - 1
+        rows = []
+        while True:
+            d = None
+            for k in range(5):
+                try:
+                    d = _curl_json(f"https://history.deribit.com/api/v2/public/get_last_trades_by_currency_and_time?currency={c}"
+                                   f"&kind=option&start_timestamp={s}&end_timestamp={e}&count=1000&sorting=desc")["result"]
+                    break
+                except Exception:  # noqa: BLE001
+                    time.sleep(2 * (k + 1))
+            if d is None:
+                return
+            tr = d.get("trades") or []
+            for t in tr:
+                nm = t["instrument_name"]
+                x = expiry(nm)
+                if x - t["timestamp"] <= max_days * 86400000:
+                    p = nm.split("-")
+                    rows.append((t["timestamp"], x, float(p[2]), p[3] == "C", t.get("iv"), t["index_price"], t["amount"], t["price"]))
+            if not d.get("has_more") or not tr:
+                break
+            e = tr[-1]["timestamp"] - 1
+        pd.DataFrame(rows, columns=["t", "x", "k", "call", "iv", "idx", "amt", "px"]).to_parquet(f, index=False)
+
+    jobs = [(c, d) for c in currencies for d in pd.date_range(start, end, tz="UTC")]
+    with ThreadPoolExecutor(workers) as ex:
+        list(ex.map(one, jobs))
+    fr = []
+    for f in sorted(cache.glob("*.parquet")):
+        d = pd.read_parquet(f)
+        d["sym"] = f.stem.split("_")[0]
+        fr.append(d)
+    df = pd.concat(fr, ignore_index=True)
+    df["ts"] = pd.to_datetime(df.t, unit="ms", utc=True)
+    df["expiry"] = pd.to_datetime(df.x, unit="ms", utc=True)
+    df["tk"] = df.ts
+    df = df.drop(columns=["t", "x"])
+    df["n"] = np.arange(len(df))
+    return _save(out, df, ("n",))
+
+
+PM_UPDOWN = ("btc-up-or-down-5m", "eth-up-or-down-5m", "sol-up-or-down-5m", "xrp-up-or-down-5m")
+
+
+def pm_updown(series=PM_UPDOWN, out="pm_updown5"):
+    """Every closed Polymarket «Up or Down» 5-minute market of the series above (gamma events keyset, gzip): asset,
+    window start / end (UTC), condition id, Up / Down tokens, up (1 = resolved Up, nan = unresolved), volume, fees,
+    resolution source (the Chainlink stream; later markets use a 60 s TWAP stream), event version, price to beat and
+    final price (Chainlink values from eventMetadata, when present) and the taker fee schedule (rate, exponent).
+    ts = window end = when the outcome is known (resolution itself comes minutes later)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(ser):
+        rows, cur = [], None
+        while True:
+            u = f"https://gamma-api.polymarket.com/events/keyset?series_slug={ser}&closed=true&limit=100" + (f"&after_cursor={cur}" if cur else "")
+            d = None
+            for k in range(5):
+                try:
+                    d = _curl_json(u)
+                    break
+                except Exception:  # noqa: BLE001
+                    time.sleep(3 * (k + 1))
+            if d is None:
+                break
+            for e in d.get("events", []):
+                for m in e.get("markets", []):
+                    try:
+                        op = [float(x) for x in json.loads(m.get("outcomePrices") or "[]")]
+                        tok = json.loads(m.get("clobTokenIds") or "[]")
+                    except ValueError:
+                        continue
+                    up = 1.0 if op[:2] == [1.0, 0.0] else 0.0 if op[:2] == [0.0, 1.0] else np.nan
+                    em = e.get("eventMetadata") or {}
+                    fs = m.get("feeSchedule") or {}
+                    rows.append((ser.split("-")[0].upper(), str(m["id"]), m.get("eventStartTime") or e.get("startTime"), m.get("endDate"),
+                                 m.get("conditionId"), tok[0] if tok else None, tok[1] if len(tok) > 1 else None, up,
+                                 float(m.get("volume") or 0), bool(m.get("feesEnabled")), e.get("resolutionSource"), e.get("version"),
+                                 em.get("priceToBeat"), em.get("finalPrice"), fs.get("rate"), fs.get("exponent")))
+            cur = d.get("next_cursor")
+            if not cur or not d.get("events"):
+                break
+        return rows
+
+    with ThreadPoolExecutor(len(series)) as ex:
+        rows = [r for res in ex.map(one, series) for r in res]
+    df = pd.DataFrame(rows, columns=["asset", "id", "start", "end", "cond", "tok_up", "tok_down", "up", "volume", "fees", "src", "ver",
+                                     "ptb", "final", "fee_rate", "fee_exp"])
+    df["start"] = pd.to_datetime(df.start, utc=True, format="mixed")
+    df["ts"] = pd.to_datetime(df.end, utc=True, format="mixed")
+    df["tk"] = df.ts
+    return _save(out, df.drop(columns="end"), ("id",))
+
+
+def binance_spot_1s(symbols=("BTCUSDT",), start="2026-01", end=None, workers=3):
+    """1-second spot klines from data.binance.vision (monthly zips, daily zips for months not yet packed), one parquet
+    per symbol-month under hist/binance_1s/: t (UTC seconds of the candle close = when known), c (close), v (base
+    volume), tb (taker-buy base volume). For the 5-minute Up or Down markets."""
+    import zipfile
+    from concurrent.futures import ThreadPoolExecutor
+    end = end or pd.Timestamp.utcnow().strftime("%Y-%m")
+    outd = paths.HIST / "binance_1s"
+    outd.mkdir(parents=True, exist_ok=True)
+
+    def get(url):
+        r = subprocess.run(["curl", "-sf", "--max-time", "900", url], capture_output=True)
+        if r.returncode:
+            return None
+        with zipfile.ZipFile(io.BytesIO(r.stdout)) as z:
+            d = pd.read_csv(z.open(z.namelist()[0]), header=None, usecols=[0, 4, 5, 9])
+        d.columns = ["t", "c", "v", "tb"]
+        return d
+
+    def one(job):
+        s, mo = job
+        f = outd / f"{s[:-4]}_{mo}.parquet"
+        if f.exists():
+            return
+        base = "https://data.binance.vision/data/spot"
+        d = get(f"{base}/monthly/klines/{s}/1s/{s}-1s-{mo}.zip")
+        if d is None:
+            days = [get(f"{base}/daily/klines/{s}/1s/{s}-1s-{day:%Y-%m-%d}.zip") for day in pd.date_range(mo.start_time, mo.end_time.normalize())]
+            days = [x for x in days if x is not None]
+            if not days:
+                return
+            d = pd.concat(days)
+        t = np.where(d.t > 1e14, d.t // 1000, d.t) // 1000 + 1
+        pd.DataFrame({"t": t.astype("int64"), "c": d.c.astype("float32"), "v": d.v.astype("float32"),
+                      "tb": d.tb.astype("float32")}).to_parquet(f, index=False)
+        print(f"  {f.name}: {len(d)} rows", flush=True)
+
+    jobs = [(s, mo) for s in symbols for mo in pd.period_range(start, end, freq="M")]
+    with ThreadPoolExecutor(workers) as ex:
+        list(ex.map(one, jobs))
+    return sorted(outd.glob("*.parquet"))
+
+
+def ecmwf_points(start="2026-02-01", end="2026-12-15", runs=("00",), steps=tuple(range(9, 85, 3)), params=("mx2t3", "mn2t3"),
+                 stations="wx_stations", workers=8):
+    """ECMWF IFS HRES open data (Google Cloud mirror ecmwf-open-data; the AWS bucket throttles with 503 SlowDown; 0.25 deg) at the Polymarket weather stations: for each run,
+    step and parameter, byte-range download of that one GRIB2 field (from the step's .index), bilinear value at every
+    station, in kelvin. mx2t3 / mn2t3 = max / min 2 m temperature over the 3 h ending at the step. A run is public about
+    7-8 h after its nominal time (use run + 8 h as known). Each run is cached under db/cache/ecmwf_pts/; needs eccodes."""
+    import eccodes
+    from concurrent.futures import ThreadPoolExecutor
+    B = "https://storage.googleapis.com/ecmwf-open-data"
+    cache = paths.HIST.parent / "cache" / "ecmwf_pts"
+    cache.mkdir(parents=True, exist_ok=True)
+    st = pd.read_csv(paths.HIST / f"{stations}.csv")
+    lat, lon = st.lat.to_numpy(float), st.lon.to_numpy(float)
+
+    def get(url, rng=None, tries=12):
+        # the bucket throttles (503 SlowDown): exponential backoff with jitter
+        for k in range(tries):
+            req = urllib.request.Request(url, headers={"Range": f"bytes={rng[0]}-{rng[1]}"} if rng else {})
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    return r.read()
+            except Exception:  # noqa: BLE001
+                time.sleep(min(30.0, 0.5 * 2 ** k) * (0.5 + np.random.rand()))
+        return None
+
+    def values(buf):
+        h = eccodes.codes_new_from_message(buf)
+        ni, nj = eccodes.codes_get(h, "Ni"), eccodes.codes_get(h, "Nj")
+        la1, lo1 = eccodes.codes_get(h, "latitudeOfFirstGridPointInDegrees"), eccodes.codes_get(h, "longitudeOfFirstGridPointInDegrees")
+        v = eccodes.codes_get_values(h).reshape(nj, ni)
+        eccodes.codes_release(h)
+        y = (la1 - lat) / 0.25
+        x = ((lon - lo1) / 0.25) % ni
+        i0, j0 = np.floor(y).astype(int), np.floor(x).astype(int)
+        fy, fx = y - i0, x - j0
+        i1, j1 = np.minimum(i0 + 1, nj - 1), (j0 + 1) % ni
+        return (v[i0, j0] * (1 - fy) * (1 - fx) + v[i1, j0] * fy * (1 - fx) + v[i0, j1] * (1 - fy) * fx + v[i1, j1] * fy * fx)
+
+    def one(run):
+        f = cache / f"{run:%Y%m%d%H}.parquet"
+        if f.exists():
+            return 1
+        rows = []
+        for stp in steps:
+            stem = f"{B}/{run:%Y%m%d}/{run:%H}z/ifs/0p25/oper/{run:%Y%m%d%H}0000-{stp}h-oper-fc"
+            ix = get(stem + ".index")
+            if ix is None:
+                return 0
+            fl = []
+            for line in ix.decode().splitlines():
+                try:
+                    d = json.loads(line)
+                except Exception:  # noqa: BLE001
+                    continue
+                if d.get("param") in params:
+                    fl.append(d)
+            if not fl:
+                continue
+            a, z = min(d["_offset"] for d in fl), max(d["_offset"] + d["_length"] for d in fl)
+            buf = get(stem + ".grib2", (a, z - 1))  # one request for all wanted fields of the step
+            if buf is None:
+                return 0
+            for d in fl:
+                o = d["_offset"] - a
+                for c, k in zip(st.city, values(buf[o:o + d["_length"]])):
+                    rows.append((run, stp, d["param"], c, float(k)))
+        pd.DataFrame(rows, columns=["run", "step", "param", "city", "k"]).astype({"step": "int16", "k": "float32"}).to_parquet(f, index=False)
+        return 1
+
+    todo = [pd.Timestamp(f"{d:%Y-%m-%d} {h}:00") for d in pd.date_range(start, end) for h in runs]
+    done = 0
+    with ThreadPoolExecutor(workers) as ex:
+        for n, r in enumerate(ex.map(one, todo)):
+            done += r
+            if n % 25 == 0:
+                print(f"  {n}/{len(todo)} runs", flush=True)
+    fr = [pd.read_parquet(f) for f in sorted(cache.glob("*.parquet"))]
+    out = pd.concat(fr, ignore_index=True)
+    out.to_parquet(paths.HIST / "ecmwf_pts.parquet", index=False)
+    print(f"ecmwf_points: {done}/{len(todo)} runs, {len(out)} rows → hist/ecmwf_pts.parquet", flush=True)
+
+
 SOURCES = {"stablecoins": stablecoins, "coinmetrics": coinmetrics, "hl_funding": hl_funding, "hl_candles": hl_candles,
            "binance_funding": binance_funding, "binance_klines": binance_klines, "etf_flows": etf_flows,
            "fred_daily": fred_daily, "alfred_releases": alfred_releases, "eia_futures": eia_futures,
            "cftc_legacy": cftc_legacy, "squeeze_gex": squeeze_gex, "yahoo_daily": yahoo_daily, "yahoo_vol": yahoo_vol, "yahoo_vix_etp": yahoo_vix_etp, "fred_cpi": fred_cpi, "rates_3m": rates_3m,
            "alfred_more": alfred_more, "fred_weekly": fred_weekly, "polymarket_macro": polymarket_macro,
            "polymarket_fed": polymarket_fed,
-           "polymarket_other": polymarket_other, "pm_universe": pm_universe, "pm_universe_prices": pm_universe_prices, "pm_fresh_prices": pm_fresh_prices,
+           "polymarket_other": polymarket_other, "pm_universe": pm_universe, "pm_universe_prices": pm_universe_prices, "pm_fresh_prices": pm_fresh_prices, "pm_third_prices": pm_third_prices, "pm_crypto_prices": pm_crypto_prices, "pm_crypto26": pm_crypto26, "binance_spot_1h": binance_spot_1h, "nbm_klga": nbm_klga, "pm_weather": pm_weather, "pm_trades": pm_trades, "binance_spot_1m": binance_spot_1m, "deribit_dvol": deribit_dvol, "deribit_options": deribit_options, "pm_updown": pm_updown, "binance_spot_1s": binance_spot_1s, "ecmwf_points": ecmwf_points,
            "hl_daily": hl_daily_all, "yahoo_btc_1h": yahoo_btc_1h, "binance_vision_btc": binance_vision_btc, "hl_funding_all": hl_funding_universe}
 
 

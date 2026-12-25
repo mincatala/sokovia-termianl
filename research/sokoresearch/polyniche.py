@@ -176,3 +176,63 @@ def h41():
                 "valid": out["valid"], "gap": out["pooled"]["gap"], "p": out["pooled"]["p_one_sided"]}])
     (paths.FINDINGS / "H41_pm_first_outcome_overpriced.json").write_text(json.dumps(out, indent=1, default=float), encoding="utf-8")
     return out
+
+
+# ------------------------------------------------------------------ H42: stage 2, the fade as a strategy
+SPORT = re.compile(r"nba|nfl|mlb|nhl|ncaa|cfb|cbb|soccer|epl|ufc|tennis|atp|wta|lol|csgo|cs2|dota|valorant|mls|laliga|"
+                   r"serie|bundes|ucl|ligue|f1|golf|cwbb|wnba|kbo|ipl|cricket|boxing")
+H42_CFG = {"all_30_70": ("all", 0.30, 0.70), "yes_15_70": ("yes", 0.15, 0.70), "sport_30_70": ("sport", 0.30, 0.70)}
+H42_FEE = 0.05
+
+
+def h42_bets(S, u, half=0.015):
+    """One bet per qualifying snapshot (h = 1 day, not stale): buy the second outcome at 1 - p + half + fee."""
+    S = S[(S.h == 1) & ~S.auto & ~S.stale].merge(u[["id", "series", "q", "out0"]], on="id", how="left")
+    S["sport"] = S.series.fillna("").str.contains(SPORT) | S.q.fillna("").str.contains(r" vs\.? ", regex=True)
+    S["yes"] = S.out0.isin(["Yes", "YES"])
+    q = 1 - S.p
+    S["price"] = q + half + H42_FEE * q * (1 - q)
+    S["won"] = S.y == 0.0
+    S["net"] = S.won.astype(float) - S.price          # per share
+    S["day"] = (S.closed - pd.Timedelta(days=1)).dt.floor("D").dt.tz_convert(None)
+    out = {}
+    for k, (grp, lo, hi) in H42_CFG.items():
+        d = S[(S.p >= lo) & (S.p < hi) & (S.price < 1)]
+        if grp != "all":
+            d = d[d[grp]]
+        out[k] = d.assign(frac=0.01)
+    return out
+
+
+def h42():
+    from . import bt
+    from .polymacro import simulate
+    S = snapshots("pm_third_sample", "pm_third_prices")
+    u = pd.read_parquet(paths.HIST / "pm_third_sample.parquet")
+    B, B2 = h42_bets(S, u), h42_bets(S, u, half=0.03)
+    days = sorted(set().union(*[set(b.day) for b in B.values()]))
+    idx = pd.DatetimeIndex(days)
+    ppy = len(idx) / max((idx.max() - idx.min()).days / 365.25, 0.5)
+    results, lines = {}, [f"Third sample: {u.id.nunique()} markets, {len(S)} snapshots; bets on {len(idx)} days, "
+                          f"{idx.min():%d %b %Y} → {idx.max():%d %b %Y}. Price = data-api 12-hour midpoint.", "",
+                          "| Config | Bets | Events | Mean p | Second won | Net c/share (1.5 c) | p one-sided | Net c (3 c stress) | Disc / conf net c |",
+                          "|---|---|---|---|---|---|---|---|---|"]
+    for k, b in B.items():
+        r, log, eq = simulate(b, days, bank0=200.0, cap_rel=0.20)
+        held = pd.Series([float((b.day == x).any()) for x in idx], index=idx)
+        results[k] = bt.Result(r, r, r * 0, r * 0, held, ppy, held)
+        g, se, n, G = _gap(b.assign(y=b.won.astype(float), p=b.price))
+        pv = 1 - __import__("scipy.stats").stats.norm.cdf(g / se) if se == se and se else float("nan")
+        hv = {hf: 100 * b[b.half == hf].net.mean() for hf in ("disc", "conf")}
+        lines.append(f"| `{k}` | {n} | {G} | {b.p.mean():.3f} | {b.won.mean():.3f} | {100 * g:+.2f} | {pv:.3g} | "
+                     f"{100 * B2[k].net.mean():+.2f} | {hv['disc']:+.1f} / {hv['conf']:+.1f} |")
+    lines += ["", "Placebo-style mirror (buy the FIRST outcome at p + 1.5 c + fee, same snapshots): "
+              + ", ".join(f"`{k}` {100 * ((b.y == 1).astype(float) - (b.p + 0.015 + H42_FEE * b.p * (1 - b.p))).mean():+.2f} c" for k, b in B.items()),
+              "", "Fee 0.05 q(1-q) charged on every market, also those that were fee-free then. Resolution can come after the closing "
+              "time (UMA), so capital is locked longer than the 1-day bar: the Sharpe is per snapshot day, not per day of capital."]
+    r = gate.evaluate("H42_pm_fade_first_outcome", results, ppy, holdout_days=180, n_folds=4, horizon=1, notes="\n".join(lines))
+    best = r["best_cfg"]
+    r["stress_net_c"] = 100 * B2[best].net.mean()
+    if r["status"] == "passed" and not r["stress_net_c"] > 0:
+        r["status"] = "rejected"
+    return r

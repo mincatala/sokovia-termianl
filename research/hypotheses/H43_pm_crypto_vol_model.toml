@@ -1,0 +1,31 @@
+id = "H43_pm_crypto_vol_model"
+title = "Polymarket crypto strike and range markets: a zero-drift lognormal model on Binance realised vol beats the price; trade the gap (2026 data only)"
+hypothesis = """In Polymarket's daily/weekly crypto price markets (BTC, ETH, SOL, XRP; series *-multi-strikes-weekly and
+*-neg-risk-weekly: «above K», «between A and B», «less/greater than K» at noon ET from the Binance 1-minute candle),
+the price is less informative than a zero-drift lognormal probability from the Binance spot close known at the
+price's own timestamp and realised hourly vol (the average of the probabilities with 7-day and 30-day vol).
+Snapshot = each 12-hour price point (the price AT its timestamp, checked against 1-minute data on 25 Dec 2026), with
+12 to 96 hours to resolution, excluding p = 0.5 exactly, the market's first price point and a price unchanged since
+the previous point. Bet: when |model - p| > theta, buy the side the model favours at its price + half-spread + fee,
+hold to resolution; one bet per market (its first qualifying snapshot); price paid between 0.02 and 0.98.
+TESTED ONLY ON EVENTS RESOLVING AFTER 10 Dec 2025 (pm_crypto26_*), downloaded after this file was committed."""
+rationale = """Discovery on every pm_universe crypto market of Feb-Dec 2025 (10,518 markets, 110k snapshots): Brier market
+0.0936 / model 0.0921 (Feb-Sep) and 0.0903 / 0.0889 (Oct-Dec); logit of outcome on logit(p) and logit(model) -
+logit(p): 0.85 (SE 0.11) and 0.55 (SE 0.09). One bet per market, filters above, 1 c half-spread + fee: theta 0.05
++6.2 c (SE 2.7) and +6.5 c (SE 1.8) per share; theta 0.08 +13.5 c (4.9) and +13.0 c (3.2). The gain is mostly on
+the «No» side (the model says the named outcome is less likely than priced), as in H41/H42. The discovery look was
+wide (thresholds, staleness filters, horizons, a first run with a 12-hour look-ahead in the spot that was found and
+fixed), which is why only 2026 data can confirm it."""
+payer = "retail buyers of the named outcome in short-dated crypto price markets, and stale quotes after spot moves"
+euro_value_if_true = "live books 25 Dec 2026: median spread 2 c (p75 4 c), median depth within 2 c ~ $1,200 per market; ~10-20 markets a day"
+data = ["hist_pm_crypto26_markets, hist_pm_crypto26_prices (events resolving after 2025-12-10)", "Binance spot 1h klines (data.binance.vision) BTC/ETH/SOL/XRP USDT"]
+universe = ["Polymarket BTC/ETH/SOL/XRP price markets resolving 12-96 h ahead"]
+bar = "1d (snapshot day)"
+horizons_bars = [1]
+grid = "theta in {0.05, 0.08}. Stake 1 % of bankroll per bet, at most 20 % per day, compounding."
+costs = "half-spread 1 c (median live spread 2 c) + crypto taker fee 0.07 * q * (1 - q) per share. Stress: half-spread 2 c (p75 spread)."
+benchmark = "zero (cash)"
+kill = """Gate status not 'passed', or mean net per share <= 0 at the 2 c stress half-spread for the best config, or the
+Brier score of the model not below the market's on the 2026 snapshots: closed, no variants."""
+decision = "If passed: freeze daily decisions in db/signals.ndjson and check 4-8 weeks against live books before anything reaches the terminal."
+registered = "2026-12-25"

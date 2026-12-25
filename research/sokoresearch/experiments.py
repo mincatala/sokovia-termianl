@@ -1884,3 +1884,35 @@ def h40_vol_light_rules():
 
 
 EXPERIMENTS["H40_vol_light_rules"] = h40_vol_light_rules
+
+
+def h42_pm_fade_first_outcome():
+    from . import polyniche
+    return polyniche.h42()
+
+
+EXPERIMENTS["H42_pm_fade_first_outcome"] = h42_pm_fade_first_outcome
+
+
+def h43_pm_crypto_vol_model():
+    from . import polycrypto
+    return polycrypto.h43()
+
+
+EXPERIMENTS["H43_pm_crypto_vol_model"] = h43_pm_crypto_vol_model
+
+
+def h44_pm_nyc_weather_nbm():
+    from . import polywx
+    return polywx.h44()
+
+
+EXPERIMENTS["H44_pm_nyc_weather_nbm"] = h44_pm_nyc_weather_nbm
+
+
+def h47_pm_weather_cheap_maker():
+    from . import polywxmaker
+    return polywxmaker.h47()
+
+
+EXPERIMENTS["H47_pm_weather_cheap_maker"] = h47_pm_weather_cheap_maker
