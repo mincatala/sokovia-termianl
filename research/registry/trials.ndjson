@@ -291,3 +291,16 @@
 {"hid":"HB9_crypto_rates_filter","run":"2026-12-25T21:04:54+00:00","cfg":"L60","sr":0.02877907453589704,"T":3790}
 {"hid":"HB10_crypto_gbm_swing","run":"2026-12-25T21:21:57+00:00","cfg":"LF","sr":0.060573390685049,"T":723}
 {"hid":"HB10_crypto_gbm_swing","run":"2026-12-25T21:21:57+00:00","cfg":"LS","sr":0.04990299203790922,"T":723}
+{"hid":"HB11_us_etf_dip_reversal","run":"2026-12-25T21:35:38+00:00","cfg":"rsi5_ma5","sr":0.02100634539462221,"T":6808}
+{"hid":"HB11_us_etf_dip_reversal","run":"2026-12-25T21:35:38+00:00","cfg":"rsi5_rsi70","sr":0.02681640445880582,"T":6808}
+{"hid":"HB11_us_etf_dip_reversal","run":"2026-12-25T21:35:38+00:00","cfg":"rsi10_ma5","sr":0.027068798405892127,"T":6808}
+{"hid":"HB11_us_etf_dip_reversal","run":"2026-12-25T21:35:38+00:00","cfg":"rsi10_rsi70","sr":0.03252080427922738,"T":6808}
+{"hid":"HB12_treasury_month_end","run":"2026-12-25T21:37:39+00:00","cfg":"TLT_last3","sr":0.03057847955701862,"T":5890}
+{"hid":"HB12_treasury_month_end","run":"2026-12-25T21:37:39+00:00","cfg":"TLT_last5","sr":0.02817672276784612,"T":5890}
+{"hid":"HB12_treasury_month_end","run":"2026-12-25T21:37:39+00:00","cfg":"IEF_last3","sr":0.028097732021756954,"T":5890}
+{"hid":"HB12_treasury_month_end","run":"2026-12-25T21:37:39+00:00","cfg":"IEF_last5","sr":0.028460047640993948,"T":5890}
+{"hid":"HB12_treasury_month_end","void_run":"2026-12-25T21:37:39+00:00","reason":"position shifted one day too late (held the last 2 days of the month and the first of the next instead of the last 3); the calendar is known in advance so the position equals the flag. Its 4 trials stay in the DSR."}
+{"hid":"HB12_treasury_month_end","run":"2026-12-25T21:38:13+00:00","cfg":"TLT_last3","sr":0.04617995868980449,"T":5890}
+{"hid":"HB12_treasury_month_end","run":"2026-12-25T21:38:13+00:00","cfg":"TLT_last5","sr":0.03988663021042601,"T":5890}
+{"hid":"HB12_treasury_month_end","run":"2026-12-25T21:38:13+00:00","cfg":"IEF_last3","sr":0.04724084458723827,"T":5890}
+{"hid":"HB12_treasury_month_end","run":"2026-12-25T21:38:13+00:00","cfg":"IEF_last5","sr":0.04076598603438991,"T":5890}

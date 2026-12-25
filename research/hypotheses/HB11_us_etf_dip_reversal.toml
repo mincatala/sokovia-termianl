@@ -1,0 +1,20 @@
+id = "HB11_us_etf_dip_reversal"
+title = "Short-term dip reversal in US equity ETFs (2-day RSI below a threshold, price above its 200-day average)"
+hypothesis = """In 12 liquid US equity ETFs (SPY, QQQ, IWM and the nine SPDR sectors), buying at the next open after the
+close of a day whose 2-day RSI is below a threshold while the close is above its 200-day average, and selling at the
+next open after the exit condition, earns more per day held than holding the ETF, net of 3 bp per trade. Book: 1/12 of
+capital per ETF slot. Benchmark: minus the average past exposure x each ETF's open-to-open return (exposure-matched)."""
+payer = """Liquidity demanders in short sell-offs inside uptrends: volatility-targeting and risk-parity funds that cut
+exposure after a jump in realised vol, stop-outs and retail panic selling; dealers and dip buyers who supply that
+liquidity are paid a short-horizon reversal premium. Published (Connors RSI2, short-term reversal) so the prior is
+that it has decayed; scan on 1993-2026 Yahoo data showed +12-16 bp per day held vs +4-8 bp buy-and-hold in both
+1998-2012 and 2013-2026 for SPY, QQQ, IWM and most sectors."""
+data = ["yahoo_daily: open and adjusted close, 1998-2026"]
+universe = ["SPY QQQ IWM XLK XLF XLE XLV XLI XLY XLP XLU XLB"]
+bar = "1d; signal at the close, trade at the next open"
+configs = "RSI2 threshold {5, 10} x exit {close above 5-day average, RSI2 above 70} = 4"
+costs = "3 bp per unit of change"
+benchmark = "exposure-matched buy-and-hold (minus average past exposure x open-to-open return)"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the entry signals"
+kill = "rejected if the gate fails; not re-tested before 2027-12 data"
+registered = "2026-12-25"
