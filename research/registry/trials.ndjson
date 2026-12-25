@@ -317,3 +317,5 @@
 {"hid":"H43_pm_crypto_vol_model","run":"2026-12-25T09:12:23+00:00","cfg":"theta0.05","sr":0.06271861901966869,"T":167}
 {"hid":"H43_pm_crypto_vol_model","run":"2026-12-25T09:12:23+00:00","cfg":"theta0.08","sr":0.22304957111442786,"T":167}
 {"hid":"H43_pm_crypto_vol_model","run":"2026-12-25T09:12:23+00:00","holdout_opened":true}
+{"hid":"H44_pm_nyc_weather_nbm","run":"2026-12-25T09:32:20+00:00","cfg":"theta0.08","sr":-0.17018335572834922,"T":190}
+{"hid":"H44_pm_nyc_weather_nbm","run":"2026-12-25T09:32:20+00:00","cfg":"theta0.12","sr":-0.14557966957805168,"T":190}

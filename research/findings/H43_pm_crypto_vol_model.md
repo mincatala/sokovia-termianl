@@ -1,5 +1,7 @@
 # H43_pm_crypto_vol_model · Polymarket crypto strike and range markets: a zero-drift lognormal model on Binance realised vol beats the price; trade the gap (2026 data only)
 
+**Verdict after the execution check (25 Dec 2026): NOT REAL. The gate's «passed» is void as a tradable result.** See the section at the end.
+
 Run 2026-12-25T09:12:23+00:00 UTC · status **passed**
 
 Hypothesis: In Polymarket's daily/weekly crypto price markets (BTC, ETH, SOL, XRP; series *-multi-strikes-weekly and
@@ -50,6 +52,18 @@ One bet per market (first qualifying snapshot); positions resolve 12-96 h after 
 - The market's own mid moves 15 c toward the model in the next 12 hours (68 % of bets), so the gap is in the tape. The history has no order books, though: whether a new listing's mid could actually be bought or sold in size is **unknown**. That is the main doubt.
 - Every month of 2026 is positive except January (−0.8 c).
 - Live books on 25 Dec 2026 (244 open markets, 12-96 h out): median spread 1 c BTC, 2 c ETH/SOL, 2.3 c XRP. 17 markets had a model gap over 8 c with the best ask available. That is a forward register, not a result: `python -m sokoresearch pm43 freeze|score` (`db/pm43_live.ndjson`).
+
+## Execution check with real trades (checks/h43_*.py, data `research-hist/h43_trades_2026.json`)
+
+Every trade in each bet's market from 1 h before to 6 h after the snapshot (data-api v2 trades, 5,742 markets):
+- **Taker fills.** Only 22.9 % of bets saw any trade within 2 hours after the signal. Only 13.4 % could have bought $10 of their side from trades that other takers actually paid. On those 767 bets the net is **−0.3 c** a share at the real prices; the same bets show +5.7 c at the midpoint. The other 4,975 bets, where nobody could buy, carry **+21.8 c** at the midpoint.
+- **By asset.** BTC fills 49 % of bets and nets −1.1 c. SOL and XRP fill only 5-6 %, at real prices about 20 c worse than the midpoint. Those mids were quotes on books nobody traded.
+- **By market age.** In markets 0-12 h old, 4 % of bets fill, with an 18 c gap between the mid and the price paid.
+- **Maker (resting bid, no fee).** A bid at the snapshot price for 6 hours fills $10 on 13.6 % of bets and nets −2.4 c (SE 1.3). At 2 c below the price it fills 9.9 % and nets −1.2 c; at 5 c below, 6.0 % and −0.4 c. Adverse selection takes it.
+- **Model variants.** Fat tails (Student-t ν 4) give +17.6 c and vol ×1.3 gives +12.0 c. A placebo with spot 24 h old still gives +8.2 c, so the «edge» is the market mid being off, not the model's information. A model shuffled across strikes gives 0.0 c.
+- **Multiple testing** is not the issue: DSR 0.9995 even with 1,000 trials. The issue is execution: the midpoints of new and thin markets were not prices anyone could trade at.
+
+Conclusion: the gate measured returns at prices that did not exist. H43 is closed. Its live register stays only as a curiosity. Lesson for every Polymarket test: score at traded prices, not at the data-api midpoint.
 
 Next step if promoted: terminal-organizer review (docs/RESEARCH.md §5) before anything is integrated.
 
