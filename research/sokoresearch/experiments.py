@@ -1884,3 +1884,11 @@ def h40_vol_light_rules():
 
 
 EXPERIMENTS["H40_vol_light_rules"] = h40_vol_light_rules
+
+
+def h42_pm_fade_first_outcome():
+    from . import polyniche
+    return polyniche.h42()
+
+
+EXPERIMENTS["H42_pm_fade_first_outcome"] = h42_pm_fade_first_outcome
