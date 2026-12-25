@@ -346,3 +346,56 @@ def hb5_btc_ny_downside_continuation(hid="HB5_btc_ny_downside_continuation"):
 
 
 EXPERIMENTS["HB5_btc_ny_downside_continuation"] = hb5_btc_ny_downside_continuation
+
+
+def alt_bars(sym, root=None):
+    root = root or paths.HIST
+    k = pd.read_parquet(root / "binance_alt_1h.parquet")
+    f = pd.read_parquet(root / "binance_alt_funding.parquet")
+    k = k[k.sym == sym].set_index("ts").sort_index()
+    k = k[~k.index.duplicated()][["o", "h", "l", "c", "qv", "tbqv"]]
+    fr = f[f.sym == sym].groupby("ts").f.last()
+    k["funding"] = fr.reindex(k.index).fillna(0.0)
+    return k
+
+
+ALTS = ("ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT")
+
+
+def hb6_alt_continuation(hid="HB6_alt_continuation"):
+    D = {s: alt_bars(s) for s in ALTS}
+    idx = sorted(set().union(*[d.index for d in D.values()]))
+    idx = pd.DatetimeIndex(idx)
+    rules = {"M_H8": lambda d: ta_positions(indicators(d), "M", 8), "NYD": lambda d: ny_positions(d, 2.0, False)}
+    cost = 8.0
+    results, sig = {}, {}
+
+    def port(pos_by_coin):
+        parts = []
+        for s, d in D.items():
+            r = excess(simulate(d, pos_by_coin[s], "taker", band=0.5, taker_bps=cost), d)
+            parts.append(r.pnl.reindex(idx).fillna(0.0) / len(D))
+        return sum(parts)
+
+    for name, fn in rules.items():
+        P = {s: fn(d) for s, d in D.items()}
+        pnl = port(P)
+        held = sum(P[s].abs().reindex(idx).fillna(0.0) for s in D) / len(D)
+        results[name], sig[name] = bt.Result(pnl, pnl, pnl * 0, pnl * 0, held, 8760), P
+
+    def placebo(name):
+        P = sig[name]
+        n = len(idx)
+        key = pd.Series(np.arange(n), index=idx)
+
+        def stat(s):
+            k = int(s.iloc[0])   # the shift applied by placebo_p
+            Q = {c: pd.Series(np.roll(P[c].reindex(idx).fillna(0.0).to_numpy(), k), index=idx).reindex(D[c].index) for c in D}
+            return stats.sharpe(port(Q))
+        return stat, key
+
+    notes = "Rules and parameters frozen exactly as on BTC (HB3 M_H8, HB5 down-only 2 sigma); five coins equal weight."
+    return gate.evaluate(hid, results, ppy=8760, placebo_fn=placebo, horizon=8, holdout_days=365, n_folds=5, notes=notes)
+
+
+EXPERIMENTS["HB6_alt_continuation"] = hb6_alt_continuation

@@ -1,0 +1,20 @@
+id = "HB6_alt_continuation"
+title = "Continuation rules found on BTC, applied unchanged to five other perps (fresh data)"
+hypothesis = """The two BTC continuation rules with real timing (placebo p < 0.01 on BTC) earn a positive return net of
+costs and funding on ETH, SOL, XRP, BNB and DOGE perpetuals (Binance, 1 h, 2020-2026), equal-weighted, with every
+parameter frozen as on BTC: (M_H8) HB3's momentum rule (RSI14 > 70, close above the session VWAP from 00:00 UTC, MACD
+histogram > 0, mirror for shorts, held 8 h from the last trigger); (NYD) HB5's down-only rule (short at the next open if
+the close of a 10-13 ET bar is more than 2 sigma below the 09:00 ET open, cover at the 16:00 ET open, weekdays)."""
+rationale = """Both rules were chosen after looking at BTC 2020-26, so BTC can no longer test them. These five coins were not
+looked at for either rule: if continuation in the tails is a real behaviour (late chasers in breakouts, stop-outs and
+liquidations of dip buyers during US hours), it should appear in other liquid perps too; if it was BTC noise, it will
+not. Who pays: late chasers (M_H8), leveraged dip buyers stopped out into the NY close (NYD)."""
+data = ["Binance USD-M futures 1 h klines and funding (data.binance.vision), ETHUSDT SOLUSDT XRPUSDT BNBUSDT DOGEUSDT, 2020-01 to 2026-11"]
+universe = ["ETH, SOL, XRP, BNB, DOGE perpetuals, equal weight (1/5 of capital each)"]
+bar = "1h; decision at the close of bar t, trade at the open of bar t+1 (taker)"
+horizons_bars = [8, 5]
+costs = "taker 5 bp fee + 3 bp slippage (alts) on every change; funding at each settlement"
+benchmark = "each coin: strategy minus (its signed average net exposure up to the previous bar) x the coin's hourly return"
+configs = "M_H8, NYD = 2 (no parameter changed from BTC)"
+decision = "docs/RESEARCH.md gate (holdout last 365 days); placebo = circular shift of each coin's position series"
+registered = "2026-12-25"
