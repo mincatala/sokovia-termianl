@@ -1908,3 +1908,11 @@ def h44_pm_nyc_weather_nbm():
 
 
 EXPERIMENTS["H44_pm_nyc_weather_nbm"] = h44_pm_nyc_weather_nbm
+
+
+def h47_pm_weather_cheap_maker():
+    from . import polywxmaker
+    return polywxmaker.h47()
+
+
+EXPERIMENTS["H47_pm_weather_cheap_maker"] = h47_pm_weather_cheap_maker

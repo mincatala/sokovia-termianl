@@ -1,0 +1,87 @@
+{
+ "hid": "H47_pm_weather_cheap_maker",
+ "title": "Polymarket daily temperature buckets: passive bids on cheap buckets 12-48 h before the local day ends earn at resolution",
+ "run": "2026-12-25T12:14:03+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2026-09-16 00:00:00",
+ "chosen": [
+  [
+   "2026-05-10 00:00:00",
+   "b03_15_d03",
+   0.124046
+  ],
+  [
+   "2026-06-13 00:00:00",
+   "b03_15_d03",
+   0.039638
+  ],
+  [
+   "2026-07-15 00:00:00",
+   "b03_15_d03",
+   0.024198
+  ],
+  [
+   "2026-08-16 00:00:00",
+   "b03_15_d03",
+   0.01983
+  ]
+ ],
+ "best_cfg": "b03_15_d03",
+ "oos": {
+  "sharpe_ann": -0.727231,
+  "ret_ann": -1.851926,
+  "vol_ann": 2.546545,
+  "sortino_ann": -1.776947,
+  "max_dd": -0.932304,
+  "turnover_ann": 0.0,
+  "hit": 0.398438,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.504851,
+  "T": 128
+ },
+ "dsr": {
+  "dsr": 0.039261,
+  "sr": -0.040965,
+  "sr0": 0.120159,
+  "n_trials": 4,
+  "T": 128,
+  "skew": 1.537503,
+  "kurt": 6.263229
+ },
+ "pbo": {
+  "pbo": 0.057143,
+  "n_comb": 70,
+  "logit_median": 1.386294
+ },
+ "subperiods_sharpe": [
+  -4.449839,
+  0.686261,
+  1.013214
+ ],
+ "boot_p": 0.658342,
+ "placebo": null,
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.161968,
+  "ret_ann": 0.479683,
+  "vol_ann": 2.961589,
+  "sortino_ann": 0.452534,
+  "max_dd": -0.997678,
+  "turnover_ann": 0.0,
+  "hit": 0.380795,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.151573,
+  "T": 302
+ },
+ "notes": "Test data: 21893 markets, 1998 events, 3123160 taker trades, 30 Dec 2025 → 15 Dec 2026.\n\n| Config | Fills | Events | Won | Mean bid | Net c/share | SE (event) | Feb-Jul c | Aug-Dec c |\n|---|---|---|---|---|---|---|---|---|\n| `b03_15_d01` | 5994 | 1670 | 0.070 | 0.079 | -0.92 | 0.27 | -0.82 | -1.02 |\n| `b03_15_d03` | 4655 | 1629 | 0.068 | 0.068 | -0.02 | 0.32 | -0.15 | +0.11 |\n| `b15_40_d01` | 5109 | 1675 | 0.233 | 0.259 | -2.53 | 0.28 | -1.70 | -3.37 |\n| `b15_40_d03` | 4853 | 1663 | 0.226 | 0.245 | -1.91 | 0.32 | -1.13 | -2.69 |",
+ "status": "rejected",
+ "why": [
+  "DSR 0.04 < 0.95",
+  "OOS Sharpe <= 0",
+  "bootstrap p 0.658 > 0.05"
+ ]
+}
