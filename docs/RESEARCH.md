@@ -109,7 +109,15 @@ Nothing has passed. Every line is out of sample, net of costs; details in `resea
 | H7 | Trend across 20 ETFs vs same-risk long-only | 0.37 | 0.47 | 0.52 | 0.065 | rejected (closest overall) |
 | H8 | Screener: relative momentum / low vol, 26 country and sector ETFs | -0.23 | 0.00 | 0.45 | 0.87 | rejected |
 | H9 | Currency carry with OECD 3-month rates | 0.00 | 0.15 | 0.65 | 0.49 | rejected |
+| HLW1 | Copy the top (or fade the bottom) Hyperliquid wallets of a random active sample on 4/12-week PnL, 1-24 h late, BTC-beta hedged (25 Dec) | 1.01 | 0.02 | 0.26 | 0.19 | rejected: ~3 months OOS, placebo p 0.21 (copying wallets ranked on another week earns almost as much) |
+| HLW2 | Fade the crowd: perps the random sample is most net long, dollar neutral (25 Dec) | -0.44 | 0.05 | 0.24 | 0.58 | rejected |
 
 Reading: the textbook premia (trend, carry, momentum, positioning) are weak or gone in liquid ETFs and futures
 since 2000 once costs, out-of-sample selection and every trial are counted. H2 and H7 are the only ones near the
 line; re-testing them needs data newer than their runs, and every new variant counts as a trial.
+
+Hyperliquid wallets (25 Dec, `research/findings/_hl_wallets_study.md`): in a random sample of active wallets past PnL
+does not predict future PnL (rank correlation about 0). Fast takers' edge (+5 bp) is spent within 5 minutes and market makers
+earn the spread, so neither can be copied. Swing traders' positions are slow enough to copy, but picking them on
+past PnL did not beat the placebo. The fills must be stored as they arrive (the API keeps the last 10,000 per wallet)
+before HLW1 can be re-tested on new data.

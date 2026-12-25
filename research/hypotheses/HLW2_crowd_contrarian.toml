@@ -1,0 +1,19 @@
+id = "HLW2_crowd_contrarian"
+title = "Fade the crowd: Hyperliquid perps that a random sample of active wallets is most net long"
+hypothesis = """Across the Hyperliquid perps with candles, the coins where a random sample of active wallets is most net
+long (net / gross notional of the sample, positions rebuilt from fills, read k hours late) underperform the coins
+where it is most net short over the next day. Short the top tercile/quintile, long the bottom, dollar neutral, rebalanced
+every 24 h at the hourly open, beats zero net of fees, slippage and funding."""
+rationale = """Most retail perp traders lose (the fill-window PnL of the random sample is negative on aggregate); if their
+net positioning is a crowding indicator, the side they pile into gets squeezed or pays the market makers. Who pays:
+the crowd itself, through funding and adverse moves. Against it: H20 found that funding-crowded coins keep trending
+(anti-carry), so crowding may be momentum, not reversal."""
+data = ["hist hl_wallets: same 500 random wallets as HLW1 (fills), 1 h candles, hourly funding"]
+universe = ["coins with hourly candles where at least 5 of the sampled wallets had a non-zero position that hour"]
+bar = "1h, rebalanced every 24 h"
+horizons_bars = [24]
+costs = "taker 4.5 bp + slippage 1 bp BTC/ETH, 3 bp others; hourly funding"
+benchmark = "zero (dollar-neutral long/short)"
+configs = "bucket {tercile, quintile} x delay k {1, 6} h x direction {fade, follow} = 8"
+decision = "docs/RESEARCH.md gate; holdout last 60 days; placebo = circular shift of the crowd signal in time"
+registered = "2026-12-25"

@@ -1,0 +1,92 @@
+{
+ "hid": "HLW1_copy_wallets",
+ "title": "Copy (or fade) Hyperliquid wallets ranked on their recent PnL",
+ "run": "2026-12-25T12:43:05+00:00",
+ "configs": 108,
+ "trials_total": 108,
+ "research_end": "2026-10-31 00:00:00",
+ "chosen": [
+  [
+   "2026-08-03 00:00:00",
+   "sharpe_4w_n5_top_k24",
+   0.350447
+  ],
+  [
+   "2026-08-25 00:00:00",
+   "sharpe_4w_n10_bottom_k24",
+   0.257471
+  ],
+  [
+   "2026-09-17 00:00:00",
+   "roi_4w_n5_top_k24",
+   0.241776
+  ],
+  [
+   "2026-10-09 00:00:00",
+   "roi_4w_n5_top_k24",
+   0.245009
+  ]
+ ],
+ "best_cfg": "roi_4w_n5_top_k1",
+ "oos": {
+  "sharpe_ann": 1.009515,
+  "ret_ann": 0.779396,
+  "vol_ann": 0.77205,
+  "sortino_ann": 1.775842,
+  "max_dd": -0.217578,
+  "turnover_ann": 0.0,
+  "hit": 0.511111,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.554092,
+  "T": 90
+ },
+ "dsr": {
+  "dsr": 0.018312,
+  "sr": 0.05284,
+  "sr0": 0.269779,
+  "n_trials": 108,
+  "T": 90,
+  "skew": 0.833451,
+  "kurt": 5.285864
+ },
+ "pbo": {
+  "pbo": 0.257143,
+  "n_comb": 70,
+  "logit_median": 0.968726
+ },
+ "subperiods_sharpe": [
+  1.609383,
+  0.437622,
+  0.894929
+ ],
+ "boot_p": 0.190809,
+ "placebo": {
+  "obs": 0.151932,
+  "p": 0.209302,
+  "null_mean": 0.084759,
+  "null_p95": 0.307388
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 2.902665,
+  "ret_ann": 2.65426,
+  "vol_ann": 0.914422,
+  "sortino_ann": 4.075185,
+  "max_dd": -0.342401,
+  "turnover_ann": 0.0,
+  "hit": 0.552381,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 2.483562,
+  "T": 210
+ },
+ "notes": "Universe: 500 random active wallets (not chosen on PnL). Positions rebuilt from each wallet's last 10,000 fills; a wallet is eligible only for weeks its fill window covers. Prices = hourly opens; returns hedged with a trailing 30-day BTC beta. Placebo = rankings taken from other weeks.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.02 < 0.95",
+  "bootstrap p 0.191 > 0.05",
+  "placebo p 0.209 > 0.05"
+ ]
+}

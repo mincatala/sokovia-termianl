@@ -1,0 +1,21 @@
+id = "HLW1_copy_wallets"
+title = "Copy (or fade) Hyperliquid wallets ranked on their recent PnL"
+hypothesis = """Every Monday rank the wallets of a broad random sample of active Hyperliquid accounts (all-time volume
+> $20 M, drawn without looking at PnL) on their perp PnL over the previous 4 or 12 weeks (dollars, return on account
+value, or weekly Sharpe), using only history known that Monday. Holding the average leverage per coin of the top N
+(copy) or the negative of the bottom N (fade), read k hours late and traded at the next hourly open, earns a positive
+return net of taker fees, slippage and funding, after removing the crypto beta with a trailing hedge in BTC."""
+rationale = """If some traders have persistent skill (information, flow reading, better models), the less skilled pay
+them; copying with a delay would earn part of it if their positions are slow. If losers are persistently bad
+(over-leveraged retail chasing moves), fading them earns what they give away. The portfolio data show little rank
+persistence in a random sample (weekly Spearman ~0), so the prior is weak."""
+data = ["hist hl_wallets: leaderboard (stats-data.hyperliquid.xyz), portfolio weekly PnL and account value, last 10,000 fills per wallet, 1 h candles (opens), hourly funding (hl_funding_all)"]
+universe = ["500 wallets drawn at random (seed 7) from the 26,301 leaderboard wallets with all-time volume > $20 M; a wallet counts only once its fill window covers the week and only with account value >= $10k that Monday"]
+bar = "1h, re-selected weekly (Monday 00:00 UTC)"
+horizons_bars = [168]
+costs = "taker 4.5 bp + slippage 1 bp BTC/ETH, 3 bp others, on every change; hourly funding; the BTC hedge pays the same costs"
+benchmark = "zero after a BTC hedge of the copier's own trailing 30-day beta (estimated on past days only)"
+configs = "score {usd, roi, sharpe} x lookback {4, 12} weeks x N {5, 10, 20} x side {top, bottom-inverted} x delay k {1, 6, 24} h = 108"
+decision = "docs/RESEARCH.md gate; holdout = last 60 days (only ~210 days of hourly candles and fills); placebo = the same rule with each week's ranking taken from another week (circular shift of the weeks)"
+caveat = "The same grid was first run on the 356 current leaderboard leaders (biased universe: eventual winners), where both copy and fade showed raw Sharpe 2-3 in a falling market. That run is a diagnostic only and is not the test."
+registered = "2026-12-25"

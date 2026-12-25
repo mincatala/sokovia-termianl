@@ -114,6 +114,14 @@ def test_void_run_frees_only_its_holdout():
     assert [t["sr"] for t in rows if "sr" in t] == [0.1]
 
 
+def test_hl_copy_no_peek():
+    """A wallet's fill at exactly bar time t is not visible to the copier at t (only strictly earlier fills)."""
+    import numpy as np
+    from sokoresearch import hlcopy as H
+    path = (np.array([1000, 2000], dtype=np.int64), np.array([1.0, -2.0]), 0.0)
+    assert list(H.pos_at(path, np.array([999, 1000, 1001, 2000, 2001]))) == [0.0, 0.0, 1.0, 1.0, -2.0]
+
+
 if __name__ == "__main__":
     fails = 0
     for k, f in list(globals().items()):
