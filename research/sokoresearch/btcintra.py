@@ -454,3 +454,100 @@ def hb7_exchange_supply_swing(hid="HB7_exchange_supply_swing"):
 
 
 EXPERIMENTS["HB7_exchange_supply_swing"] = hb7_exchange_supply_swing
+
+
+def daily_perps():
+    """Daily closes and funding for BTC and the five alts (Binance perps)."""
+    out = {}
+    b = bars()
+    out["BTCUSDT"] = (b.c.groupby(b.index.floor("D")).last(), b.funding.fillna(0.0).groupby(b.index.floor("D")).sum())
+    for s in ALTS:
+        d = alt_bars(s)
+        out[s] = (d.c.groupby(d.index.floor("D")).last(), d.funding.groupby(d.index.floor("D")).sum())
+    return out
+
+
+def hb8_crypto_tsmom_ls(hid="HB8_crypto_tsmom_ls"):
+    P = daily_perps()
+    idx = pd.DatetimeIndex(sorted(set().union(*[c.index for c, _ in P.values()])))
+    results, sig = {}, {}
+
+    def run(L, ls, shift=None):
+        parts, helds, n = [], [], len(P)
+        for s, (c, fr) in P.items():
+            c = c.reindex(idx)
+            lr = np.log(c).diff()
+            m = np.sign(np.log(c / c.shift(L)))
+            if shift is not None:
+                m = pd.Series(np.roll(m.to_numpy(), shift), index=idx)
+            if not ls:
+                m = m.clip(lower=0)
+            vol = lr.rolling(60, min_periods=40).std() * np.sqrt(365)
+            p = (m * (0.4 / vol).clip(upper=2.0)).where(c.notna().rolling(90).sum() >= 90)
+            p = p.iloc[::5].reindex(idx).ffill().fillna(0.0)
+            r = bt.backtest(p, c.ffill(), cost_bps=7.0 if s == "BTCUSDT" else 8.0, carry=fr.reindex(idx).fillna(0.0), delay=1, ppy=365)
+            ret = c.ffill().pct_change().fillna(0.0)
+            ex = r.pnl - r.held.expanding().mean().shift(1).fillna(0.0) * ret
+            parts.append(ex.reindex(idx).fillna(0.0) / n)
+            helds.append(r.held.abs().reindex(idx).fillna(0.0) / n)
+        pnl = sum(parts)
+        start = pnl.ne(0).idxmax()
+        return bt.Result(pnl[start:], pnl[start:], pnl[start:] * 0, pnl[start:] * 0, sum(helds)[start:], 365)
+
+    for L in (30, 90):
+        for ls in (True, False):
+            k = f"L{L}_{'LS' if ls else 'LF'}"
+            results[k], sig[k] = run(L, ls), (L, ls)
+    common = max(r.pnl.index[0] for r in results.values())
+    results = {k: bt.Result(r.pnl[common:], r.gross[common:], r.cost[common:], r.carry[common:], r.held[common:], 365) for k, r in results.items()}
+
+    def placebo(name):
+        L, ls = sig[name]
+        key = pd.Series(np.arange(len(idx)), index=idx)
+        return (lambda s: stats.sharpe(run(L, ls, shift=int(s.iloc[0])).pnl[common:])), key
+
+    notes = "Six Binance perps, equal risk; signals at the daily close, traded at the next close; funding included."
+    return gate.evaluate(hid, results, ppy=365, placebo_fn=placebo, horizon=20, holdout_days=365, n_folds=5, notes=notes)
+
+
+EXPERIMENTS["HB8_crypto_tsmom_ls"] = hb8_crypto_tsmom_ls
+
+
+def hb9_crypto_rates_filter(hid="HB9_crypto_rates_filter"):
+    cm = pd.read_parquet(paths.HIST / "cm_onchain.parquet")
+    fd = pd.read_parquet(paths.HIST / "fred_daily.parquet")
+    days = pd.date_range(pd.Timestamp("2015-08-08", tz="UTC"), cm.ts.max(), freq="D")
+    y2 = fd[fd.sid == "DGS2"].set_index("ts").v.sort_index().reindex(days).ffill()
+    fb = pd.read_parquet(paths.HIST / "binance_btc_1h.parquet").set_index("ts").funding.fillna(0.0)
+    fa = pd.read_parquet(paths.HIST / "binance_alt_funding.parquet")
+    fe = fa[fa.sym == "ETHUSDT"]
+    fund = {"btc": fb.groupby(fb.index.floor("D")).sum(), "eth": fe.groupby(fe.ts.dt.floor("D")).f.sum()}
+    px = {a: g.set_index("ts").PriceUSD.sort_index().reindex(days).ffill() for a, g in cm.groupby("asset")}
+    results, sig = {}, {}
+
+    def run(L, shift=None):
+        ok = (y2.diff(L) <= 0.10).astype(float).shift(1)   # DGS2 of D known on D+1
+        if shift is not None:
+            ok = pd.Series(np.roll(ok.to_numpy(), shift), index=days)
+        p = ok.iloc[::5].reindex(days).ffill().fillna(0.0)
+        parts, helds = [], []
+        for a in ("btc", "eth"):
+            r = bt.backtest(p, px[a], cost_bps=7.0, carry=fund[a].reindex(days).fillna(0.0), delay=1, ppy=365)
+            ret = px[a].pct_change().fillna(0.0)
+            parts.append((r.pnl - r.held.abs().expanding().mean().shift(1).fillna(0.0) * ret) / 2)
+            helds.append(r.held / 2)
+        pnl = sum(parts)
+        return bt.Result(pnl, pnl, pnl * 0, pnl * 0, sum(helds), 365)
+
+    for L in (20, 60):
+        results[f"L{L}"], sig[f"L{L}"] = run(L), L
+
+    def placebo(name):
+        key = pd.Series(np.arange(len(days)), index=days)
+        return (lambda s: stats.sharpe(run(sig[name], shift=int(s.iloc[0])).pnl)), key
+
+    return gate.evaluate(hid, results, ppy=365, placebo_fn=placebo, horizon=5, holdout_days=365, n_folds=5,
+                         notes="Flat when the 2-year yield rose more than 10 bp over L days; DGS2 used one day late.")
+
+
+EXPERIMENTS["HB9_crypto_rates_filter"] = hb9_crypto_rates_filter

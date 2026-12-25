@@ -1,0 +1,95 @@
+{
+ "hid": "HB8_crypto_tsmom_ls",
+ "title": "Time-series momentum on six crypto perps, long-short, volatility scaled",
+ "run": "2026-12-25T21:04:05+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 00:00:00",
+ "chosen": [
+  [
+   "2022-07-26 00:00:00",
+   "L30_LF",
+   0.113748
+  ],
+  [
+   "2023-04-01 00:00:00",
+   "L30_LF",
+   0.096022
+  ],
+  [
+   "2023-12-06 00:00:00",
+   "L30_LF",
+   0.094984
+  ],
+  [
+   "2024-08-12 00:00:00",
+   "L30_LF",
+   0.089731
+  ],
+  [
+   "2025-04-18 00:00:00",
+   "L30_LF",
+   0.083934
+  ]
+ ],
+ "best_cfg": "L30_LF",
+ "oos": {
+  "sharpe_ann": 1.209365,
+  "ret_ann": 0.198682,
+  "vol_ann": 0.164287,
+  "sortino_ann": 1.71976,
+  "max_dd": -0.128349,
+  "turnover_ann": 9.039889,
+  "hit": 0.51497,
+  "exposure": 0.803528,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 2.17223,
+  "T": 1247
+ },
+ "dsr": {
+  "dsr": 0.883765,
+  "sr": 0.063301,
+  "sr0": 0.029824,
+  "n_trials": 4,
+  "T": 1247,
+  "skew": 0.495454,
+  "kurt": 11.80533
+ },
+ "pbo": {
+  "pbo": 0.0325,
+  "n_comb": 2000,
+  "logit_median": 1.386294
+ },
+ "subperiods_sharpe": [
+  0.305114,
+  1.723201,
+  1.391328
+ ],
+ "boot_p": 0.023976,
+ "placebo": {
+  "obs": 0.074485,
+  "p": 0.003322,
+  "null_mean": 0.012402,
+  "null_p95": 0.04255
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 1.423037,
+  "ret_ann": 0.227901,
+  "vol_ann": 0.160151,
+  "sortino_ann": 2.066609,
+  "max_dd": -0.162035,
+  "turnover_ann": 7.481368,
+  "hit": 0.528497,
+  "exposure": 0.790012,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 3.644561,
+  "T": 2443
+ },
+ "notes": "Six Binance perps, equal risk; signals at the daily close, traded at the next close; funding included.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.88 < 0.95"
+ ]
+}
