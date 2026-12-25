@@ -399,3 +399,58 @@ def hb6_alt_continuation(hid="HB6_alt_continuation"):
 
 
 EXPERIMENTS["HB6_alt_continuation"] = hb6_alt_continuation
+
+
+def hb7_exchange_supply_swing(hid="HB7_exchange_supply_swing"):
+    cm = pd.read_parquet(paths.HIST / "cm_onchain.parquet")
+    fb = pd.read_parquet(paths.HIST / "binance_btc_1h.parquet").set_index("ts").funding
+    fa = pd.read_parquet(paths.HIST / "binance_alt_funding.parquet")
+    fund = {"btc": fb.fillna(0.0).groupby(fb.index.floor("D")).sum(),
+            "eth": fa[fa.sym == "ETHUSDT"].groupby(fa[fa.sym == "ETHUSDT"].ts.dt.floor("D")).f.sum()}
+    data = {}
+    for a, g in cm.groupby("asset"):
+        g = g.set_index("ts").sort_index()
+        g = g[g.index >= "2015-08-01"]
+        data[a] = g
+    idx = data["btc"].index.intersection(data["eth"].index)
+    results, sig = {}, {}
+
+    def run(L, R, lo, shift=None):
+        parts, helds = [], []
+        for a, g in data.items():
+            g = g.reindex(idx)
+            px = g.PriceUSD
+            ch = np.log(g.SplyExNtv / g.SplyExNtv.shift(L))
+            z = -ch / ch.rolling(365, min_periods=180).std()
+            if shift is not None:
+                z = pd.Series(np.roll(z.to_numpy(), shift), index=z.index)
+            p = (z / 2).clip(-1, 1)
+            if lo:
+                p = p.clip(lower=0)
+            p = p.iloc[::R].reindex(idx).ffill().fillna(0.0)
+            carry = fund[a].reindex(idx).fillna(0.0)   # bt.backtest charges held x carry: longs pay positive funding
+            r = bt.backtest(p, px, cost_bps=7.0, carry=carry, delay=2, ppy=365)
+            ret = px.pct_change().fillna(0.0)
+            e = r.held.abs() if lo else r.held
+            ex = r.pnl - e.expanding().mean().shift(1).fillna(0.0) * ret
+            parts.append(ex / 2)
+            helds.append(r.held.abs() / 2)
+        pnl = sum(parts)
+        return bt.Result(pnl, pnl, pnl * 0, pnl * 0, sum(helds), 365)
+
+    for L, R in ((7, 5), (30, 20)):
+        for lo in (False, True):
+            k = f"L{L}_R{R}_{'LO' if lo else 'LS'}"
+            results[k], sig[k] = run(L, R, lo), (L, R, lo)
+
+    def placebo(name):
+        L, R, lo = sig[name]
+        key = pd.Series(np.arange(len(idx)), index=idx)
+        return (lambda s: stats.sharpe(run(L, R, lo, shift=int(s.iloc[0])).pnl)), key
+
+    notes = ("Coin Metrics community data; exchange labels are revised retroactively (see caveat), so a pass must be "
+             "confirmed on live flash data. Prices = Coin Metrics daily reference rate.")
+    return gate.evaluate(hid, results, ppy=365, placebo_fn=placebo, horizon=20, holdout_days=365, n_folds=5, notes=notes)
+
+
+EXPERIMENTS["HB7_exchange_supply_swing"] = hb7_exchange_supply_swing

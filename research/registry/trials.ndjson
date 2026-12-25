@@ -279,3 +279,7 @@
 {"hid":"HB5_btc_ny_downside_continuation","run":"2026-12-25T20:49:51+00:00","cfg":"th2.0_sym","sr":0.004204249876399768,"T":52416}
 {"hid":"HB6_alt_continuation","run":"2026-12-25T20:53:37+00:00","cfg":"M_H8","sr":0.002791589641149952,"T":51864}
 {"hid":"HB6_alt_continuation","run":"2026-12-25T20:53:37+00:00","cfg":"NYD","sr":-0.002532162547198779,"T":51864}
+{"hid":"HB7_exchange_supply_swing","run":"2026-12-25T21:00:19+00:00","cfg":"L7_R5_LS","sr":0.021552392253899745,"T":3791}
+{"hid":"HB7_exchange_supply_swing","run":"2026-12-25T21:00:19+00:00","cfg":"L7_R5_LO","sr":0.04198556542593335,"T":3791}
+{"hid":"HB7_exchange_supply_swing","run":"2026-12-25T21:00:19+00:00","cfg":"L30_R20_LS","sr":0.034953984132359395,"T":3791}
+{"hid":"HB7_exchange_supply_swing","run":"2026-12-25T21:00:19+00:00","cfg":"L30_R20_LO","sr":0.03819377433162525,"T":3791}
