@@ -1,0 +1,86 @@
+{
+ "hid": "H42_pm_fade_first_outcome",
+ "title": "Polymarket: buy the second outcome when the first trades 0.15-0.70 one day before closing, net of half-spread and taker fee (third untouched sample)",
+ "run": "2026-12-25T08:31:48+00:00",
+ "configs": 3,
+ "trials_total": 3,
+ "research_end": "2026-06-07 00:00:00",
+ "chosen": [
+  [
+   "2025-01-17 00:00:00",
+   "yes_15_70",
+   0.159837
+  ],
+  [
+   "2025-04-23 00:00:00",
+   "yes_15_70",
+   0.080964
+  ],
+  [
+   "2025-07-28 00:00:00",
+   "yes_15_70",
+   0.091031
+  ],
+  [
+   "2025-10-31 00:00:00",
+   "yes_15_70",
+   0.127968
+  ]
+ ],
+ "best_cfg": "yes_15_70",
+ "oos": {
+  "sharpe_ann": 1.074057,
+  "ret_ann": 0.286475,
+  "vol_ann": 0.266723,
+  "sortino_ann": 1.818982,
+  "max_dd": -0.212209,
+  "turnover_ann": 6.230111,
+  "hit": 0.533693,
+  "exposure": 0.978892,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 1.465326,
+  "T": 379
+ },
+ "dsr": {
+  "dsr": 0.780842,
+  "sr": 0.082703,
+  "sr0": 0.04388,
+  "n_trials": 3,
+  "T": 379,
+  "skew": 0.725014,
+  "kurt": 5.926434
+ },
+ "pbo": {
+  "pbo": 0.2585,
+  "n_comb": 2000,
+  "logit_median": 1.098612
+ },
+ "subperiods_sharpe": [
+  -0.807997,
+  2.558654,
+  0.69133
+ ],
+ "boot_p": 0.06993,
+ "placebo": null,
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 1.209457,
+  "ret_ann": 0.270324,
+  "vol_ann": 0.223509,
+  "sortino_ann": 1.897109,
+  "max_dd": -0.240963,
+  "turnover_ann": 22.136364,
+  "hit": 0.57315,
+  "exposure": 0.907813,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 2.147659,
+  "T": 640
+ },
+ "notes": "Third sample: 20000 markets, 22957 snapshots; bets on 640 days, 17 Feb 2023 → 04 Dec 2026. Price = data-api 12-hour midpoint.\n\n| Config | Bets | Events | Mean p | Second won | Net c/share (1.5 c) | p one-sided | Net c (3 c stress) | Disc / conf net c |\n|---|---|---|---|---|---|---|---|---|\n| `all_30_70` | 4438 | 3603 | 0.478 | 0.559 | +0.99 | 0.115 | -0.51 | -0.2 / +1.3 |\n| `yes_15_70` | 3606 | 2801 | 0.366 | 0.675 | +1.61 | 0.0265 | +0.11 | +1.7 / +1.6 |\n| `sport_30_70` | 2695 | 2237 | 0.486 | 0.553 | +1.10 | 0.136 | -0.40 | -2.5 / +1.8 |\n\nPlacebo-style mirror (buy the FIRST outcome at p + 1.5 c + fee, same snapshots): `all_30_70` -6.40 c, `yes_15_70` -6.73 c, `sport_30_70` -6.53 c\n\nFee 0.05 q(1-q) charged on every market, also those that were fee-free then. Resolution can come after the closing time (UMA), so capital is locked longer than the 1-day bar: the Sharpe is per snapshot day, not per day of capital.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.78 < 0.95",
+  "bootstrap p 0.070 > 0.05"
+ ]
+}
