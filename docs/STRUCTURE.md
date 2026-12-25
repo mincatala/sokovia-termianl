@@ -350,3 +350,80 @@ What the user notices: OIL MODEL · PAPER opens on LIVE with the oil chart, trad
 
 ### (i') Owner override, same day: one screen, no sub-tabs
 Pau found four sub-tabs too many clicks. `cmOil` is now one dense screen: status bar (mode chip, H41, heartbeat, PC-on note, data-health dots, Sources link) · grid with the live chart (1H · 3W default from `st.chart1h`, live last candle and price tag from `st.live`; 1D · 6M from `st.chart`) on the left and WTI / Brent cards (probability on the 40/60 gauge + top 3 LightGBM pushes) and the account card (open positions, validation bar, 6 step chips) on the right · row of three boxes: diary, Cushing quicklook + shadow sparkline, last 12 trades + CSV · one `<details>` «History, stored data and method» with the full trade log and filters, equity, frozen predictions, hash chain, model inputs, data store and HOW IT WORKS. The dollar pane is built from Hyperliquid's xyz:EUR, xyz:JPY, xyz:GBP perps with DXY weights, scaled to Yahoo's DXY (xyz:DXY is delisted). `OILH`/`OILSAT` now land on `#cmdty/oil`.
+
+## (j) v57 plan · evidence layer, RECORD, relations, polish (coordinator's «plan h», 25 Dec 2026)
+
+Owner approved (25 Dec): the safe polish from `docs/council/v57/05_synthesis.md`, big idea 1 (evidence layer + one record) and «relationships from the data we already have». Letters (h) and (i) were taken by the oil model, so this is (j). Checked against `index.html` on 25 Dec. **No new view, no new tab, no F-key.** Menu after: 6 groups, MACRO 7.
+
+### Overlaps found (from the code)
+| What | Where today | Home | Elsewhere |
+|---|---|---|---|
+| Regression / correlation of two series | (1) chart modal `vizDraw` modes `corr` (rolling 63d/12m) and `scat` (plain β, R², no HAC, no lag, no split); (2) orphan Lab `labRun` (OLS HAC, VIF, ADF, Engle-Granger, Granger, 70/30 OOS, rolling β, Oster) whose UI `regRender` mounts on `#lab-old`, which no longer exists, so `LAB`/`REG`/`REGRESION`/`OLS` → `brain/xasset` land on PCA with no regression; (3) Macro › liq `liqx` (own HAC + lead-lag for net liquidity → S&P) | Brain › CROSS-ASSET block RELATIONS (`relHTML`) | modal `scat` keeps the quick look + «Open in Relations ›»; Lab UI deleted, its maths kept; `liqx` stays (it is a fixed, explained test) and links to Relations |
+| «How valid» statements | `BRQ` (9 keys), toggle tooltips (liq map, (g) 3c), oil «in-sample» text, `fcGrade` chips | one registry `EVID` + one badge helper `evB` | free-text validity lines removed where `EVID` covers them |
+| Forward records | Brain › TRACK RECORD (`trackHTML`, fclog/fchist), `trifc` (TRIANGLE «yours»), oil Books table in `cmOil` | Brain › RECORD (tab key `track`) | `cmOil` keeps the trade detail; RECORD shows one row per book + link |
+
+### 1 · Evidence layer
+Registry, one literal next to `BRQ` (maintained by this agent from `docs/RESEARCH.md` §7; nothing computed):
+```js
+const EVID={ 'studio/lm':{s:'refuted',h:'H21,H21b',src:'Binance BTC 1h 2020-26',note:'Where forced orders sit, not where price goes: price moved away from the bigger side.'}, … };
+// s: 'tested' ● | 'descriptive' ◐ | 'insample' ◌ | 'untested' ○ | 'refuted' ×
+```
+- Helper `evB(key)` → `<span class="evb ev-{s}" title="{note} · {src} · {h}">{glyph} {word}</span>`; `brQ(k)` prepends `evB(k)` to its «How valid» span when `EVID[k]` exists (one component, not a second band). Models: `evG(G)` maps `fcGrade` A → tested, B → descriptive («better, could be luck»), C → refuted («no better than naive, DM»).
+- Colours: tested `--up`, refuted `--dn`, the rest `--mu` outline (amber stays for active items). Canvas/SVG layers show the glyph in their chip/legend (Charts via `charts-specialist`).
+- Rule: a refuted block may stay only as data (levels, sizes) and its wording must not make the refuted claim; the × badge says why. The badge shows the H-id and one line, never the strategy or its numbers (owner's exception to «rejected findings are never shown», 25 Dec).
+- `tools/nav_check.js`: every `EVID` key is a real `view/section` (or `studio/*`, `cmdty/oil/*` sub-key) and every `h` has a file in `research/findings/`.
+
+First batch (key → s · where it renders):
+| Key | s | Renders in | Change |
+|---|---|---|---|
+| `studio/lm` LIQ HEATMAP | refuted H21/H21b | Layers toggle, `lmFuelHtml` header, `gcLegend` chip | pools labelled «forced-order levels», never «target/magnet» (`gcLiqRead`, `lmClusters` tags) — charts-specialist |
+| `studio/ofp` `gcOF` patterns | insample | legend chip when `GC.ofp` on | «in-sample · untested» next to each stat |
+| `cmdty/oil/pb` `oilPlay` | untested | `oilPbH` card title | **remove liquidation pools from `oilPlay` targets** (targets = session/PDH-PDL/opposite zone only); pools stay as axis tags with × |
+| `cmdty/oil/lq` oil liq map | untested (note: H21 sign reversed on BTC) | Layers ▾ item | — |
+| `cmdty/oil/zn` `oilZones` | insample | held-rate text «held x % · in-sample» | — |
+| `cmdty/oil/xr` `oilXR` | tested while its 68 % band hits 62-74 %, else untested (cone already hidden) | DAY ±xσ chip | — |
+| `cmdty/oil/es` `oilES` | descriptive | I-beam tooltip | — |
+| `brain/tri` rows (`triCard`, `triPolicy`) | from `fcGrade` | grade chip becomes `evG` | `BRQ.tri` How valid adds «markets were better calibrated on CPI (Brier 0.093 vs 0.110)» |
+| `brain/net` links (`netHTML`, `brCorr`) | descriptive | panel «connections» rows; nodes use `evG` | — |
+| `flow/cta` `flowCta` | descriptive (tracks DBMF 0.54, not a flow measure: CFTC 0.08) | existing `brQ` | — |
+| `flow/gam` `flowGam` | tested for range size (rank corr −0.52), not direction | existing `brQ` | — |
+| `cmdty/curve` roll yield (`cmCurve`), `cmdty/pos` (`cmPos`) | descriptive (H5, H6) | section header | — |
+| `fx/rates` carry (`fxRates`), `fx/pos` (`fxPos`) | descriptive (H9, H6) | section header | — |
+| `brain/moves`, `brain/xasset`, `brain/risk`, `brain/rel` | descriptive | `brQ` | `brain/xasset` corr(SPY, IEF) row: tested (F2) |
+| `brain/regime` | insample | `brQ` | — |
+| `today/surp` Today card 1 «vs trend σ», card 5 vs consensus | descriptive (H3) | card headers | — |
+| `cal/f3` CPI / payroll rows | tested (F3) | `cal()` chip «2y moves ≈ 2-3× normal» | the validated F3 finally has a home (a chip, not a screen) |
+
+### 2 · RECORD (inside the existing tab)
+- `SECT.brain` label TRACK RECORD → RECORD; key `track`, hash `#brain/track` unchanged; `CMDS0` adds `RECORD`, `TRACK` stays. `trackHTML` gains chips: SOKOVIA MODELS (today's content) · OIL PAPER · MY SCENARIOS.
+- OIL PAPER: one row per book from `S.oil.st.bot` / `bot_v2` (equity, trades, win, avg R, PF, chain ✓ from `st.chain`) + «Open in Oil ›»; the Books table in `cmOil` stays the detail home.
+- MY SCENARIOS: localStorage `scn` = append-only list `{id,t,sid,op:'>'|'<'|'in',lv,lv2,by,p,note,h}` with `h = SHA-256(prev.h + canonical JSON)` (`crypto.subtle`), scored when `by` passes against `mser`/`MS()`; hit rate, Brier by stated probability bucket. TRIANGLE «yours» (`trifc`) rows are scored in the same table (read, not moved). Export/import JSON via `saveFile` (per-browser storage). Kill: < 10 scenarios in 90 days → hide the chip.
+- Signal register: not shown until a hypothesis is promoted (would need an engine relay of `db/signals.ndjson`; deferred). RISK RADAR bands: not approved, out.
+
+### 3 · Relations (Brain › CROSS-ASSET, block `#xa-rel`)
+- Not a new tab (Brain stays 7). `xaHTML` appends `relHTML()`; `relRun(spec)` built on the kept Lab maths: `labRaw`/`labTr`/`labFill`/`labShift`/`labData`, `ols(y,X,hacAuto(n))`, `adf`, `adfNoC`, `pearson`, `tP`. State in localStorage `rel` (replaces `lab`; migrate once, then remove `lab`).
+- Series in the page (one picker, `srcName`): `MS()` FRED + official (~181, D/W/M; in the public copy) · `S.mkt.d` 63 Yahoo daily (`MKT_SYMS`, ~520 days shared) · new `XH:<sym>` monthly since 1999 from `S.xh.mr` (cumulated to an index) · `NL:` net liquidity `trNetLiq()` and `tser('tga'|'rrp'|'walcl')` · `CH:` stablecoins / ETF flows / MVRV from `S.chain` · `HL:<coin>` daily via `srcPts` (engine). Missing sources greyed with `emptyState` wording. Not offered: `gex` (Cboe 403), cmdty curves (short history), oil state.
+- What it computes, honestly: frequency = coarsest of the pair (D/W/M), monthly macro X lagged 1 by default (look-ahead guard as in `labRun.lookahead`); default transform = changes (log returns for prices, Δ for yields/spreads/rates/macro); levels allowed only with ADF on both + Engle-Granger residual — if «trend together, residual not stationary» the level fit is hidden and a red line says «spurious». Output: β, HAC t (Newey-West, `hacAuto`), R², n, period; rolling 1y corr (252 D / 52 W / 12 M) with `tchart`; lead-lag corr(X₍t−k₎, Yₜ) for k = −K…K (10 D / 8 W / 6 M) with ±2/√n band; discovery 60 % / confirmation 40 % (chronological) with verdict «holds in both halves» (same sign, |t| > 2 in both) / «discovery only» / «sign flips»; session counter «N pairs tried: about N×5 % pass by chance». Badge ◐ «Descriptive · not a tested edge», footer «Not investment advice». One button «⧉ Copy as hypothesis» (TOML stub for `research/hypotheses/`, clipboard only).
+- Starter chips (`REL_PRE` replaces `LAB_PRE`), from F1-F3 and `_attribution.md`: SPY ~ IEF daily, rolling corr (F2) · ^VIX ~ SPY |return| weekly, lead-lag (F1) · GLD ~ UUP weekly (dollar ≈ ¼ of gold) · SI=F ~ GLD weekly (≈ 70 %) · TLT ~ ^TNX Δ weekly (≈ 85 %) · CL=F ~ HYG weekly (oil mostly unexplained). F3 stays in Calendar (event days, not a pair).
+- Entry points: `CMDS0` REL, RELATIONS, BETA → `brain/xasset` (+ scroll `#xa-rel`; LAB/REG/REGRESION/OLS already there, now they land on it); search entry «Relations: regress any two series»; modal `vizDraw` `scat` line «Open in Relations ›» passing the pair; Charts right-click Compare already opens the modal (no canvas change). Macro `liqx` gets a link.
+
+### 4 · Polish (exact places; R = risky)
+1. **24 h + one formatter**: `hm`, `hms`, `dt`, `fdate` (l.693-696, `en-US` 12 h) → `en-GB`, `hour12:false`, Europe/Madrid via `madT`; `cal()` drops «UTC» for `madT` + `tmZ`; whale times (`probPage`); `fromShared` `en-US` label (l.3794). City clocks keep their zones.
+2. **H21 note**: done by `EVID['studio/lm']` + `oilPlay` targets change above (canvas wording: charts-specialist).
+3. **MACRO 9 → 7 (R)**: `term` → cell `term` of `eco` and `hous` → cell `hous` of `grow` through `MXSEC`; drop both from `SCR` (so `SCRK`, digit keys 1-7, `SIDE_MX`, `STRIPS` follow). Risk: `SCR.hous` ids feed `ecTable`, `MLX.pantallas`, `MLX2.modulos[].pantalla` and `mxlay`; remap pantalla `hous`→`grow`, `term`→`eco`. Redirect `#macro/term`, `#macro/hous` in `route()`; `CMDS0` TERM → macro/eco, HOUS → macro/grow; nav_check menu warning becomes a failure.
+4. **Delete orphans (R)**: sections `v-top` (l.365), `v-scan` (l.369), `v-empr` (l.606), `SECT.scan/empr`, `empr:emprPage`/`top:` in the route map, `emprPage` + `$('#v-empr')` lines (l.3754, 3785), `flowRenderOld`, Lab UI (`labForm`, `labPickHTML`, `regRender`, `labGo`, `labOut`, `labSub`, `labScatter`, `labScan`, `LABV`, `LAB_PRE`, `.lab*` CSS). Keep the maths (shared by `liqx` l.2129, FX fair value l.2289, `cmGoldFit` l.2933, Relations). Redirects in `route()` stay. Risk: a leftover `$('#v-…').hidden` throws; run the console check.
+5. **Companies dead click**: l.3784 `#empmini` click → `#empr` loops to Monitor; row click → Charts on that ticker when Hyperliquid lists it, else no handler.
+6. **CMDS0 synonyms**: FOMC, FEDMEETING → macro/fed; CREDIT, SPREADS → macro/liq; COPPER, CU → cmdty/curve; POLY, POLYMARKET → prob/merc; WTI, BRENT → cmdty/oil; plus REL/RELATIONS/BETA, RECORD. Unknown command: `toast()` 3 s, neutral (`--mu`), «No screen called «X» · search results below».
+7. **«Surpr.»**: Today card 1 header (`todayRender`, `tdPrints`) → «vs trend σ»; Macro `EC_HEAD` → «Surprise» with C / T per cell.
+8. **Δ colour**: one rule = colour by direction (up `--up`, down `--dn`) everywhere, incl. Today card 1; economic meaning stays in words; legend «colour = direction» in the card headers.
+9. **GO button**: `.cmd span` (l.194, nomura l.40) → `--bg2` / `--mu`; amber only when `#cmd` is focused.
+10. **Fonts (R, low)**: drop the all-families Google Fonts `<link>` (l.11); `applyUI` injects one `<link id="fontcss">` for `FONTS[UIP.font]` only (`sys` = none); redraw Charts on `document.fonts.ready` (canvas measures text).
+11. **Brain opening node**: l.5031 `BR.node||'regime'` → first `BRN_N` node with data (`regime` only when `macro.regime` exists).
+12. **Calendar ↔ TRIANGLE**: `cal()` rows with `fcFor(title)` get «Sokovia x · A» → `#brain/tri` + `triGo('r:'+key)`; `triCard` gets «Calendar ›»; F3 chip (above); FOMC/minutes rows in curated `D.calendario` (dates from federalreserve.gov, verified, not from memory).
+
+Order: 1, 5-9, 11, 12 → evidence layer (page part; charts part to `charts-specialist`) → Relations together with the Lab UI deletion (same code) → RECORD → 3 and 4 last. Checks per `CLAUDE.md`: `node --check` on the main script, `node tools/nav_check.js`, `node tools/brain_smoke.js`, `node tools/charts_smoke.js`, `qa_sweep.js` on today, macro/eco, macro/grow, brain/xasset, brain/track, cmdty/oil, studio, cal; console clean on Today, Macro, Brain · Triangle, Charts.
+
+What the user notices: every reading carries one badge (●◐◌○×); the oil playbook no longer aims at liquidation pools; Brain › RECORD holds models, oil books and his own scored scenarios; Brain › CROSS-ASSET lets him regress any two series with an honest split; times are 24 h Madrid; MACRO has 7 entries; FOMC/WTI/copper/Polymarket commands work.
+
+### Applied (25 Dec, v57 page part)
+Polish 1, 5-9, 11, 12 (FOMC rows skipped: federalreserve.gov not reachable to verify dates; fonts item 10 not in the approved order) · evidence layer (`EVID`, `evB`, `evG` = `gBadge`, `brQ` badge, oil playbook without liquidation-pool targets, `calFc` F3 chip; nav_check §6 checks `EVID`) · Relations `#xa-rel` (`relRun`, `relHTML`, `REL_PRE`, localStorage `rel` replaces `lab`; Lab UI deleted, maths kept) · RECORD (`trackHTML` → chips, `trackModels`, `recOil`/`oilBk`, `recScn` with localStorage `scn`) · MACRO 7 (`hous` → Growth table blocks «Housing · …», `term` → cell `term` of Summary, `#macro/hous|term` redirect; nav_check menu limits are failures) · orphans `v-top`, `v-scan`, `v-empr`, `emprPage`, `news`, `scanPage`, `blocksTable`, `flowRenderOld`, `expCurveOld` removed. Pending for `charts-specialist`: Charts canvas wording and glyphs for `studio/lm`, `studio/ofp`.
