@@ -551,3 +551,92 @@ def hb9_crypto_rates_filter(hid="HB9_crypto_rates_filter"):
 
 
 EXPERIMENTS["HB9_crypto_rates_filter"] = hb9_crypto_rates_filter
+
+
+def swing_panel(P):
+    """Daily feature panel for the six perps (row = coin x day), features known at the close of the day."""
+    closes = pd.DataFrame({s: c for s, (c, _) in P.items()})
+    m30 = np.log(closes / closes.shift(30))
+    rank30 = m30.rank(axis=1, pct=True)
+    btc30 = m30["BTCUSDT"]
+    rows = []
+    for s, (c, fr) in P.items():
+        c = c.reindex(closes.index)
+        lr = np.log(c).diff()
+        dl = c.diff()
+        up, dn = dl.clip(lower=0).ewm(alpha=1 / 14, adjust=False).mean(), (-dl.clip(upper=0)).ewm(alpha=1 / 14, adjust=False).mean()
+        f = pd.DataFrame({
+            "r1": lr, "r7": np.log(c / c.shift(7)), "r30": m30[s], "r90": np.log(c / c.shift(90)),
+            "vol30": lr.rolling(30).std(), "vratio": lr.rolling(7).std() / lr.rolling(90).std(),
+            "d50": np.log(c / c.rolling(50).mean()), "d200": np.log(c / c.rolling(200).mean()),
+            "rsi": 100 - 100 / (1 + up / dn), "dd90": np.log(c / c.rolling(90).max()),
+            "fund7": fr.reindex(closes.index).fillna(0.0).rolling(7).sum(), "btc30": btc30, "rank30": rank30[s],
+        })
+        f["y"] = np.log(c.shift(-6) / c.shift(-1))   # next 5 days from the next close (trade at the close of D+1)
+        f["coin"] = s
+        rows.append(f)
+    X = pd.concat(rows).replace([np.inf, -np.inf], np.nan)
+    return X
+
+
+GBM_FEATS = ["r1", "r7", "r30", "r90", "vol30", "vratio", "d50", "d200", "rsi", "dd90", "fund7", "btc30", "rank30"]
+GBM_SPLIT = pd.Timestamp("2024-01-01", tz="UTC")
+
+
+def gbm_forecasts(P):
+    from sklearn.ensemble import HistGradientBoostingRegressor
+    X = swing_panel(P)
+    label_end = X.index + pd.Timedelta(days=6)
+    tr = (label_end < GBM_SPLIT) & X[GBM_FEATS + ["y"]].notna().all(axis=1)
+    m = HistGradientBoostingRegressor(max_depth=3, max_iter=300, learning_rate=0.03, min_samples_leaf=100, random_state=0)
+    m.fit(X.loc[tr, GBM_FEATS].to_numpy(), X.loc[tr, "y"].to_numpy())
+    ok = X[GBM_FEATS].notna().all(axis=1)
+    X["pred"] = np.nan
+    X.loc[ok, "pred"] = m.predict(X.loc[ok, GBM_FEATS].to_numpy())
+    return X, m
+
+
+def gbm_book(P, X, ls, shift=None):
+    idx = pd.DatetimeIndex(sorted(set().union(*[c.index for c, _ in P.values()])))
+    parts, helds, n = [], [], len(P)
+    for s, (c, fr) in P.items():
+        c = c.reindex(idx)
+        pr = X[X.coin == s]["pred"].reindex(idx)
+        cost = (7.0 if s == "BTCUSDT" else 8.0) * 2 / 1e4
+        sig = np.sign(pr) * (pr.abs() > cost)
+        if shift is not None:
+            sig = pd.Series(np.roll(sig.to_numpy(), shift), index=idx)
+        if not ls:
+            sig = sig.clip(lower=0)
+        vol = np.log(c).diff().rolling(60, min_periods=40).std() * np.sqrt(365)
+        p = (sig * (0.4 / vol).clip(upper=2.0)).iloc[::5].reindex(idx).ffill().fillna(0.0)
+        r = bt.backtest(p, c.ffill(), cost_bps=cost / 2 * 1e4, carry=fr.reindex(idx).fillna(0.0), delay=1, ppy=365)
+        ret = c.ffill().pct_change().fillna(0.0)
+        ex = r.pnl - r.held.expanding().mean().shift(1).fillna(0.0) * ret
+        parts.append(ex.reindex(idx).fillna(0.0) / n)
+        helds.append(r.held.abs().reindex(idx).fillna(0.0) / n)
+    pnl, held = sum(parts), sum(helds)
+    return pnl, held
+
+
+def hb10_crypto_gbm_swing(hid="HB10_crypto_gbm_swing"):
+    P = daily_perps()
+    X, _ = gbm_forecasts(P)
+    results, oos = {}, {}
+    for ls in (False, True):
+        pnl, held = gbm_book(P, X, ls)
+        k = "LS" if ls else "LF"
+        o = pnl[GBM_SPLIT:]
+        results[k] = bt.Result(o, o, o * 0, o * 0, held[GBM_SPLIT:], 365)
+        oos[k] = ls
+
+    def placebo(name):
+        n = len(results[name].pnl)
+        key = pd.Series(np.arange(5000), index=pd.date_range("2000-01-01", periods=5000, freq="D", tz="UTC"))
+        return (lambda s: stats.sharpe(gbm_book(P, X, oos[name], shift=int(s.iloc[0]))[0][GBM_SPLIT:])), key
+
+    notes = "Model trained once on labels ending before 2024-01-01; the gate sees only the 2024-2026 out-of-sample series."
+    return gate.evaluate(hid, results, ppy=365, placebo_fn=placebo, horizon=5, holdout_days=365, n_folds=3, notes=notes)
+
+
+EXPERIMENTS["HB10_crypto_gbm_swing"] = hb10_crypto_gbm_swing

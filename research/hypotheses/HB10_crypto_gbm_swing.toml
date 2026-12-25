@@ -1,0 +1,21 @@
+id = "HB10_crypto_gbm_swing"
+title = "Gradient boosting swing model on six crypto perps: train 2020-2023, test 2024-2026"
+hypothesis = """A gradient-boosting model trained once on 2020-2023 (pooled across BTC, ETH, SOL, XRP, BNB, DOGE perps,
+daily) forecasts each coin's next-5-day return well enough that, from January 2024, holding each coin long (LF) or
+long/short (LS) when the forecast is above (below) the 5-day cost, sized to 40 % volatility like HB8 and rebalanced
+every 5 days, earns a positive return net of costs and funding, measured against its signed past average exposure.
+Features per coin and day: returns 1/7/30/90 d, 30-day vol and 7/90 vol ratio, distance to 50/200-day averages,
+daily RSI14, drawdown from the 90-day high, 7-day funding sum, BTC's 30-day return, the coin's cross-sectional rank
+of 30-day return."""
+rationale = """Pau asked for a boosted model with a clean in-sample / out-of-sample split. HB8 shows trend timing is
+the strongest swing relationship; a model can add volatility state, funding crowding and relative strength. Prior is
+moderate-low: HB2 showed boosting adds noise on hourly data. Fixed split: the model never sees 2024-2026."""
+data = ["binance_btc_1h, binance_alt_1h, binance_alt_funding (daily closes), 2020-2026"]
+universe = ["BTCUSDT ETHUSDT SOLUSDT XRPUSDT BNBUSDT DOGEUSDT perps"]
+bar = "1d (00:00 UTC closes), rebalanced every 5 days"
+horizons_bars = [5]
+costs = "8 bp per unit of change (7 bp BTC); funding on the position"
+benchmark = "each coin: minus its signed average past exposure x its return"
+configs = "{LF, LS} = 2; model fixed: HistGradientBoosting depth 3, 300 trees, lr 0.03, min leaf 100, trained on rows whose 5-day label ends before 2024-01-01"
+decision = "docs/RESEARCH.md gate on the 2024-2026 out-of-sample series only (holdout = its last 365 days); placebo = circular shift of the positions"
+registered = "2026-12-25"
