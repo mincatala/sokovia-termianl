@@ -161,3 +161,79 @@ def hb2_btc_intraday_model(hid="HB2_btc_intraday_model"):
 
 
 EXPERIMENTS["HB2_btc_intraday_model"] = hb2_btc_intraday_model
+
+
+def indicators(d):
+    c, h, l = d.c, d.h, d.l
+    ema = lambda x, n: x.ewm(span=n, adjust=False).mean()
+    tr = pd.concat([h - l, (h - c.shift()).abs(), (l - c.shift()).abs()], axis=1).max(axis=1)
+    atr = tr.ewm(alpha=1 / 14, adjust=False).mean()
+    dl = c.diff()
+    up, dn = dl.clip(lower=0).ewm(alpha=1 / 14, adjust=False).mean(), (-dl.clip(upper=0)).ewm(alpha=1 / 14, adjust=False).mean()
+    rsi = 100 - 100 / (1 + up / dn)
+    m = ema(c, 12) - ema(c, 26)
+    hist = m - ema(m, 9)
+    vb, tp = d.qv / c, (h + l + c) / 3
+    day = d.index.floor("D")
+    svwap = (tp * vb).groupby(day).cumsum() / vb.groupby(day).cumsum()
+    bz = (c - c.rolling(20).mean()) / c.rolling(20).std()
+    hu, ld = h.diff(), -l.diff()
+    pdm, ndm = hu.where((hu > ld) & (hu > 0), 0.0), ld.where((ld > hu) & (ld > 0), 0.0)
+    pdi = 100 * pdm.ewm(alpha=1 / 14, adjust=False).mean() / atr
+    ndi = 100 * ndm.ewm(alpha=1 / 14, adjust=False).mean() / atr
+    adx = (100 * (pdi - ndi).abs() / (pdi + ndi)).ewm(alpha=1 / 14, adjust=False).mean()
+    return pd.DataFrame({"rsi": rsi, "hist": hist, "vw": c - svwap, "bz": bz, "adx": adx})
+
+
+def ta_positions(I, logic, H):
+    """Position decided at each close (acted on next open)."""
+    n = len(I)
+    rsi, hist, vw, bz, adx = (I[k].to_numpy() for k in ("rsi", "hist", "vw", "bz", "adx"))
+    pos = np.zeros(n)
+    cur, left, kind = 0.0, 0, None
+    for t in range(n):
+        if not np.isfinite(adx[t]) or not np.isfinite(bz[t]):
+            continue
+        mom_ok = logic == "M" or (logic == "MR" and adx[t] > 25)
+        rev_ok = (logic == "R" and adx[t] < 20) or (logic == "MR" and adx[t] < 20)
+        sig = 0.0
+        if mom_ok:
+            if rsi[t] > 70 and vw[t] > 0 and hist[t] > 0:
+                sig = 1.0
+            elif rsi[t] < 30 and vw[t] < 0 and hist[t] < 0:
+                sig = -1.0
+            if sig:
+                cur, left, kind = sig, H, "M"
+        if not sig and rev_ok:
+            if bz[t] > 2:
+                sig = -1.0
+            elif bz[t] < -2:
+                sig = 1.0
+            if sig:
+                cur, left, kind = sig, H, "R"
+        if not sig and cur:
+            left -= 1
+            if left <= 0 or (kind == "R" and np.sign(bz[t]) == cur):   # reversion exits when z crosses 0
+                cur, kind = 0.0, None
+        pos[t] = cur
+    return pd.Series(pos, index=I.index)
+
+
+def hb3_btc_ta_logic(hid="HB3_btc_ta_logic"):
+    d = bars()
+    I = indicators(d)
+    results, sig = {}, {}
+    for logic, H in (("M", 8), ("R", 8), ("MR", 8), ("MR", 4)):
+        tg = ta_positions(I, logic, H)
+        k = f"{logic}_H{H}"
+        results[k], sig[k] = excess(simulate(d, tg, "taker", band=0.5), d), tg
+
+    def placebo(name):
+        tg = sig[name]
+        return (lambda s: stats.sharpe(excess(simulate(d, s, "taker", band=0.5), d).pnl)), tg
+
+    notes = "Rules fixed before the test; taker execution at the next open; funding at each settlement."
+    return gate.evaluate(hid, results, ppy=8760, placebo_fn=placebo, horizon=8, holdout_days=365, n_folds=5, notes=notes)
+
+
+EXPERIMENTS["HB3_btc_ta_logic"] = hb3_btc_ta_logic
