@@ -1,0 +1,26 @@
+id = "H47_pm_weather_cheap_maker"
+title = "Polymarket daily temperature buckets: passive bids on cheap buckets 12-48 h before the local day ends earn at resolution"
+hypothesis = """In Polymarket's daily highest/lowest temperature bucket markets (all cities, tag daily-temperature), at every
+whole UTC hour from 48 h to 12 h before the end of the market's local day, take each bucket whose last traded Yes price
+(a trade on No at q counts as 1 - q) is inside a band, and rest a bid for Yes at that price minus delta. The bid is
+filled only if, before the next whole hour, a taker sells Yes strictly below the bid or buys No strictly above 1 - bid.
+One fill per market (the first). A filled share pays 1 if the bucket resolves Yes, 0 otherwise; the maker pays no fee
+(rebates ignored). TESTED ON A RANDOM SAMPLE OF EVENTS (seed 47) OUTSIDE 16-25 Dec 2026, downloaded after this file
+was committed."""
+rationale = """Wallet study (research/findings/_wallets_study.md): the three best weather wallets (~20 % ROI on $1.9 M,
+76 % maker, 84 % buys) earn 137 % on positions bought below 0.05, 59 % at 0.05-0.20 and 40 % at 0.20-0.50, entering
+mostly one to two days ahead. In the 16-25 Dec taker tape, takers buying below 0.05 also earned (+21 to +40 %, $14 k).
+The test asks whether the cheap side alone, without their forecast model, pays once fills require a seller through
+the bid (adverse selection included)."""
+payer = "takers who dump cheap buckets (overconfident in the central forecast) and buyers of the favourite bucket"
+euro_value_if_true = "small: thin books (median depth a few hundred dollars), ~100 events a day across 49 cities"
+data = ["hist_pm_wx_universe (gamma, tag daily-temperature, closed)", "hist_pm_wx_test_trades (data-api v2 taker tape of the sampled markets)"]
+universe = ["Polymarket daily temperature bucket markets, Feb-Dec 2026"]
+bar = "1d (fill day)"
+horizons_bars = [1]
+grid = "band in {[0.03, 0.15], [0.15, 0.40]} x delta in {0.01, 0.03}. Stake 1 % of bankroll per fill, at most 20 % per day, compounding."
+costs = "maker: no fee, rebates ignored. Fill only through the bid (queue position at the same price is not assumed)."
+benchmark = "zero (cash)"
+kill = "Gate status not 'passed', or mean net per share <= 0 in either half (Feb-Jul vs Aug-Dec 2026) for the best config: closed, no variants."
+decision = "If passed: check depth and queue on live books for two weeks (forward register) before anything reaches the terminal."
+registered = "2026-12-25"
