@@ -261,3 +261,7 @@
 {"hid":"HB1_btc_intraday_reversal","run":"2026-12-25T20:25:20+00:00","cfg":"L4_maker","sr":-0.009449658150814335,"T":52416}
 {"hid":"HB1_btc_intraday_reversal","run":"2026-12-25T20:25:20+00:00","cfg":"L24_taker","sr":-0.008129399751901007,"T":52416}
 {"hid":"HB1_btc_intraday_reversal","run":"2026-12-25T20:25:20+00:00","cfg":"L24_maker","sr":-0.0015322528629548794,"T":52416}
+{"hid":"HB2_btc_intraday_model","run":"2026-12-25T20:33:29+00:00","cfg":"ridge_H4","sr":-0.012602194720786435,"T":43632}
+{"hid":"HB2_btc_intraday_model","run":"2026-12-25T20:33:29+00:00","cfg":"ridge_H24","sr":-0.014485186942145881,"T":43632}
+{"hid":"HB2_btc_intraday_model","run":"2026-12-25T20:33:29+00:00","cfg":"gbm_H4","sr":-0.008153281554169748,"T":43632}
+{"hid":"HB2_btc_intraday_model","run":"2026-12-25T20:33:29+00:00","cfg":"gbm_H24","sr":-0.019650516212756625,"T":43632}

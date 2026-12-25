@@ -112,6 +112,7 @@ Nothing has passed. Every line is out of sample, net of costs; details in `resea
 | HLW1 | Copy the top (or fade the bottom) Hyperliquid wallets of a random active sample on 4/12-week PnL, 1-24 h late, BTC-beta hedged (25 Dec) | 1.01 | 0.02 | 0.26 | 0.19 | rejected: ~3 months OOS, placebo p 0.21 (copying wallets ranked on another week earns almost as much) |
 | HLW2 | Fade the crowd: perps the random sample is most net long, dollar neutral (25 Dec) | -0.44 | 0.05 | 0.24 | 0.58 | rejected |
 | HB1 | BTC intraday reversal (lean against the last 4 or 24 h), Binance 1 h 2020-26, taker or maker with fills only on trade-through (25 Dec) | -0.16 | 0.00 | 0.03 | 0.65 | rejected: the scan's most stable lead (IC -0.04 to -0.06 with the next hour in every period) is worth Sharpe 0.14 even without costs; taker costs 106 % a year, maker fills come with adverse selection |
+| HB2 | BTC intraday forecast model (ridge / gradient boosting on 21 hourly features, monthly refits), trade only if the forecast > 14 bp (25 Dec) | -1.48 | 0.00 | 0.34 | 0.99 | rejected: there is a gross edge (ridge 4 h: OOS IC 0.017, gross Sharpe 1.2, +9.8 bp per traded hour) but forecasts flip often and taker costs take ~90 % a year. A lower-turnover version may only be tested on data after 25 Dec 2026 |
 
 Reading: the textbook premia (trend, carry, momentum, positioning) are weak or gone in liquid ETFs and futures
 since 2000 once costs, out-of-sample selection and every trial are counted. H2 and H7 are the only ones near the
