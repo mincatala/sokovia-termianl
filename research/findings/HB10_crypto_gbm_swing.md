@@ -34,3 +34,10 @@ Model trained once on labels ending before 2024-01-01; the gate sees only the 20
 Next step if promoted: terminal-organizer review (docs/RESEARCH.md §5) before anything is integrated.
 
 Not investment advice.
+## Diagnostics after the gate (25 Dec 2026, 2024-01-01 to 2025-12-23, model unchanged)
+- Long/short book: Sharpe 1.19, return 31 %/yr, vol 26 %, max drawdown −24 %.
+- Legs: long only 1.34; short only −0.11 (the short leg loses money).
+- Per coin: ETH 1.70, BNB 1.53, XRP 1.21, SOL 0.14, BTC 0.04, DOGE −0.26.
+- Sign hit rate of the 5-day decisions: 50.5 % (longs 51 %, shorts 50 %); the profit comes from holding longs in an up market and sizing, not from the forecast.
+- Costs ×0/×1/×2/×3: Sharpe 1.27/1.19/1.11/1.03. Semesters: 1.17, 1.77, 0.43, 1.23.
+- Paper tracker: `research/checks/gbm_paper.py` (frozen model, Hyperliquid data, rebalance every 5 days from 2026-12-26, append-only log outside the repo). On 30 Nov 2026 its Hyperliquid inputs give the same signs as the Binance inputs.
