@@ -45,7 +45,7 @@ fig,ax=plt.subplots(figsize=(11,6),dpi=110)
 for (s,lab,n),c in zip([('ZF=F','2 futuros ZF (5 años)',2),('TN=F','1 futuro TN (ultra 10 años)',1),('ZN=F','1 futuro ZN (10 años)',1),('ZT=F','2 futuros ZT (2 años)',2)],['#257de0','#f47230','#00b894','#f2a600']):
     t=per[s]; net=(t.gross-t.cost)*n; fx=eu.reindex(net.index,method='ffill').fillna(1.12); e=CAP+(net/fx).cumsum()
     e=pd.concat([pd.Series([CAP],index=[pd.Timestamp(START)]),e]); ax.step(e.index,e.values,where='post',color=c,lw=2,label=lab)
-    ax.annotate(f"{e.iloc[-1]-CAP:+,.0f} €".replace(',','.'),(e.index[-1],e.iloc[-1]),xytext=(6,0),textcoords='offset points',fontsize=9,va='center')
+    ax.annotate(f"{e.iloc[-1]-CAP:+,.0f} €".replace(',','.'),(e.index[-1],e.iloc[-1]),xytext=(6,{'ZF=F':-7,'TN=F':6}.get(s,0)),textcoords='offset points',fontsize=9,va='center')
 ax.axhline(CAP,color='#bbb',lw=0.8); ax.grid(axis='y',color='#eee')
 for sp in ('top','right'): ax.spines[sp].set_visible(False)
 ax.set_ylabel('Capital (€), sin reinvertir'); ax.legend(frameon=False,fontsize=9,loc='upper left')
