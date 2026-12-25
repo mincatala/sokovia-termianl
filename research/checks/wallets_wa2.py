@@ -1,0 +1,20 @@
+import pandas as pd, numpy as np
+P=pd.read_parquet('/tmp/w/P.parquet')
+P['cost']=(P.avg_price*P.total_size).clip(lower=0)
+P=P.drop_duplicates(['wallet','condition_id','outcome_index'])
+print('after dedupe',len(P), P.status.value_counts().to_dict())
+# align windows: if a status hit the 3000 cap, only keep positions newer than its oldest retrieved one (for all statuses of that wallet)
+g=P.groupby(['wallet','status']).agg(n=('last_event_at','size'),tmin=('last_event_at','min'))
+cut=g[g.n>=3000].groupby('wallet').tmin.max()
+P['cut']=P.wallet.map(cut).fillna(0)
+Q=P[P.last_event_at>=P.cut].copy()
+print('kept',len(Q),'of',len(P),' wallets truncated:',len(cut))
+span=Q.groupby('wallet').last_event_at.agg(lambda x:(x.max()-x.min())/86400)
+print('days covered per wallet: median %.0f, p10 %.0f'%(span.median(),span.quantile(.1)))
+c=Q.groupby('cat').agg(pos=('total_pnl','size'),wallets=('wallet','nunique'),pnl=('total_pnl','sum'),cost=('cost','sum'),win=('total_pnl',lambda x:(x>0).mean()))
+c['roi %']=100*c.pnl/c.cost; print(c.sort_values('pnl',ascending=False).round(3).to_string())
+# sanity: compare with leaderboard all-time pnl for a few wallets
+LB=pd.read_parquet('/tmp/sokodb/hist/pm_lb.parquet'); la=LB[(LB.period=='all')&(LB.cat=='overall')].set_index('wallet').pnl
+s=Q.groupby('wallet').total_pnl.sum(); j=pd.concat([s,la],axis=1,keys=['ours','lb']).dropna()
+print('wallets in overall all-time top100 with our data:',len(j),' corr ours vs leaderboard %.2f'%j.corr().iloc[0,1]); print(j.head(8).round(0))
+Q.to_parquet('/tmp/w/Q.parquet')
