@@ -637,3 +637,5 @@ EXPERIMENTS.update({"H7_trend_multiasset": h7_trend_multiasset, "H8_xs_momentum_
 
 from .hlexp import EXPERIMENTS as _HLW  # noqa: E402  Hyperliquid wallets (HLW*)
 EXPERIMENTS.update(_HLW)
+from .btcintra import EXPERIMENTS as _HB  # noqa: E402  BTC intraday (HB*)
+EXPERIMENTS.update(_HB)

@@ -257,3 +257,7 @@
 {"hid":"HLW2_crowd_contrarian","run":"2026-12-25T12:46:26+00:00","cfg":"tercile_k6_follow","sr":0.10156193143539015,"T":151}
 {"hid":"HLW2_crowd_contrarian","run":"2026-12-25T12:46:26+00:00","cfg":"quintile_k6_fade","sr":-0.08125193238965499,"T":151}
 {"hid":"HLW2_crowd_contrarian","run":"2026-12-25T12:46:26+00:00","cfg":"quintile_k6_follow","sr":0.06344877993062244,"T":151}
+{"hid":"HB1_btc_intraday_reversal","run":"2026-12-25T20:25:20+00:00","cfg":"L4_taker","sr":-0.029944613121781136,"T":52416}
+{"hid":"HB1_btc_intraday_reversal","run":"2026-12-25T20:25:20+00:00","cfg":"L4_maker","sr":-0.009449658150814335,"T":52416}
+{"hid":"HB1_btc_intraday_reversal","run":"2026-12-25T20:25:20+00:00","cfg":"L24_taker","sr":-0.008129399751901007,"T":52416}
+{"hid":"HB1_btc_intraday_reversal","run":"2026-12-25T20:25:20+00:00","cfg":"L24_maker","sr":-0.0015322528629548794,"T":52416}
