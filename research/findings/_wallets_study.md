@@ -44,6 +44,23 @@ repository; the downloads live in the research database (`research/checks/pm_wal
   cluster in minutes 0-10 of every hour (24.6 % of fills vs ~16 % expected), i.e. right after the hourly METAR
   observations / hourly model runs. That is an information edge measured in minutes, not milliseconds.
 
+## Weather markets close up (16-25 Dec 2026)
+- 4,113 closed temperature markets (49 cities, highest and lowest), full taker tape: 361,158 trades, $5.3 M.
+  Airport METARs from aviationweather.gov (the resolution source, which keeps only 15 days; saved as
+  `hist/metar_wx.parquet` with the receipt time). Our rule (routine reports only, T-group tenths, local date,
+  °F rounded half up) reproduces all 4,017 resolutions with data (100 %). Half of the markets are decided before
+  the day ends (the running max passes a bucket, or the running min falls below it).
+- Takers as a whole break even (+0.07 % before fees, −0.10 % after the 0.01·p(1−p) fee). Who loses: takers more
+  than an hour before the deciding report (−4.2 % on $1.1 M). Who wins: trades from 10 minutes before the report
+  reaches aviationweather to 10 s after (+0.8 to +1.1 %, right side up to 76 %), and before the nominal
+  observation time itself (+2.7 % on $149 k): they read faster feeds than the official API (median receipt lag
+  5.2 min) or forecast the next hour. After that, prices are already at 0.999/0.001; nothing stale is left.
+  Sweep profit after the decision: $4,289 in the week over 566 wallets. Tiny capacity.
+- The three best weather wallets (≈ 20 % ROI on $1.9 M, 76 % maker, 84 % buys): resting bids on cheap buckets
+  one to two days ahead. ROI by entry price 137 % (< 0.05), 59 % (0.05-0.2), 40 % (0.2-0.5), 10 % (0.5-0.8),
+  −0.5 % (> 0.95). That is a forecast-model maker (ensemble weather models, filled by sellers, no spread paid).
+  Takers buying cheap buckets also earned this week (< 0.02: +40 %, 0.02-0.05: +21 %, on only $14 k).
+
 ## Next
-Weather intraday (observations so far + remaining diurnal rise vs bucket prices right after each METAR), scored at
-traded prices. Needs the Iowa Environmental Mesonet ASOS/METAR archive.
+H47: weather maker on several months of tapes. Bids on cheap buckets one to two days ahead, filled only when a
+taker sells through our price, discovery and confirmation halves, scored at resolution.
