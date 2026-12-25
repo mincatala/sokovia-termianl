@@ -1107,13 +1107,125 @@ def pm_weather(series="nyc-daily-weather", until=None, after=None, tag="pm_wx_ny
     return _save(f"{tag}_prices", px[["token", "ts", "p", "tk"]], ("token", "ts"))
 
 
+def pm_trades(markets="pm_crypto_markets", out="pm_crypto_trades", max_pages=100, workers=10):
+    """Full trade tape (data-api v2 trades?condition_id=, newest first, cursor pages of 500) of every market in
+    `markets`: id, ts (UTC), first (trade on the first-outcome token), buy (taker side BUY), price, size. A trade is
+    known at its own timestamp. Condition ids come from gamma /markets?id=... in batches of 40. Each market is cached
+    as its own parquet under db/cache/<out>/ so a cut download resumes."""
+    from concurrent.futures import ThreadPoolExecutor
+    cache = paths.HIST.parent / "cache" / out
+    cache.mkdir(parents=True, exist_ok=True)
+    mk = pd.read_parquet(paths.HIST / f"{markets}.parquet")
+    ids = [str(x) for x in mk.id if not (cache / f"{x}.parquet").exists()]
+    cond = {}
+
+    def batch(chunk):
+        q = "&".join(f"id={x}" for x in chunk)
+        r = subprocess.run(["curl", "-s", "--compressed", "--max-time", "60", f"https://gamma-api.polymarket.com/markets?{q}&limit=50&closed=true"], capture_output=True, text=True)
+        try:
+            return [(str(m["id"]), m["conditionId"], json.loads(m["clobTokenIds"])[0]) for m in json.loads(r.stdout)]
+        except Exception:  # noqa: BLE001
+            return []
+
+    with ThreadPoolExecutor(6) as ex:
+        for res in ex.map(batch, [ids[i:i + 40] for i in range(0, len(ids), 40)]):
+            for i, c, t in res:
+                cond[i] = (c, t)
+    print(f"pm_trades: {len(cond)} of {len(ids)} markets to fetch", flush=True)
+
+    def one(i):
+        c, tok0 = cond[i]
+        rows, cur = [], None
+        for _ in range(max_pages):
+            d = None
+            for k in range(4):
+                try:
+                    d = _curl_json(f"https://data-api.polymarket.com/v2/trades?condition_id={c}&limit=500" + (f"&cursor={cur}" if cur else ""))
+                    break
+                except Exception:  # noqa: BLE001
+                    time.sleep(2 * (k + 1))
+            if d is None:
+                return 0  # not cached: retried on the next run
+            x = d.get("data") or []
+            rows += [(t["timestamp"], t["token_id"] == tok0, t["side"] == "BUY", t["price"], t["size"]) for t in x]
+            cur = (d.get("pagination") or {}).get("next_cursor")
+            if not x or not cur or not (d.get("pagination") or {}).get("has_more", True):
+                break
+        df = pd.DataFrame(rows, columns=["t", "first", "buy", "price", "size"])
+        df = df.astype({"t": "int64", "first": bool, "buy": bool, "price": "float32", "size": "float32"})
+        df.to_parquet(cache / f"{i}.parquet", index=False)
+        return 1
+
+    done = 0
+    with ThreadPoolExecutor(workers) as ex:
+        for k, r in enumerate(ex.map(one, list(cond))):
+            done += r
+            if k % 250 == 0:
+                print(f"  {k}/{len(cond)}", flush=True)
+    fr = []
+    for f in cache.glob("*.parquet"):
+        d = pd.read_parquet(f)
+        d["id"] = f.stem
+        d["n"] = np.arange(len(d), dtype="int32")  # tape position (0 = newest): identical fills in one second stay apart
+        fr.append(d)
+    df = pd.concat(fr, ignore_index=True)
+    df["ts"] = pd.to_datetime(df.t, unit="s", utc=True)
+    df["tk"] = df.ts
+    return _save(out, df.drop(columns="t"), ("id", "n"))
+
+
+def binance_spot_1m(symbols=("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT"), start="2024-12", end=None):
+    """1-minute spot closes from data.binance.vision: monthly zips, then daily zips for months not yet packed.
+    ts = candle close time = when the close is known. Needed for trade-level tests, where an hourly close can be
+    an hour stale."""
+    import zipfile
+    from concurrent.futures import ThreadPoolExecutor
+    end = end or pd.Timestamp.utcnow().strftime("%Y-%m")
+
+    def get(url):
+        r = subprocess.run(["curl", "-sf", "--max-time", "300", url], capture_output=True)
+        if r.returncode:
+            return None
+        with zipfile.ZipFile(io.BytesIO(r.stdout)) as z:
+            d = pd.read_csv(z.open(z.namelist()[0]), header=None, usecols=[0, 4])
+        d.columns = ["t", "c"]
+        return d
+
+    jobs = []
+    for s in symbols:
+        for mo in pd.period_range(start, end, freq="M"):
+            jobs.append((s, mo))
+
+    def one(job):
+        s, mo = job
+        base = "https://data.binance.vision/data/spot"
+        d = get(f"{base}/monthly/klines/{s}/1m/{s}-1m-{mo}.zip")
+        if d is None:
+            days = [get(f"{base}/daily/klines/{s}/1m/{s}-1m-{day:%Y-%m-%d}.zip") for day in pd.date_range(mo.start_time, mo.end_time.normalize())]
+            days = [x for x in days if x is not None]
+            if not days:
+                return None
+            d = pd.concat(days)
+        d["sym"] = s[:-4]
+        return d
+
+    with ThreadPoolExecutor(6) as ex:
+        fr = [x for x in ex.map(one, jobs) if x is not None]
+    df = pd.concat(fr)
+    df["t"] = np.where(df.t > 1e14, df.t // 1000, df.t)
+    df["ts"] = pd.to_datetime(df.t, unit="ms", utc=True) + pd.Timedelta(minutes=1)
+    df["tk"] = df.ts
+    df["c"] = df.c.astype("float32")
+    return _save("binance_spot_1m", df[["ts", "sym", "c", "tk"]], ("sym", "ts"))
+
+
 SOURCES = {"stablecoins": stablecoins, "coinmetrics": coinmetrics, "hl_funding": hl_funding, "hl_candles": hl_candles,
            "binance_funding": binance_funding, "binance_klines": binance_klines, "etf_flows": etf_flows,
            "fred_daily": fred_daily, "alfred_releases": alfred_releases, "eia_futures": eia_futures,
            "cftc_legacy": cftc_legacy, "squeeze_gex": squeeze_gex, "yahoo_daily": yahoo_daily, "yahoo_vol": yahoo_vol, "yahoo_vix_etp": yahoo_vix_etp, "fred_cpi": fred_cpi, "rates_3m": rates_3m,
            "alfred_more": alfred_more, "fred_weekly": fred_weekly, "polymarket_macro": polymarket_macro,
            "polymarket_fed": polymarket_fed,
-           "polymarket_other": polymarket_other, "pm_universe": pm_universe, "pm_universe_prices": pm_universe_prices, "pm_fresh_prices": pm_fresh_prices, "pm_third_prices": pm_third_prices, "pm_crypto_prices": pm_crypto_prices, "pm_crypto26": pm_crypto26, "binance_spot_1h": binance_spot_1h, "nbm_klga": nbm_klga, "pm_weather": pm_weather,
+           "polymarket_other": polymarket_other, "pm_universe": pm_universe, "pm_universe_prices": pm_universe_prices, "pm_fresh_prices": pm_fresh_prices, "pm_third_prices": pm_third_prices, "pm_crypto_prices": pm_crypto_prices, "pm_crypto26": pm_crypto26, "binance_spot_1h": binance_spot_1h, "nbm_klga": nbm_klga, "pm_weather": pm_weather, "pm_trades": pm_trades, "binance_spot_1m": binance_spot_1m,
            "hl_daily": hl_daily_all, "yahoo_btc_1h": yahoo_btc_1h, "binance_vision_btc": binance_vision_btc, "hl_funding_all": hl_funding_universe}
 
 
