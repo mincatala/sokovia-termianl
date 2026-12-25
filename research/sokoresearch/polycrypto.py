@@ -121,3 +121,110 @@ def h43():
     r["brier"] = {"market": brier_m, "model": brier_s}
     r["stress_net_c"] = 100 * B2[r["best_cfg"]].net.mean()
     return r
+
+
+# ------------------------------------------------------------------ forward check on live books (H43 decision step)
+LIVE_SERIES = ("btc-multi-strikes-weekly", "ethereum-multi-strikes-weekly", "solana-multi-strikes-weekly", "xrp-multi-strikes-weekly",
+               "bitcoin-neg-risk-weekly", "ethereum-neg-risk-weekly", "solana-neg-risk-weekly", "xrp-neg-risk-weekly")
+LIVE_THETA = 0.08   # the gate's best config
+
+
+def _get(url, data=None):
+    import json
+    import subprocess
+    cmd = ["curl", "-s", "--compressed", "--max-time", "30", url]
+    if data is not None:
+        cmd += ["-X", "POST", "-H", "Content-Type: application/json", "-d", json.dumps(data)]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    try:
+        return json.loads(r.stdout)
+    except ValueError:
+        return None
+
+
+def _vol_now(asset, now):
+    """Last hourly close and 7/30-day hourly vol from Hyperliquid perps (Binance refuses the US cloud)."""
+    import time
+    for i in range(4):
+        k = _get("https://api.hyperliquid.xyz/info", {"type": "candleSnapshot", "req": {"coin": asset, "interval": "1h",
+                 "startTime": int((now - pd.Timedelta(days=31)).timestamp() * 1000)}})
+        if isinstance(k, list) and len(k) > 700:
+            break
+        time.sleep(3 * (i + 1))
+    else:
+        raise RuntimeError(f"Hyperliquid candles for {asset} did not answer")
+    c = np.array([float(x["c"]) for x in k if x["T"] < now.timestamp() * 1000])   # closed candles only
+    lr = np.diff(np.log(c))
+    return c[-1], lr[-168:].std(), lr[-720:].std()
+
+
+def live_freeze(path=None):
+    """Append one line per open market (12-96 h to resolution): book, model, and the bet the H43 rule would take
+    at the best ask of its side (+ fee). Nothing is traded. Append-only: db/pm43_live.ndjson."""
+    import json
+    now = pd.Timestamp.now(tz="UTC")
+    path = path or paths.DB / "pm43_live.ndjson"
+    V = {a: _vol_now(a, now) for a in ("BTC", "ETH", "SOL", "XRP")}
+    out = []
+    for s in LIVE_SERIES:
+        a = ASSET[s.split("-")[0]]
+        for e in _get(f"https://gamma-api.polymarket.com/events?series_slug={s}&closed=false&active=true&limit=20") or []:
+            for m in e.get("markets", []):
+                st = strikes(m.get("question", ""))
+                if not st:
+                    continue
+                T = pd.Timestamp(m.get("endDate") or e["endDate"])
+                tau = (T - now).total_seconds() / 3600
+                if not 12 <= tau <= 96:
+                    continue
+                tok = json.loads(m["clobTokenIds"])
+                b = _get(f"https://clob.polymarket.com/book?token_id={tok[0]}") or {}
+                bids = sorted(((float(x["price"]), float(x["size"])) for x in b.get("bids", [])), reverse=True)
+                asks = sorted((float(x["price"]), float(x["size"])) for x in b.get("asks", []))
+                if not bids or not asks:
+                    continue
+                S, v7, v30 = V[a]
+                lo, hi = st
+
+                def pr(v):
+                    sg = v * np.sqrt(tau)
+                    z = lambda K: np.inf if np.isinf(K) else np.log(max(K, 1e-9) / S) / sg  # noqa: E731
+                    return float(norm.cdf(z(hi)) - norm.cdf(z(lo)))
+
+                mod = 0.5 * pr(v7) + 0.5 * pr(v30)
+                bid, ask = bids[0][0], asks[0][0]
+                mid = (bid + ask) / 2
+                side, px, size = None, None, None
+                if abs(mod - mid) > LIVE_THETA:
+                    if mod > mid:
+                        side, px, size = "yes", ask, asks[0][1]
+                    else:
+                        side, px, size = "no", 1 - bid, bids[0][1]
+                out.append({"tk": now.isoformat(), "id": str(m["id"]), "token": tok[0], "q": m.get("question"), "asset": a,
+                            "T": T.isoformat(), "tau": round(tau, 1), "S": S, "v7": v7, "v30": v30, "model": mod,
+                            "bid": bid, "ask": ask, "bid_sz": bids[0][1], "ask_sz": asks[0][1], "side": side,
+                            "pay": None if px is None else px + FEE * px * (1 - px), "size_at_best": size})
+    with open(path, "a", encoding="utf-8") as f:
+        for r in out:
+            f.write(json.dumps(r) + "\n")
+    return out
+
+
+def live_score(path=None):
+    """Net per share of every frozen bet whose market has resolved (first freeze per market only)."""
+    import json
+    path = path or paths.DB / "pm43_live.ndjson"
+    L = pd.DataFrame([json.loads(x) for x in open(path, encoding="utf-8")])
+    L = L[L.side.notna()].sort_values("tk").drop_duplicates("id")
+    res = []
+    for r in L.itertuples():
+        m = _get(f"https://gamma-api.polymarket.com/markets/{r.id}") or {}
+        try:
+            op = [float(x) for x in json.loads(m.get("outcomePrices") or "[]")]
+        except ValueError:
+            op = []
+        if not m.get("closed") or op[:1] not in ([0.0], [1.0]):
+            continue
+        won = (op[0] == 1.0) if r.side == "yes" else (op[0] == 0.0)
+        res.append({"id": r.id, "asset": r.asset, "side": r.side, "pay": r.pay, "won": won, "net": float(won) - r.pay})
+    return pd.DataFrame(res)

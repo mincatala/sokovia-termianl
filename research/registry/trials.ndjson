@@ -314,3 +314,6 @@
 {"hid":"H42_pm_fade_first_outcome","run":"2026-12-25T08:31:48+00:00","cfg":"all_30_70","sr":0.04971932306092063,"T":631}
 {"hid":"H42_pm_fade_first_outcome","run":"2026-12-25T08:31:48+00:00","cfg":"yes_15_70","sr":0.09700515645740228,"T":631}
 {"hid":"H42_pm_fade_first_outcome","run":"2026-12-25T08:31:48+00:00","cfg":"sport_30_70","sr":0.03431840550421145,"T":631}
+{"hid":"H43_pm_crypto_vol_model","run":"2026-12-25T09:12:23+00:00","cfg":"theta0.05","sr":0.06271861901966869,"T":167}
+{"hid":"H43_pm_crypto_vol_model","run":"2026-12-25T09:12:23+00:00","cfg":"theta0.08","sr":0.22304957111442786,"T":167}
+{"hid":"H43_pm_crypto_vol_model","run":"2026-12-25T09:12:23+00:00","holdout_opened":true}

@@ -7,6 +7,7 @@
   status                  every hypothesis, its last result and the family FDR
   sql "<query>"           DuckDB over raw_* and hist_* views
   signals freeze|score|show   live register of the signals that passed the gate (signals.py)
+  pm43 freeze|score       H43 forward check on live Polymarket books (polycrypto.py), nothing is traded
 """
 import json
 import sys
@@ -37,6 +38,14 @@ def main(argv):
         for r in gate.status(): print(json.dumps(r))
     elif cmd == "signals":
         from . import signals; signals.main(rest)
+    elif cmd == "pm43":
+        from . import polycrypto
+        if rest and rest[0] == "score":
+            S = polycrypto.live_score()
+            print(f"{len(S)} resolved bets, net {100 * S.net.mean():+.2f} c/share" if len(S) else "no resolved bets yet")
+        else:
+            out = polycrypto.live_freeze()
+            print(f"{len(out)} markets frozen, {sum(r['side'] is not None for r in out)} with a bet")
     elif cmd == "sql":
         from . import store; print(store.connect().execute(" ".join(rest)).df().to_string())
     else:
