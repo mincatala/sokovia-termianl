@@ -237,3 +237,59 @@ def hb3_btc_ta_logic(hid="HB3_btc_ta_logic"):
 
 
 EXPERIMENTS["HB3_btc_ta_logic"] = hb3_btc_ta_logic
+
+
+def drift_exposure(d, cfg):
+    lr = np.log(d.c).diff()
+    if cfg in ("VT24", "VT168"):
+        hl = 24 if cfg == "VT24" else 168
+        vol = np.sqrt((lr ** 2).ewm(halflife=hl, min_periods=48).mean() * 8760)
+        return (0.5 / vol).clip(upper=2.0).fillna(0.0)
+    rv = lr.rolling(24).std()
+    high = rv > rv.rolling(8760, min_periods=2000).quantile(0.8)
+    if cfg == "REG":
+        return (~high).astype(float).where(rv.rolling(8760, min_periods=2000).count() >= 2000, 0.0)
+    # BAND
+    tp, vb = (d.h + d.l + d.c) / 3, d.qv / d.c
+    day = d.index.floor("D")
+    vw = (tp * vb).groupby(day).cumsum() / vb.groupby(day).cumsum()
+    dev = d.c - vw
+    sd = dev.groupby(day).transform(lambda s: s.expanding(4).std())
+    c, v, s, hi = d.c.to_numpy(), vw.to_numpy(), sd.to_numpy(), high.to_numpy()
+    pos, cur, age = np.zeros(len(d)), 0.0, 0
+    for t in range(len(d)):
+        if cur:
+            age += 1
+            if c[t] > v[t] or age >= 24:
+                cur = 0.0
+        elif np.isfinite(s[t]) and s[t] > 0 and not hi[t] and c[t] < v[t] - 1.5 * s[t]:
+            cur, age = 1.0, 0
+        pos[t] = cur
+    return pd.Series(pos, index=d.index)
+
+
+def excess_abs(res, d):
+    """House timing benchmark for long-only: minus average exposure before each bar x BTC."""
+    bh = (d.o.shift(-1) / d.o - 1.0).fillna(0.0)
+    e = res.held.abs().expanding().mean().shift(1).fillna(0.0)
+    return bt.Result(res.pnl - e * bh, res.gross, res.cost, res.carry, res.held, res.ppy)
+
+
+def hb4_btc_drift_vol_regime(hid="HB4_btc_drift_vol_regime"):
+    d = bars()
+    results, sig = {}, {}
+    for cfg in ("VT24", "VT168", "REG", "BAND"):
+        tg = drift_exposure(d, cfg)
+        results[cfg], sig[cfg] = excess_abs(simulate(d, tg, "taker", band=0.25), d), tg
+    start = pd.Timestamp("2021-01-01", tz="UTC")   # REG needs a year of history; same window for all
+    results = {k: bt.Result(r.pnl[start:], r.gross[start:], r.cost[start:], r.carry[start:], r.held[start:], r.ppy) for k, r in results.items()}
+
+    def placebo(name):
+        tg = sig[name]
+        return (lambda s: stats.sharpe(excess_abs(simulate(d, s, "taker", band=0.25), d).pnl[start:])), tg
+
+    notes = "Long-only, scored against BTC at the strategy's own past average exposure, so the drift itself earns nothing."
+    return gate.evaluate(hid, results, ppy=8760, placebo_fn=placebo, horizon=24, holdout_days=365, n_folds=5, notes=notes)
+
+
+EXPERIMENTS["HB4_btc_drift_vol_regime"] = hb4_btc_drift_vol_regime
