@@ -2,6 +2,7 @@
 
   compact                 raw NDJSON from the engine → Parquet
   backfill <name|all>     one-off history downloads (see backfill.SOURCES)
+  fcpit [out.json]        TRIANGLE scored on first prints (ALFRED) vs a simple rule and Polymarket → fcpit.json
   explore                 stage 1: scan every feature x target x horizon for relationships (findings/_explore_scan.md)
   test <hypothesis id>    run a registered hypothesis through the gate
   status                  every hypothesis, its last result and the family FDR
@@ -20,6 +21,9 @@ def main(argv):
         from . import store; print(store.compact(), "files")
     elif cmd == "backfill":
         from . import backfill; backfill.run(rest)
+    elif cmd == "fcpit":
+        from . import fcpit, paths
+        return fcpit.main(sys.argv[2:] or [str(paths.REPO.parent / "fcpit.json")])
     elif cmd == "explore":
         from . import explore, paths
         R = explore.scan()
