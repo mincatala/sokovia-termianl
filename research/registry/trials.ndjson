@@ -476,3 +476,11 @@
 {"hid":"HB56_cpi_momentum_breakeven_carry","run":"2026-12-26T09:54:03+00:00","cfg":"m3_05","sr":-0.015325139182475423,"T":5295}
 {"hid":"HB56_cpi_momentum_breakeven_carry","run":"2026-12-26T09:54:03+00:00","cfg":"m6_all","sr":-0.002854216670526076,"T":5295}
 {"hid":"HB56_cpi_momentum_breakeven_carry","run":"2026-12-26T09:54:03+00:00","cfg":"m6_05","sr":-0.006588692113812921,"T":5295}
+{"hid":"HB57_fomc_window_bund_hedged","run":"2026-12-26T09:59:43+00:00","cfg":"US10_EA10_A","sr":0.017026102173817417,"T":5265}
+{"hid":"HB57_fomc_window_bund_hedged","run":"2026-12-26T09:59:43+00:00","cfg":"US10_EA10_C","sr":0.006936554417795601,"T":5265}
+{"hid":"HB57_fomc_window_bund_hedged","run":"2026-12-26T09:59:43+00:00","cfg":"US30_EA10_A","sr":0.012768305296154248,"T":5265}
+{"hid":"HB57_fomc_window_bund_hedged","run":"2026-12-26T09:59:43+00:00","cfg":"US30_EA10_C","sr":0.0012908146933041905,"T":5265}
+{"hid":"HB58_fomc_window_uncertainty_sized","run":"2026-12-26T09:59:45+00:00","cfg":"10y_cont","sr":0.032382605919345955,"T":5537}
+{"hid":"HB58_fomc_window_uncertainty_sized","run":"2026-12-26T09:59:45+00:00","cfg":"10y_bin","sr":0.03482849931639432,"T":5537}
+{"hid":"HB58_fomc_window_uncertainty_sized","run":"2026-12-26T09:59:45+00:00","cfg":"30y_cont","sr":0.030738844308143002,"T":5537}
+{"hid":"HB58_fomc_window_uncertainty_sized","run":"2026-12-26T09:59:45+00:00","cfg":"30y_bin","sr":0.03593927036774637,"T":5537}

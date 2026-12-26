@@ -1738,3 +1738,43 @@ def hb56_cpi_momentum_breakeven_carry(hid="HB56_cpi_momentum_breakeven_carry"):
 
 EXPERIMENTS["HB55_gdpnow_momentum_rates"] = hb55_gdpnow_momentum_rates
 EXPERIMENTS["HB56_cpi_momentum_breakeven_carry"] = hb56_cpi_momentum_breakeven_carry
+
+
+def hb57_fomc_window_bund_hedged(hid="HB57_fomc_window_bund_hedged"):
+    y = _hist("fred_cmt_yields")
+    Y = y[y.sid.isin(["DGS10", "DGS30"])].pivot_table(index="ts", columns="sid", values="v").sort_index()
+    Y.index = pd.to_datetime(Y.index, utc=True).normalize()
+    e = _hist("ecb_aaa_yields"); E = e[e.sid == "EA_AAA_PY_10Y"].copy()
+    ea = pd.Series(E.v.to_numpy(), index=pd.to_datetime(E.ts, utc=True).dt.normalize()).groupby(level=0).last()
+    J = pd.concat([Y, ea.rename("EA10")], axis=1, join="inner").dropna()["2004-09-01":]
+    idx = J.index; fd = _fomc_dates(); pos = {}
+    for sid, dur in (("DGS10", 8.0), ("DGS30", 17.0)):
+        r = (-dur * (J[sid].diff() - J.EA10.diff()) / 100).fillna(0.0)
+        for w, offs in (("A", (-1, 0, 1)), ("C", (0, 1))):
+            pos[f"US{sid[3:]}_EA10_{w}"] = (_event_window_pos(idx, fd, offs), r)
+    return _sig_test_c(hid, pos, 2.0, "US CMT minus euro AAA 10y, DV01-matched, in FOMC windows.", 3)
+
+
+def hb58_fomc_window_uncertainty_sized(hid="HB58_fomc_window_uncertainty_sized"):
+    y = _hist("fred_cmt_yields")
+    Y = y[y.sid.isin(["DGS10", "DGS30"])].pivot_table(index="ts", columns="sid", values="v").sort_index()
+    Y.index = pd.to_datetime(Y.index, utc=True).normalize()
+    mv = _hist("move_index"); mv = pd.Series(mv.c.to_numpy(), index=pd.to_datetime(mv.ts, utc=True).dt.normalize()).groupby(level=0).last()
+    Y = Y["2003-11-01":].dropna(); idx = Y.index
+    m = mv.reindex(idx, method="ffill"); med = m.rolling(252, min_periods=200).median()
+    fd = _fomc_dates(); ii = np.searchsorted(idx.values, fd.values); ii = ii[(ii >= 2) & (ii < len(idx) - 2)]
+    pos = {}
+    for sid, dur in (("DGS10", 8.0), ("DGS30", 17.0)):
+        r = (-dur * Y[sid].diff() / 100).fillna(0.0)
+        for mode in ("cont", "bin"):
+            p = np.zeros(len(idx))
+            for t in ii:
+                ratio = m.iloc[t - 2] / med.iloc[t - 2] if med.iloc[t - 2] == med.iloc[t - 2] else 1.0
+                sz = float(np.clip(ratio, 0.5, 2.0)) if mode == "cont" else (1.5 if ratio > 1 else 0.5)
+                p[t - 1:t + 2] = sz
+            pos[f"{sid[3:]}y_{mode}"] = (pd.Series(p, index=idx), r)
+    return _sig_test_c(hid, pos, 1.0, "FOMC window A sized by MOVE vs its 252-day median at the close of t-2.", 3)
+
+
+EXPERIMENTS["HB57_fomc_window_bund_hedged"] = hb57_fomc_window_bund_hedged
+EXPERIMENTS["HB58_fomc_window_uncertainty_sized"] = hb58_fomc_window_uncertainty_sized

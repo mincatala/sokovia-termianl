@@ -33,3 +33,10 @@ Secondary lines frozen for the same one-shot 2026-2027 test (reported, not used 
 Frozen rule: short 10-year duration from the close of day 2 to the close of day 4 after each scheduled meeting (day 0 =
 meeting day). Same one-shot test on the 16 meetings of 2026-2027: pass if the sum of 10y yield changes on days 3-4 is above
 0 and the mean daily change on those days is above the mean on all other days. Research: OOS 0.39, rejected on DSR 0.78 only.
+
+## FOMC cycle book (added 26 Dec 2026, before any look at 2026)
+
+Secondary line 3, frozen for the same one-shot test: long 10-year duration on days t-1, t, t+1 and short on days t+3, t+4
+(the HB49 and HB50 rules together, no new parameters). 1990-2025 at 1x 10-year duration, 1 bp cost: Sharpe 0.57, 1.8 %/yr,
+positive in all five eras (0.55 / 0.25 / 0.52 / 0.42 / 1.33). Reported, not used to pass the primary rule. Not validated:
+both legs failed the DSR on their own.

@@ -1,0 +1,96 @@
+{
+ "hid": "HB58_fomc_window_uncertainty_sized",
+ "title": "FOMC window sized by bond uncertainty: hold more duration into meetings when the MOVE index is high",
+ "run": "2026-12-26T09:59:45+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-22 21:00:00",
+ "chosen": [
+  [
+   "2012-09-05 21:00:00",
+   "10y_bin",
+   0.048839
+  ],
+  [
+   "2015-05-05 21:00:00",
+   "30y_bin",
+   0.029618
+  ],
+  [
+   "2017-12-29 21:00:00",
+   "30y_bin",
+   0.027097
+  ],
+  [
+   "2020-08-26 21:00:00",
+   "30y_bin",
+   0.0348
+  ],
+  [
+   "2023-04-25 21:00:00",
+   "30y_bin",
+   0.029631
+  ]
+ ],
+ "best_cfg": "30y_bin",
+ "oos": {
+  "sharpe_ann": 0.566485,
+  "ret_ann": 0.024323,
+  "vol_ann": 0.042936,
+  "sortino_ann": 0.649221,
+  "max_dd": -0.079703,
+  "turnover_ann": 15.470358,
+  "hit": 0.503145,
+  "exposure": 0.095697,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 2.106677,
+  "T": 3323
+ },
+ "dsr": {
+  "dsr": 0.844203,
+  "sr": 0.035685,
+  "sr0": 0.018257,
+  "n_trials": 4,
+  "T": 3323,
+  "skew": 1.080951,
+  "kurt": 76.381467
+ },
+ "pbo": {
+  "pbo": 0.669,
+  "n_comb": 2000,
+  "logit_median": -0.405465
+ },
+ "subperiods_sharpe": [
+  -0.184517,
+  0.951965,
+  0.738586
+ ],
+ "boot_p": 0.025974,
+ "placebo": {
+  "obs": 0.035511,
+  "p": 0.006645,
+  "null_mean": -0.001934,
+  "null_p95": 0.021904
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.563714,
+  "ret_ann": 0.029481,
+  "vol_ann": 0.052298,
+  "sortino_ann": 0.674865,
+  "max_dd": -0.140286,
+  "turnover_ann": 14.805599,
+  "hit": 0.505435,
+  "exposure": 0.095386,
+  "cost_ann": 0.001481,
+  "carry_ann": 0.0,
+  "nw_t": 2.58434,
+  "T": 5787
+ },
+ "notes": "FOMC window A sized by MOVE vs its 252-day median at the close of t-2.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.84 < 0.95",
+  "PBO 0.67 > 0.3"
+ ]
+}
