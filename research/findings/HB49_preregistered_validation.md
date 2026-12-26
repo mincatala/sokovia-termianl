@@ -27,3 +27,9 @@ Exploratory decomposition 1990-2025 (not evidence; chosen after seeing the resea
 Secondary lines frozen for the same one-shot 2026-2027 test (reported, not used to pass the primary rule):
 1. 10y + S&P 500 at equal risk (trailing 252-day vol, known) in window A.
 2. Portfolio: ZF month-end (last 3 trading days, 5y) + line 1, at equal risk.
+
+## HB50 short side (added 26 Dec 2026, before any look at 2026)
+
+Frozen rule: short 10-year duration from the close of day 2 to the close of day 4 after each scheduled meeting (day 0 =
+meeting day). Same one-shot test on the 16 meetings of 2026-2027: pass if the sum of 10y yield changes on days 3-4 is above
+0 and the mean daily change on those days is above the mean on all other days. Research: OOS 0.39, rejected on DSR 0.78 only.

@@ -1592,3 +1592,25 @@ def hb49_fomc_window_duration(hid="HB49_fomc_window_duration"):
 
 
 EXPERIMENTS["HB49_fomc_window_duration"] = hb49_fomc_window_duration
+
+
+def hb50_post_fomc_giveback_short(hid="HB50_post_fomc_giveback_short"):
+    import os
+    y = _hist("fred_cmt_yields")
+    Y = y[y.sid.isin(["DGS2", "DGS10"])].pivot_table(index="ts", columns="sid", values="v").sort_index()["1990-01-01":]
+    F = pd.read_csv(os.path.join(os.environ.get("SOKO_DB", ""), "hist", "fomc_scheduled.csv"))
+    fd = pd.to_datetime(F.fomc_date, utc=True)
+    pos = {}
+    for sid, dur in (("DGS2", 1.9), ("DGS10", 8.0)):
+        s = Y[sid].dropna(); idx = s.index
+        r = (-dur * s.diff() / 100).fillna(0.0)
+        ii = np.searchsorted(idx.values, fd.values); ii = ii[(ii >= 1) & (ii < len(idx) - 5)]
+        for w, days in (("d3", (3,)), ("d34", (3, 4))):
+            p = np.zeros(len(idx))
+            for t in ii:
+                for k in days: p[t + k] = -1.0
+            pos[f"{sid[3:]}y_{w}"] = (pd.Series(p, index=idx), r)
+    return _sig_test_c(hid, pos, 1.0, "FRED CMT; short duration on day 3 (or 3-4) after scheduled FOMC meetings.", 2)
+
+
+EXPERIMENTS["HB50_post_fomc_giveback_short"] = hb50_post_fomc_giveback_short
