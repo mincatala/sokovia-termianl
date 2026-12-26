@@ -40,3 +40,10 @@ Secondary line 3, frozen for the same one-shot test: long 10-year duration on da
 (the HB49 and HB50 rules together, no new parameters). 1990-2025 at 1x 10-year duration, 1 bp cost: Sharpe 0.57, 1.8 %/yr,
 positive in all five eras (0.55 / 0.25 / 0.52 / 0.42 / 1.33). Reported, not used to pass the primary rule. Not validated:
 both legs failed the DSR on their own.
+
+## 2026 opened early (26 Dec 2026, owner's decision)
+
+Pau chose to open the 8 scheduled meetings of 2026 now for the validation report, instead of waiting for the end of 2027.
+Rules applied exactly as frozen above (primary HB49 rule, HB50 short rule, secondary lines 1-3). From now on the clean
+one-shot test rests only on the 8 meetings of 2027, with the same pass conditions scaled to 8 meetings. 2026 results are
+reported in research/checks/fomc_cycle_pdf and in the PDF, and cannot be used again as unseen data.
