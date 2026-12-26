@@ -492,3 +492,7 @@
 {"hid":"HB60_foreign_official_selling","run":"2026-12-26T10:28:45+00:00","cfg":"5y_B","sr":-0.0028605957468930084,"T":4621}
 {"hid":"HB60_foreign_official_selling","run":"2026-12-26T10:28:45+00:00","cfg":"10y_A","sr":0.008732438258096397,"T":4621}
 {"hid":"HB60_foreign_official_selling","run":"2026-12-26T10:28:45+00:00","cfg":"10y_B","sr":-0.005918448968865599,"T":4621}
+{"hid":"HB61_turn_of_month_small_markets","run":"2026-12-26T10:37:21+00:00","cfg":"em_TOM","sr":0.024698227316975272,"T":7482}
+{"hid":"HB61_turn_of_month_small_markets","run":"2026-12-26T10:37:21+00:00","cfg":"em_F3","sr":0.01958496118418873,"T":7482}
+{"hid":"HB61_turn_of_month_small_markets","run":"2026-12-26T10:37:21+00:00","cfg":"em_small_TOM","sr":0.02169628080200418,"T":7482}
+{"hid":"HB61_turn_of_month_small_markets","run":"2026-12-26T10:37:21+00:00","cfg":"em_small_F3","sr":0.017176064130856476,"T":7482}

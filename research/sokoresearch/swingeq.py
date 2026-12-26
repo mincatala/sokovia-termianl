@@ -1837,3 +1837,27 @@ def hb60_foreign_official_selling(hid="HB60_foreign_official_selling"):
 
 EXPERIMENTS["HB59_index_extension_size"] = hb59_index_extension_size
 EXPERIMENTS["HB60_foreign_official_selling"] = hb60_foreign_official_selling
+
+
+def hb61_turn_of_month_small_markets(hid="HB61_turn_of_month_small_markets"):
+    em = ["EWA", "EWH", "EWS", "EWT", "EWW", "EWY", "EWZ", "EPHE", "EIDO", "THD", "ECH", "EPU", "EZA", "TUR", "EIS", "ENZL", "VNM"]
+    sm = ["IWC", "EWX", "SCZ", "IWM"]
+    a = pd.concat([_hist("yahoo_daily")[["sym", "ts", "ac"]], _hist("yahoo_illiquid")[["sym", "ts", "ac"]]])
+    a["ts"] = pd.to_datetime(a.ts, utc=True).dt.normalize()
+    P = a[a.sym.isin(em + sm + ["SPY"])].drop_duplicates(["sym", "ts"], keep="last").pivot_table(index="ts", columns="sym", values="ac").sort_index()
+    P = P[P.SPY.notna()]["1996-04-01":]
+    R = np.log(P).diff()
+    idx = R.index; naive = idx.tz_localize(None)
+    ym = pd.Series(naive.to_period("M"), index=idx); k = pd.Series(np.arange(len(idx)), index=idx)
+    fe = (k.groupby(ym).transform("count") - k.groupby(ym).cumcount()).to_numpy(); fs = (k.groupby(ym).cumcount() + 1).to_numpy()
+    last_month = (ym == ym.iloc[-1]).to_numpy()
+    W = {"TOM": ((fe == 1) | (fs <= 3)) & ~(last_month & (fe == 1)), "F3": fs <= 3}
+    pos = {}
+    for bn, members in (("em", em), ("em_small", em + sm)):
+        r = R[members].mean(axis=1).fillna(0.0)
+        for wn, w in W.items():
+            pos[f"{bn}_{wn}"] = (pd.Series(w.astype(float), index=idx), r)
+    return _sig_test_c(hid, pos, 10.0, "Equal-weight EM/small-country (and small-cap) ETF basket at the turn of the month.", 4)
+
+
+EXPERIMENTS["HB61_turn_of_month_small_markets"] = hb61_turn_of_month_small_markets

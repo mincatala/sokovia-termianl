@@ -1,0 +1,20 @@
+id = "HB61_turn_of_month_small_markets"
+title = "Turn of the month in small and illiquid equity markets: hold an equal-weight basket only around the month change"
+hypothesis = """Monthly money (payroll savings plans, pension contributions, monthly fund subscriptions, remittance-funded
+saving in emerging markets) reaches equity markets at the turn of the month. In small, illiquid markets there is little
+arbitrage capital to absorb it, so prices rise on the last trading day and the first days of the month (McConnell and Xu
+2008 find the turn-of-month effect in most countries). A scan of 54 less liquid assets on 26 Dec 2026 found the strongest
+calendar patterns in Philippines and EM small caps at the turn of the month; to avoid picking winners, the test uses the
+whole pre-defined basket, not the best ETFs."""
+payer = """Investors whose contributions arrive on fixed dates and are invested at once, in markets with little arbitrage
+capital. Registered after the scan (disclosed), before this backtest. Basket fixed in advance: every EM and small-country
+ETF in the scan."""
+data = ["Yahoo adjusted closes (US-listed ETFs as research proxies): EWA EWH EWS EWT EWW EWY EWZ EPHE EIDO THD ECH EPU EZA TUR EIS ENZL VNM, and small caps IWC EWX SCZ IWM; 1996-2026"]
+universe = ["equal-weight daily log return of the members trading that day"]
+bar = "TOM = last trading day of the month + first 3 trading days (entry at the close of the 2nd-last day); F3 = first 3 trading days (entry at the last close)"
+configs = "{EM and small-country basket (17), the same plus the 4 small-cap ETFs (21)} x {TOM, F3} = 4"
+costs = "10 bp per unit of change (illiquid ETF spreads and commission)"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the position"
+kill = "rejected if the gate fails, or if 1996-2010 and 2011-2025 disagree in sign; UCITS tradability checked only if it passes"
+registered = "2026-12-26"
