@@ -1,0 +1,100 @@
+"""Offline check of the oil bot's New York session rules (v1.2): no network, a copy of oil-quant-satellite in a temp
+folder, synthetic Hyperliquid candles. Run: python tools/oil_session_test.py"""
+import datetime as dt
+import importlib
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+src = Path(__file__).resolve().parent.parent / "oil-quant-satellite"
+tmp = Path(tempfile.mkdtemp()) / "oil"
+shutil.copytree(src, tmp, ignore=shutil.ignore_patterns("data", "__pycache__"))
+sys.path.insert(0, str(tmp))
+import pandas as pd
+oq = importlib.import_module("oq_common")
+M5 = importlib.import_module("05_hyperliquid_bot")
+M4 = importlib.import_module("04_train_model")
+
+CLOCK = [dt.datetime(2026, 12, 28, 13, 0, tzinfo=dt.timezone.utc)]
+for m in (oq, M5, M4):
+    m.now_utc = lambda: CLOCK[0]
+con = oq.connect()
+
+# 30 daily candles (ATR) and 1h candles for both oils around Mon 28 Dec 2026 (EST: 09:00 ET = 14:00 UTC)
+rows = []
+for coin, base in (("xyz:CL", 80.0), ("xyz:BRENTOIL", 88.0)):
+    for i in range(30):
+        d = pd.Timestamp("2026-11-28") + pd.Timedelta(days=i)
+        rows.append((coin, "1d", d, base, base + 1, base - 1, base, 1e5))
+    for h in range(0, 24 * 4):
+        t = pd.Timestamp("2026-12-26") + pd.Timedelta(hours=h)
+        rows.append((coin, "1h", t, base, base + 0.05, base - 0.05, base, 1e3))
+con.executemany("insert or replace into hl_candles values (?,?,?,?,?,?,?,?)", rows)
+for model in ("wti", "brent"):
+    con.execute("insert into predictions values (?,?,?,?,?,?,?)", [dt.datetime(2026, 12, 28, 13, 56), model, "2026-12-28", 0.7, "LONG", "x", "{}"])
+mids = {"xyz:CL": 80.0, "xyz:BRENTOIL": 88.0}
+
+def at(h, m=0):
+    CLOCK[0] = dt.datetime(2026, 12, 28, h, m, tzinfo=dt.timezone.utc)
+
+ok = True
+def check(name, cond):
+    global ok
+    print(("PASS " if cond else "FAIL ") + name)
+    ok &= bool(cond)
+
+# freeze window
+check("freeze open 13:56 UTC (08:56 ET)", M4.freeze_open(dt.date(2026, 12, 28), dt.datetime(2026, 12, 28, 13, 56)))
+check("freeze closed 14:01 UTC (09:01 ET)", not M4.freeze_open(dt.date(2026, 12, 28), dt.datetime(2026, 12, 28, 14, 1)))
+check("no freeze on Christmas", not M4.freeze_open(dt.date(2026, 12, 25), dt.datetime(2026, 12, 25, 13, 56)))
+check("summer freeze 12:56 UTC (08:56 EDT)", M4.freeze_open(dt.date(2027, 7, 1), dt.datetime(2027, 7, 1, 12, 56)))
+
+at(13, 30)                     # 08:30 ET: before the open
+M5.tick(con, mids)
+check("no entry before 09:00 ET", len(M5.open_trades(con)) == 0)
+at(14, 1)                      # 09:01 ET
+M5.tick(con, mids)
+check("entries at the open (2 books' original: WTI + Brent)", len(M5.open_trades(con)) == 2)
+at(19, 30)                     # 14:30 ET: still open
+M5.tick(con, mids)
+check("still open at 14:30 ET", len(M5.open_trades(con)) == 2)
+at(20, 0)                      # 15:00 ET
+M5.tick(con, mids)
+check("flat at 15:00 ET", len(M5.open_trades(con)) == 0)
+r = con.execute("select distinct reason from paper_trades").fetchall()
+check("reason = session end", r == [("session end",)])
+
+# catch-up: an entry at 09:01 ET, PC off until the next morning → closed at the 15:00 ET bar's open
+con.execute("delete from paper_trades")
+for model in ("wti", "brent"):
+    con.execute("delete from predictions where model=?", [model])
+    con.execute("insert into predictions values (?,?,?,?,?,?,?)", [dt.datetime(2026, 12, 28, 13, 56), model, "2026-12-28", 0.7, "LONG", "x", "{}"])
+at(14, 1)
+M5.tick(con, mids)
+at(23, 59)
+con.execute("update hl_candles set open = 81.5 where coin='xyz:CL' and interval='1h' and t = ?", [pd.Timestamp("2026-12-28 20:00")])
+at(8, 0); CLOCK[0] = dt.datetime(2026, 12, 29, 8, 0, tzinfo=dt.timezone.utc)
+M5.catch_up(con, pd.Timestamp("2026-12-28 14:30"))
+x = con.execute("select exit, exit_t, reason from paper_trades where model='wti' and mode='paper'").fetchall()
+check("replayed exit at 15:00 ET bar open", x and abs(x[0][0] - 81.5) < 1e-9 and x[0][1] == dt.datetime(2026, 12, 28, 20, 0) and x[0][2].startswith("session end"))
+
+# weekend: Saturday 2 Jan 2027 14:30 UTC, a prediction row present → no entry
+con.execute("delete from paper_trades")
+con.execute("insert or replace into predictions values (?,?,?,?,?,?,?)", [dt.datetime(2027, 1, 2, 13, 56), "wti", "2027-01-02", 0.7, "LONG", "x", "{}"])
+CLOCK[0] = dt.datetime(2027, 1, 2, 14, 30, tzinfo=dt.timezone.utc)
+M5.tick(con, mids)
+check("no trade on Saturday", len(M5.open_trades(con)) == 0)
+# forward record: a v1.2 prediction is scored on its session (open of the 09:00 ET bar → close of the 14:00 ET bar)
+RP = importlib.import_module("run_paper")
+RP.now_utc = lambda: CLOCK[0]
+con.execute("update hl_candles set open = 80.0 where coin='xyz:CL' and interval='1h' and t = ?", [pd.Timestamp("2026-12-28 14:00")])
+con.execute("update hl_candles set close = 80.8 where coin='xyz:CL' and interval='1h' and t = ?", [pd.Timestamp("2026-12-28 19:00")])
+CLOCK[0] = dt.datetime(2026, 12, 29, 8, 0, tzinfo=dt.timezone.utc)
+rec = RP.record(con)
+w = [r for r in rec["wti"]["last"] if r["day"] == "2026-12-28"]
+check("record scores 28 Dec on the session (+1 %)", w and w[0]["on"] == "session" and abs(w[0]["ret"] - 0.01) < 1e-6)
+con.close()
+shutil.rmtree(tmp.parent, ignore_errors=True)
+print("ALL PASS" if ok else "SOME FAILED")
+sys.exit(0 if ok else 1)
