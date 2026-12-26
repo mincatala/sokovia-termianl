@@ -286,7 +286,7 @@ async def main():
     update_state(pipeline={"version": VERSION, "started": now_utc().isoformat(timespec="seconds"), "python": sys.version.split()[0],
                            "mode": M5.MODE})
     live = {}
-    journal("start", f"Pipeline {VERSION} started in {M5.MODE} mode: AIS feeds, Hyperliquid every minute, bias frozen 08:55 ET, trades only the New York session 09:00-15:00 ET on NYMEX days (books: original, variant, retail), Sentinel-1 every 6 h.")
+    journal("start", f"Pipeline {VERSION} started in {M5.MODE} mode: AIS feeds, Hyperliquid every minute, bias frozen 08:55 ET, only the retail intraday book trades (NY session, VWAP pullback; original and variant retired, OIL_BOOKS turns them back on), Sentinel-1 every 6 h.")
 
     try:   # PC was off: fetch the missed 1h candles and book what happened meanwhile (stops, targets, variant entries)
         cur = con.cursor()

@@ -30,6 +30,10 @@ SIZE_MIN, SIZE_MAX = 2, 3          # barrels (1 unit of xyz:CL / xyz:BRENTOIL = 
 ATR_N, SL_ATR, TP_R = 14, 1.5, 2.0
 TAKER_FEE = 0.00045                # Hyperliquid base-tier taker fee per side (check the market's own fee in the app)
 COINS = {m: c for m, (_, c) in INSTRUMENTS.items()}
+# Books that may open new trades (26 Dec, Pau: «deja solo el intradiario»). The original (daily model) and the variant
+# (bias + 1h) are retired: their open trades still close by their own rules and their history stays, but they open
+# nothing new. OIL_BOOKS=original,variant,retail turns them back on.
+BOOKS = {b.strip() for b in os.environ.get("OIL_BOOKS", "retail").lower().split(",") if b.strip()}
 
 
 def atr(con, coin, n=ATR_N):
@@ -181,7 +185,7 @@ def tick(con, mids, funding=None):
             sign = 1 if t.side == "LONG" else -1
             run(con, "update paper_trades set funding_usd = funding_usd - ? where id=?", [sign * funding[t.coin] * px * t.size_bbl, t.id])
 
-    if not in_session(now):
+    if not in_session(now) or "original" not in BOOKS:
         return summary(con, mids)
     sig = {m: run(con, "select signal from predictions where model=? and day=?", [m, str(today)]) for m in COINS}
     slots = len(open_trades(con)) + sum(1 for m, r in sig.items() if r and r[0][0] in ("LONG", "SHORT")
@@ -248,7 +252,7 @@ def tick_v2(con, mids):
     09:00-14:00 ET, out at 15:00 ET like the original (v1.2). Paper only, its own book (mode v2-bias-tech)."""
     now = now_utc()
     today = session_day(now)
-    if not in_session(now):
+    if not in_session(now) or "variant" not in BOOKS:
         return
     for model, coin in COINS.items():
         p = run(con, "select prob_green from predictions where model=? and day=?", [model, str(today)])
@@ -461,8 +465,8 @@ def catch_up(con, since=None):
             at, px, why = x
             _close(con, t, px, why + REPLAY, at=at.to_pydatetime(), funding=t.funding_usd + _fund(con, t.coin, t.side, t.size_bbl, px, max(pd.Timestamp(t.entry_t), since), at))
             n += 1
-    # 2) variant entries on the missed bars
-    for model, coin in COINS.items():
+    # 2) variant entries on the missed bars (only while the variant book is on)
+    for model, coin in (COINS.items() if "variant" in BOOKS else ()):
         d = _bars(con, coin, since - pd.Timedelta(hours=100))
         if len(d) < 32:
             continue
