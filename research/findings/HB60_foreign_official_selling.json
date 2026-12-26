@@ -1,0 +1,97 @@
+{
+ "hid": "HB60_foreign_official_selling",
+ "title": "Foreign official selling: falling Fed custody holdings for foreign central banks predict higher Treasury yields",
+ "run": "2026-12-26T10:28:45+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-22 21:00:00",
+ "chosen": [
+  [
+   "2014-11-19 21:00:00",
+   "5y_A",
+   0.014136
+  ],
+  [
+   "2017-02-07 21:00:00",
+   "5y_A",
+   0.008929
+  ],
+  [
+   "2019-04-29 21:00:00",
+   "5y_A",
+   0.01361
+  ],
+  [
+   "2021-07-14 21:00:00",
+   "5y_A",
+   0.012386
+  ],
+  [
+   "2023-10-02 21:00:00",
+   "5y_A",
+   0.014015
+  ]
+ ],
+ "best_cfg": "5y_A",
+ "oos": {
+  "sharpe_ann": 0.271253,
+  "ret_ann": 0.011394,
+  "vol_ann": 0.042007,
+  "sortino_ann": 0.379123,
+  "max_dd": -0.080649,
+  "turnover_ann": 23.082582,
+  "hit": 0.45907,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.907061,
+  "T": 2773
+ },
+ "dsr": {
+  "dsr": 0.439466,
+  "sr": 0.017087,
+  "sr0": 0.019981,
+  "n_trials": 4,
+  "T": 2773,
+  "skew": -0.007581,
+  "kurt": 7.027302
+ },
+ "pbo": {
+  "pbo": 0.182,
+  "n_comb": 2000,
+  "logit_median": 1.386294
+ },
+ "subperiods_sharpe": [
+  0.318249,
+  0.31137,
+  0.234139
+ ],
+ "boot_p": 0.187812,
+ "placebo": {
+  "obs": 0.019217,
+  "p": 0.056478,
+  "null_mean": -0.003037,
+  "null_p95": 0.020681
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.305063,
+  "ret_ann": 0.012011,
+  "vol_ann": 0.039371,
+  "sortino_ann": 0.409125,
+  "max_dd": -0.117388,
+  "turnover_ann": 18.676247,
+  "hit": 0.463792,
+  "exposure": 0.995073,
+  "cost_ann": 0.001868,
+  "carry_ann": 0.0,
+  "nw_t": 1.395873,
+  "T": 4871
+ },
+ "notes": "Duration signed by the 4-week change in Fed custody holdings for foreign official accounts.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.44 < 0.95",
+  "bootstrap p 0.188 > 0.05",
+  "placebo p 0.056 > 0.05"
+ ]
+}

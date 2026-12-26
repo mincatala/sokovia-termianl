@@ -484,3 +484,11 @@
 {"hid":"HB58_fomc_window_uncertainty_sized","run":"2026-12-26T09:59:45+00:00","cfg":"10y_bin","sr":0.03482849931639432,"T":5537}
 {"hid":"HB58_fomc_window_uncertainty_sized","run":"2026-12-26T09:59:45+00:00","cfg":"30y_cont","sr":0.030738844308143002,"T":5537}
 {"hid":"HB58_fomc_window_uncertainty_sized","run":"2026-12-26T09:59:45+00:00","cfg":"30y_bin","sr":0.03593927036774637,"T":5537}
+{"hid":"HB59_index_extension_size","run":"2026-12-26T10:28:42+00:00","cfg":"5y_terc","sr":0.006490904313042942,"T":9249}
+{"hid":"HB59_index_extension_size","run":"2026-12-26T10:28:42+00:00","cfg":"5y_med","sr":0.013250101059994513,"T":9249}
+{"hid":"HB59_index_extension_size","run":"2026-12-26T10:28:42+00:00","cfg":"10y_terc","sr":0.01079382615980438,"T":9249}
+{"hid":"HB59_index_extension_size","run":"2026-12-26T10:28:42+00:00","cfg":"10y_med","sr":0.01591786026732389,"T":9249}
+{"hid":"HB60_foreign_official_selling","run":"2026-12-26T10:28:45+00:00","cfg":"5y_A","sr":0.015948104000748232,"T":4621}
+{"hid":"HB60_foreign_official_selling","run":"2026-12-26T10:28:45+00:00","cfg":"5y_B","sr":-0.0028605957468930084,"T":4621}
+{"hid":"HB60_foreign_official_selling","run":"2026-12-26T10:28:45+00:00","cfg":"10y_A","sr":0.008732438258096397,"T":4621}
+{"hid":"HB60_foreign_official_selling","run":"2026-12-26T10:28:45+00:00","cfg":"10y_B","sr":-0.005918448968865599,"T":4621}

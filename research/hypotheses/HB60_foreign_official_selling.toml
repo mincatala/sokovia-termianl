@@ -1,0 +1,18 @@
+id = "HB60_foreign_official_selling"
+title = "Foreign official selling: falling Fed custody holdings for foreign central banks predict higher Treasury yields"
+hypothesis = """Foreign central banks sell Treasuries when they defend their currencies or need dollars (China 2015-16, Japan
+2022, 2024), and those sales come in waves lasting weeks, regardless of price. The Fed's weekly H.4.1 reports marketable
+Treasuries held in custody for foreign official accounts (FRED WMTSECL1, face value, released Thursday 16:30 ET). If the
+selling is persistent and not fully priced on release, a falling 4-week change predicts falling Treasury prices over the
+next weeks, and a rising one (reserve accumulation) predicts rising prices."""
+payer = """Foreign official reserve managers forced to sell (or buy) for FX reasons, price-insensitive and persistent.
+Registered 26 Dec 2026 before looking at custody changes against yields."""
+data = ["FRED WMTSECL1 weekly (Wednesday level) 2007-2026, usable from the Friday close after release; FRED DGS5, DGS10"]
+universe = ["5-year (duration 4.4) and 10-year (duration 8) constant-maturity returns, r = -D x dy"]
+bar = "weekly signal from the Friday close: A = sign of the 4-week log change, held one week; B = 4-week change below its expanding 10th percentile (short) or above the 90th (long), held 4 weeks, flat otherwise (expanding from 104 weeks)"
+configs = "{5y, 10y} x {A sign weekly, B extremes 4 weeks} = 4"
+costs = "1 bp per unit of change"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the position"
+kill = "rejected if the gate fails, or if 2008-2016 and 2017-2025 disagree in sign"
+registered = "2026-12-26"

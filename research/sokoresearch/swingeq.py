@@ -1778,3 +1778,62 @@ def hb58_fomc_window_uncertainty_sized(hid="HB58_fomc_window_uncertainty_sized")
 
 EXPERIMENTS["HB57_fomc_window_bund_hedged"] = hb57_fomc_window_bund_hedged
 EXPERIMENTS["HB58_fomc_window_uncertainty_sized"] = hb58_fomc_window_uncertainty_sized
+
+
+def _ext_proxy(idx):
+    """Month-end index-extension proxy per month, using only issues announced by the entry day (4th-last trading day)."""
+    a = _hist("treasury_auctions").dropna(subset=["issue_date", "maturity_date", "offering_amt"])
+    T = (a.maturity_date - a.issue_date).dt.days / 365.25
+    a = a.assign(dd=a.offering_amt * ((1 - 1.02 ** (-2 * T)) / 0.04 - 6.0), m=a.issue_date.dt.to_period("M"))
+    ix = idx.tz_localize(None) if idx.tz is not None else idx
+    ym = pd.Series(ix.to_period("M"), index=ix); rank = ym.groupby(ym).cumcount(ascending=False)
+    entry = pd.Series(ix[rank.to_numpy() == 3], index=ym[rank.to_numpy() == 3].to_numpy())
+    vals = {}
+    for m, d0 in entry.items():
+        x = a[(a.m == m) & (a.announcemt_date <= d0)]; vals[m] = (x.dd.sum(), x.offering_amt.sum())
+    E = pd.DataFrame(vals, index=["dd", "amt"]).T.sort_index()
+    return (E.dd / E.amt.shift(1).rolling(12, min_periods=12).mean()).replace([np.inf, -np.inf], np.nan)
+
+
+def hb59_index_extension_size(hid="HB59_index_extension_size"):
+    y = _hist("fred_cmt_yields")
+    Y = y[y.sid.isin(["DGS5", "DGS10"])].pivot_table(index="ts", columns="sid", values="v").sort_index()["1989-01-01":].dropna()
+    idx = Y.index; win = _last_k_days(idx, 3)
+    ratio = _ext_proxy(idx)
+    ym = pd.Series((idx.tz_localize(None) if idx.tz is not None else idx).to_period("M"), index=idx)
+    lo_t = ratio.expanding(36).quantile(1 / 3).shift(1); hi_t = ratio.expanding(36).quantile(2 / 3).shift(1); md = ratio.expanding(36).median().shift(1)
+    sig = {"terc": (ratio >= hi_t).astype(float) * 0.5 - (ratio <= lo_t).astype(float) * 0.5,
+           "med": np.where(ratio > md, 0.5, -0.5)}
+    sig["med"] = pd.Series(sig["med"], index=ratio.index).where(md.notna(), 0.0)
+    sig["terc"] = sig["terc"].where(hi_t.notna(), 0.0)
+    pos = {}
+    for sid, dur in (("DGS5", 4.4), ("DGS10", 8.0)):
+        r = (-dur * Y[sid].diff() / 100).fillna(0.0)
+        for k, s in sig.items():
+            p = win * ym.map(s).fillna(0.0).to_numpy()
+            pos[f"{sid[3:]}y_{k}"] = (pd.Series(p.to_numpy() if hasattr(p, "to_numpy") else p, index=idx), r)
+    return _sig_test_c(hid, pos, 1.0, "Overlay on the month-end window sized by the index-extension proxy (Fiscal Data auctions).", 3)
+
+
+def hb60_foreign_official_selling(hid="HB60_foreign_official_selling"):
+    y = _hist("fred_cmt_yields")
+    Y = y[y.sid.isin(["DGS5", "DGS10"])].pivot_table(index="ts", columns="sid", values="v").sort_index()["2007-07-01":].dropna()
+    idx = Y.index
+    c = _hist("fred_custody"); s = pd.Series(np.log(c.v.to_numpy()), index=pd.to_datetime(c.tk, utc=True).dt.normalize()).sort_index()
+    d4 = s.diff(4).dropna()
+    A = np.sign(d4)
+    lo = d4.expanding(104).quantile(0.10).shift(1); hi = d4.expanding(104).quantile(0.90).shift(1)
+    ext = pd.Series(np.where(d4 <= lo, -1.0, np.where(d4 >= hi, 1.0, np.nan)), index=d4.index)
+    ext = ext.where(lo.notna())
+    B = ext.ffill(limit=3).fillna(0.0)                                   # an extreme signal stays on for 4 weekly releases
+    pos = {}
+    for sid, dur in (("DGS5", 4.4), ("DGS10", 8.0)):
+        r = (-dur * Y[sid].diff() / 100).fillna(0.0)
+        for k, sg in (("A", A), ("B", B)):
+            p = sg.reindex(idx.union(sg.index)).ffill().reindex(idx).shift(1).fillna(0.0)   # known at the Friday close, earns from the next day
+            pos[f"{sid[3:]}y_{k}"] = (p, r)
+    return _sig_test_c(hid, pos, 1.0, "Duration signed by the 4-week change in Fed custody holdings for foreign official accounts.", 5)
+
+
+EXPERIMENTS["HB59_index_extension_size"] = hb59_index_extension_size
+EXPERIMENTS["HB60_foreign_official_selling"] = hb60_foreign_official_selling
