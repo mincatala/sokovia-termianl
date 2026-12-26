@@ -51,3 +51,26 @@ from the previous 60 months. Scored against the consensus on the first print.
 It beat the consensus in the calm years and lost in the 2021-23 shock; the registered follow-up on untouched 2023-25
 data failed too, so core CPI bottom-up is closed. The surveyed economists use the same inputs (Manheim, jet fuel, the
 rent panel) and adapt faster when the regime changes.
+
+## 4. Round 3: models that adapt (`adaptive.py`, `dma.py`, spec `SPEC3_adaptive.md`)
+Dynamic Model Averaging (Koop and Korobilis 2012; eDMA defaults: δ over {0.90, 0.95, 0.99}, α 0.99, β 0.96, g 100):
+every subset of the round-1 regressors as a time-varying regression, weights moved by recent predictive accuracy, the
+intercept-only model (= the consensus) as the fall-back. Core CPI adds the gap to an adaptive bottom-up forecast (each of
+the 14 components by DMA). `python3 dma.py` checks the filter: recursive OLS in the limit (gap 7e-10), tracks a
+synthetic break (RMSE 0.32 vs OLS 1.34), keeps noise out.
+
+| Skill vs consensus (1 − RMSE ratio) | 2012-17 | 2018-Mar 2023 | Apr 2023-Mar 2025 |
+|---|---|---|---|
+| Headline CPI | +2.2 % | −3.1 % | −2.8 % |
+| Core CPI (confirmation seen once before) | +6.6 % (p 0.011, 0.09 after ×8) | −11.1 % | +2.9 % |
+| Core PCE | +0.6 % | −1.3 % | −3.0 % |
+| Payrolls | −2.6 % | −11.7 % | +2.8 % |
+| Unemployment rate | +3.7 % | +1.1 % | −4.0 % |
+| Retail sales | −1.3 % | −3.0 % | −10.6 % |
+| Retail ex autos | +1.7 % | −1.8 % | −11.4 % |
+| Weekly claims | −1.1 % | +0.8 % | +1.7 % |
+
+Nothing passes. The weights show why: for core CPI the weight on the consensus fell to 2-4 % in 2019-21, so the model
+trusted the bottom-up gap right into the shock and only moved back (11 %) in 2022. With the literature's forgetting
+(α 0.99 ≈ 100 months of memory) a monthly model adapts in years; the surveyed economists adapt in weeks. Adaptive
+bottom-up alone: 0.077 vs 0.086 (2012-17), 0.139 vs 0.115 (2018-Mar 2023), 0.077 vs 0.076 (2023-25).
