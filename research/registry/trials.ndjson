@@ -399,3 +399,15 @@
 {"hid":"HB37_treasury_auction_cycle","run":"2026-12-26T09:05:30+00:00","cfg":"10_post","sr":0.024761468120928543,"T":8999}
 {"hid":"HB37_treasury_auction_cycle","run":"2026-12-26T09:05:30+00:00","cfg":"30_ls","sr":0.027166207936094616,"T":8999}
 {"hid":"HB37_treasury_auction_cycle","run":"2026-12-26T09:05:30+00:00","cfg":"30_post","sr":0.018376572846686066,"T":8999}
+{"hid":"HB38_oil_predicts_stocks","run":"2026-12-26T09:07:18+00:00","cfg":"lb1_ls","sr":0.004806893787844469,"T":10073}
+{"hid":"HB38_oil_predicts_stocks","run":"2026-12-26T09:07:18+00:00","cfg":"lb1_lf","sr":0.005698023062487917,"T":10073}
+{"hid":"HB38_oil_predicts_stocks","run":"2026-12-26T09:07:18+00:00","cfg":"lb3_ls","sr":-0.004760226290873535,"T":10073}
+{"hid":"HB38_oil_predicts_stocks","run":"2026-12-26T09:07:18+00:00","cfg":"lb3_lf","sr":-0.0035553667523539386,"T":10073}
+{"hid":"HB40_credit_leads_stocks","run":"2026-12-26T09:07:22+00:00","cfg":"lb1_ls","sr":0.0031664467752390993,"T":10073}
+{"hid":"HB40_credit_leads_stocks","run":"2026-12-26T09:07:22+00:00","cfg":"lb1_lf","sr":0.005095177414066194,"T":10073}
+{"hid":"HB40_credit_leads_stocks","run":"2026-12-26T09:07:22+00:00","cfg":"lb3_ls","sr":-0.0020619339721476087,"T":10073}
+{"hid":"HB40_credit_leads_stocks","run":"2026-12-26T09:07:22+00:00","cfg":"lb3_lf","sr":-0.0029465050356870196,"T":10073}
+{"hid":"HB39_copper_gold_leads_yields","run":"2026-12-26T09:07:30+00:00","cfg":"lb1_ls","sr":0.0019545979858793345,"T":6053}
+{"hid":"HB39_copper_gold_leads_yields","run":"2026-12-26T09:07:30+00:00","cfg":"lb1_so","sr":0.0010537539423410847,"T":6053}
+{"hid":"HB39_copper_gold_leads_yields","run":"2026-12-26T09:07:30+00:00","cfg":"lb3_ls","sr":0.01838876064248616,"T":6053}
+{"hid":"HB39_copper_gold_leads_yields","run":"2026-12-26T09:07:30+00:00","cfg":"lb3_so","sr":0.016579894782568185,"T":6053}

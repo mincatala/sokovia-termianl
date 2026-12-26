@@ -1,0 +1,17 @@
+id = "HB40_credit_leads_stocks"
+title = "Credit leads stocks: a widening of corporate spreads last month predicts lower equity returns next month"
+hypothesis = """Corporate bond investors (insurers, banks, credit funds) are better informed about default risk and
+financing conditions, and credit spreads contain information about future activity (Gilchrist and Zakrajsek 2012); equity
+investors incorporate it with a delay. Hold the S&P 500 next month against the sign of last month's (or 3 months') change in
+the Baa-minus-10y spread."""
+payer = """Equity investors who are slower than credit investors to price a change in financing conditions. Registered
+26 Dec 2026 before looking."""
+data = ["FRED BAA10Y daily 1986-2026; yahoo ^GSPC"]
+universe = ["S&P 500"]
+bar = "monthly signal at month end; daily returns held through the next month"
+configs = "spread lookback {1, 3} months x {long/short, long/flat (flat after widening)} = 4"
+costs = "1 bp per unit of change"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the monthly signal"
+kill = "rejected if the gate fails, or if 1987-2006 and 2007-2025 disagree in sign"
+registered = "2026-12-26"

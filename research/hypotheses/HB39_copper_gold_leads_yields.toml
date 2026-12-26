@@ -1,0 +1,17 @@
+id = "HB39_copper_gold_leads_yields"
+title = "Copper/gold leads the 10-year yield: a rising copper-to-gold ratio last month predicts higher yields next month"
+hypothesis = """Copper prices growth demand and gold prices fear and real-rate hedging; their ratio is a fast, market-traded
+read of global growth. Bond yields reflect growth too but through slower channels (macro data releases, Fed reaction), so
+the ratio's change diffuses into yields over the following weeks. Be short 10-year duration next month after the ratio
+rose and long after it fell."""
+payer = """Bond investors who wait for official growth data that commodity traders already priced. Registered 26 Dec 2026
+before looking."""
+data = ["hg_yahoo.csv copper continuous 2000-2026; yahoo GC=F gold; FRED DGS10"]
+universe = ["10-year constant maturity, r = -8 x change in yield"]
+bar = "monthly signal at month end; daily returns held through the next month"
+configs = "ratio lookback {1, 3} months x {long/short, short-only (flat after the ratio fell)} = 4"
+costs = "1 bp per unit of change"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the monthly signal"
+kill = "rejected if the gate fails, or if 2001-2012 and 2013-2025 disagree in sign"
+registered = "2026-12-26"

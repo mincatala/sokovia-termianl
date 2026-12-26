@@ -151,6 +151,9 @@ Nothing has passed. Every line is out of sample, net of costs; details in `resea
 | Weekly lead-lag scan 26 Dec 2026 (45 ETFs, weekly returns, lags 1/2/4 weeks, 5,940 tests, BH 2004-2014 then p < 0.01 2015-2025) | nothing passes. |
 | Crypto hourly lead-lag 26 Dec 2026 (BTC, ETH, BNB, SOL, XRP, DOGE on Binance, lags 1-3 h, 2020-22 vs 2023-25) | BTC does not lead alts: lag-1 correlations are −0.01 to −0.03 (slight reversal); after a > 2σ BTC hour the next alt hour moves −12 to +1 bp, below the 4.5 bp taker fee. Not registered. |
 | HB37 Treasury auction cycle (short 5 days before 10y/30y auctions, long 3 days after; FRED CMT 1990-2026) | rejected 26 Dec 2026: OOS 0.22, DSR 0.49, PBO 0.68, subperiods 0.82/−0.31/0.01. The post-auction rally (10y −3.5 bp in 1990-2007, −2.3 in 2008-16) is gone since 2017 (+0.2); the pre-auction rise holds only in the 30y (+2.5 bp in 2017-25). Caveat: the auction file has about 6 ten-year auctions a year, so some reopenings are missing. |
+| HB38 oil predicts stocks (Driesprong et al. 2008; S&P next month against last month's WTI change) | rejected 26 Dec 2026: OOS 0.08, DSR 0.25, boot p 0.34, placebo 0.27. |
+| HB39 copper/gold leads the 10y yield (short duration next month after the ratio rose) | rejected 26 Dec 2026: OOS 0.15 (3-month lookback), subperiods 0.43/0.52/−0.33, DSR 0.32, placebo 0.10. Worked to about 2019, lost since. |
+| HB40 credit leads stocks (S&P next month against last month's Baa−10y change; FRED BAA10Y fetched to research-hist/fred_extra.parquet) | rejected 26 Dec 2026: OOS 0.08, DSR 0.26, PBO 0.55. |
 
 Reading: the textbook premia (trend, carry, momentum, positioning) are weak or gone in liquid ETFs and futures
 since 2000 once costs, out-of-sample selection and every trial are counted. H2 and H7 are the only ones near the

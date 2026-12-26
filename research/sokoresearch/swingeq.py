@@ -1277,3 +1277,77 @@ def hb37_treasury_auction_cycle(hid="HB37_treasury_auction_cycle"):
 
 
 EXPERIMENTS["HB37_treasury_auction_cycle"] = hb37_treasury_auction_cycle
+
+
+def _monthly_sig_test(hid, msig, r, notes, cost_bp=1.0):
+    """msig: dict cfg -> monthly Series (PeriodIndex M) of positions decided at that month's end; r: daily returns."""
+    ym = r.index.tz_localize(None).to_period("M") if r.index.tz is not None else r.index.to_period("M")
+    pos = {}
+    for k, s in msig.items():
+        p = pd.Series(s.shift(1).reindex(ym).to_numpy(), index=r.index).fillna(0.0)
+        pos[k] = (p, s)
+    book = lambda p: _sig_book(p, r, cost_bp)
+    res = {k: book(p) for k, (p, _) in pos.items()}
+
+    def placebo(name):
+        s = pos[name][1].dropna(); rows = pd.Series(np.arange(len(s)), index=s.index)
+        def stat(q):
+            sh = pd.Series(s.to_numpy()[q.to_numpy()], index=s.index)
+            return stats.sharpe(book(pd.Series(sh.shift(1).reindex(ym).to_numpy(), index=r.index).fillna(0.0)).pnl)
+        return stat, rows
+
+    return gate.evaluate(hid, res, ppy=252, placebo_fn=placebo, horizon=21, holdout_days=365, notes=notes)
+
+
+def _fred_extra(sid):
+    d = _hist("fred_extra"); d = d[d.sid == sid]
+    return pd.Series(d.v.to_numpy(), index=pd.to_datetime(d.ts, utc=True)).sort_index()
+
+
+def _month_end(s):
+    s = s.dropna(); return s.groupby(s.index.tz_localize(None).to_period("M")).last()
+
+
+def _spx_r():
+    R = _yd_r(["^GSPC"]); return R["^GSPC"]["1986-01-01":].dropna()
+
+
+def hb38_oil_predicts_stocks(hid="HB38_oil_predicts_stocks"):
+    oil = _month_end(np.log(_fred_extra("DCOILWTICO")))
+    r = _spx_r(); msig = {}
+    for lb in (1, 3):
+        ch = oil.diff(lb)
+        msig[f"lb{lb}_ls"] = -np.sign(ch)
+        msig[f"lb{lb}_lf"] = (ch <= 0).astype(float).where(ch.notna())
+    return _monthly_sig_test(hid, msig, r, "WTI month-end log change; S&P 500 next month.")
+
+
+def hb39_copper_gold_leads_yields(hid="HB39_copper_gold_leads_yields"):
+    import os
+    hg = pd.read_csv(os.path.join(os.environ.get("SOKO_DB", ""), "hist", "hg_yahoo.csv"))
+    hg = pd.Series(hg.hg.to_numpy(), index=pd.to_datetime(hg.iloc[:, 0], utc=True).dt.normalize())
+    gc = _yd_px(["GC=F"])["c"]["GC=F"]
+    ratio = _month_end(np.log(hg.groupby(level=0).last()).sub(np.log(gc), fill_value=np.nan).dropna())
+    y = _hist("fred_cmt_yields"); y10 = y[y.sid == "DGS10"].set_index("ts").v.sort_index()
+    r = (-8.0 * y10.diff() / 100).dropna()["2000-09-01":]
+    msig = {}
+    for lb in (1, 3):
+        ch = ratio.diff(lb)
+        msig[f"lb{lb}_ls"] = -np.sign(ch)
+        msig[f"lb{lb}_so"] = -(ch > 0).astype(float).where(ch.notna())
+    return _monthly_sig_test(hid, msig, r, "log(copper/gold) month-end change; 10y duration next month.")
+
+
+def hb40_credit_leads_stocks(hid="HB40_credit_leads_stocks"):
+    sp = _month_end(_fred_extra("BAA10Y"))
+    r = _spx_r(); msig = {}
+    for lb in (1, 3):
+        ch = sp.diff(lb)
+        msig[f"lb{lb}_ls"] = -np.sign(ch)
+        msig[f"lb{lb}_lf"] = (ch <= 0).astype(float).where(ch.notna())
+    return _monthly_sig_test(hid, msig, r, "Baa-10y spread month-end change; S&P 500 next month.")
+
+
+EXPERIMENTS["HB38_oil_predicts_stocks"] = hb38_oil_predicts_stocks
+EXPERIMENTS["HB39_copper_gold_leads_yields"] = hb39_copper_gold_leads_yields
+EXPERIMENTS["HB40_credit_leads_stocks"] = hb40_credit_leads_stocks
