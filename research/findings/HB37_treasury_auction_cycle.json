@@ -1,0 +1,97 @@
+{
+ "hid": "HB37_treasury_auction_cycle",
+ "title": "Treasury auction cycle: yields rise into 10y and 30y auctions and fall after, as dealers absorb and then distribute new supply",
+ "run": "2026-12-26T09:05:30+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-22 21:00:00",
+ "chosen": [
+  [
+   "2004-05-21 21:00:00",
+   "10_post",
+   0.041353
+  ],
+  [
+   "2008-09-12 21:00:00",
+   "10_post",
+   0.042008
+  ],
+  [
+   "2013-01-08 21:00:00",
+   "10_post",
+   0.043487
+  ],
+  [
+   "2017-05-03 21:00:00",
+   "10_post",
+   0.033648
+  ],
+  [
+   "2021-08-25 21:00:00",
+   "10_post",
+   0.031054
+  ]
+ ],
+ "best_cfg": "30_ls",
+ "oos": {
+  "sharpe_ann": 0.223905,
+  "ret_ann": 0.004169,
+  "vol_ann": 0.018618,
+  "sortino_ann": 0.249627,
+  "max_dd": -0.065749,
+  "turnover_ann": 13.72,
+  "hit": 0.445131,
+  "exposure": 0.119815,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 1.188976,
+  "T": 5400
+ },
+ "dsr": {
+  "dsr": 0.493673,
+  "sr": 0.014105,
+  "sr0": 0.014318,
+  "n_trials": 4,
+  "T": 5400,
+  "skew": 1.715605,
+  "kurt": 70.897449
+ },
+ "pbo": {
+  "pbo": 0.6835,
+  "n_comb": 2000,
+  "logit_median": -0.405465
+ },
+ "subperiods_sharpe": [
+  0.823676,
+  -0.307977,
+  0.012217
+ ],
+ "boot_p": 0.127872,
+ "placebo": {
+  "obs": 0.027769,
+  "p": 0.006645,
+  "null_mean": -0.001218,
+  "null_p95": 0.017746
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.44082,
+  "ret_ann": 0.021314,
+  "vol_ann": 0.048351,
+  "sortino_ann": 0.47286,
+  "max_dd": -0.125693,
+  "turnover_ann": 12.260785,
+  "hit": 0.492769,
+  "exposure": 0.10466,
+  "cost_ann": 0.001226,
+  "carry_ann": 0.0,
+  "nw_t": 2.83401,
+  "T": 9249
+ },
+ "notes": "FRED CMT yields, r = -D dy; 10y/30y auction dates from TreasuryDirect.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.49 < 0.95",
+  "PBO 0.68 > 0.3",
+  "bootstrap p 0.128 > 0.05"
+ ]
+}

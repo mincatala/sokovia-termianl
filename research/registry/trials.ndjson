@@ -395,3 +395,7 @@
 {"hid":"HB36_equity_next_day_reversal","run":"2026-12-26T09:02:30+00:00","cfg":"SPY_1sd","sr":0.025761468716781033,"T":5530}
 {"hid":"HB36_equity_next_day_reversal","run":"2026-12-26T09:02:30+00:00","cfg":"basket_all","sr":0.026450490552786747,"T":5530}
 {"hid":"HB36_equity_next_day_reversal","run":"2026-12-26T09:02:30+00:00","cfg":"basket_1sd","sr":0.019023458909853665,"T":5530}
+{"hid":"HB37_treasury_auction_cycle","run":"2026-12-26T09:05:30+00:00","cfg":"10_ls","sr":0.014383873453046196,"T":8999}
+{"hid":"HB37_treasury_auction_cycle","run":"2026-12-26T09:05:30+00:00","cfg":"10_post","sr":0.024761468120928543,"T":8999}
+{"hid":"HB37_treasury_auction_cycle","run":"2026-12-26T09:05:30+00:00","cfg":"30_ls","sr":0.027166207936094616,"T":8999}
+{"hid":"HB37_treasury_auction_cycle","run":"2026-12-26T09:05:30+00:00","cfg":"30_post","sr":0.018376572846686066,"T":8999}

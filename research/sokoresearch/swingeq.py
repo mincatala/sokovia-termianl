@@ -1250,3 +1250,30 @@ def hb36_equity_next_day_reversal(hid="HB36_equity_next_day_reversal"):
 
 
 EXPERIMENTS["HB36_equity_next_day_reversal"] = hb36_equity_next_day_reversal
+
+
+def hb37_treasury_auction_cycle(hid="HB37_treasury_auction_cycle"):
+    import os
+    y = _hist("fred_cmt_yields")
+    Y = y[y.sid.isin(["DGS10", "DGS30"])].pivot_table(index="ts", columns="sid", values="v").sort_index()
+    Y = Y[Y.index >= "1990-01-01"].dropna(how="all")
+    A = pd.read_csv(os.path.join(os.environ.get("SOKO_DB", ""), "hist", "treasury_auctions.csv"))
+    A = A[A.security_type.isin(["Note", "Bond"])]
+    A["d"] = pd.to_datetime(A.d, utc=True)
+    idx = Y.index
+    pos = {}
+    for sid, lo, hi, dur in (("DGS10", 9.0, 10.5, 8.0), ("DGS30", 28.0, 31.0, 17.0)):
+        dts = A[(A.yrs >= lo) & (A.yrs <= hi)].d
+        r = (-dur * Y[sid].diff() / 100).fillna(0.0)
+        ii = np.searchsorted(idx.values, dts.values)
+        ii = ii[(ii > 6) & (ii < len(idx) - 4)]
+        for mode in ("ls", "post"):
+            p = np.zeros(len(idx))
+            for t in ii:
+                if mode == "ls": p[t - 5:t] = -1.0            # held on days t-5..t-1 (returns close t-6 -> close t-1)
+                p[t + 1:t + 4] = 1.0                           # held on days t+1..t+3 (close t -> close t+3)
+            pos[f"{sid[3:]}_{mode}"] = (pd.Series(p, index=idx), r)
+    return _sig_test(hid, pos, "FRED CMT yields, r = -D dy; 10y/30y auction dates from TreasuryDirect.", 5)
+
+
+EXPERIMENTS["HB37_treasury_auction_cycle"] = hb37_treasury_auction_cycle
