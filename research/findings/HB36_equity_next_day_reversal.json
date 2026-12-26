@@ -1,0 +1,98 @@
+{
+ "hid": "HB36_equity_next_day_reversal",
+ "title": "Equity next-day reversal: fade today's equity market move over tomorrow",
+ "run": "2026-12-26T09:02:30+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2012-10-12 21:00:00",
+   "SPY_1sd",
+   0.045702
+  ],
+  [
+   "2015-06-05 21:00:00",
+   "basket_all",
+   0.041887
+  ],
+  [
+   "2018-01-24 21:00:00",
+   "SPY_1sd",
+   0.03497
+  ],
+  [
+   "2020-09-11 21:00:00",
+   "SPY_1sd",
+   0.035146
+  ],
+  [
+   "2023-05-03 21:00:00",
+   "basket_all",
+   0.029439
+  ]
+ ],
+ "best_cfg": "basket_all",
+ "oos": {
+  "sharpe_ann": 0.101401,
+  "ret_ann": 0.013319,
+  "vol_ann": 0.131353,
+  "sortino_ann": 0.125655,
+  "max_dd": -0.346206,
+  "turnover_ann": 253.670886,
+  "hit": 0.479204,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.373324,
+  "T": 3318
+ },
+ "dsr": {
+  "dsr": 0.246421,
+  "sr": 0.006388,
+  "sr0": 0.018266,
+  "n_trials": 4,
+  "T": 3318,
+  "skew": 0.836741,
+  "kurt": 36.632973
+ },
+ "pbo": {
+  "pbo": 0.7705,
+  "n_comb": 2000,
+  "logit_median": -0.405465
+ },
+ "subperiods_sharpe": [
+  -0.15448,
+  0.609326,
+  -0.224414
+ ],
+ "boot_p": 0.338661,
+ "placebo": {
+  "obs": 0.030478,
+  "p": 0.009967,
+  "null_mean": -0.008277,
+  "null_p95": 0.016038
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.483821,
+  "ret_ann": 0.098461,
+  "vol_ann": 0.203508,
+  "sortino_ann": 0.654908,
+  "max_dd": -0.4268,
+  "turnover_ann": 259.019377,
+  "hit": 0.50995,
+  "exposure": 0.999827,
+  "cost_ann": 0.025902,
+  "carry_ann": 0.0,
+  "nw_t": 2.427304,
+  "T": 5780
+ },
+ "notes": "Fade today's SPY / equal-weight equity ETF basket move over the next day.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.25 < 0.95",
+  "PBO 0.77 > 0.3",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.339 > 0.05"
+ ]
+}

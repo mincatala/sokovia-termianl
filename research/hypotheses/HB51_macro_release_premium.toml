@@ -1,0 +1,18 @@
+id = "HB51_macro_release_premium"
+title = "Macro announcement premium in Treasuries: hold duration only on payroll and CPI release days"
+hypothesis = """Treasury excess returns are higher on days of scheduled macro announcements (Jones, Lamont and Lumsdaine 1998,
+JFE): investors who hold duration through the release bear the risk of the news and are paid a premium for it. This is
+the same mechanism as the FOMC window (HB49), applied to the two largest US releases. Holding 5y or 10y duration only
+from the close before to the close of the release day (payrolls and CPI at 8:30 ET) earns more than holding it on
+random days."""
+payer = """Investors who cut duration before risky releases and pay a premium for not bearing announcement risk. Bond-market
+macro hypothesis requested by the owner after HB49 and HB50. Registered 26 Dec 2026 before looking at release-day returns."""
+data = ["FRED DGS5, DGS10 daily 1999-2026; ALFRED vintage dates of PAYEMS and CPILFESL as release days (alfred_releases.parquet; a few extra vintage dates such as seasonal-factor revisions are included as they come)"]
+universe = ["5-year (duration 4.5) and 10-year (duration 8) constant-maturity returns, r = -D x dy"]
+bar = "long from the close of the trading day before the release to the close of the release day"
+configs = "{5y, 10y} x {payrolls only, payrolls and CPI} = 4"
+costs = "1 bp per unit of change"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the position"
+kill = "rejected if the gate fails, or if 1999-2011 and 2012-2025 disagree in sign"
+registered = "2026-12-26"

@@ -1,0 +1,98 @@
+{
+ "hid": "HB53_fomc_window_bunds",
+ "title": "FOMC window spills into Bunds: euro AAA yields fall around FOMC meetings",
+ "run": "2026-12-26T09:43:32+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2013-03-05 21:00:00",
+   "5Y_A",
+   0.020221
+  ],
+  [
+   "2015-09-25 21:00:00",
+   "5Y_A",
+   0.007357
+  ],
+  [
+   "2018-04-19 21:00:00",
+   "5Y_A",
+   0.006443
+  ],
+  [
+   "2020-11-13 21:00:00",
+   "10Y_C",
+   0.017302
+  ],
+  [
+   "2023-06-05 21:00:00",
+   "10Y_A",
+   0.00899
+  ]
+ ],
+ "best_cfg": "10Y_A",
+ "oos": {
+  "sharpe_ann": 0.182538,
+  "ret_ann": 0.002296,
+  "vol_ann": 0.012578,
+  "sortino_ann": 0.200143,
+  "max_dd": -0.045398,
+  "turnover_ann": 15.72591,
+  "hit": 0.503268,
+  "exposure": 0.093607,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.712579,
+  "T": 3269
+ },
+ "dsr": {
+  "dsr": 0.346513,
+  "sr": 0.011499,
+  "sr0": 0.018402,
+  "n_trials": 4,
+  "T": 3269,
+  "skew": 0.279074,
+  "kurt": 82.646246
+ },
+ "pbo": {
+  "pbo": 0.7355,
+  "n_comb": 2000,
+  "logit_median": -0.405465
+ },
+ "subperiods_sharpe": [
+  -0.291274,
+  -0.50515,
+  0.62044
+ ],
+ "boot_p": 0.244755,
+ "placebo": {
+  "obs": 0.017694,
+  "p": 0.043189,
+  "null_mean": -0.005537,
+  "null_p95": 0.016759
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.280878,
+  "ret_ann": 0.004695,
+  "vol_ann": 0.016714,
+  "sortino_ann": 0.329012,
+  "max_dd": -0.06132,
+  "turnover_ann": 15.730668,
+  "hit": 0.522472,
+  "exposure": 0.093635,
+  "cost_ann": 0.001573,
+  "carry_ann": 0.0,
+  "nw_t": 1.426139,
+  "T": 5703
+ },
+ "notes": "ECB AAA par yields; long euro duration around scheduled FOMC meetings.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.35 < 0.95",
+  "PBO 0.74 > 0.3",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.245 > 0.05"
+ ]
+}

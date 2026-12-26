@@ -1,0 +1,19 @@
+id = "HB9_crypto_rates_filter"
+title = "Hold BTC and ETH only while the US 2-year yield is not rising (swing macro filter)"
+hypothesis = """Long BTC and ETH (equal weight) while the US 2-year Treasury yield (FRED DGS2, known the next day) has not
+risen over the last L days, flat while it has risen by more than 10 bp, rebalanced weekly, beats holding the same coins at
+the same average exposure, net of costs and funding, out of sample."""
+rationale = """Daily scan of 25 Dec: the 20-day change in the 2-year yield has a negative IC with BTC's next 5 days in
+2014-20, 2021-23 and 2024-26 (-0.08 / -0.14 / -0.04; after removing momentum -0.09 / -0.13 / -0.06). The 2-year yield is
+the market's path of Fed policy; crypto is the longest-duration, most liquidity-sensitive risk asset. Who pays:
+leveraged holders forced to cut risk when funding costs and the dollar rise. For ETH the last period is flat (+0.01),
+so the prior is moderate."""
+data = ["fred_daily DGS2 (2014-2026), cm_onchain PriceUSD for BTC and ETH, binance funding from 2020"]
+universe = ["BTC, ETH (equal weight)"]
+bar = "1d, rebalanced every 5 days; DGS2 of day D used from the close of D+1"
+horizons_bars = [5, 20]
+costs = "7 bp per unit of change; perp funding on the position from 2020"
+benchmark = "minus average past exposure x the coin (house rule for long-only timing)"
+configs = "L {20, 60} days = 2"
+decision = "docs/RESEARCH.md gate (holdout last 365 days); placebo = circular shift of the filter"
+registered = "2026-12-25"

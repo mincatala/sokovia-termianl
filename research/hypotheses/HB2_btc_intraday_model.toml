@@ -1,0 +1,21 @@
+id = "HB2_btc_intraday_model"
+title = "BTC intraday forecast model: combine every hourly feature, trade only when the forecast beats costs"
+hypothesis = """A model refitted every month on all past data (expanding window, labels purged), using the hourly features
+of the 25 Dec scan together (past 1-168 h returns, distance to the 24 h average, position in the 24 h range, taker-buy
+imbalance 1/4/24 h, volume shock, realised vol and its ratio, funding, open-interest change 4/24 h, return since
+00:00 UTC, hour of day and weekday), forecasts the BTC return over the next H hours better than zero. Going long or
+short one unit only when the forecast exceeds 14 bp (a taker round trip), flat otherwise, earns a positive return net
+of taker costs and funding after removing the strategy's own past average net exposure times BTC, out of sample."""
+rationale = """Each feature alone is small (|IC| 0.01-0.06) and HB1 showed one of them is not tradable; a model may
+combine weak, partly independent signals (flow, positioning, volatility state, time) into a forecast that sometimes
+clears costs, and trades only then. Who pays: the same impatient takers and liquidations, plus late trend chasers. Prior is
+low: the strongest single input already failed and models add selection risk, which the gate counts."""
+data = ["hist binance_btc_1h (o, h, l, c, quote volume, taker-buy volume, funding), hist binance_btc_oi (hourly OI), 2020-01 to 2026-12"]
+universe = ["BTCUSDT perpetual (Binance)"]
+bar = "1h; forecast at the close of bar t, trade at the open of bar t+1 (taker)"
+horizons_bars = [4, 24]
+costs = "taker 5 bp fee + 2 bp slippage (bt.COSTS_BPS binance_perp) on every change; funding at each settlement"
+benchmark = "strategy minus (its signed average net exposure up to the previous bar) x BTC hourly return"
+configs = "model {ridge (standardised, alpha 10), gradient boosting (depth 3, 200 trees, lr 0.05, min leaf 200)} x H {4, 24} h = 4; first fit after 1 year of data, refit monthly"
+decision = "docs/RESEARCH.md gate (holdout last 365 days); placebo = circular shift of the position series"
+registered = "2026-12-25"

@@ -1,0 +1,17 @@
+id = "HB36_equity_next_day_reversal"
+title = "Equity next-day reversal: fade today's equity market move over tomorrow"
+hypothesis = """The lead-lag scan of 26 Dec 2026 found that 83 % of significant lag-1 links are negative equity-to-equity
+links, i.e. the equity market partly reverses the next day (SPY lag-1 autocorrelation -0.10, -0.06, -0.02, -0.19, -0.06 in
+2004-09 ... 2023-25). Mechanism: end-of-day forced flows (leveraged ETF rebalancing, dealer hedging, vol-target funds)
+overshoot the close and liquidity providers are paid to absorb them. Hold the market tomorrow against today's sign.
+Overlaps HB32 (fade days above 1-2 sigma in SPY/QQQ/IWM, rejected); this adds every day and a broad basket."""
+payer = """End-of-day forced flows, paying liquidity providers. Registered after the scan and HB32, before this backtest."""
+data = ["yahoo_daily adjusted closes 2004-2026"]
+universe = ["SPY; and an equal-weight basket of the 30 equity ETFs (country, sector, SPY, QQQ, IWM, EFA, EEM)"]
+bar = "1d close; position on day t+1 = -sign(basket return on day t), optionally only when |r| > 1 x 60-day sd"
+configs = "{SPY, basket} x {every day, |r| > 1 sd} = 4"
+costs = "1 bp per unit of change"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the signal"
+kill = "rejected if the gate fails, or if 2004-2014 and 2015-2025 disagree in sign"
+registered = "2026-12-26"

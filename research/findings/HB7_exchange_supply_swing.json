@@ -1,0 +1,98 @@
+{
+ "hid": "HB7_exchange_supply_swing",
+ "title": "Swing on BTC and ETH from coins leaving or entering exchanges (on-chain)",
+ "run": "2026-12-25T21:00:19+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-24 00:00:00",
+ "chosen": [
+  [
+   "2019-10-03 00:00:00",
+   "L7_R5_LO",
+   0.068358
+  ],
+  [
+   "2020-12-31 00:00:00",
+   "L30_R20_LO",
+   0.071869
+  ],
+  [
+   "2022-03-31 00:00:00",
+   "L30_R20_LO",
+   0.067586
+  ],
+  [
+   "2023-06-29 00:00:00",
+   "L30_R20_LO",
+   0.052274
+  ],
+  [
+   "2024-09-26 00:00:00",
+   "L30_R20_LO",
+   0.04992
+  ]
+ ],
+ "best_cfg": "L7_R5_LO",
+ "oos": {
+  "sharpe_ann": 0.200315,
+  "ret_ann": 0.038595,
+  "vol_ann": 0.192671,
+  "sortino_ann": 0.219865,
+  "max_dd": -0.25528,
+  "turnover_ann": 12.279012,
+  "hit": 0.491168,
+  "exposure": 0.771429,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.564472,
+  "T": 2275
+ },
+ "dsr": {
+  "dsr": 0.291991,
+  "sr": 0.010485,
+  "sr0": 0.022059,
+  "n_trials": 4,
+  "T": 2275,
+  "skew": -1.440083,
+  "kurt": 32.282734
+ },
+ "pbo": {
+  "pbo": 0.82,
+  "n_comb": 2000,
+  "logit_median": -0.405465
+ },
+ "subperiods_sharpe": [
+  0.72025,
+  -0.064652,
+  -0.137909
+ ],
+ "boot_p": 0.302697,
+ "placebo": {
+  "obs": 0.038476,
+  "p": 0.003322,
+  "null_mean": -0.006036,
+  "null_p95": 0.019425
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.735081,
+  "ret_ann": 0.102405,
+  "vol_ann": 0.139311,
+  "sortino_ann": 0.870404,
+  "max_dd": -0.25528,
+  "turnover_ann": 10.167976,
+  "hit": 0.506778,
+  "exposure": 0.69142,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 2.555411,
+  "T": 4156
+ },
+ "notes": "Coin Metrics community data; exchange labels are revised retroactively (see caveat), so a pass must be confirmed on live flash data. Prices = Coin Metrics daily reference rate.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.29 < 0.95",
+  "PBO 0.82 > 0.3",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.303 > 0.05"
+ ]
+}

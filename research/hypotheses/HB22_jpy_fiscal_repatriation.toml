@@ -1,0 +1,17 @@
+id = "HB22_jpy_fiscal_repatriation"
+title = "Japanese fiscal-period repatriation: long yen in the second half of March and September"
+hypothesis = """Japanese companies close their fiscal year at the end of March and the half year at the end of September.
+To book foreign earnings and dress balance sheets they convert dollars into yen in the last weeks before those dates, a
+flow that does not care about price. Long JPY against USD (short USDJPY) from the 10th business day of March and September
+to the last business day earns a positive return net of costs."""
+payer = """Japanese exporters, insurers and corporates converting foreign currency on an accounting calendar. Theory-first,
+registered 26 Dec 2026 before looking at this window (an earlier all-days gotobi scan used the same series). About 2 events a year."""
+data = ["fred_daily DEXJPUS (noon New York) 1990-2026"]
+universe = ["JPY/USD (CME yen futures in practice)"]
+bar = "1d noon New York; window known in advance"
+configs = "window start {10th business day, 15th business day} of March and September to the last business day = 2"
+costs = "1 bp per unit of change"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the daily position"
+kill = "rejected if the gate fails, or if either half (1990-2007, 2008-2025) has the wrong sign"
+registered = "2026-12-26"

@@ -1,0 +1,17 @@
+id = "HB52_ecb_window_duration"
+title = "ECB window: euro-area AAA yields fall around ECB monetary policy meetings; hold euro duration only in those windows"
+hypothesis = """The FOMC window effect (HB49) comes from a risk premium for bearing central-bank uncertainty, paid when the
+meeting resolves it, and from repeated downward revisions of the expected policy path. If that is the mechanism, it should
+also hold for the ECB. Holding euro-area AAA 5y or 10y duration (Bund futures) only around ECB monetary policy meetings
+earns more than holding it on random days. An out-of-market replication of HB49, tradable on Eurex from Spain."""
+payer = """Investors who hedge or cut euro duration into ECB meetings and pay a premium to avoid the meeting's risk.
+Registered 26 Dec 2026 before looking at euro yields around ECB meetings."""
+data = ["ECB Data Portal AAA par yields EA_AAA_PY_5Y, EA_AAA_PY_10Y daily 2004-2026; ECB meeting dates (ecb_meetings.csv)"]
+universe = ["euro AAA 5-year (duration 4.7) and 10-year (duration 9) returns, r = -D x dy (traded through FGBM / FGBL)"]
+bar = "decision day t (14:15 CET, before the close). Window A: days t-1, t, t+1. Window B: days t, t+1"
+configs = "{5y, 10y} x {window A, window B} = 4"
+costs = "1 bp per unit of change"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the position"
+kill = "rejected if the gate fails, or if 2004-2014 and 2015-2025 disagree in sign"
+registered = "2026-12-26"

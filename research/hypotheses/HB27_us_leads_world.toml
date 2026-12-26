@@ -1,0 +1,16 @@
+id = "HB27_us_leads_world"
+title = "The US leads the world: last month's S&P 500 return predicts next month's international equities"
+hypothesis = """News about the world economy shows up first in US prices; investors in other markets absorb it gradually
+(Rapach, Strauss and Zhou 2013: lagged US returns predict other countries' monthly returns beyond their own lags). Holding
+international equities (EFA developed ex-US, EEM emerging) next month with the sign of the S&P 500's return this month
+earns more than the exposure-matched benchmark."""
+payer = """Slower foreign investors who update on US-led global news with a lag. Theory-first, registered 26 Dec 2026."""
+data = ["yahoo_daily: ^GSPC, EFA, EEM adjusted closes 2001/2003-2026"]
+universe = ["EFA, EEM"]
+bar = "monthly signal at the month-end close; daily returns held through the next month"
+configs = "{EFA, EEM} x {long/flat, long/short} = 4"
+costs = "2 bp per unit of change"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the monthly signal"
+kill = "rejected if the gate fails, or if 2003-2014 and 2015-2025 disagree in sign"
+registered = "2026-12-26"

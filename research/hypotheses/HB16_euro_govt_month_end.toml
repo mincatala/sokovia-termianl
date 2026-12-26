@@ -1,0 +1,19 @@
+id = "HB16_euro_govt_month_end"
+title = "Euro government bond month-end: long euro sovereign bonds over the last business days of each month"
+hypothesis = """Euro government bond indices (Bloomberg Euro Aggregate Treasury, ICE/FTSE EMU) extend their duration at each
+month end, when new long issues enter. Index-tracking and benchmarked funds buy duration on the last days of the month.
+Holding a euro government bond ETF (Xetra close) over the last 2 or 3 business days of each month earns more than its
+average day, net of costs. Same mechanism as HB12/HB13 in US Treasuries, different market."""
+payer = """Benchmarked euro bond funds and insurers that must match index duration at the month-end rebalance, buying
+regardless of price. Scan 25 Dec 2026 on Yahoo adjusted Xetra closes, last-3-day trade: EXX6 (Germany 10+) +46 bp/month
+Sharpe 1.46 in 2009-2016 and +20 bp Sharpe 0.68 in 2017-2025; EXHF (euro 1.5-10.5) +13 bp Sh 1.13 and +9 bp Sh 0.64;
+EXHE (Pfandbriefe) Sh 1.21 / 0.63. London listings (IBGM, IGLT) are weaker. The 2026 data has not been looked at."""
+data = ["yahoo_eu_bonds: Yahoo adjusted daily closes of EXX6.DE and EXHF.DE 2009-2026, zero-volume unchanged days dropped"]
+universe = ["iShares Germany Govt Bond 10+ (EXX6)", "iShares Euro Govt Bond 1.5-10.5 (EXHF)"]
+bar = "1d Xetra close; month-end calendar known in advance"
+configs = "window {last 2, last 3 business days} x ETF {EXX6, EXHF} = 4"
+costs = "3 bp per unit of change (ETF spread plus commission at the EUR 50k scale; Bund futures would be cheaper)"
+benchmark = "the house signed-exposure benchmark (average past exposure x the daily return)"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days (calendar 2026, not seen); placebo = circular shift of the monthly flag"
+kill = "rejected if the gate fails"
+registered = "2026-12-25"

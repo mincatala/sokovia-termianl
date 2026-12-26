@@ -1,0 +1,17 @@
+id = "HB44_tips_month_end_hedged"
+title = "TIPS month-end extension beyond nominals: TIPS outperform duration-matched Treasuries in the last days of the month"
+hypothesis = """TIPS index funds (Bloomberg US TIPS index) extend duration at each month end, like nominal index funds, but the
+TIPS market is about 1/15 of the nominal market, so the forced buying moves TIPS more than nominals. Holding TIPS hedged
+with nominal Treasuries over the last days of the month earns a positive return."""
+payer = """Passive TIPS funds that must match the index's month-end duration extension at any price. Forced, narrow, few days
+a year (ideas memo 26 Dec 2026). Registered before downloading or looking at month-end TIPS returns; an earlier scan of
+unhedged month-end returns across assets found only the duration effect."""
+data = ["yahoo TIP, IEF 2004-2026; FRED DFII10 and DGS10 2003-2026"]
+universe = ["(a) TIP minus rolling 252-day beta (known) times IEF; (b) 10-year breakeven return from FRED: r = 8 x (change in DGS10 - change in DFII10) / 100"]
+bar = "hold from the close of trading day -k to the last close of the month"
+configs = "instrument {TIP-IEF, FRED breakeven} x window {last 3, last 5 trading days} = 4"
+costs = "1.5 bp per unit of change"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the position"
+kill = "rejected if the gate fails, or if 2004-2014 and 2015-2025 disagree in sign"
+registered = "2026-12-26"

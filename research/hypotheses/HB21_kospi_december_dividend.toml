@@ -1,0 +1,18 @@
+id = "HB21_kospi_december_dividend"
+title = "KOSPI December dividend buying: long into the last cum-dividend day of the year"
+hypothesis = """Until the 2023 reform almost all Korean companies set the dividend record date on the last trading day of
+December. Institutions run dividend-arbitrage programme buying (and passive funds reinvest) into the last cum-dividend day.
+Long the KOSPI on that day (close to close), or over it and the 3 days before, earns more than an average day, net of costs.
+Same structural family as HB20 (dividend reinvestment on a fixed record date), different market."""
+payer = """Funds that must hold the shares on the record date (dividend capture, benchmark) and buy regardless of price,
+then sell on the ex day. Pre-registered from theory on 26 Dec 2026; no look at Korean data. Known break: from 2024 many large
+companies moved record dates to February-March, so the effect should weaken in the last years. About 1 event a year."""
+data = ["ks11_daily: Yahoo ^KS11 daily closes 1997-2026 (index; KOSPI 200 futures in practice)"]
+universe = ["KOSPI"]
+bar = "1d; record date = last trading day of December; last cum-dividend day = record date minus 2 trading days (T+2)"
+configs = "{cum day only, cum day and the 3 trading days before} = 2"
+costs = "2 bp per unit of change"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the daily position"
+kill = "rejected if the gate fails, or if either half (1997-2011, 2012-2025) has the wrong sign"
+registered = "2026-12-26"

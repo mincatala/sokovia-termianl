@@ -1,0 +1,17 @@
+id = "HB20_nikkei_dividend_reinvestment"
+title = "Nikkei 225 dividend reinvestment: up on the last cum-dividend day of March and September, given back on the ex day"
+hypothesis = """Most Japanese companies pay dividends to holders of record at the end of March and September. Passive Nikkei and
+TOPIX funds accrue the dividend on the ex date and, to stay fully invested, buy index futures at the close of the last
+cum-dividend day. That buying lifts the index into that close; the ex day gives it back. Long the Nikkei on the last
+cum-dividend day (close to close), optionally short on the ex day, earns a positive return net of costs."""
+payer = """Index funds with a fixed date and a size known in advance (the accrued dividend). Pre-registered in
+research/findings/_edge_thinking_20261226.md before any look at the data. Low power: about 2 events a year."""
+data = ["n225_daily: Yahoo ^N225 daily closes 2000-2026 (index; Nikkei 225 mini/micro futures in practice)"]
+universe = ["Nikkei 225"]
+bar = "1d; last cum-dividend day = record date (last trading day of March/September) minus 3 trading days until July 2019 (T+3), minus 2 after (T+2); ex day = the next trading day"
+configs = "{long cum day, long cum day + short ex day} = 2"
+costs = "2 bp per unit of change"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the daily position"
+kill = "rejected if the gate fails, or if either half (2000-2012, 2013-2025) has the wrong sign"
+registered = "2026-12-26"

@@ -1,0 +1,22 @@
+id = "HB5_btc_ny_downside_continuation"
+title = "BTC in the New York session: a large drop from the 09:00 ET open keeps falling into the 16:00 close"
+hypothesis = """On weekdays, if at the close of any hourly bar from 10:00 to 13:00 ET BTC is below the open of the 09:00 ET
+bar by more than theta sigma (sigma = 168 h hourly vol x sqrt(hours since 09:00)), going short at the next open and
+covering at the open of the 16:00 ET bar earns a positive return net of taker costs and funding, out of sample. One
+trade per day at most (the first trigger). Variant SYM also goes long on rises of more than theta sigma."""
+rationale = """A trader's prior is that NY-session stretches revert. The event study of 25 Dec (Binance 1 h, 2020-26, weekdays,
+checkpoints 11-14 ET, return from the next open to 16:00 ET) says the opposite for drops: below -2 sigma the rest of the
+session averaged -24 / -11 / -23 bp in 2020-22 / 2023-24 / 2025-26, and -6 / -17 / -18 bp between -2 and -1.5 sigma, while
+the middle averaged +5 to +7 bp. Rises above +1.5 sigma kept going in 2020-24 (+9 to +23 bp) and reversed in 2025-26
+(-2 to -17 bp). Who pays: dip buyers and leveraged longs who are stopped out or liquidated as US-hours selling
+(ETF and equity-correlated de-risking) continues into the close. Vol regime and the direction of the Asia/London move
+gave no stable split, so they are not used."""
+data = ["hist binance_btc_1h (o, h, l, c, funding), 2020-01 to 2026-12; times converted to America/New_York (DST handled)"]
+universe = ["BTCUSDT perpetual (Binance)"]
+bar = "1h; trigger at the close of the 10-13 ET bars, trade at the next open, exit at the 16:00 ET open"
+horizons_bars = [2, 3, 4, 5]
+costs = "taker 5 bp fee + 2 bp slippage (bt.COSTS_BPS binance_perp) on entry and exit; funding at each settlement"
+benchmark = "strategy minus (its signed average net exposure up to the previous bar) x BTC hourly return"
+configs = "theta {1.5, 2.0} x side {down-only short, symmetric} = 4"
+decision = "docs/RESEARCH.md gate (holdout last 365 days); placebo = circular shift of the position series"
+registered = "2026-12-25"

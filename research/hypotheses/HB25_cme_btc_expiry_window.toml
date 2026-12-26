@@ -1,0 +1,17 @@
+id = "HB25_cme_btc_expiry_window"
+title = "CME bitcoin expiry: short BTC through the CF Benchmarks settlement hour on the last Friday of the month"
+hypothesis = """CME monthly bitcoin futures settle to the CME CF Bitcoin Reference Rate, computed from spot trades between
+15:00 and 16:00 London on the last Friday of the month. Cash-and-carry funds (long spot or spot ETFs, short CME) that do not
+roll unwind by selling spot inside that window to lock the basis. That selling pushes BTC down during the hour; it may come
+back afterwards. Short BTC from 15:00 to 16:00 London on expiry Fridays (optionally long the next hour) earns a positive return."""
+payer = """Basis funds and other holders who must trade at the reference-rate window regardless of price. Theory-first,
+registered 26 Dec 2026 before looking at those hours."""
+data = ["binance_btc_1h: Binance BTCUSDT perp 1h bars 2020-2026"]
+universe = ["BTCUSDT perpetual (CME micro bitcoin futures in practice)"]
+bar = "1h; window 15:00-16:00 Europe/London (14:00 or 15:00 UTC with daylight saving) on the last Friday of each month (CME BTC expiry)"
+configs = "{short the window hour, short the window hour + long the next hour} = 2"
+costs = "4.5 bp per unit of change"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the hourly position"
+kill = "rejected if the gate fails, or if 2020-2022 and 2023-2025 disagree in sign"
+registered = "2026-12-26"

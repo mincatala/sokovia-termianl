@@ -1,0 +1,100 @@
+{
+ "hid": "HB21_kospi_december_dividend",
+ "title": "KOSPI December dividend buying: long into the last cum-dividend day of the year",
+ "run": "2026-12-26T08:35:28+00:00",
+ "configs": 2,
+ "trials_total": 2,
+ "research_end": "2025-12-24 06:00:00",
+ "chosen": [
+  [
+   "2008-08-08 06:00:00",
+   "cum_day",
+   -0.015603
+  ],
+  [
+   "2012-01-10 06:00:00",
+   "cum_day",
+   -0.014317
+  ],
+  [
+   "2015-07-02 06:00:00",
+   "cum_day",
+   -0.014611
+  ],
+  [
+   "2019-01-02 06:00:00",
+   "cum_4days",
+   -0.015833
+  ],
+  [
+   "2022-06-27 06:00:00",
+   "cum_4days",
+   -0.014876
+  ]
+ ],
+ "best_cfg": "cum_4days",
+ "oos": {
+  "sharpe_ann": -0.008998,
+  "ret_ann": -0.000122,
+  "vol_ann": 0.01361,
+  "sortino_ann": -0.009735,
+  "max_dd": -0.066505,
+  "turnover_ann": 2.059304,
+  "hit": 0.521127,
+  "exposure": 0.016577,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.050444,
+  "T": 4283
+ },
+ "dsr": {
+  "dsr": 0.288953,
+  "sr": -0.000567,
+  "sr0": 0.007942,
+  "n_trials": 2,
+  "T": 4283,
+  "skew": 2.106918,
+  "kurt": 310.242635
+ },
+ "pbo": {
+  "pbo": 0.6205,
+  "n_comb": 2000,
+  "logit_median": -0.693147
+ },
+ "subperiods_sharpe": [
+  -0.427042,
+  -0.598451,
+  0.361762
+ ],
+ "boot_p": 0.519481,
+ "placebo": {
+  "obs": -0.011496,
+  "p": 0.843854,
+  "null_mean": 0.000382,
+  "null_p95": 0.018572
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.182501,
+  "ret_ann": -0.005667,
+  "vol_ann": 0.031053,
+  "sortino_ann": -0.172663,
+  "max_dd": -0.242772,
+  "turnover_ann": 1.979951,
+  "hit": 0.508621,
+  "exposure": 0.015714,
+  "cost_ann": 0.000396,
+  "carry_ann": 0.0,
+  "nw_t": -1.037424,
+  "T": 7382
+ },
+ "notes": "Yahoo ^KS11 closes; record date = last December trading day; T+2.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.29 < 0.95",
+  "PBO 0.62 > 0.3",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.519 > 0.05",
+  "placebo p 0.844 > 0.05"
+ ]
+}

@@ -1,0 +1,95 @@
+{
+ "hid": "HB50_post_fomc_giveback_short",
+ "title": "Post-FOMC give-back: short Treasuries on the third trading day after a scheduled FOMC meeting",
+ "run": "2026-12-26T09:39:08+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-22 21:00:00",
+ "chosen": [
+  [
+   "2004-05-21 21:00:00",
+   "10y_d34",
+   0.01332
+  ],
+  [
+   "2008-09-12 21:00:00",
+   "10y_d3",
+   0.018428
+  ],
+  [
+   "2013-01-08 21:00:00",
+   "10y_d34",
+   0.018425
+  ],
+  [
+   "2017-05-03 21:00:00",
+   "10y_d34",
+   0.020694
+  ],
+  [
+   "2021-08-25 21:00:00",
+   "10y_d34",
+   0.014839
+  ]
+ ],
+ "best_cfg": "10y_d34",
+ "oos": {
+  "sharpe_ann": 0.385835,
+  "ret_ann": 0.006239,
+  "vol_ann": 0.016169,
+  "sortino_ann": 0.480834,
+  "max_dd": -0.051422,
+  "turnover_ann": 16.053333,
+  "hit": 0.453488,
+  "exposure": 0.063704,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 1.787085,
+  "T": 5400
+ },
+ "dsr": {
+  "dsr": 0.777618,
+  "sr": 0.024305,
+  "sr0": 0.01432,
+  "n_trials": 4,
+  "T": 5400,
+  "skew": 3.690562,
+  "kurt": 79.453351
+ },
+ "pbo": {
+  "pbo": 0.092,
+  "n_comb": 2000,
+  "logit_median": 0.405465
+ },
+ "subperiods_sharpe": [
+  0.380234,
+  0.108772,
+  0.590963
+ ],
+ "boot_p": 0.037962,
+ "placebo": {
+  "obs": 0.020003,
+  "p": 0.013289,
+  "null_mean": -0.004948,
+  "null_p95": 0.0122
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.317537,
+  "ret_ann": 0.005567,
+  "vol_ann": 0.017531,
+  "sortino_ann": 0.372104,
+  "max_dd": -0.087954,
+  "turnover_ann": 16.075251,
+  "hit": 0.471186,
+  "exposure": 0.063791,
+  "cost_ann": 0.001608,
+  "carry_ann": 0.0,
+  "nw_t": 1.836418,
+  "T": 9249
+ },
+ "notes": "FRED CMT; short duration on day 3 (or 3-4) after scheduled FOMC meetings.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.78 < 0.95"
+ ]
+}

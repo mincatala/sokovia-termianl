@@ -1,0 +1,16 @@
+id = "HB30_gasoline_diesel_spread"
+title = "Gasoline vs heating oil spread reverts: refiners shift the product slate"
+hypothesis = """Refiners can tilt each barrel toward gasoline or distillates within limits, and blenders and exporters move
+product to the better-paid market. So the RBOB minus heating oil spread, beyond its normal seasonal swing, mean-reverts
+over weeks. Trade the dollar-neutral spread against its z-score."""
+payer = """Seasonal hedging and regional supply shocks in one product, paying whoever holds the spread until slate and
+trade flows adjust. Registered 26 Dec 2026 before looking."""
+data = ["eia_futures: RBOB and heating oil contracts 2-3, 2005-10 to 2024-04"]
+universe = ["RBOB vs heating oil, contract 2, equal dollar legs"]
+bar = "1d settle; z of RBOB - HO ($/gal) vs rolling mean and sd; same entry, exit and stop rules as HB29"
+configs = "entry {1.5, 2.0} x lookback {60, 250} days = 4"
+costs = "1.5 bp per unit of change per leg"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the position"
+kill = "rejected if the gate fails, or if 2006-2014 and 2015-2023 disagree in sign"
+registered = "2026-12-26"

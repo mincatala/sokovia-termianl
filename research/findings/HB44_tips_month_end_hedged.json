@@ -1,0 +1,98 @@
+{
+ "hid": "HB44_tips_month_end_hedged",
+ "title": "TIPS month-end extension beyond nominals: TIPS outperform duration-matched Treasuries in the last days of the month",
+ "run": "2026-12-26T09:17:06+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2012-03-14 21:00:00",
+   "fredbe_last5",
+   0.026705
+  ],
+  [
+   "2014-12-12 21:00:00",
+   "fredbe_last5",
+   0.018588
+  ],
+  [
+   "2017-09-14 21:00:00",
+   "tipief_last3",
+   0.031038
+  ],
+  [
+   "2020-06-19 21:00:00",
+   "tipief_last3",
+   0.016981
+  ],
+  [
+   "2023-03-22 21:00:00",
+   "tipief_last5",
+   0.01124
+  ]
+ ],
+ "best_cfg": "tipief_last3",
+ "oos": {
+  "sharpe_ann": -0.149325,
+  "ret_ann": -0.002022,
+  "vol_ann": 0.013544,
+  "sortino_ann": -0.166724,
+  "max_dd": -0.06351,
+  "turnover_ann": 24.041631,
+  "hit": 0.508032,
+  "exposure": 0.144297,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.478386,
+  "T": 3459
+ },
+ "dsr": {
+  "dsr": 0.05285,
+  "sr": -0.009407,
+  "sr0": 0.01789,
+  "n_trials": 4,
+  "T": 3459,
+  "skew": -1.773662,
+  "kurt": 49.241358
+ },
+ "pbo": {
+  "pbo": 0.197,
+  "n_comb": 2000,
+  "logit_median": 0.405465
+ },
+ "subperiods_sharpe": [
+  0.093898,
+  -0.218753,
+  -0.311678
+ ],
+ "boot_p": 0.727273,
+ "placebo": {
+  "obs": 0.01149,
+  "p": 0.023256,
+  "null_mean": -0.016211,
+  "null_p95": 0.006509
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.182403,
+  "ret_ann": 0.00236,
+  "vol_ann": 0.012937,
+  "sortino_ann": 0.202565,
+  "max_dd": -0.056997,
+  "turnover_ann": 23.995672,
+  "hit": 0.558081,
+  "exposure": 0.142831,
+  "cost_ann": 0.003599,
+  "carry_ann": 0.0,
+  "nw_t": 0.74931,
+  "T": 5545
+ },
+ "notes": "TIP hedged with IEF beta, or FRED 10y breakeven return; last k trading days of each month.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.05 < 0.95",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.727 > 0.05"
+ ]
+}

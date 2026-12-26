@@ -9,13 +9,18 @@ For each release model of collector.mjs `buildForecasts` (headline CPI m/m, core
     - `rw`   repeat the last print (the old «naive»; for the unemployment rate, unchanged);
     - `rule` a sensible simple rule: 12-month average of m/m for CPI and core, 3-month average for payrolls,
              unchanged for the unemployment rate;
-    - `cons` the market consensus: the median implied by Polymarket's bucket prices 24 hours before (2024 onwards);
+    - `cons` the consensus: the ForexFactory survey consensus where the public archives have it (Jan 2007-Mar 2025,
+             built by research/checks/consensus/build.py into the database), else the mean implied by Polymarket's
+             bucket prices 24 hours before (late 2024 onwards); v62 grades every model against it;
 * the useful question for a trader is also asked: does Sokovia's gap to the consensus predict the surprise
   (first print − consensus)? Correlation and hit rate of the sign.
 
 Grades (same letters as the page, `fcGrade`): A = beats the simple rule on first prints with a Diebold-Mariano
 p < 0.05 after Bonferroni over the models scored; B = lower error than the rule but not significant; C = no better.
-The consensus comparison is shown apart: too few releases for a grade.
+v62: with 24 or more releases that have a consensus, the model also gets a grade against the consensus (same letters,
+Bonferroni over the 8 release models the page grades that way); the page uses that grade first. The consensus history
+of core PCE, retail sales, retail ex autos and weekly claims is written too (`ch`), for the page to score the engine's
+out-of-sample paths of those models.
 
 Writes `fcpit.json` next to index.html (the page loads it). Run: `python -m sokoresearch fcpit [out.json]`.
 Not investment advice."""
@@ -28,10 +33,23 @@ import numpy as np
 import pandas as pd
 from scipy import stats as st
 
+from . import paths
 from . import polymacro as pm
 
 FAMS = {"cpi": "cpi_mom", "corecpi": "core_mom", "nfp": "nfp", "ur": "ur"}
 NAMES = {"cpi": "Headline CPI m/m (%)", "corecpi": "Core CPI m/m (%)", "nfp": "Payrolls change (K)", "ur": "Unemployment rate (%)"}
+CONS_TRIALS = 8  # release models graded against the consensus: these 4, and core PCE, claims, retail, retail ex autos in the page
+CH_KEYS = ("corepce", "retail", "coreretail", "claims")
+
+
+def ff_consensus():
+    """ForexFactory survey consensus and first print by release and period, from the public archives
+    (research/checks/consensus/build.py: Jan 2007-Feb 2023 and Mar 2023-Mar 2025). None when not in the database."""
+    fs = [paths.HIST / n for n in ("ff_consensus.parquet", "ff_consensus_2325.parquet")]
+    if not fs[0].exists():
+        return None
+    d = pd.concat([pd.read_parquet(f) for f in fs if f.exists()]).drop_duplicates(["key", "ref"], keep="first")
+    return {k: g.dropna(subset=["actual", "cons"]).set_index("ref")[["actual", "cons"]].sort_index() for k, g in d.groupby("key")}
 
 
 def _dm(e1, e2, h=1):
@@ -128,6 +146,7 @@ def consensus(mk, pxs, fam, m, tau):
 def build(h=24):
     I = pm.Inputs()
     mk, pxs = pm.markets()
+    FF = ff_consensus() or {}
     out = {}
     for key, fam in FAMS.items():
         fc = pm.pit_forecasts(I, fam, h, since="1999-01")
@@ -143,17 +162,20 @@ def build(h=24):
             if fam == "ur":  # pit_forecasts gives the change; published = previous level + change
                 prev = rw
                 y = prev + r.y if prev is not None else None
-            cons = consensus(mk, pxs, fam, r.m, r.tau)
+            ff = FF.get(key)
+            cff = float(ff.cons[str(r.m)]) if ff is not None and str(r.m) in ff.index else None
+            cons = cff if cff is not None else consensus(mk, pxs, fam, r.m, r.tau)
+            src = "ff" if cff is not None else "pm" if cons is not None else None
             rv = revised(I, fam, r.m)
             if y is None or rw is None or rule is None:
                 continue
-            rows.append([str(r.m), y, f, rule, rw, cons, rv])
+            rows.append([str(r.m), y, f, rule, rw, cons, rv, src])
         out[key] = rows
-    return out
+    return out, FF
 
 
 def score(rows, n_models):
-    a = np.array([[x if x is not None else np.nan for x in r[1:]] for r in rows], float)
+    a = np.array([[x if x is not None else np.nan for x in r[1:7]] for r in rows], float)
     y, f, rule, rw, cons, rv = a.T
     es, er, ew = y - f, y - rule, y - rw
     t_rule, p_rule = _dm(es, er)
@@ -173,6 +195,15 @@ def score(rows, n_models):
         vc = {"n": int(k.sum()), "rmse_sok": _rmse(es[k]), "rmse_cons": _rmse(ec), "p": p_c,
               "corr": float(np.corrcoef(g, s_)[0, 1]) if np.std(g) > 0 and np.std(s_) > 0 else None,
               "hit": float(np.mean(np.sign(g[nz]) == np.sign(s_[nz]))) if nz.sum() else None, "nhit": int(nz.sum())}
+        ix = np.flatnonzero(k)
+        h = len(ix) // 2
+        better = vc["rmse_sok"] < vc["rmse_cons"]
+        pa = min(1.0, p_c * CONS_TRIALS) if p_c is not None else None
+        src = [rows[i][7] for i in ix]
+        vc.update({"grade": ("A" if better and pa is not None and pa < 0.05 else "B" if better else "C") if len(ix) >= 24 else None,
+                   "p_adj": pa, "trials": CONS_TRIALS, "from": rows[ix[0]][0], "to": rows[ix[-1]][0],
+                   "halves": [bool(_rmse(es[ix[:h]]) < _rmse(y[ix[:h]] - cons[ix[:h]])), bool(_rmse(es[ix[h:]]) < _rmse(y[ix[h:]] - cons[ix[h:]]))],
+                   "src": {"ff": src.count("ff"), "pm": src.count("pm")}})
     kr = ~np.isnan(rv)
     return {"n": len(y), "from": rows[0][0], "to": rows[-1][0],
             "rmse": {"sok": _rmse(es), "rule": _rmse(er), "rw": _rmse(ew)},
@@ -183,10 +214,12 @@ def score(rows, n_models):
 
 def main(argv):
     out_path = argv[0] if argv else "fcpit.json"
-    data = build()
+    data, FF = build()
     nm = len(data)
-    res = {"v": 1, "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "h": 24,
-           "cols": ["period", "first", "sokovia", "rule", "last", "consensus", "revised"],
+    res = {"v": 2, "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "h": 24,
+           "cols": ["period", "first", "sokovia", "rule", "last", "consensus", "revised", "consensus source"],
+           "cons_trials": CONS_TRIALS, "ch_cols": ["period", "first print", "consensus"],
+           "ch": {k: [[i, round(float(v.actual), 4), round(float(v.cons), 4)] for i, v in FF[k].iterrows()] for k in CH_KEYS if k in FF},
            "rule": {"cpi": "12-month average of m/m", "corecpi": "12-month average of m/m", "nfp": "3-month average", "ur": "unchanged"},
            "m": {}}
     for k, rows in data.items():
@@ -194,14 +227,15 @@ def main(argv):
             continue
         sc = score(rows, nm)
         rnd = lambda v: None if v is None or (isinstance(v, float) and not np.isfinite(v)) else round(float(v), 4)
-        res["m"][k] = {"name": NAMES[k], **sc, "d": [[r[0]] + [rnd(x) for x in r[1:]] for r in rows]}
+        res["m"][k] = {"name": NAMES[k], **sc, "d": [[r[0]] + [rnd(x) for x in r[1:7]] + [r[7]] for r in rows]}
     with open(out_path, "w") as fh:
         json.dump(res, fh, separators=(",", ":"))
     for k, v in res["m"].items():
         c = v["cons"] or {}
         print(f"{k:8s} n={v['n']} {v['from']}→{v['to']} RMSE sok {v['rmse']['sok']:.3f} rule {v['rmse']['rule']:.3f} rw {v['rmse']['rw']:.3f} "
               f"p(rule) {v['dm']['rule']} adj {v['dm']['rule_adj']} grade {v['grade']} halves {v['halves']} | rev first {v['rev']['first']} revised {v['rev']['revised']} "
-              f"| cons n={c.get('n')} sok {c.get('rmse_sok')} cons {c.get('rmse_cons')} p {c.get('p')} corr {c.get('corr')} hit {c.get('hit')}/{c.get('nhit')}")
+              f"| cons n={c.get('n')} sok {c.get('rmse_sok')} cons {c.get('rmse_cons')} p {c.get('p')} adj {c.get('p_adj')} grade {c.get('grade')} "
+              f"halves {c.get('halves')} src {c.get('src')} corr {c.get('corr')} hit {c.get('hit')}/{c.get('nhit')}")
     return 0
 
 

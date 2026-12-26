@@ -1,0 +1,95 @@
+{
+ "hid": "HB20_nikkei_dividend_reinvestment",
+ "title": "Nikkei 225 dividend reinvestment: up on the last cum-dividend day of March and September, given back on the ex day",
+ "run": "2026-12-26T08:29:45+00:00",
+ "configs": 2,
+ "trials_total": 2,
+ "research_end": "2025-12-25 06:00:00",
+ "chosen": [
+  [
+   "2010-05-19 06:00:00",
+   "long_cum",
+   -0.009375
+  ],
+  [
+   "2013-06-27 06:00:00",
+   "cum_long_ex_short",
+   0.007514
+  ],
+  [
+   "2016-08-10 06:00:00",
+   "cum_long_ex_short",
+   0.010421
+  ],
+  [
+   "2019-09-25 06:00:00",
+   "cum_long_ex_short",
+   0.020723
+  ],
+  [
+   "2022-11-15 06:00:00",
+   "cum_long_ex_short",
+   0.027051
+  ]
+ ],
+ "best_cfg": "cum_long_ex_short",
+ "oos": {
+  "sharpe_ann": 0.833027,
+  "ret_ann": 0.021352,
+  "vol_ann": 0.025632,
+  "sortino_ann": 0.705736,
+  "max_dd": -0.036878,
+  "turnover_ann": 8.180105,
+  "hit": 0.629032,
+  "exposure": 0.01623,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 3.061754,
+  "T": 3820
+ },
+ "dsr": {
+  "dsr": 0.999725,
+  "sr": 0.052476,
+  "sr0": 0.008415,
+  "n_trials": 2,
+  "T": 3820,
+  "skew": 9.891629,
+  "kurt": 204.528052
+ },
+ "pbo": {
+  "pbo": 0.3175,
+  "n_comb": 2000,
+  "logit_median": 0.693147
+ },
+ "subperiods_sharpe": [
+  0.353321,
+  1.395823,
+  0.636091
+ ],
+ "boot_p": 0.003996,
+ "placebo": {
+  "obs": 0.030611,
+  "p": 0.006645,
+  "null_mean": -0.003754,
+  "null_p95": 0.015636
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.485935,
+  "ret_ann": 0.012732,
+  "vol_ann": 0.026201,
+  "sortino_ann": 0.12738,
+  "max_dd": -0.094613,
+  "turnover_ann": 8.237288,
+  "hit": 0.601852,
+  "exposure": 0.016344,
+  "cost_ann": 0.001647,
+  "carry_ann": 0.0,
+  "nw_t": 2.404061,
+  "T": 6608
+ },
+ "notes": "Yahoo ^N225 closes; last cum-dividend day from the record date and the settlement cycle (T+3, T+2 from 16 Jul 2019).",
+ "status": "rejected",
+ "why": [
+  "PBO 0.32 > 0.3"
+ ]
+}

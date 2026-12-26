@@ -635,6 +635,12 @@ def h9_fx_carry():
 EXPERIMENTS.update({"H7_trend_multiasset": h7_trend_multiasset, "H8_xs_momentum_screener": h8_xs_momentum_screener,
                     "H9_fx_carry": h9_fx_carry})
 
+from .hlexp import EXPERIMENTS as _HLW  # noqa: E402  Hyperliquid wallets (HLW*)
+EXPERIMENTS.update(_HLW)
+from .btcintra import EXPERIMENTS as _HB  # noqa: E402  BTC intraday (HB*)
+EXPERIMENTS.update(_HB)
+from .swingeq import EXPERIMENTS as _SW  # noqa: E402  US ETF swing (HB11)
+EXPERIMENTS.update(_SW)
 
 # ---------------------------------------------------------------- H10: Polymarket US macro buckets (v51)
 def h10_polymarket_macro():

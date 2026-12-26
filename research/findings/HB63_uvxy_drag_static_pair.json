@@ -1,0 +1,91 @@
+{
+ "hid": "HB63_uvxy_drag_static_pair",
+ "title": "Leveraged VIX ETP drag: short UVXY, long L x VIXY, held without daily rebalancing",
+ "run": "2026-12-26T10:59:52+00:00",
+ "configs": 3,
+ "trials_total": 3,
+ "research_end": "2025-12-24 21:00:00",
+ "chosen": [
+  [
+   "2017-06-13 21:00:00",
+   "h10",
+   0.026019
+  ],
+  [
+   "2019-02-27 21:00:00",
+   "h10",
+   0.024357
+  ],
+  [
+   "2020-11-06 21:00:00",
+   "h10",
+   0.019946
+  ],
+  [
+   "2022-07-26 21:00:00",
+   "h10",
+   0.019824
+  ],
+  [
+   "2024-04-10 21:00:00",
+   "h10",
+   0.017622
+  ]
+ ],
+ "best_cfg": "h10",
+ "oos": {
+  "sharpe_ann": 0.227549,
+  "ret_ann": 0.053255,
+  "vol_ann": 0.234039,
+  "sortino_ann": 0.402163,
+  "max_dd": -0.448578,
+  "turnover_ann": 0.0,
+  "hit": 0.480205,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.965991,
+  "T": 2147
+ },
+ "dsr": {
+  "dsr": 0.412106,
+  "sr": 0.014334,
+  "sr0": 0.018406,
+  "n_trials": 3,
+  "T": 2147,
+  "skew": 22.577166,
+  "kurt": 870.212987
+ },
+ "pbo": {
+  "pbo": 0.1125,
+  "n_comb": 2000,
+  "logit_median": 1.098612
+ },
+ "subperiods_sharpe": [
+  0.264582,
+  0.390974,
+  0.234773
+ ],
+ "boot_p": 0.146853,
+ "placebo": null,
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.28595,
+  "ret_ann": 0.058278,
+  "vol_ann": 0.203804,
+  "sortino_ann": 0.46288,
+  "max_dd": -0.448578,
+  "turnover_ann": 0.0,
+  "hit": 0.483938,
+  "exposure": 1.0,
+  "cost_ann": 0.064872,
+  "carry_ann": 0.0,
+  "nw_t": 1.582799,
+  "T": 3829
+ },
+ "notes": "Short 1 $ UVXY / long L $ VIXY, static between rebalances. Full-sample annualised Sharpe gross {'h5': np.float64(0.51), 'h10': np.float64(0.6), 'h21': np.float64(0.24)}; at 2x borrow and costs {'h5': np.float64(-0.24), 'h10': np.float64(-0.03), 'h21': np.float64(-0.12)}.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.41 < 0.95",
+  "bootstrap p 0.147 > 0.05"
+ ]
+}

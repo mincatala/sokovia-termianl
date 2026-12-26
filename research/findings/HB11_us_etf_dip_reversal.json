@@ -1,0 +1,97 @@
+{
+ "hid": "HB11_us_etf_dip_reversal",
+ "title": "Short-term dip reversal in US equity ETFs (2-day RSI below a threshold, price above its 200-day average)",
+ "run": "2026-12-25T21:35:38+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2009-09-29 21:00:00",
+   "rsi5_rsi70",
+   0.052578
+  ],
+  [
+   "2012-12-27 21:00:00",
+   "rsi10_rsi70",
+   0.042289
+  ],
+  [
+   "2016-03-29 21:00:00",
+   "rsi10_rsi70",
+   0.045329
+  ],
+  [
+   "2019-06-26 21:00:00",
+   "rsi10_rsi70",
+   0.039361
+  ],
+  [
+   "2022-09-22 21:00:00",
+   "rsi10_rsi70",
+   0.032988
+  ]
+ ],
+ "best_cfg": "rsi10_rsi70",
+ "oos": {
+  "sharpe_ann": 0.310929,
+  "ret_ann": 0.013552,
+  "vol_ann": 0.043584,
+  "sortino_ann": 0.358304,
+  "max_dd": -0.122421,
+  "turnover_ann": 15.232069,
+  "hit": 0.51306,
+  "exposure": 0.524847,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 1.484524,
+  "T": 4085
+ },
+ "dsr": {
+  "dsr": 0.57839,
+  "sr": 0.019587,
+  "sr0": 0.016463,
+  "n_trials": 4,
+  "T": 4085,
+  "skew": -0.719037,
+  "kurt": 48.894352
+ },
+ "pbo": {
+  "pbo": 0.309,
+  "n_comb": 2000,
+  "logit_median": 0.405465
+ },
+ "subperiods_sharpe": [
+  0.48379,
+  -0.092072,
+  0.630305
+ ],
+ "boot_p": 0.077922,
+ "placebo": {
+  "obs": 0.033816,
+  "p": 0.006645,
+  "null_mean": 0.011752,
+  "null_p95": 0.025324
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.536813,
+  "ret_ann": 0.022997,
+  "vol_ann": 0.042839,
+  "sortino_ann": 0.63085,
+  "max_dd": -0.122421,
+  "turnover_ann": 13.502125,
+  "hit": 0.526225,
+  "exposure": 0.494333,
+  "cost_ann": 0.004202,
+  "carry_ann": 0.0,
+  "nw_t": 3.385034,
+  "T": 7058
+ },
+ "notes": "Signal at the close, trade at the next open (adjusted open = open x adj close / close).",
+ "status": "rejected",
+ "why": [
+  "DSR 0.58 < 0.95",
+  "PBO 0.31 > 0.3",
+  "bootstrap p 0.078 > 0.05"
+ ]
+}

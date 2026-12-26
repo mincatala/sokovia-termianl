@@ -1,0 +1,19 @@
+id = "HB41_pce_breakeven_gap_2y"
+title = "Core PCE vs 5y breakeven gap: when realised core inflation runs above what the market prices, 2-year yields rise next month"
+hypothesis = """The Fed targets core PCE and the 2-year yield is the market's expected Fed path. The 5-year breakeven is the
+market's inflation expectation. When realised core PCE inflation (year on year) runs well above the breakeven, the market is
+pricing inflation, and therefore policy, too low: the Fed's reaction (and data surprises that follow from inflation
+persistence) push 2-year yields up over the next month. When core PCE runs below the breakeven, 2-year yields fall.
+Requested by the owner on 26 Dec 2026; registered before looking at the relation."""
+payer = """Rates investors who anchor on the market's own inflation pricing and underweight the persistence of realised
+inflation that the Fed reacts to."""
+data = ["FRED PCEPILFE monthly (current vintage; month m treated as known on the first day of m+2), T5YIE daily 2003-2026, DGS2 daily"]
+universe = ["2-year constant maturity, r = -1.9 x change in yield"]
+bar = """monthly signal at month end: gap = core PCE yoy (latest known) - 5y breakeven (that day). z = (gap - 36-month mean) / 36-month sd.
+Short 2y duration next month when the gap is high, long when low."""
+configs = "signal {z of the gap level, 3-month change in the gap} x {sign (always in), only when |signal z| > 1} = 4"
+costs = "1 bp per unit of change (2-year futures)"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the monthly signal"
+kill = "rejected if the gate fails, or if 2006-2015 and 2016-2025 disagree in sign. Caveat: PCE uses the current vintage (revisions to core PCE yoy are usually within 0.1-0.2 pt)."
+registered = "2026-12-26"

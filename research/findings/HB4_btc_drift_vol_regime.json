@@ -1,0 +1,99 @@
+{
+ "hid": "HB4_btc_drift_vol_regime",
+ "title": "Capture BTC's drift with risk set by the volatility regime and session sigma bands",
+ "run": "2026-12-25T20:45:18+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 23:00:00",
+ "chosen": [
+  [
+   "2022-12-29 04:00:00",
+   "BAND",
+   -0.01202
+  ],
+  [
+   "2023-08-04 08:00:00",
+   "VT168",
+   -0.007955
+  ],
+  [
+   "2024-03-09 12:00:00",
+   "VT168",
+   -0.002378
+  ],
+  [
+   "2024-10-13 16:00:00",
+   "VT168",
+   -0.005795
+  ],
+  [
+   "2025-05-19 20:00:00",
+   "VT168",
+   -0.004061
+  ]
+ ],
+ "best_cfg": "VT168",
+ "oos": {
+  "sharpe_ann": -0.846486,
+  "ret_ann": -0.128709,
+  "vol_ann": 0.152051,
+  "sortino_ann": -0.956559,
+  "max_dd": -0.445307,
+  "turnover_ann": 5.428046,
+  "hit": 0.494729,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -1.451213,
+  "T": 26180
+ },
+ "dsr": {
+  "dsr": 0.00313,
+  "sr": -0.009044,
+  "sr0": 0.007806,
+  "n_trials": 4,
+  "T": 26180,
+  "skew": -0.813422,
+  "kurt": 89.723017
+ },
+ "pbo": {
+  "pbo": 0.084,
+  "n_comb": 2000,
+  "logit_median": 1.386294
+ },
+ "subperiods_sharpe": [
+  -1.577628,
+  -0.877387,
+  0.075648
+ ],
+ "boot_p": 0.914086,
+ "placebo": {
+  "obs": -0.004074,
+  "p": 0.392027,
+  "null_mean": -0.00621,
+  "null_p95": 0.000956
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.3813,
+  "ret_ann": -0.057575,
+  "vol_ann": 0.150996,
+  "sortino_ann": -0.449554,
+  "max_dd": -0.425472,
+  "turnover_ann": 4.510545,
+  "hit": 0.488538,
+  "exposure": 0.999981,
+  "cost_ann": 0.00307,
+  "carry_ann": 0.0,
+  "nw_t": -0.904776,
+  "T": 52392
+ },
+ "notes": "Long-only, scored against BTC at the strategy's own past average exposure, so the drift itself earns nothing.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.00 < 0.95",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.914 > 0.05",
+  "placebo p 0.392 > 0.05"
+ ]
+}

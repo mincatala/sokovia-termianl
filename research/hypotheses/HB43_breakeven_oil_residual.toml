@@ -1,0 +1,17 @@
+id = "HB43_breakeven_oil_residual"
+title = "Breakeven vs oil: when the 5y breakeven is far from the level oil implies, it reverts; trade TIPS against Treasuries"
+hypothesis = """Short-dated breakevens are driven mostly by oil (energy is the volatile part of headline CPI). A breakeven far
+below (above) its oil-implied level reflects a TIPS liquidity shock (forced selling of TIPS in stress, fund flows) rather
+than news about inflation, and reverts within weeks as liquidity returns (Fleckenstein, Longstaff and Lustig 2014 on TIPS
+mispricing). Regress T5YIE on log WTI over the past year, take the residual z, and hold TIP hedged with IEF against it."""
+payer = """Forced sellers of TIPS (deleveraging funds, ETF redemptions) and buyers chasing inflation hedges, paying the
+liquidity provider. Registered 26 Dec 2026 before looking; complements HB34 (oil leads TIPS by a day)."""
+data = ["FRED T5YIE, DCOILWTICO daily 2003-2026; yahoo TIP, IEF"]
+universe = ["TIP minus rolling 252-day beta (known) times IEF"]
+bar = "daily: residual of T5YIE on log WTI, OLS on the past 252 days (known); z of today's residual vs the past 252 residuals; enter |z| > entry, exit at 0, stop after 20 days; trade from the next day"
+configs = "entry {1.5, 2.0} x residual window {126, 252} days = 4"
+costs = "1.5 bp per unit of change"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the position"
+kill = "rejected if the gate fails, or if 2005-2014 and 2015-2025 disagree in sign"
+registered = "2026-12-26"

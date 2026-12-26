@@ -1,0 +1,95 @@
+{
+ "hid": "HB14_energy_index_roll",
+ "title": "Front-running the commodity-index roll in energy: long the second contract, short the first, in the first business days of each month",
+ "run": "2026-12-25T22:32:21+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2023-04-06 22:00:00",
+ "chosen": [
+  [
+   "2004-06-07 22:00:00",
+   "BD3-6_wti",
+   0.021365
+  ],
+  [
+   "2008-05-12 22:00:00",
+   "BD3-6_wti+rbob",
+   0.024766
+  ],
+  [
+   "2012-02-02 22:00:00",
+   "BD3-6_wti+rbob",
+   0.028644
+  ],
+  [
+   "2015-10-22 22:00:00",
+   "BD3-6_wti+rbob",
+   0.026854
+  ],
+  [
+   "2019-07-15 22:00:00",
+   "BD3-6_wti",
+   0.0281
+  ]
+ ],
+ "best_cfg": "BD3-6_wti",
+ "oos": {
+  "sharpe_ann": 0.503682,
+  "ret_ann": 0.013997,
+  "vol_ann": 0.027789,
+  "sortino_ann": 0.634663,
+  "max_dd": -0.042986,
+  "turnover_ann": 24.271042,
+  "hit": 0.556047,
+  "exposure": 0.14447,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 2.389443,
+  "T": 4693
+ },
+ "dsr": {
+  "dsr": 0.884588,
+  "sr": 0.031729,
+  "sr0": 0.015362,
+  "n_trials": 4,
+  "T": 4693,
+  "skew": 6.189725,
+  "kurt": 286.223696
+ },
+ "pbo": {
+  "pbo": 0.2975,
+  "n_comb": 2000,
+  "logit_median": 0.405465
+ },
+ "subperiods_sharpe": [
+  0.943915,
+  0.358192,
+  0.41205
+ ],
+ "boot_p": 0.016983,
+ "placebo": {
+  "obs": 0.028082,
+  "p": 0.003322,
+  "null_mean": -0.005577,
+  "null_p95": 0.009915
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.445795,
+  "ret_ann": 0.015178,
+  "vol_ann": 0.034046,
+  "sortino_ann": 0.477878,
+  "max_dd": -0.092171,
+  "turnover_ann": 25.696444,
+  "hit": 0.561134,
+  "exposure": 0.153017,
+  "cost_ann": 0.003854,
+  "carry_ann": 0.0,
+  "nw_t": 3.200334,
+  "T": 8071
+ },
+ "notes": "EIA daily settlements of NYMEX contracts 1-2; business days 2-9 avoid contract changes. Data end Apr 2024.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.88 < 0.95"
+ ]
+}

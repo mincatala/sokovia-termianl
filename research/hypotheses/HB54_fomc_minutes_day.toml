@@ -1,0 +1,15 @@
+id = "HB54_fomc_minutes_day"
+title = "FOMC minutes day: Treasury yields fall when the minutes of the last meeting are released"
+hypothesis = """If the FOMC window works through Fed communication revising the expected path and resolving uncertainty,
+the second scheduled communication of each meeting, the minutes released three weeks later at 14:00 ET, should carry a
+smaller version of the same premium. Hold 10y or 30y duration from the close before to the close of the minutes day."""
+payer = """Investors who cut duration before Fed communication events. Registered 26 Dec 2026 before looking."""
+data = ["FRED DGS10, DGS30 daily 2005-2026; minutes day = scheduled meeting date + 21 calendar days (the three-week rule since December 2004), moved to the next trading day if needed"]
+universe = ["10-year (duration 8) and 30-year (duration 17), r = -D x dy"]
+bar = "long from the close before the minutes day to its close (window M), or also the next day (window M2)"
+configs = "{10y, 30y} x {minutes day, minutes day and next} = 4"
+costs = "1 bp per unit of change"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the position"
+kill = "rejected if the gate fails, or if 2005-2015 and 2016-2025 disagree in sign"
+registered = "2026-12-26"

@@ -1,0 +1,98 @@
+{
+ "hid": "HB41_pce_breakeven_gap_2y",
+ "title": "Core PCE vs 5y breakeven gap: when realised core inflation runs above what the market prices, 2-year yields rise next month",
+ "run": "2026-12-26T09:10:47+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-22 21:00:00",
+ "chosen": [
+  [
+   "2012-03-23 21:00:00",
+   "chg3_sign",
+   -0.013097
+  ],
+  [
+   "2014-12-19 21:00:00",
+   "chg3_sign",
+   -0.013705
+  ],
+  [
+   "2017-09-18 21:00:00",
+   "chg3_sign",
+   -0.011073
+  ],
+  [
+   "2020-06-22 21:00:00",
+   "chg3_sign",
+   -0.010022
+  ],
+  [
+   "2023-03-23 21:00:00",
+   "chg3_sign",
+   0.008432
+  ]
+ ],
+ "best_cfg": "chg3_sign",
+ "oos": {
+  "sharpe_ann": 0.648746,
+  "ret_ann": 0.009369,
+  "vol_ann": 0.014442,
+  "sortino_ann": 0.918739,
+  "max_dd": -0.021586,
+  "turnover_ann": 5.976285,
+  "hit": 0.403162,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 2.529657,
+  "T": 3289
+ },
+ "dsr": {
+  "dsr": 0.906411,
+  "sr": 0.040867,
+  "sr0": 0.018353,
+  "n_trials": 4,
+  "T": 3289,
+  "skew": 1.213336,
+  "kurt": 19.121984
+ },
+ "pbo": {
+  "pbo": 0.53,
+  "n_comb": 2000,
+  "logit_median": -0.405465
+ },
+ "subperiods_sharpe": [
+  -0.012957,
+  -0.121288,
+  1.361204
+ ],
+ "boot_p": 0.016983,
+ "placebo": {
+  "obs": 0.022303,
+  "p": 0.056478,
+  "null_mean": -0.001386,
+  "null_p95": 0.022914
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.354048,
+  "ret_ann": 0.005166,
+  "vol_ann": 0.01459,
+  "sortino_ann": 0.447224,
+  "max_dd": -0.077599,
+  "turnover_ann": 5.242657,
+  "hit": 0.409833,
+  "exposure": 0.867657,
+  "cost_ann": 0.000524,
+  "carry_ann": 0.0,
+  "nw_t": 1.8255,
+  "T": 5720
+ },
+ "notes": "core PCE yoy (known with a 2-month lag) minus 5y breakeven; 2y duration next month.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.91 < 0.95",
+  "PBO 0.53 > 0.3",
+  "fewer than 2 of 3 subperiods positive",
+  "placebo p 0.056 > 0.05"
+ ]
+}

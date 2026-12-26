@@ -1,0 +1,99 @@
+{
+ "hid": "HB56_cpi_momentum_breakeven_carry",
+ "title": "Inflation carry: own TIPS over Treasuries when recent core CPI runs above the 5y breakeven",
+ "run": "2026-12-26T09:54:03+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2013-05-09 21:00:00",
+   "m6_all",
+   -0.005988
+  ],
+  [
+   "2015-11-13 21:00:00",
+   "m6_all",
+   -0.005596
+  ],
+  [
+   "2018-05-24 21:00:00",
+   "m6_all",
+   -0.001595
+  ],
+  [
+   "2020-12-02 21:00:00",
+   "m6_all",
+   -0.005897
+  ],
+  [
+   "2023-06-13 21:00:00",
+   "m6_all",
+   -0.005141
+  ]
+ ],
+ "best_cfg": "m6_all",
+ "oos": {
+  "sharpe_ann": -0.016306,
+  "ret_ann": -0.000495,
+  "vol_ann": 0.030372,
+  "sortino_ann": -0.020898,
+  "max_dd": -0.110087,
+  "turnover_ann": 9.042493,
+  "hit": 0.493233,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.054558,
+  "T": 3177
+ },
+ "dsr": {
+  "dsr": 0.133481,
+  "sr": -0.001027,
+  "sr0": 0.018666,
+  "n_trials": 4,
+  "T": 3177,
+  "skew": -0.425868,
+  "kurt": 24.192675
+ },
+ "pbo": {
+  "pbo": 0.3295,
+  "n_comb": 2000,
+  "logit_median": 0.405465
+ },
+ "subperiods_sharpe": [
+  0.089326,
+  -0.233284,
+  0.144146
+ ],
+ "boot_p": 0.506494,
+ "placebo": {
+  "obs": -0.002287,
+  "p": 0.48505,
+  "null_mean": -0.002898,
+  "null_p95": 0.018967
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.036297,
+  "ret_ann": -0.00138,
+  "vol_ann": 0.038026,
+  "sortino_ann": -0.043468,
+  "max_dd": -0.221163,
+  "turnover_ann": 9.770965,
+  "hit": 0.497655,
+  "exposure": 0.99982,
+  "cost_ann": 0.001466,
+  "carry_ann": 0.0,
+  "nw_t": -0.161665,
+  "T": 5545
+ },
+ "notes": "TIP minus IEF beta; sign of core CPI momentum (first prints) minus 5y breakeven.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.13 < 0.95",
+  "PBO 0.33 > 0.3",
+  "OOS Sharpe <= 0",
+  "bootstrap p 0.506 > 0.05",
+  "placebo p 0.485 > 0.05"
+ ]
+}

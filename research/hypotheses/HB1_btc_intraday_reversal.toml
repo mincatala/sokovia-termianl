@@ -1,0 +1,22 @@
+id = "HB1_btc_intraday_reversal"
+title = "BTC intraday reversal: lean against the last hours' move, as a taker or as a maker"
+hypothesis = """On the Binance BTCUSDT perpetual, hourly, the return of the last L hours (scaled by its own past volatility)
+predicts the next hours with the opposite sign. Holding -clip(z, -2, 2)/2 of capital (z = L-hour return / (168-hour
+hourly vol x sqrt L)), changed only when the target moves by more than 0.25, beats zero net of fees and funding after
+removing the strategy's own past average net exposure times BTC (no credit for drift), out of sample."""
+rationale = """Scan of 25 Dec 2026 (Binance 1 h 2020-2026, 20 features): the strongest and most stable relationship is
+short-term reversal. Spearman IC of the past 1-8 h return with the next hour is -0.04 to -0.06 in 2020-22, 2023-26 and the
+last 3 years alike; the same holds for distance to the 24 h average, position in the 24 h range and the last hour's
+taker-buy imbalance. Who pays: impatient takers and liquidations that push the price further than news justifies; the
+reverter is paid for supplying liquidity over hours, like a slow market maker. The edge per hour is a few bp, so
+execution decides: as a taker it must beat ~7 bp a side; as a maker it pays ~2 bp but only fills when the price trades
+through the quote (adverse selection included)."""
+data = ["hist binance_btc_1h (o, h, l, c, quote volume, taker-buy volume, funding), 2020-01 to 2026-12"]
+universe = ["BTCUSDT perpetual (Binance)"]
+bar = "1h; signal at the close of bar t, trade during bar t+1"
+horizons_bars = [1, 4, 24]
+costs = "taker: 5 bp fee + 2 bp slippage at the next open (bt.COSTS_BPS binance_perp); maker: limit at the next open -/+ 2 bp, filled only if that bar's low/high trades strictly through it, 2 bp fee, unfilled changes wait for the next bar; funding paid on the position at each settlement"
+benchmark = "strategy minus (its signed average net exposure up to the previous bar) x BTC hourly return"
+configs = "L {4, 24} h x execution {taker, maker} = 4"
+decision = "docs/RESEARCH.md gate (holdout last 365 days); placebo = circular shift of the signal; kill if the taker and maker versions both fail"
+registered = "2026-12-25"

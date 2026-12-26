@@ -1,0 +1,18 @@
+id = "HB37_treasury_auction_cycle"
+title = "Treasury auction cycle: yields rise into 10y and 30y auctions and fall after, as dealers absorb and then distribute new supply"
+hypothesis = """Primary dealers must bid at every Treasury auction and investors have limited risk-bearing capacity, so the
+market cheapens in the days before a large auction to make room for the new supply and richens after it as the supply
+is distributed (Lou, Yan and Zhang 2013, RFS). Short duration in the 5 days before a 10y or 30y auction and long in the
+3 days after earns a positive return. Mandatory mechanism: dealers' obligation to absorb supply on a fixed calendar."""
+payer = """Treasury issuance itself: the Treasury and the dealers who must take down supply concede a price; buyers who
+step in before the auction or after the distribution are paid. Registered 26 Dec 2026 before looking at auction returns.
+The 2/5/7-year auctions are left out because they fall at month end and would mix with the month-end index effect."""
+data = ["fred_cmt_yields DGS10, DGS30 daily 1990-2026; treasury_auctions.csv (TreasuryDirect, 10y and 30y notes and bonds including reopenings, to Oct 2026)"]
+universe = ["10-year (duration 8) and 30-year (duration 17) constant-maturity returns, r = -D x change in yield"]
+bar = "1d; auction day t (auction at 1 pm, the close is after it). Short from the close of t-6 to the close of t-1; long from the close of t to the close of t+3"
+configs = "{10y, 30y} x {long-short cycle, long after only} = 4"
+costs = "1 bp per unit of change (futures)"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the position"
+kill = "rejected if the gate fails, or if 1990-2007 and 2008-2025 disagree in sign"
+registered = "2026-12-26"

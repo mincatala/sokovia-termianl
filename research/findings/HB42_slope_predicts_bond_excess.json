@@ -1,0 +1,97 @@
+{
+ "hid": "HB42_slope_predicts_bond_excess",
+ "title": "The curve slope predicts 2y and 5y excess returns: own duration next month when the slope over bills is steep",
+ "run": "2026-12-26T09:13:38+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-22 21:00:00",
+ "chosen": [
+  [
+   "1998-05-29 21:00:00",
+   "2y_lf",
+   0.025008
+  ],
+  [
+   "2003-12-03 21:00:00",
+   "5y_lf",
+   0.020998
+  ],
+  [
+   "2009-06-08 21:00:00",
+   "5y_lf",
+   0.018753
+  ],
+  [
+   "2014-12-10 21:00:00",
+   "5y_lf",
+   0.02085
+  ],
+  [
+   "2020-06-16 21:00:00",
+   "5y_lf",
+   0.018889
+  ]
+ ],
+ "best_cfg": "5y_lf",
+ "oos": {
+  "sharpe_ann": 0.177437,
+  "ret_ann": 0.003469,
+  "vol_ann": 0.019552,
+  "sortino_ann": 0.238244,
+  "max_dd": -0.105897,
+  "turnover_ann": 0.950116,
+  "hit": 0.525116,
+  "exposure": 0.438805,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.985625,
+  "T": 6896
+ },
+ "dsr": {
+  "dsr": 0.450683,
+  "sr": 0.011177,
+  "sr0": 0.01267,
+  "n_trials": 4,
+  "T": 6896,
+  "skew": 0.010638,
+  "kurt": 10.227532
+ },
+ "pbo": {
+  "pbo": 0.0665,
+  "n_comb": 2000,
+  "logit_median": 1.386294
+ },
+ "subperiods_sharpe": [
+  0.326291,
+  0.340907,
+  -0.132934
+ ],
+ "boot_p": 0.16983,
+ "placebo": {
+  "obs": 0.016099,
+  "p": 0.229236,
+  "null_mean": 0.009055,
+  "null_p95": 0.024737
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.255559,
+  "ret_ann": 0.006039,
+  "vol_ann": 0.023632,
+  "sortino_ann": 0.327498,
+  "max_dd": -0.135411,
+  "turnover_ann": 0.836924,
+  "hit": 0.546672,
+  "exposure": 0.400494,
+  "cost_ann": 8.4e-05,
+  "carry_ann": 0.0,
+  "nw_t": 1.715321,
+  "T": 11743
+ },
+ "notes": "Excess return over 3m bills; slope z vs 60 months; monthly.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.45 < 0.95",
+  "bootstrap p 0.170 > 0.05",
+  "placebo p 0.229 > 0.05"
+ ]
+}

@@ -1,0 +1,96 @@
+{
+ "hid": "HB59_index_extension_size",
+ "title": "Month-end index extension size: Treasury month-end gains are larger in months with more new duration to add to the index",
+ "run": "2026-12-26T10:28:42+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-22 21:00:00",
+ "chosen": [
+  [
+   "2003-10-15 21:00:00",
+   "10y_med",
+   0.007692
+  ],
+  [
+   "2008-03-25 21:00:00",
+   "10y_med",
+   0.004971
+  ],
+  [
+   "2012-08-24 21:00:00",
+   "10y_med",
+   0.00685
+  ],
+  [
+   "2017-02-06 21:00:00",
+   "10y_med",
+   0.012021
+  ],
+  [
+   "2021-07-14 21:00:00",
+   "10y_med",
+   0.013455
+  ]
+ ],
+ "best_cfg": "10y_med",
+ "oos": {
+  "sharpe_ann": 0.338077,
+  "ret_ann": 0.004442,
+  "vol_ann": 0.013138,
+  "sortino_ann": 0.37238,
+  "max_dd": -0.053612,
+  "turnover_ann": 12.077838,
+  "hit": 0.47995,
+  "exposure": 0.143784,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 1.63737,
+  "T": 5550
+ },
+ "dsr": {
+  "dsr": 0.704862,
+  "sr": 0.021297,
+  "sr0": 0.014124,
+  "n_trials": 4,
+  "T": 5550,
+  "skew": 0.913967,
+  "kurt": 37.353936
+ },
+ "pbo": {
+  "pbo": 0.5865,
+  "n_comb": 2000,
+  "logit_median": -0.405465
+ },
+ "subperiods_sharpe": [
+  0.076971,
+  0.4902,
+  0.553102
+ ],
+ "boot_p": 0.040959,
+ "placebo": {
+  "obs": 0.013997,
+  "p": 0.043189,
+  "null_mean": -0.004928,
+  "null_p95": 0.01254
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.222191,
+  "ret_ann": 0.002879,
+  "vol_ann": 0.012958,
+  "sortino_ann": 0.227095,
+  "max_dd": -0.104357,
+  "turnover_ann": 10.797347,
+  "hit": 0.475839,
+  "exposure": 0.12854,
+  "cost_ann": 0.00108,
+  "carry_ann": 0.0,
+  "nw_t": 1.375849,
+  "T": 9499
+ },
+ "notes": "Overlay on the month-end window sized by the index-extension proxy (Fiscal Data auctions).",
+ "status": "rejected",
+ "why": [
+  "DSR 0.70 < 0.95",
+  "PBO 0.59 > 0.3"
+ ]
+}

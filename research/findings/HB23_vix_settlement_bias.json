@@ -1,0 +1,99 @@
+{
+ "hid": "HB23_vix_settlement_bias",
+ "title": "VIX settlement bias: long the expiring VIX future into its Wednesday-morning settlement",
+ "run": "2026-12-26T08:39:29+00:00",
+ "configs": 2,
+ "trials_total": 2,
+ "research_end": "2025-12-16 14:00:00",
+ "chosen": [
+  [
+   "2018-05-30 14:00:00",
+   "entry_1d",
+   -0.009617
+  ],
+  [
+   "2019-11-29 14:00:00",
+   "entry_1d",
+   -0.022804
+  ],
+  [
+   "2021-06-04 14:00:00",
+   "entry_1d",
+   -0.006748
+  ],
+  [
+   "2022-12-06 14:00:00",
+   "entry_1d",
+   -0.008534
+  ],
+  [
+   "2024-06-12 14:00:00",
+   "entry_1d",
+   -0.013047
+  ]
+ ],
+ "best_cfg": "entry_1d",
+ "oos": {
+  "sharpe_ann": -0.011185,
+  "ret_ann": -0.001697,
+  "vol_ann": 0.151685,
+  "sortino_ann": -0.011218,
+  "max_dd": -0.394547,
+  "turnover_ann": 23.861126,
+  "hit": 0.422222,
+  "exposure": 0.047344,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.030246,
+  "T": 1901
+ },
+ "dsr": {
+  "dsr": 0.291247,
+  "sr": -0.000705,
+  "sr0": 0.011921,
+  "n_trials": 2,
+  "T": 1901,
+  "skew": 3.011743,
+  "kurt": 109.717472
+ },
+ "pbo": {
+  "pbo": 0.8325,
+  "n_comb": 2000,
+  "logit_median": -0.693147
+ },
+ "subperiods_sharpe": [
+  -0.868276,
+  0.264637,
+  0.697273
+ ],
+ "boot_p": 0.523477,
+ "placebo": {
+  "obs": -0.010924,
+  "p": 0.554817,
+  "null_mean": -0.007453,
+  "null_p95": 0.022163
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.17342,
+  "ret_ann": -0.030545,
+  "vol_ann": 0.176131,
+  "sortino_ann": -0.16888,
+  "max_dd": -0.581831,
+  "turnover_ann": 24.108836,
+  "hit": 0.420732,
+  "exposure": 0.047981,
+  "cost_ann": 0.018137,
+  "carry_ann": 0.0,
+  "nw_t": -0.632412,
+  "T": 3418
+ },
+ "notes": "Cboe CFE per-contract settles; the last day's return runs to the final settlement (VRO).",
+ "status": "rejected",
+ "why": [
+  "DSR 0.29 < 0.95",
+  "PBO 0.83 > 0.3",
+  "OOS Sharpe <= 0",
+  "bootstrap p 0.523 > 0.05",
+  "placebo p 0.555 > 0.05"
+ ]
+}
