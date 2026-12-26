@@ -1,0 +1,21 @@
+id = "H39_vol_light"
+title = "Volatility traffic light: a linear model of SVXY / gold / VIXM returns on VIX state variables picks the asset"
+hypothesis = """Pau (video WZ9yQO08ATc, edge board 21-22): per-asset OLS of 1- and 5-day excess returns of SVXY (scaled to
+-0.5x before Feb 2018), GLD and VIXM on TS = ln(VIX3M/VIX), VRP = VIX - realised, ln VIX and controls (SPY trend,
+real-yield change, release days), estimated on an expanding window, predicts returns out of sample with the signs of
+docs/edge-board/22-family-semaforo.md, and a monthly light that holds the asset with the highest predicted return per
+unit of risk (or cash) has a positive out-of-sample Sharpe net of costs and beats H33's rule at the same vol target."""
+rationale = """Short-vol carry (TS), variance premium (VRP); gold expected zero; long VIX only in forced-flow spikes. Board
+priors 5-10 %. Full spec, tests and kill rules in docs/edge-board/22-family-semaforo.md."""
+payer = "front-month VIX hedgers (carry) and crash-insurance buyers"
+euro_value_if_true = "guess: SVXY premium with fewer crash days"
+data = ["hist_yahoo_vol SVXY, SPY, ^VIX, ^VIX3M", "hist_yahoo_vix_etp VIXM", "hist_yahoo_daily GLD", "hist_fred_daily DTB3, DFII10", "hist_alfred_releases (release dates)"]
+universe = ["SVXY", "GLD", "VIXM"]
+bar = "1d"
+horizons_bars = [5]
+grid = "Fixed: model config A (continuous), B (state means), C (A + kink at TS = 0); 3 configs."
+costs = "ETF 5 bp a side"
+benchmark = "zero (absolute); H33 rule at 10 % vol target reported and part of the kill rules"
+kill = "See 22-family-semaforo.md: sign flip in confirmation, SVXY OOS R2 <= 0 at both horizons, effect only in the skipped day, TS/VRP not significant on vol-scaled returns, or OOS Sharpe not above H33."
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-24"

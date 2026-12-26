@@ -15,7 +15,8 @@ import pandas as pd
 from . import stats
 
 # Taker fees and a slippage allowance by venue, in basis points per side (public fee schedules, base tier).
-COSTS_BPS = {"hyperliquid": 4.5 + 2.0, "binance_perp": 5.0 + 2.0, "spot_etf": 1.0 + 1.0, "cme": 1.0 + 1.0}
+COSTS_BPS = {"hyperliquid": 4.5 + 2.0, "binance_perp": 5.0 + 2.0, "spot_etf": 1.0 + 1.0, "cme": 1.0 + 1.0,
+             "crypto_spot": 7.5 + 2.5}
 
 
 def asof(bars_index, sig, value_cols, tk="tk"):

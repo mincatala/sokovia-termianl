@@ -1,0 +1,23 @@
+id = "H35_svxy_spot_lowdd"
+title = "Short-vol premium in spot ETFs only, sized for a small drawdown"
+hypothesis = """Pau: trade the VIX premium with spot ETFs only (no options, futures or margin) and keep the maximum drawdown small.
+Portfolio of SVXY plus, in two arms, IEF and GLD as crash diversifiers, weights by inverse 63-day volatility, the whole
+portfolio scaled to a volatility target of 10 % or 15 % a year with total weight capped at 1 (no leverage). SVXY goes to
+zero when VIX >= VIX3M at the previous close (H33's exit). Net of costs it has a positive out-of-sample Sharpe and a
+maximum drawdown below 20 %."""
+rationale = """Same payer as H27/H33 (crash-insurance buyers). A long VXX hedge is not tested: VXX and SVXY both reset daily on the
+same futures index, so a VXX leg only cuts the net short exposure, the same as a smaller SVXY weight. Bonds and gold
+rallied in most equity crashes since 2008 (not in Feb 2018). Exit rule and sizing come from H33, chosen after seeing
+it: the DSR counts those trials. Pau's view that institutions cannot use SVXY is not the mechanism tested here."""
+payer = "crash-insurance buyers (risk premium)"
+euro_value_if_true = "guess: a few % a year with small drawdowns"
+data = ["hist_yahoo_vol SVXY, ^VIX, ^VIX3M", "hist_yahoo_daily IEF, GLD"]
+universe = ["SVXY", "IEF", "GLD"]
+bar = "1d"
+horizons_bars = [1]
+grid = "Fixed: vol target 10 % or 15 % x SVXY alone or SVXY+IEF+GLD (4 configs)."
+costs = "ETF 5 bp a side"
+benchmark = "zero (absolute return); max drawdown reported"
+kill = "OOS net Sharpe <= 0, or wrong sign in 2 of 3 subperiods: rejected, no variants."
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-24"

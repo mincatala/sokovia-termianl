@@ -34,7 +34,7 @@ How navigation works: `route()` shows `[data-view]` from `VIEWS`. Sections are `
 | Bonds `#bonds` (T) | res, curve, priced, real, cycle, supply, guide | `bondsRender` → `bd*` |
 | FX `#fx` (F7) | res DASHBOARD (9 pairs: spot, 1W/1M/3M, vol, z, trend, CTA, 3M carry, carry/vol; DXY, regime, strongest KPIs), rates RATES & CARRY (OECD 3M/10Y via FRED, €STR/EA 10Y for EZ; 5y regression «fair value» on the 10Y differential), pos POSITIONING (CFTC TFF, `S.treas.cot` FX keys), regime DOLLAR REGIME (`fxSmile`, DXY–SPX 63d), seas SEASONALITY (9 pairs + DXY + gold), corr CORRELATIONS | `fxRender` → `fxRes`/`fxRates`/`fxPos`/`fxRegime`/`fxSeas`; `corr` = `heat()`+`roll()`+`#rp` on **`D.corr` from the 16-Dec seed** (to remove, step 6) |
 | Sectors `#sect` (F4) | res, teo, ciclo, rot, val, tip, disp | `sectRender` |
-| Commodities `#cmdty` (F6) | — (one page, no `SECT`) | `mat()` «Who controls what»: `#msel` over 9 `D.cuotas` seed tables (Energy Institute / USGS, annual) → top-3, HHI, bars; `chokes()`: `D.chokepoints` mb/d (EIA 2023) + `S.ais` ships last hour. Side menu entry has no SUBS. Same `D.cuotas` also feeds the Monitor map choropleth (`choro`, map layer: kept) |
+| Commodities `#cmdty` (F6) | curve CURVES & CARRY, inv INVENTORIES, pos POSITIONING (CFTC), oil OIL MODEL · PAPER (v53), supply WHO SUPPLIES | `cmdtyRender` → `cmRender` per section (`S.cmdty` ← `live/cmdty`); oil → `#cm-oil` from `S.oil` ← `{t:'oil'}` / `live/oil`. supply = `mat()` «Who controls what» (`#msel`, 9 `D.cuotas` seed tables, top-3, HHI, bars) + `chokes()` (`D.chokepoints` mb/d, EIA 2023, + `S.ais`); same `D.cuotas` also feeds the Monitor map choropleth (`choro`, map layer: kept) |
 
 ### PROBABILITIES (1)
 `#prob` (F3): merc, ball (Polymarket whales), anom · `probPage`.
@@ -160,11 +160,12 @@ Checked against `index.html` / `collector.mjs` on 23 Dec 2026. Filter: official 
 - Gold stays in `fx/seas` (it already sits next to DXY there and has no seasonality home in cmdty); no gold seasonality is added to cmdty.
 
 ### Final section lists
-**COMMODITIES `#cmdty` (F6)** — `SECT.cmdty`, 4 tabs, render `cmdtyRender` → `cmRender` per section:
+**COMMODITIES `#cmdty` (F6)** — `SECT.cmdty`, 5 tabs (4 + `oil` in v53), render `cmdtyRender` → `cmRender` per section:
 1. `curve` CURVES & CARRY — table, 9 contracts: front price, 1W/1M %, front−12M spread %, annualised roll yield, state (backwardation / contango), 3Y percentile of the spread; click a row → term-structure chart (today, 1M ago, 1Y ago). Under it: gold block (fair value from DFII10 + DXY, gap, z; link to the Charts template). HOW TO READ.
 2. `inv` INVENTORIES — 6 EIA series: level, Δ week, vs 5Y average (%), position in 5Y min–max range; selected series chart with the 5Y seasonal band. Next release time (Wed crude, Thu gas). Needs `eiaKey`.
 3. `pos` POSITIONING (CFTC) — managed money net % OI, 3Y pctl, Δ wk; producer/merchant and swap dealer net % OI; reading column (same thresholds as `cellCot`); Friday release.
-4. `supply` WHO SUPPLIES — current `mat()` (`#msel`, top-3, HHI, bars) and `chokes()` (chokepoints mb/d + AIS), with source year in the header.
+4. `oil` OIL MODEL · PAPER (v53, owner's request) — container `#cm-oil`, data `S.oil` (`{t:'oil'}` → `live/oil`, pipeline `oil-quant-satellite/` started by `collector.mjs`). Top: badge «Historical test rejected (H41) · forward paper test only» + «Not investment advice». Blocks: today's frozen prediction for WTI `xyz:CL` and Brent `xyz:BRENTOIL` on Hyperliquid (P(green UTC day), paper signal LONG > 0.60 / SHORT < 0.40 / FLAT, frozen time); paper account (200 USDC, open positions with entry / SL / TP, equity curve, trades); forward record (prediction vs outcome, hit rate vs base rate, n); features (value + «collecting, n days» for Sentinel-1 Cushing shadow index, AIS tanker draught Norway/Finland, HL funding, crack spread, DXY: values only, each linked to its home, no second chart); one source-status line per input. No H41 backtest numbers shown.
+5. `supply` WHO SUPPLIES — current `mat()` (`#msel`, top-3, HHI, bars) and `chokes()` (chokepoints mb/d + AIS), with source year in the header.
 Old hash `#cmdty` → `cmdty/curve` (default first tab).
 
 **FX `#fx` (F7)** — `SECT.fx`, 5 tabs:
@@ -184,13 +185,14 @@ Old hash `#cmdty` → `cmdty/curve` (default first tab).
 | Gold block | (inside curves) | — | `GOLD`, `XAU` → `cmdty/curve` |
 | Inventories | … › INVENTORIES | — | `INV`, `EIA`, `CUSHING`, `STOR` → `cmdty/inv` |
 | Commodity COT | … › POSITIONING (CFTC) | — | `CCOT`, `MMPOS` → `cmdty/pos` |
+| Oil model (v53) | … › OIL MODEL · PAPER (between POSITIONING and WHO SUPPLIES) | — | `OIL`, `OILM`, `PAPER` → `cmdty/oil` (checked free); search entry «Oil model · paper trading» |
 | Supply | … › WHO SUPPLIES | — | `CHOKE`, `SUPPLY` → `cmdty/supply` |
 | REER | MARKETS › FX › CARRY & VALUE | — | `REER`, `PPP` → `fx/rates` |
 | FX COT | MARKETS › FX › POSITIONING | — | `FXCOT` → `fx/pos` |
 | Custody | MARKETS › Bonds › SUPPLY & POSITIONING | — | `CUSTODY`, `FOREIGN` → `bonds/supply`; `COT` → `bonds/supply` |
 Also fix the duplicate `FX` and `ECO` keys in `CMDS0` (step 1) and the stale `COT:'macro/liq'`, `SUBASTAS/AUC:'macro/fisc'` in `CMDS` (step 3). Search index: add the four cmdty sections and the REER/custody blocks.
 
-Menu stays within limits: 6 groups, MARKETS 5 entries (6 once PROBABILITIES folds in, step 8); `SECT.cmdty` 4, `SECT.fx` 5.
+Menu stays within limits: 6 groups, MARKETS 5 entries (6 once PROBABILITIES folds in, step 8); `SECT.cmdty` 4, `SECT.fx` 5. v53: `SECT.cmdty` 5 (oil added); no new side entry (`SUBS('cmdty')` follows `SECT`), no new F-key.
 
 ### Engine and data (for whoever implements)
 - One message `{t:'cmdty'}` → `S.cmdty` = `{curves, inv, cot, ts}`, shared as `live/cmdty` (slim, < 235 KB) and included in `snapshot.json` / `tools/build_snap.py`. REER ids (`RBUSBIS` … `RBCNBIS`) and `WMTSECL1` are plain FRED series → add to the FRED list (`macro.*`), no new message. Run `tools/stamp.py`.
@@ -257,3 +259,186 @@ One grading function `fcGrade(fc)` replaces the ad-hoc mix of `fcSig`/`fcTest` w
 - `tools/brain_smoke.js`: add a synthetic `fchist` and assert NETWORK renders 14 nodes, each panel has the five rows, TRACK scorecard non-empty.
 
 What the user notices: Brain opens on a clickable network that says, node by node, what is going on, how it connects and whether to trust the Sokovia number; TRACK RECORD answers «was my forecast good, what did it say for today, since when»; the Conclusions card, Fig. 4, SCANNER and MODELS tabs disappear; nothing new outside Brain. Not investment advice.
+
+## (g) Edge research in the terminal, 24 Dec 2026
+
+Input: `docs/RESEARCH.md` §7 (H1-H24, all rejected), `docs/edge-board/14`, `15`, `16`. Nothing passed the gate, so Brain gets nothing and no screen, side entry, F-key or mnemonic is added. What the research does change is how far to trust panels that already exist. Each tested panel gets one validity line, and sentences our own tests contradict are removed.
+
+| # | Candidate | Decision |
+|---|---|---|
+| 1 | CTA validity | **Yes.** Machines › TREND CTA (`flowCta`): `brQ('flow/cta')` at the top (new `BRQ` key; the `flow/` prefix avoids clashes with Brain keys). *Answers:* «Where a trend-following model would be long or short, and the prices that flip it tomorrow.» *How valid:* «Daily returns track the DBMF managed-futures replicator (corr 0.54, 2019-26). Not validated as a measure of real CTA positions (0.08 against CFTC leveraged-fund S&P net). Re-checked on 2027 data.» In its HOW TO READ, «which is where real CTAs start selling or buying in size» → «where the model changes sign». The `mechSummary` row, FX CTA column and Today KPI are unchanged: the line has one home |
+| 2 | Research ledger | **No.** It is not a signal and changes no decision. Showing it would break «rejected findings are never shown». It lives in `docs/RESEARCH.md` §7 (stop 30 Jun 2027) |
+| 3a | Dealer gamma (H4, H22, H23) | **Yes.** Machines › DEALER GAMMA (`flowGam`): `brQ('flow/gam')`, *How valid:* «Tested 2011-26: gamma tracks the size of the day's range (rank corr −0.52), but adds nothing to the VIX for the next 5 days and does not tell whether a move continues or reverses.» |
+| 3b | HOW TO READ claims our tests refuted | **Remove, add nothing.** `fxRates` (~l.2273): drop «carry/vol above ~0.3 has historically made carry trades attractive» (H9). FX › POSITIONING (~l.2308) and Commodities › POSITIONING (~l.2383): «crowded trades whose unwind accelerates / unwind violently» → «crowded positioning» (H6). Commodities › CURVES (~l.2351): keep the roll description, drop wording that the roll can be harvested (H5) |
+| 3c | Liquidation map (H21, H21b) | **Yes, via `charts-specialist`.** Tooltip on the liquidation-map toggle: «Where forced orders sit, not where price goes next (tested on BTC 2020-26).» Same words in SOKO's `get_chart` description (~l.3918) |
+| 3d | Stale cash-index open | **No.** No screen uses the ^GSPC open. It is a data rule and stays in RESEARCH.md |
+| 3e | Term-premium share of 10y moves (H24) | **No.** Bonds › REAL (`bdReal`) already splits the 10y move into real, breakeven and Kim-Wright term premium. The stock rule was rejected |
+| 3f | H18, H19, H10/H14 readings | **No.** These were rejected or need more history: re-test them in 2027 |
+
+Plan (navigation unchanged):
+1. **Add** `BRQ['flow/cta']` and `BRQ['flow/gam']`, prepended in `flowCta` and `flowGam`. *User: one «How valid» line on two Machines tabs.*
+2. **Edit** the four sentences in 3b and the CTA one. *User: no promises our tests refuted.*
+3. **Hand off** 3c to `charts-specialist`.
+4. **Checks:** `node --check`, `nav_check.js`, and `qa_sweep.js` on flow/cta, flow/gam, fx/rates, fx/pos, cmdty/pos and cmdty/curve.
+5. **Future promoted finding:** a row in Brain › TRIANGLE or a badge in its Machines tab, with its frozen `signals` record, through this agent.
+## (h) Oil model · paper (v53, owner's request)
+
+Checked against `docs/STRUCTURE.md` and `index.html` on 24 Dec 2026. Section of an existing view (`cmdty/oil`), not a new view; no F-key; side entry via `SUBS('cmdty')`.
+
+| Overlap | Home stays | Decision in `cmdty/oil` |
+|---|---|---|
+| HL funding | Monitor `p-mkt`, Charts watchlist (section (d): derivatives positioning not repeated) | value + collecting status in the features table only, link → Charts |
+| DXY | `fx/regime` | value only, link |
+| Cushing (EIA stocks) | `cmdty/inv` | the Sentinel-1 shadow index is a different series; link «EIA Cushing → Inventories» |
+| AIS ships | `cmdty/supply` `chokes()` (ships last hour) | tanker draught Norway/Finland is a different measure; value only |
+| WTI/Brent price and curve | `cmdty/curve` | no price chart in `oil`; equity curve of the paper account only |
+| Source status | header `#mode`, Today `.tdbar`, SRC | one line per oil input inside the tab only; not added to SRC or Today |
+| Forward record | `brain/track` is for macro release models; research `signals.ndjson` holds only promoted/candidate hypotheses | own record in the tab; not shown in Brain, Today or TRACK (H41 rejected: only validated signals go into Brain) |
+
+What the user notices: one new tab in Commodities between POSITIONING and WHO SUPPLIES; `OIL`/`OILM`/`PAPER` jump there. Nothing else moves. Labels say paper signal, scenarios only, «Not investment advice».
+
+## (i) Oil model · see everything (owner's request, 24 Dec 2026)
+
+Pau: see the traded Hyperliquid asset in a double chart with the dollar and Brent, the brain, the satellite pictures, the history of all stored data and of every trade, and connect the Hyperliquid testnet. Replaces the (h) rule «no price chart in `oil`»: this chart is not a market screen, it is the trade record drawn on prices (markers, stops, gaps); the curve, carry and price context stay in `cmdty/curve`. Everything stays inside `cmdty/oil`: no new view, no F-key, no side-menu entry (still `SUBS('cmdty')`), nothing in Brain, Today or TRACK (H41 rejected; only validated signals go to Brain).
+
+### Layout (`cmOil` split into four sub-tabs)
+Sub-tab strip `#ol-tabs` (`.sectabs` style, arrow keys like other tabs), state `OLT.tab`, localStorage `oltab`, hash third segment like `mxRoute`: `#cmdty/oil` = LIVE, `#cmdty/oil/brain`, `#cmdty/oil/sat`, `#cmdty/oil/hist`. `route()` passes the third segment to `oilTab(k)`; `cmOil(el)` renders the header + `OILR[tab](el)`.
+
+Header on every sub-tab (one place, never repeated below):
+- `.oilb` badge (unchanged text: H41 rejected · forward paper only · Not investment advice).
+- Status line `#ol-mode` (`oilModeLine(O)`): `PAPER` or `TESTNET` chip · account value (paper equity, or testnet account value) · heartbeat age · «Runs only while this PC is on and the terminal is connected. Grey bands = PC off; a missed 00:03 UTC freeze is not back-filled.» · «Change mode in Sources ›».
+- `.oltd` TO DO box, only when not empty (unchanged).
+
+| Sub-tab | Content (render function) | From where today |
+|---|---|---|
+| LIVE (`oilLive`) | double chart `#ol-ch` (`oilChart`), then tiles `.kp` (WTI, Brent, account), open positions table, 6-step flow `.ofw` + validation bar `.ofv` | tiles, positions, flow: same tab |
+| BRAIN (`oilBrain`) | `oilWhy` bars + diary `.obj` (full 150), model inputs table (`OILF`), HOW IT WORKS | same tab |
+| SATELLITE (`oilSatTab`) | quicklook `#ol-img` + chips, archive: every scene grouped by month, shadow-index line `#ol-sarch` (`oilSarChart`) with EIA Cushing weekly as a thin second line (link «EIA Cushing → Inventories ›», no table repeated) | chips: same tab (was last 12) |
+| HISTORY (`oilHist`) | trade log `#ol-trades`, frozen predictions (moved here), equity chart `#cm-oileq` (moved here), data store `#ol-store`, hash-chain line | partly new |
+
+Removed: the «Data sources» list (its lines become `#ol-store` rows; step 1 of the flow keeps the one-line summary). The forward-record `<p>` under the tiles stays only in step 6 (it said the same thing twice).
+
+### Double chart (`#ol-ch`, `oilChart(svg, O.chart)`) — light SVG in the tab, not the Charts canvas
+Reason: Charts is Hyperliquid-only, cannot draw paper trades or frozen signals without touching `gcDraw` internals (charts-specialist territory), and the owner wants the record and prices on one picture. A link «Open xyz:CL in Charts ›» calls `gcSet('xyz:CL')` and goes to `#studio` for real chart work.
+- Coin switch `WTI · xyz:CL` / `Brent · xyz:BRENTOIL` (`OLT.coin`), range `30D · 1h` / `180D · 1d` (`OLT.tf`).
+- Pane 1 (70 %): candles of the selected coin; the other oil as a line on the same $/bbl axis (Brent `BZ=F` daily, or `xyz:BRENTOIL` hourly), so the spread is visible. Markers from `paper_trades`: ▲/▼ entry at `entry_t`, ✕ exit at `exit_t` (colour by net P&L), dashed SL/TP segments from entry to exit, tooltip with size, reason, net USDC, mode. Frozen 00:03 UTC signals as small dots on the pane floor (LONG green, SHORT red, flat grey). Grey bands for `O.gaps`.
+- Pane 2 (30 %): DXY (`DX-Y.NYB` daily) line, own axis, same x.
+- Uses `tickFmt`/`axEdge`, tagged `wm` (watermark); no new colours (candles from `COLCFG.candle`).
+
+Data, keeping `live/oil` under 235 KB (target ≤ 120 KB):
+- In the state (pipeline writes, also in `live/oil` and `snapshot.json`, so the public copy shows the daily chart): `chart.d = {t0, cl:[[o,h,l,c]…], bz:[…], br:[c…], dxy:[c…]}` 180 daily bars, prices in cents as ints (≈ 12 KB); `trades` last 60 closed + open, compact arrays (≈ 9 KB); `gaps` ≤ 50 `[t0,t1]` intervals > 15 min without an `hl_live` row, last 90 d (≈ 2 KB); `sar.scenes` all `[day, index]` (≈ 2 KB/yr); journal stays at 150.
+- On demand (engine on only, like `oilImg`): `{cmd:'oilSer', coin, tf:'1h'}` → `{t:'oilser'}` (`oilSerSet`), engine reads `data/processed/export/chart_1h.json` (30 d × 2 coins, written hourly by `run_paper.py`). Never in `live/*`.
+- Engine `slimOil(st)` before `dbPut('oil')`: if JSON > 230 KB, cut journal to 50, then trades to 20, then drop `chart`.
+
+### History (`oilHist`)
+- Trade log `#ol-trades`: every row of `paper_trades` (id, mode, model, coin, day, side, size, entry time/price, SL, TP, exit time/price, reason, fees, funding, net). Filters: mode (paper / testnet), coin, month, won/lost. Footer: n, hit %, net USDC. CSV button → `saveFile('oil-trades.csv', …)` (downloads capability, already declared).
+- Frozen predictions table (moved from the main page) with the same CSV button (`oil-predictions.csv`), and the hash-chain line: «paper_log.ndjson · N lines · chain verified ✓ / broken at line k · last hash abcd…» (`record.chain`, verified by `run_paper.py` daily).
+- Data store `#ol-store`: one row per DuckDB table (`yf_daily`, `eia_cushing`, `hl_candles` 1d/1h, `hl_funding`, `hl_live`, `ais_tanker`, `sar_cushing`, `predictions`, `paper_trades`): rows, first, last, source status (the old sources list). CSV only for small tables (`yf_daily`, `sar_cushing`, `eia_cushing`); large ones show the file path (`data/processed/oil_quant.duckdb`) to query with DuckDB.
+- Full data on demand: `{cmd:'oilHist'}` → `{t:'oilhist'}` (`oilHistSet`): engine relays `data/processed/export/{trades.csv, predictions.csv, store.json, small tables}` written by `run_paper.py` at 00:05 UTC and after each exit. Without the engine, HISTORY shows the 60 trades in the state and says so (`emptyState`).
+- Satellite archive lives in SATELLITE (not repeated here).
+
+### Testnet connection (one home: Sources)
+- Sources form (`#cfg`, `loadCfg`/save): select `oilBotMode` (paper | testnet), `hlTestAddr` (public testnet account address), `hlTestSecret` (password field: «Hyperliquid TESTNET API wallet private key. Create it yourself at app.hyperliquid-testnet.xyz › API. Testnet only, never a mainnet key.»). The owner types it; saved only in config.json on his PC; never in code, chat or `live/*`.
+- Engine passes `OIL_BOT_MODE`, `HL_TESTNET_ADDR`, `HL_TESTNET_SECRET` as env to `run_paper.py` on restart. Bot keeps the hard guard: base URL must be `TESTNET_API_URL`, otherwise stay paper.
+- Bot writes `bot.testnet = {addr: 0x12…ab, value, margin, at, error}` (account value from `clearinghouseState` incl. the `xyz` dex). `#ol-mode` shows TESTNET · value · last error (e.g. «xyz:CL not listed on testnet: staying paper»). Paper and testnet trades stay separate by `mode`; account tile follows the active mode.
+
+### Navigation (nav_check must pass)
+- `OIL`, `OILM`, `PAPER` → `#cmdty/oil` (LIVE, unchanged). New in `CMDS0`: `OILH` → `#cmdty/oil/hist`, `OILSAT` → `#cmdty/oil/sat`. Old `#cmdty/oil` keeps working.
+- Search hashes added for the three sub-tabs; no F-key, no `SIDE` change.
+
+What the user notices: OIL MODEL · PAPER opens on LIVE with the oil chart, trades and signals drawn on it and the dollar underneath; BRAIN, SATELLITE and HISTORY tabs; a status line saying PAPER or TESTNET and that it runs only while the PC is on; CSV downloads of trades and predictions. Nothing outside the tab moves.
+
+### (i') Owner override, same day: one screen, no sub-tabs
+Pau found four sub-tabs too many clicks. `cmOil` is now one dense screen: status bar (mode chip, H41, heartbeat, PC-on note, data-health dots, Sources link) · grid with the live chart (1H · 3W default from `st.chart1h`, live last candle and price tag from `st.live`; 1D · 6M from `st.chart`) on the left and WTI / Brent cards (probability on the 40/60 gauge + top 3 LightGBM pushes) and the account card (open positions, validation bar, 6 step chips) on the right · row of three boxes: diary, Cushing quicklook + shadow sparkline, last 12 trades + CSV · one `<details>` «History, stored data and method» with the full trade log and filters, equity, frozen predictions, hash chain, model inputs, data store and HOW IT WORKS. The dollar pane is built from Hyperliquid's xyz:EUR, xyz:JPY, xyz:GBP perps with DXY weights, scaled to Yahoo's DXY (xyz:DXY is delisted). `OILH`/`OILSAT` now land on `#cmdty/oil`.
+
+## (j) v57 plan · evidence layer, RECORD, relations, polish (coordinator's «plan h», 25 Dec 2026)
+
+Owner approved (25 Dec): the safe polish from `docs/council/v57/05_synthesis.md`, big idea 1 (evidence layer + one record) and «relationships from the data we already have». Letters (h) and (i) were taken by the oil model, so this is (j). Checked against `index.html` on 25 Dec. **No new view, no new tab, no F-key.** Menu after: 6 groups, MACRO 7.
+
+### Overlaps found (from the code)
+| What | Where today | Home | Elsewhere |
+|---|---|---|---|
+| Regression / correlation of two series | (1) chart modal `vizDraw` modes `corr` (rolling 63d/12m) and `scat` (plain β, R², no HAC, no lag, no split); (2) orphan Lab `labRun` (OLS HAC, VIF, ADF, Engle-Granger, Granger, 70/30 OOS, rolling β, Oster) whose UI `regRender` mounts on `#lab-old`, which no longer exists, so `LAB`/`REG`/`REGRESION`/`OLS` → `brain/xasset` land on PCA with no regression; (3) Macro › liq `liqx` (own HAC + lead-lag for net liquidity → S&P) | Brain › CROSS-ASSET block RELATIONS (`relHTML`) | modal `scat` keeps the quick look + «Open in Relations ›»; Lab UI deleted, its maths kept; `liqx` stays (it is a fixed, explained test) and links to Relations |
+| «How valid» statements | `BRQ` (9 keys), toggle tooltips (liq map, (g) 3c), oil «in-sample» text, `fcGrade` chips | one registry `EVID` + one badge helper `evB` | free-text validity lines removed where `EVID` covers them |
+| Forward records | Brain › TRACK RECORD (`trackHTML`, fclog/fchist), `trifc` (TRIANGLE «yours»), oil Books table in `cmOil` | Brain › RECORD (tab key `track`) | `cmOil` keeps the trade detail; RECORD shows one row per book + link |
+
+### 1 · Evidence layer
+Registry, one literal next to `BRQ` (maintained by this agent from `docs/RESEARCH.md` §7; nothing computed):
+```js
+const EVID={ 'studio/lm':{s:'refuted',h:'H21,H21b',src:'Binance BTC 1h 2020-26',note:'Where forced orders sit, not where price goes: price moved away from the bigger side.'}, … };
+// s: 'tested' ● | 'descriptive' ◐ | 'insample' ◌ | 'untested' ○ | 'refuted' ×
+```
+- Helper `evB(key)` → `<span class="evb ev-{s}" title="{note} · {src} · {h}">{glyph} {word}</span>`; `brQ(k)` prepends `evB(k)` to its «How valid» span when `EVID[k]` exists (one component, not a second band). Models: `evG(G)` maps `fcGrade` A → tested, B → descriptive («better, could be luck»), C → refuted («no better than naive, DM»).
+- Colours: tested `--up`, refuted `--dn`, the rest `--mu` outline (amber stays for active items). Canvas/SVG layers show the glyph in their chip/legend (Charts via `charts-specialist`).
+- Rule: a refuted block may stay only as data (levels, sizes) and its wording must not make the refuted claim; the × badge says why. The badge shows the H-id and one line, never the strategy or its numbers (owner's exception to «rejected findings are never shown», 25 Dec).
+- `tools/nav_check.js`: every `EVID` key is a real `view/section` (or `studio/*`, `cmdty/oil/*` sub-key) and every `h` has a file in `research/findings/`.
+
+First batch (key → s · where it renders):
+| Key | s | Renders in | Change |
+|---|---|---|---|
+| `studio/lm` LIQ HEATMAP | refuted H21/H21b | Layers toggle, `lmFuelHtml` header, `gcLegend` chip | pools labelled «forced-order levels», never «target/magnet» (`gcLiqRead`, `lmClusters` tags) — charts-specialist |
+| `studio/ofp` `gcOF` patterns | insample | legend chip when `GC.ofp` on | «in-sample · untested» next to each stat |
+| `cmdty/oil/pb` `oilPlay` | untested | `oilPbH` card title | **remove liquidation pools from `oilPlay` targets** (targets = session/PDH-PDL/opposite zone only); pools stay as axis tags with × |
+| `cmdty/oil/lq` oil liq map | untested (note: H21 sign reversed on BTC) | Layers ▾ item | — |
+| `cmdty/oil/zn` `oilZones` | insample | held-rate text «held x % · in-sample» | — |
+| `cmdty/oil/xr` `oilXR` | tested while its 68 % band hits 62-74 %, else untested (cone already hidden) | DAY ±xσ chip | — |
+| `cmdty/oil/es` `oilES` | descriptive | I-beam tooltip | — |
+| `brain/tri` rows (`triCard`, `triPolicy`) | from `fcGrade` | grade chip becomes `evG` | `BRQ.tri` How valid adds «markets were better calibrated on CPI (Brier 0.093 vs 0.110)» |
+| `brain/net` links (`netHTML`, `brCorr`) | descriptive | panel «connections» rows; nodes use `evG` | — |
+| `flow/cta` `flowCta` | descriptive (tracks DBMF 0.54, not a flow measure: CFTC 0.08) | existing `brQ` | — |
+| `flow/gam` `flowGam` | tested for range size (rank corr −0.52), not direction | existing `brQ` | — |
+| `cmdty/curve` roll yield (`cmCurve`), `cmdty/pos` (`cmPos`) | descriptive (H5, H6) | section header | — |
+| `fx/rates` carry (`fxRates`), `fx/pos` (`fxPos`) | descriptive (H9, H6) | section header | — |
+| `brain/moves`, `brain/xasset`, `brain/risk`, `brain/rel` | descriptive | `brQ` | `brain/xasset` corr(SPY, IEF) row: tested (F2) |
+| `brain/regime` | insample | `brQ` | — |
+| `today/surp` Today card 1 «vs trend σ», card 5 vs consensus | descriptive (H3) | card headers | — |
+| `cal/f3` CPI / payroll rows | tested (F3) | `cal()` chip «2y moves ≈ 2-3× normal» | the validated F3 finally has a home (a chip, not a screen) |
+
+### 2 · RECORD (inside the existing tab)
+- `SECT.brain` label TRACK RECORD → RECORD; key `track`, hash `#brain/track` unchanged; `CMDS0` adds `RECORD`, `TRACK` stays. `trackHTML` gains chips: SOKOVIA MODELS (today's content) · OIL PAPER · MY SCENARIOS.
+- OIL PAPER: one row per book from `S.oil.st.bot` / `bot_v2` (equity, trades, win, avg R, PF, chain ✓ from `st.chain`) + «Open in Oil ›»; the Books table in `cmOil` stays the detail home.
+- MY SCENARIOS: localStorage `scn` = append-only list `{id,t,sid,op:'>'|'<'|'in',lv,lv2,by,p,note,h}` with `h = SHA-256(prev.h + canonical JSON)` (`crypto.subtle`), scored when `by` passes against `mser`/`MS()`; hit rate, Brier by stated probability bucket. TRIANGLE «yours» (`trifc`) rows are scored in the same table (read, not moved). Export/import JSON via `saveFile` (per-browser storage). Kill: < 10 scenarios in 90 days → hide the chip.
+- Signal register: not shown until a hypothesis is promoted (would need an engine relay of `db/signals.ndjson`; deferred). RISK RADAR bands: not approved, out.
+
+### 3 · Relations (Brain › CROSS-ASSET, block `#xa-rel`)
+- Not a new tab (Brain stays 7). `xaHTML` appends `relHTML()`; `relRun(spec)` built on the kept Lab maths: `labRaw`/`labTr`/`labFill`/`labShift`/`labData`, `ols(y,X,hacAuto(n))`, `adf`, `adfNoC`, `pearson`, `tP`. State in localStorage `rel` (replaces `lab`; migrate once, then remove `lab`).
+- Series in the page (one picker, `srcName`): `MS()` FRED + official (~181, D/W/M; in the public copy) · `S.mkt.d` 63 Yahoo daily (`MKT_SYMS`, ~520 days shared) · new `XH:<sym>` monthly since 1999 from `S.xh.mr` (cumulated to an index) · `NL:` net liquidity `trNetLiq()` and `tser('tga'|'rrp'|'walcl')` · `CH:` stablecoins / ETF flows / MVRV from `S.chain` · `HL:<coin>` daily via `srcPts` (engine). Missing sources greyed with `emptyState` wording. Not offered: `gex` (Cboe 403), cmdty curves (short history), oil state.
+- What it computes, honestly: frequency = coarsest of the pair (D/W/M), monthly macro X lagged 1 by default (look-ahead guard as in `labRun.lookahead`); default transform = changes (log returns for prices, Δ for yields/spreads/rates/macro); levels allowed only with ADF on both + Engle-Granger residual — if «trend together, residual not stationary» the level fit is hidden and a red line says «spurious». Output: β, HAC t (Newey-West, `hacAuto`), R², n, period; rolling 1y corr (252 D / 52 W / 12 M) with `tchart`; lead-lag corr(X₍t−k₎, Yₜ) for k = −K…K (10 D / 8 W / 6 M) with ±2/√n band; discovery 60 % / confirmation 40 % (chronological) with verdict «holds in both halves» (same sign, |t| > 2 in both) / «discovery only» / «sign flips»; session counter «N pairs tried: about N×5 % pass by chance». Badge ◐ «Descriptive · not a tested edge», footer «Not investment advice». One button «⧉ Copy as hypothesis» (TOML stub for `research/hypotheses/`, clipboard only).
+- Starter chips (`REL_PRE` replaces `LAB_PRE`), from F1-F3 and `_attribution.md`: SPY ~ IEF daily, rolling corr (F2) · ^VIX ~ SPY |return| weekly, lead-lag (F1) · GLD ~ UUP weekly (dollar ≈ ¼ of gold) · SI=F ~ GLD weekly (≈ 70 %) · TLT ~ ^TNX Δ weekly (≈ 85 %) · CL=F ~ HYG weekly (oil mostly unexplained). F3 stays in Calendar (event days, not a pair).
+- Entry points: `CMDS0` REL, RELATIONS, BETA → `brain/xasset` (+ scroll `#xa-rel`; LAB/REG/REGRESION/OLS already there, now they land on it); search entry «Relations: regress any two series»; modal `vizDraw` `scat` line «Open in Relations ›» passing the pair; Charts right-click Compare already opens the modal (no canvas change). Macro `liqx` gets a link.
+
+### 4 · Polish (exact places; R = risky)
+1. **24 h + one formatter**: `hm`, `hms`, `dt`, `fdate` (l.693-696, `en-US` 12 h) → `en-GB`, `hour12:false`, Europe/Madrid via `madT`; `cal()` drops «UTC» for `madT` + `tmZ`; whale times (`probPage`); `fromShared` `en-US` label (l.3794). City clocks keep their zones.
+2. **H21 note**: done by `EVID['studio/lm']` + `oilPlay` targets change above (canvas wording: charts-specialist).
+3. **MACRO 9 → 7 (R)**: `term` → cell `term` of `eco` and `hous` → cell `hous` of `grow` through `MXSEC`; drop both from `SCR` (so `SCRK`, digit keys 1-7, `SIDE_MX`, `STRIPS` follow). Risk: `SCR.hous` ids feed `ecTable`, `MLX.pantallas`, `MLX2.modulos[].pantalla` and `mxlay`; remap pantalla `hous`→`grow`, `term`→`eco`. Redirect `#macro/term`, `#macro/hous` in `route()`; `CMDS0` TERM → macro/eco, HOUS → macro/grow; nav_check menu warning becomes a failure.
+4. **Delete orphans (R)**: sections `v-top` (l.365), `v-scan` (l.369), `v-empr` (l.606), `SECT.scan/empr`, `empr:emprPage`/`top:` in the route map, `emprPage` + `$('#v-empr')` lines (l.3754, 3785), `flowRenderOld`, Lab UI (`labForm`, `labPickHTML`, `regRender`, `labGo`, `labOut`, `labSub`, `labScatter`, `labScan`, `LABV`, `LAB_PRE`, `.lab*` CSS). Keep the maths (shared by `liqx` l.2129, FX fair value l.2289, `cmGoldFit` l.2933, Relations). Redirects in `route()` stay. Risk: a leftover `$('#v-…').hidden` throws; run the console check.
+5. **Companies dead click**: l.3784 `#empmini` click → `#empr` loops to Monitor; row click → Charts on that ticker when Hyperliquid lists it, else no handler.
+6. **CMDS0 synonyms**: FOMC, FEDMEETING → macro/fed; CREDIT, SPREADS → macro/liq; COPPER, CU → cmdty/curve; POLY, POLYMARKET → prob/merc; WTI, BRENT → cmdty/oil; plus REL/RELATIONS/BETA, RECORD. Unknown command: `toast()` 3 s, neutral (`--mu`), «No screen called «X» · search results below».
+7. **«Surpr.»**: Today card 1 header (`todayRender`, `tdPrints`) → «vs trend σ»; Macro `EC_HEAD` → «Surprise» with C / T per cell.
+8. **Δ colour**: one rule = colour by direction (up `--up`, down `--dn`) everywhere, incl. Today card 1; economic meaning stays in words; legend «colour = direction» in the card headers.
+9. **GO button**: `.cmd span` (l.194, nomura l.40) → `--bg2` / `--mu`; amber only when `#cmd` is focused.
+10. **Fonts (R, low)**: drop the all-families Google Fonts `<link>` (l.11); `applyUI` injects one `<link id="fontcss">` for `FONTS[UIP.font]` only (`sys` = none); redraw Charts on `document.fonts.ready` (canvas measures text).
+11. **Brain opening node**: l.5031 `BR.node||'regime'` → first `BRN_N` node with data (`regime` only when `macro.regime` exists).
+12. **Calendar ↔ TRIANGLE**: `cal()` rows with `fcFor(title)` get «Sokovia x · A» → `#brain/tri` + `triGo('r:'+key)`; `triCard` gets «Calendar ›»; F3 chip (above); FOMC/minutes rows in curated `D.calendario` (dates from federalreserve.gov, verified, not from memory).
+
+Order: 1, 5-9, 11, 12 → evidence layer (page part; charts part to `charts-specialist`) → Relations together with the Lab UI deletion (same code) → RECORD → 3 and 4 last. Checks per `CLAUDE.md`: `node --check` on the main script, `node tools/nav_check.js`, `node tools/brain_smoke.js`, `node tools/charts_smoke.js`, `qa_sweep.js` on today, macro/eco, macro/grow, brain/xasset, brain/track, cmdty/oil, studio, cal; console clean on Today, Macro, Brain · Triangle, Charts.
+
+What the user notices: every reading carries one badge (●◐◌○×); the oil playbook no longer aims at liquidation pools; Brain › RECORD holds models, oil books and his own scored scenarios; Brain › CROSS-ASSET lets him regress any two series with an honest split; times are 24 h Madrid; MACRO has 7 entries; FOMC/WTI/copper/Polymarket commands work.
+
+### Applied (25 Dec, v57 page part)
+Polish 1, 5-9, 11, 12 (FOMC rows skipped: federalreserve.gov not reachable to verify dates; fonts item 10 not in the approved order) · evidence layer (`EVID`, `evB`, `evG` = `gBadge`, `brQ` badge, oil playbook without liquidation-pool targets, `calFc` F3 chip; nav_check §6 checks `EVID`) · Relations `#xa-rel` (`relRun`, `relHTML`, `REL_PRE`, localStorage `rel` replaces `lab`; Lab UI deleted, maths kept) · RECORD (`trackHTML` → chips, `trackModels`, `recOil`/`oilBk`, `recScn` with localStorage `scn`) · MACRO 7 (`hous` → Growth table blocks «Housing · …», `term` → cell `term` of Summary, `#macro/hous|term` redirect; nav_check menu limits are failures) · orphans `v-top`, `v-scan`, `v-empr`, `emprPage`, `news`, `scanPage`, `blocksTable`, `flowRenderOld`, `expCurveOld` removed. Pending for `charts-specialist`: Charts canvas wording and glyphs for `studio/lm`, `studio/ofp`.
+
+## (k) v58 · Systematic positioning replaces Relations (25 Dec 2026, Pau)
+Pau: «lo de la regression no le veo el sentido; mira cómo analiza Nomura y haz lo mismo». Relations (`#xa-rel`) is removed; its place in Brain › CROSS-ASSET (still the last block, Brain stays 7 tabs) is `#xa-sys` **SYSTEMATIC POSITIONING**, the cross-asset read of a Nomura (McElligott) note: who is forced to buy or sell across markets on the next move.
+- Not a duplicate of Machines: Machines stays the S&P swing desk (flow grid, levels, gamma, vol control, leveraged ETFs, per-market CTA trigger levels, flow calendar). `#xa-sys` adds what Machines lacks: CTA in **$ per market and per asset class** with flat / ±1σ session / ±2σ week scenarios, **risk parity** (BofA's disclosed rule, new), the **sum of systematic equity length** (CTA + vol control + risk parity) with its percentile, the 1-week **asymmetry**, and a plain-English **THE READ** paragraph. It links to Machines › TREND CTA for trigger levels instead of repeating them.
+- Code: `SYS_X`, `sysCta`, `sysRp`, `sysCalc` (cache in `XA.c`), `sysRead`, `sysHTML`, `sysCharts`, `sysOpen`; inputs shared with Machines (`CTAP.spx`, `VCP.aum`) plus `SYSP.rp` (localStorage `sysp`). Evidence key `brain/xasset/sys` (descriptive).
+- Entry points: commands NOMURA, SYS, SYSTEMATIC, RP, RISKPARITY, POSITIONING, MCE (`CMDFN` → `sysOpen`); search entry «Systematic positioning (Nomura-style)». REL, RELATIONS, BETA, LAB, REG, REGRESION, OLS removed (old `#lab` hash still redirects to CROSS-ASSET).
+- Kept from Relations: the series catalogue (`relList`, `relRaw`, `relHas`, `relName`, `relFq`) that RECORD › MY SCENARIOS uses. Deleted: the Relations UI and its maths (`relRun`, `labTr`/`labShift`/`labFill`, `adf`, `adfNoC`, `hacAuto`), the «Try other pairs in Relations» link under net liquidity and «Open in Relations» in the chart modal.
+
+## (l) v60 · EDGE in ANALYSIS, RECORD removed from Brain (25 Dec 2026, Pau + council `docs/council/v60/`)
+- New view `v-edge` (`#edge`, ANALYSIS 4 of 7 entries): GATE (tiles, quarantine list, how the gate judges, red flags) · LEDGER (every H and E hypothesis with verdict, OOS Sharpe, DSR, PBO, trials and main reason; filter by family) · MODEL HONESTY (honest first-print test, every model's grade with its basis, latest prints when there are any) · MY FORECASTS (the old MY SCENARIOS, unchanged, same localStorage `scn`).
+- Brain loses RECORD (7 → 6 tabs). Removed with it: OIL PAPER copy (lives in Commodities › Oil model), the per-model chart and rolling miss ratio (TRIANGLE's panel already draws the history; its «last 12 tests» line moved there as `trackLast`).
+- Redirect `#brain/track` → `#edge/honesty`; TRACK/RECORD/VALID/SCORE/ACCURACY → honesty; new EDGE, GATE, LEDGER, HYP, HYPOTHESES, PMEDGE, HONEST, PIT, MINE, SCN, SCENARIOS.
+- Data: static `edge.json` from `python -m src.pipeline report` (research/edgelab), merging the EdgeLab ledger and `research/findings/H*.json`.
+- Rule change: (g)#2 said rejected findings are never shown. Pau asked for an EDGE section «to add this», so rejected ideas are shown **only here**, as an audit trail, never as signals elsewhere. Only PASS may feed other screens.
+

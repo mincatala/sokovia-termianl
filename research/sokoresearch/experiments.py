@@ -641,3 +641,1342 @@ from .btcintra import EXPERIMENTS as _HB  # noqa: E402  BTC intraday (HB*)
 EXPERIMENTS.update(_HB)
 from .swingeq import EXPERIMENTS as _SW  # noqa: E402  US ETF swing (HB11)
 EXPERIMENTS.update(_SW)
+
+# ---------------------------------------------------------------- H10: Polymarket US macro buckets (v51)
+def h10_polymarket_macro():
+    from . import polymacro as P
+    I, fc, mk, pxs = P.prepare()
+    runs = {P.cfg_name(c): (c, *P.run(c, I, fc, mk, pxs)) for c in P.CONFIGS}
+    days = sorted(set().union(*[set(v[1].index) for v in runs.values()]))
+    idx = pd.DatetimeIndex(days)
+    yrs = max((idx.max() - idx.min()).days / 365.25, 0.5)
+    ppy = len(idx) / yrs  # release days per year
+    results = {}
+    for k, (c, r, log, cal, eq) in runs.items():
+        pnl = r.reindex(idx).fillna(0.0)
+        held = pd.Series([float(len(log) and (log.day == d).any()) for d in idx], index=idx)
+        results[k] = bt.Result(pnl, pnl, pnl * 0, pnl * 0, held, ppy, held)
+
+    def placebo(name):
+        c = runs[name][0]
+        n = int(fc[("cpi_mom", c["h"])].f.notna().sum())
+
+        def stat(s):
+            k = int(s.iloc[0])
+            fc2 = {key: (P.shifted(v, k) if key[1] == c["h"] else v) for key, v in fc.items()}
+            r = P.run(c, I, fc2, mk, pxs)[0].reindex(idx).fillna(0.0)
+            return stats.sharpe(r)
+        return stat, pd.Series(np.arange(n), dtype=float)
+
+    # diagnostics on every bucket priced at the decision (h = 24 h): are Sokovia's probabilities better than the market's?
+    cal = runs[P.cfg_name({"h": 24, "edge": 0.05, "dist": "normal"})][3]
+    br = lambda q: float(((cal[q] - cal.y) ** 2).mean())
+    ll = lambda q: float(-(cal.y * np.log(cal[q].clip(1e-3, 1 - 1e-3)) + (1 - cal.y) * np.log((1 - cal[q]).clip(1e-3, 1 - 1e-3))).mean())
+    fam_br = {f: (round(float(((g.q - g.y) ** 2).mean()), 4), round(float(((g.p - g.y) ** 2).mean()), 4), len(g)) for f, g in cal.groupby("fam")}
+    lines = [f"Buckets priced at the decision (h 24): {len(cal)} markets, {cal.day.nunique()} release days, {cal.day.min():%d %b %Y} → {cal.day.max():%d %b %Y}.",
+             f"Brier Sokovia {br('q'):.4f} vs Polymarket {br('p'):.4f}; log loss {ll('q'):.3f} vs {ll('p'):.3f} (lower is better).",
+             "By family (Brier Sokovia, Brier market, n): " + "; ".join(f"{f} {v}" for f, v in fam_br.items()) + ".", "",
+             "$200 simulated, compounding, quarter Kelly, 2 cents cost per share (whole sample, research + holdout):", "",
+             "| Config | Bets | Hit | Final $ | Max DD |", "|---|---|---|---|---|"]
+    for k, (c, r, log, cal_, eq) in runs.items():
+        dd = float((eq / eq.cummax() - 1).min()) if len(eq) else 0.0
+        lines.append(f"| `{k}` | {len(log)} | {log.won.mean() if len(log) else 0:.0%} | {eq.iloc[-1] if len(eq) else 200:.0f} | {dd:.0%} |")
+    logs = [log.assign(cfg=k) for k, (c, r, log, cal_, eq) in runs.items() if len(log)]
+    if logs:  # every simulated bet, one file: config, release, market, side, price, model and market probability, stake, P&L
+        pd.concat(logs)[["cfg"] + [c for c in logs[0].columns if c != "cfg"]].to_csv(paths.FINDINGS / "H10_bets.csv", index=False)
+    notes = "\n".join(lines) + "\n\nCaveats: claims and pre-2022 ADP are today's vintage (small seasonal revisions); prices are 12-hour buckets (the only resolution Polymarket keeps for old markets), counted only once their bucket ended; a 2-cent cost is optimistic for thin buckets."
+    return gate.evaluate("H10_polymarket_macro", results, ppy, placebo_fn=placebo, holdout_days=180, n_folds=4, horizon=1, notes=notes)
+
+
+EXPERIMENTS["H10_polymarket_macro"] = h10_polymarket_macro
+
+
+# ---------------------------------------------------------------- H11-H14: other ways to use the same data on Polymarket
+_PM = {}
+
+
+def _pm_panel():
+    if not _PM:
+        from . import polymacro as P
+        I, fc, mk, pxs = P.prepare()
+        _PM.update(P=P, mk=mk, panel=P.panel(fc, mk, pxs, I))
+    return _PM
+
+
+def _pm_gate(hid, bets_by_cfg, notes=""):
+    d = _pm_panel()
+    P, Pn = d["P"], d["panel"]
+    days = sorted(Pn.day.unique())
+    idx = pd.DatetimeIndex(days)
+    ppy = len(idx) / max((idx.max() - idx.min()).days / 365.25, 0.5)
+    results, lines, logs = {}, ["$200 simulated over the whole sample (research + holdout):", "", "| Config | Bets | Hit | Final $ | Max DD |", "|---|---|---|---|---|"], []
+    for k, b in bets_by_cfg.items():
+        r, log, eq = P.simulate(b, days)
+        held = pd.Series([float(len(b) > 0 and (b.day == x).any()) for x in idx], index=idx)
+        results[k] = bt.Result(r, r, r * 0, r * 0, held, ppy, held)
+        dd = float((eq / eq.cummax() - 1).min())
+        lines.append(f"| `{k}` | {len(log)} | {log.won.mean() if len(log) else 0:.0%} | {eq.iloc[-1]:.0f} | {dd:.0%} |")
+        if len(log):
+            logs.append(log.assign(cfg=k))
+    if logs:
+        pd.concat(logs).to_csv(paths.FINDINGS / f"{hid.split('_')[0]}_bets.csv", index=False)
+    lines.append("")
+    lines.append("The table covers the holdout too, so the holdout is spent once read. No placebo for these rules (they have no "
+                 "signal series to shift); the other checks apply. Prices are the last traded 12-hour price, not an executable quote.")
+    gate_r = gate.evaluate(hid, results, ppy, holdout_days=180, n_folds=4, horizon=1, notes=(notes + "\n\n" if notes else "") + "\n".join(lines))
+    gate._log([{"hid": hid, "run": gate_r["run"], "holdout_opened": True, "note": "whole-sample table in the findings note"}])
+    return gate_r
+
+
+def h11_polymarket_blend():
+    d = _pm_panel()
+    P, Pn = d["P"], d["panel"]
+    bets, wsum = {}, []
+    for e in (0.03, 0.05):
+        for pool in ("linear", "logit"):
+            b, ws = P.rule_blend(Pn, e, pool)
+            bets[f"edge{e:.2f}_{pool}"] = b
+            wsum.append(f"{pool}: weight on Sokovia at the last day {list(ws.values())[-1]:.2f}, mean {np.mean(list(ws.values())):.2f}")
+    c = Pn[Pn.q24.notna()]
+    br = lambda x: float(((c[x] - c.y) ** 2).mean())
+    notes = f"Brier on {len(c)} buckets: market {br('p'):.4f}, Sokovia (all errors) {br('q'):.4f}, Sokovia (last 24 errors) {br('q24'):.4f}. " + "; ".join(sorted(set(wsum))) + "."
+    return _pm_gate("H11_polymarket_blend", bets, notes)
+
+
+def h12_polymarket_mom_yoy():
+    d = _pm_panel()
+    P, Pn = d["P"], d["panel"]
+    return _pm_gate("H12_polymarket_mom_yoy", {f"edge{e:.2f}_{leg}": P.rule_mom_yoy(Pn, e, leg) for e in (0.05, 0.10) for leg in ("yoy", "mom")})
+
+
+def h13_polymarket_overround():
+    d = _pm_panel()
+    P, Pn, mk = d["P"], d["panel"], d["mk"]
+    n_listed = mk.groupby("event").size().to_dict()
+    s = Pn.groupby("event").p.sum()
+    notes = f"Sum of bucket prices per event at the decision: median {s.median():.3f}, 10th-90th percentile {s.quantile(.1):.3f}-{s.quantile(.9):.3f}."
+    return _pm_gate("H13_polymarket_overround", {f"cost{c:.2f}": P.rule_overround(Pn, c, n_listed) for c in (0.01, 0.02)}, notes)
+
+
+def h14_polymarket_longshot():
+    d = _pm_panel()
+    P, Pn = d["P"], d["panel"]
+    lines = []
+    for lo, hi in ((0, .05), (.05, .10), (.10, .15), (.15, .30), (.30, .60), (.60, 1.01)):
+        g = Pn[(Pn.p >= lo) & (Pn.p < hi)]
+        lines.append(f"Yes price {lo:.2f}-{hi:.2f}: n {len(g)}, mean price {g.p.mean():.3f}, won {g.y.mean():.3f}")
+    return _pm_gate("H14_polymarket_longshot", {f"thr{t:.2f}": P.rule_longshot(Pn, t) for t in (0.05, 0.10, 0.15)}, "Calibration of the price: " + "; ".join(lines) + ".")
+
+
+EXPERIMENTS.update({"H11_polymarket_blend": h11_polymarket_blend, "H12_polymarket_mom_yoy": h12_polymarket_mom_yoy,
+                    "H13_polymarket_overround": h13_polymarket_overround, "H14_polymarket_longshot": h14_polymarket_longshot})
+
+
+def h15_polymarket_fed_vs_futures():
+    from . import polymacro as P
+    F_ = P.fed_panel()
+    days = sorted(F_.day.unique())
+    idx = pd.DatetimeIndex(days)
+    ppy = len(idx) / max((idx.max() - idx.min()).days / 365.25, 0.5)
+    br = lambda c: float(((F_[c] - F_.y) ** 2).mean())
+    results, lines, logs = {}, [f"{F_.event.nunique()} meetings, {len(F_)} buckets. Brier futures-implied {br('q'):.4f} vs Polymarket {br('p'):.4f}.", "",
+                                "| Config | Bets | Hit | Final $ |", "|---|---|---|---|"], []
+    for e in (0.03, 0.05):
+        b = P.rule_fed(F_, e)
+        r, log, eq = P.simulate(b, days)
+        held = pd.Series([float(len(b) > 0 and (b.day == x).any()) for x in idx], index=idx)
+        results[f"edge{e:.2f}"] = bt.Result(r, r, r * 0, r * 0, held, ppy, held)
+        lines.append(f"| `edge{e:.2f}` | {len(log)} | {log.won.mean() if len(log) else 0:.0%} | {eq.iloc[-1]:.0f} |")
+        if len(log):
+            logs.append(log.assign(cfg=f"edge{e:.2f}"))
+    if logs:
+        pd.concat(logs).to_csv(paths.FINDINGS / "H15_bets.csv", index=False)
+    F_.to_csv(paths.FINDINGS / "H15_panel.csv", index=False)
+    lines += ["", "With so few meetings the bootstrap cannot pass (it needs 30); read this as a diagnostic. The table covers the holdout."]
+    r = gate.evaluate("H15_polymarket_fed_vs_futures", results, ppy, holdout_days=180, n_folds=3, horizon=1, notes="\n".join(lines))
+    gate._log([{"hid": "H15_polymarket_fed_vs_futures", "run": r["run"], "holdout_opened": True, "note": "whole-sample table in the findings note"}])
+    return r
+
+
+EXPERIMENTS["H15_polymarket_fed_vs_futures"] = h15_polymarket_fed_vs_futures
+
+
+def h16_polymarket_favourites():
+    from . import polymacro as P
+    O_ = P.other_panel()
+    days = sorted(O_.day.unique())
+    idx = pd.DatetimeIndex(days)
+    ppy = len(idx) / max((idx.max() - idx.min()).days / 365.25, 0.5)
+    cal = []
+    for lo, hi in ((0, .05), (.05, .15), (.15, .30), (.30, .60), (.60, .75), (.75, .90), (.90, .97), (.97, 1.01)):
+        g = O_[(O_.p >= lo) & (O_.p < hi)]
+        cal.append(f"| {lo:.2f}-{hi:.2f} | {len(g)} | {g.p.mean():.3f} | {g.y.mean():.3f} |")
+    lines = [f"{O_.event.nunique()} events, {len(O_)} buckets, {O_.series.nunique()} series, {idx.min():%d %b %Y} → {idx.max():%d %b %Y}.", "",
+             "| Yes price | Buckets | Mean price | Won |", "|---|---|---|---|", *cal, "", "| Config | Bets | Hit | Final $ | Max DD |", "|---|---|---|---|---|"]
+    results, logs = {}, []
+    for lo in (0.60, 0.75):
+        b = P.rule_favourite(O_, lo)
+        r, log, eq = P.simulate(b, days)
+        held = pd.Series([float(len(b) > 0 and (b.day == x).any()) for x in idx], index=idx)
+        results[f"lo{lo:.2f}"] = bt.Result(r, r, r * 0, r * 0, held, ppy, held)
+        lines.append(f"| `lo{lo:.2f}` | {len(log)} | {log.won.mean() if len(log) else 0:.0%} | {eq.iloc[-1]:.0f} | {float((eq / eq.cummax() - 1).min()):.0%} |")
+        if len(log):
+            logs.append(log.assign(cfg=f"lo{lo:.2f}"))
+    if logs:
+        pd.concat(logs).to_csv(paths.FINDINGS / "H16_bets.csv", index=False)
+    lines += ["", "The tables cover the holdout too. Prices are last-trade 12-hour buckets: an executable check on live books is needed before anything else."]
+    r = gate.evaluate("H16_polymarket_favourites", results, ppy, holdout_days=180, n_folds=4, horizon=1, notes="\n".join(lines))
+    gate._log([{"hid": "H16_polymarket_favourites", "run": r["run"], "holdout_opened": True, "note": "whole-sample table in the findings note"}])
+    return r
+
+
+EXPERIMENTS["H16_polymarket_favourites"] = h16_polymarket_favourites
+
+
+def h17_polymarket_price_moves():
+    from . import polymacro as P
+    M_ = P.move_panel()
+    clean = M_[M_.clean & M_.pn.notna()]
+    idx = pd.date_range(clean["T"].min(), clean["T"].max(), freq="12h")
+    ppy = 730
+    results, lines = {}, ["| Config | Trades | Hit | Final $ (2 c) | Final $ (4 c) |", "|---|---|---|---|---|"]
+    for direction in ("momentum", "reversal"):
+        for k in (1, 2):
+            for thr in (0.03, 0.06):
+                name = f"{direction}_k{k}_thr{thr:.2f}"
+                r, tr = P.rule_moves(M_, direction, k, thr)
+                r = r.reindex(idx).fillna(0.0)
+                r4 = P.rule_moves(M_, direction, k, thr, cost=0.04)[0].reindex(idx).fillna(0.0)
+                held = (r != 0).astype(float)
+                results[name] = bt.Result(r, r, r * 0, r * 0, held, ppy, held)
+                lines.append(f"| `{name}` | {len(tr)} | {(tr.ret > 0).mean():.0%} | {200 * (1 + r).prod():.0f} | {200 * (1 + r4).prod():.0f} |")
+    notes = f"{clean.token.nunique()} markets, {len(clean)} tradable 12-hour steps, {idx.min():%d %b %Y} → {idx.max():%d %b %Y}. $200 compounding, 20 % gross per 12 hours, whole sample (holdout included):\n\n" + "\n".join(lines)
+    r = gate.evaluate("H17_polymarket_price_moves", results, ppy, holdout_days=180, n_folds=5, horizon=1, notes=notes)
+    gate._log([{"hid": "H17_polymarket_price_moves", "run": r["run"], "holdout_opened": True, "note": "whole-sample table in the findings note"}])
+    return r
+
+
+EXPERIMENTS["H17_polymarket_price_moves"] = h17_polymarket_price_moves
+
+
+# ---------------------------------------------------------------- v51: crypto (trend, cross-section, carry)
+def h18_crypto_trend():
+    cm = _hist("coinmetrics")
+    cost = bt.COSTS_BPS["crypto_spot"]
+    results, sigs = {}, {}
+    for coin, start in (("btc", "2015-01-01"), ("eth", "2016-06-01")):
+        close = bt.bars_from(cm[cm.asset == coin], price="price")
+        close = close[close.index >= pd.Timestamp(start, tz="UTC")]
+        bh = close.pct_change()
+        for n in (20, 50, 100, 200):
+            gap = close / close.rolling(n).mean() - 1  # known at t: uses closes up to t only
+            k = f"{coin}_sma{n}"
+            sigs[k] = (gap, close, bh)
+            pos = (gap > 0).astype(float).where(gap.notna(), 0.0)
+            results[k] = _excess(bt.backtest(pos, close, cost), bh)
+    idx = sorted(set().union(*[v.pnl.index for v in results.values()]))
+    results = {k: bt.Result(v.pnl.reindex(idx), v.gross, v.cost, v.carry, v.held.reindex(idx).fillna(0.0), v.ppy, v.pos) for k, v in results.items()}
+
+    def placebo(name):
+        gap, close, bh = sigs[name]
+        return (lambda g: stats.sharpe(_excess(bt.backtest((g > 0).astype(float).where(g.notna(), 0.0), close, cost), bh).pnl)), gap
+    raw = {k: round(stats.sharpe_ann(bt.backtest((sigs[k][0] > 0).astype(float).where(sigs[k][0].notna(), 0.0), sigs[k][1], cost).pnl, 365), 2) for k in sigs}
+    notes = ("Raw net Sharpe of each rule before the exposure-matched benchmark (whole sample, in-sample, for context): "
+             + ", ".join(f"{k} {v}" for k, v in raw.items()) + ". Buy and hold: "
+             + ", ".join(f"{c} {stats.sharpe_ann(sigs[c + '_sma20'][2].dropna(), 365):.2f}" for c in ("btc", "eth")) + ".")
+    return gate.evaluate("H18_crypto_trend", results, ppy=365, placebo_fn=placebo, horizon=50, holdout_days=365, notes=notes)
+
+
+def _hl_panel(top=30, win=30, min_age=60):
+    """Daily closes, dollar volume, point-in-time universe mask and daily funding (sum of the hourly rates paid in
+    each bar) for every Hyperliquid perp. Index: the time each daily close is known (00:00 UTC of the next day)."""
+    d = _hist("hl_daily")
+    d = d[d.ts >= pd.Timestamp("2023-05-12", tz="UTC")]  # funding history (and the venue as it trades now) starts here
+    d["tk"] = pd.to_datetime(d.tk, utc=True).astype("datetime64[ns, UTC]")
+    px = d.pivot_table(index="tk", columns="coin", values="c").sort_index()
+    dv = (d.assign(dv=d.v * d.c)).pivot_table(index="tk", columns="coin", values="dv").reindex(px.index)
+    age = px.notna().cumsum()
+    adv = dv.rolling(win, min_periods=win // 2).mean().where(age >= min_age)
+    uni = adv.rank(axis=1, ascending=False) <= top
+    f = _hist("hl_funding_all")
+    f["tk"] = pd.to_datetime(f.tk, utc=True).astype("datetime64[ns, UTC]")
+    # funding of the bar ending at t: rates charged in (t - 1 d, t]; bar labels are 00:00 UTC
+    f["bar"] = f.tk.dt.ceil("1D")
+    fund = f.pivot_table(index="bar", columns="coin", values="funding", aggfunc="sum").reindex(index=px.index, columns=px.columns)
+    return px, uni, fund
+
+
+def _ls_book(score, uni, n=6, every=1):
+    """Equal-weight dollar-neutral book: long the n highest scores, short the n lowest, among the universe."""
+    sc = score.where(uni)
+    hi = sc.rank(axis=1, ascending=False, method="first") <= n
+    lo = sc.rank(axis=1, ascending=True, method="first") <= n
+    ok = (sc.notna().sum(axis=1) >= 2 * n).astype(float)
+    w = ((hi.astype(float) - lo.astype(float)) / n).mul(ok, axis=0)
+    return _every(w, every)
+
+
+def _ls_backtest(w, px, fund, cost, ppy=365):
+    """Weights decided at t are held over (t, t+1]: price return of the next bar, minus its funding (longs pay
+    when the rate is positive), minus costs on every change of weight. A coin with no price that bar returns 0."""
+    ret = px.pct_change(fill_method=None)
+    held = w.shift(1).fillna(0.0)
+    gross = (held * ret.fillna(0.0)).sum(axis=1)
+    carry = -(held * fund.fillna(0.0)).sum(axis=1)
+    cst = held.diff().abs().fillna(held.abs()).sum(axis=1) * cost / 1e4
+    pnl = (gross + carry - cst).iloc[2:]
+    return bt.Result(pnl, gross.loc[pnl.index], cst.loc[pnl.index], carry.loc[pnl.index], held.abs().sum(axis=1).loc[pnl.index], ppy, w)
+
+
+def h19_crypto_xs_momentum():
+    px, uni, fund = _hl_panel()
+    cost = bt.COSTS_BPS["hyperliquid"]
+    results, sigs = {}, {}
+    for L, every in itertools.product((7, 14, 28), (1, 7)):
+        mom = px / px.shift(L) - 1
+        k = f"L{L}_reb{every}"
+        sigs[k] = (mom, every)
+        results[k] = _ls_backtest(_ls_book(mom, uni, 6, every), px, fund, cost)
+
+    def placebo(name):
+        mom, every = sigs[name]
+        rows = pd.Series(np.arange(len(mom)), index=mom.index)
+        return (lambda s: stats.sharpe(_ls_backtest(_ls_book(_shift_rows(mom, s), uni, 6, every), px, fund, cost).pnl)), rows
+    parts = {k: (round(float(v.gross.mean() * 365), 3), round(float(v.carry.mean() * 365), 3), round(float(v.cost.mean() * 365), 3)) for k, v in results.items()}
+    notes = (f"Universe: {int(uni.any().sum())} coins entered the top 30 at some point; {len(px.columns)} perps in the file "
+             f"(delisted included). Annual gross / funding / costs per config (whole sample): " + "; ".join(f"{k} {v}" for k, v in parts.items()) + ".")
+    return gate.evaluate("H19_crypto_xs_momentum", results, ppy=365, placebo_fn=placebo, horizon=7, holdout_days=365, notes=notes)
+
+
+def h20_crypto_funding_carry():
+    px, uni, fund = _hl_panel()
+    cost = bt.COSTS_BPS["hyperliquid"]
+    results, sigs = {}, {}
+    for W, every in itertools.product((3, 7, 14), (1, 7)):
+        avg = fund.rolling(W, min_periods=max(2, W // 2)).mean()
+        k = f"W{W}_reb{every}"
+        sigs[k] = (-avg, every)  # long the lowest funding, short the highest
+        results[k] = _ls_backtest(_ls_book(-avg, uni, 6, every), px, fund, cost)
+
+    def placebo(name):
+        sc, every = sigs[name]
+        rows = pd.Series(np.arange(len(sc)), index=sc.index)
+        return (lambda s: stats.sharpe(_ls_backtest(_ls_book(_shift_rows(sc, s), uni, 6, every), px, fund, cost).pnl)), rows
+    parts = {k: (round(float(v.gross.mean() * 365), 3), round(float(v.carry.mean() * 365), 3), round(float(v.cost.mean() * 365), 3)) for k, v in results.items()}
+    notes = ("Annual price leg / funding received / costs per config (whole sample): " + "; ".join(f"{k} {v}" for k, v in parts.items())
+             + ". The funding leg is what the carry trade is paid; the price leg is what the crowded coins did to it.")
+    return gate.evaluate("H20_crypto_funding_carry", results, ppy=365, placebo_fn=placebo, horizon=7, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS.update({"H18_crypto_trend": h18_crypto_trend, "H19_crypto_xs_momentum": h19_crypto_xs_momentum,
+                    "H20_crypto_funding_carry": h20_crypto_funding_carry})
+
+
+# ---------------------------------------------------------------- v51: liquidation magnets (Charts heatmap rebuilt in time)
+LIQ_LEV = ((5, .12), (10, .28), (25, .30), (50, .18), (100, .12))  # same tiers as LEV in index.html (gcLiqGrid)
+
+
+def liq_features(o, adds, long_share, shrink, windows=(0.01, 0.03), max_age=720, step=0.001):
+    """Point-in-time estimate of resting liquidations, as gcLiqGrid in index.html, reduced to what the trade needs.
+    o: hourly bars (h, l, c). adds[j] >= 0: size opened in bar j (volume, or the open-interest increase);
+    long_share[j]: the long part; shrink[j]: running factor of open-interest decreases (levels opened at j weigh
+    adds/shrink[j], so a later fall shrinks them all pro rata). A long level sits at e(1 - 1/L + 0.5 %), a short one
+    at e(1 + 1/L - 0.5 %), e = typical price of bar j. It counts at the close of bar t if j <= t, no bar in j+1..t
+    traded through it and t - j < max_age.
+    For each window d returns (log of short fuel above / long fuel below within ±d, price of the biggest bucket
+    above, price of the biggest bucket below), all known at the close of t."""
+    h, l, c = (o[k].to_numpy(float) for k in ("h", "l", "c"))
+    T = len(c)
+    e0 = (h + l + c) / 3
+    base = np.log(np.nanmin(l) * 0.5)
+    nb = int(np.ceil((np.log(np.nanmax(h) * 2) - base) / step))
+    ev_t, ev_k, ev_v = [], [], []
+    for j in range(T - 1):
+        if not adds[j] > 0:
+            continue
+        a, b = j + 1, min(T, j + max_age)
+        rmin = np.minimum.accumulate(l[a:b])
+        rmax = np.maximum.accumulate(h[a:b])
+        for lev, w in LIQ_LEV:
+            for side in (0, 1):  # 0 = long (liquidated below), 1 = short (above)
+                p = e0[j] * (1 + 1 / lev - .005) if side else e0[j] * (1 - 1 / lev + .005)
+                k = int((np.log(p) - base) / step)
+                hit = np.searchsorted(-rmin, -p, side="left") if not side else np.searchsorted(rmax, p, side="left")
+                end = a + int(hit) if hit < len(rmin) else b
+                x = adds[j] * w * ((1 - long_share[j]) if side else long_share[j]) / shrink[j]
+                ev_t += [j, end]; ev_k += [k, k]; ev_v += [x, -x]
+    ev_t, ev_k, ev_v = np.array(ev_t), np.array(ev_k), np.array(ev_v)
+    order = np.argsort(ev_t, kind="stable")
+    ev_t, ev_k, ev_v = ev_t[order], ev_k[order], ev_v[order]
+    cuts = np.searchsorted(ev_t, np.arange(T + 1))
+    run = np.zeros(nb)
+    kc = ((np.log(c) - base) / step).astype(int)
+    out = {d: (np.zeros(T), np.zeros(T), np.zeros(T)) for d in windows}
+    ws = {d: int(round(d / step)) for d in windows}
+    for t in range(T):
+        np.add.at(run, ev_k[cuts[t]:cuts[t + 1]], ev_v[cuts[t]:cuts[t + 1]])
+        for d, w in ws.items():
+            up = run[kc[t] + 1:kc[t] + 1 + w]
+            dn = run[kc[t] - w:kc[t]]
+            lr, tu, td = out[d]
+            lr[t] = np.log((max(up.sum(), 0) + 1e-9) / (max(dn.sum(), 0) + 1e-9))
+            tu[t] = np.exp(base + (kc[t] + 1 + int(np.argmax(up)) + .5) * step)
+            td[t] = np.exp(base + (kc[t] - w + int(np.argmax(dn)) + .5) * step)
+    return out
+
+
+def _magnet_positions(lr, tu, td, hi, lo, R, H):
+    """Enter at the close of t toward the side with R times more fuel; target = the biggest bucket on that side.
+    Exit at the close of the bar that reaches the target, or after H bars."""
+    T = len(lr)
+    pos = np.zeros(T)
+    cur, tgt, age, thr = 0.0, np.nan, 0, np.log(R)
+    for t in range(T):
+        if cur != 0:
+            age += 1
+            if (cur > 0 and hi[t] >= tgt) or (cur < 0 and lo[t] <= tgt) or age >= H:
+                cur = 0.0
+        if cur == 0:
+            if lr[t] > thr:
+                cur, tgt, age = 1.0, tu[t], 0
+            elif lr[t] < -thr:
+                cur, tgt, age = -1.0, td[t], 0
+        pos[t] = cur
+    return pos
+
+
+def _binance_btc():
+    k = _hist("binance_btc_1h").sort_values("ts")
+    k["tk"] = pd.to_datetime(k.tk, utc=True).astype("datetime64[ns, UTC]")
+    k = k.set_index("tk")
+    # funding stamped at hour h is charged on the position held into h, i.e. during the bar that ends at h
+    carry = k.funding.shift(-1).fillna(0.0)
+    tilt = 0.5 + 0.3 * ((2 * k.tbqv - k.qv) / k.qv.replace(0, np.nan)).clip(-1, 1).fillna(0.0)
+    return k, carry, tilt
+
+
+def _magnets(hid, o, close, carry, feats, warm, notes0):
+    cost = bt.COSTS_BPS["binance_perp"]
+    hi, lo, T = o.h.to_numpy(float), o.l.to_numpy(float), len(close)
+    ppy = 24 * 365
+    results, sigs = {}, {}
+    for d, R, H in itertools.product((0.01, 0.03), (2.0, 4.0), (6, 24)):
+        lr, tu, td = feats[d]
+        k = f"d{int(d * 100)}_R{R:g}_H{H}"
+        sigs[k] = (d, R, H)
+        r = bt.backtest(pd.Series(_magnet_positions(lr, tu, td, hi, lo, R, H), index=close.index), close, cost, carry=carry, ppy=ppy)
+        results[k] = bt.Result(r.pnl.iloc[warm:], r.gross.iloc[warm:], r.cost.iloc[warm:], r.carry.iloc[warm:], r.held.iloc[warm:], ppy, r.pos)
+
+    def placebo(name):
+        d, R, H = sigs[name]
+        lr, tu, td = feats[d]
+        def stat(s):
+            ix = s.to_numpy()
+            r = bt.backtest(pd.Series(_magnet_positions(lr[ix], tu[ix], td[ix], hi, lo, R, H), index=close.index), close, cost, carry=carry, ppy=ppy)
+            return stats.sharpe(r.pnl.iloc[warm:])
+        return stat, pd.Series(np.arange(T), index=close.index)
+    lines = []
+    for d in (0.01, 0.03):
+        x = pd.Series(feats[d][0], index=close.index).iloc[warm:]
+        ic = bt.ic_by_horizon(x, close.iloc[warm:], (1, 6, 24))
+        f6 = (np.log(close).shift(-6) - np.log(close)).iloc[warm:]
+        m = x.abs() > np.log(2)
+        hit = float((np.sign(x[m]) == np.sign(f6[m])).mean())
+        reach = (pd.Series(feats[d][1], index=close.index).iloc[warm:] <= o.h.rolling(6).max().shift(-6).iloc[warm:])[x > np.log(2)].mean()
+        lines.append(f"±{int(d * 100)} %: rank IC of the log fuel ratio with forward returns " + "; ".join(f"{h}h {v[0]:.3f} (t {v[1]:.2f}, n {v[2]})" for h, v in ic.items())
+                     + f"; beyond 2x the next 6 h go toward the bigger side {hit:.1%} of the time; a long signal's target is reached within 6 h {reach:.1%} of the time")
+    gm = {k: (round(float((v.held != 0).mean()), 3), int((v.held.diff().abs() > 0).sum()), round(float(v.gross.sum() / len(v.gross) * ppy), 3), round(float(v.cost.sum() / len(v.gross) * ppy), 3)) for k, v in results.items()}
+    notes = notes0 + " " + ". ".join(lines) + ". Exposure, position changes, gross and costs a year per config: " + "; ".join(f"{k} {v}" for k, v in gm.items()) + "."
+    return gate.evaluate(hid, results, ppy=ppy, placebo_fn=placebo, horizon=24, holdout_days=365, notes=notes)
+
+
+def h21_liq_magnets():
+    k, carry, tilt = _binance_btc()
+    T = len(k)
+    feats = liq_features(k, k.qv.to_numpy(), np.full(T, 0.5), np.ones(T))
+    return _magnets("H21_liq_magnets", k, k.c.astype(float), carry, feats, 24 * 30,
+                    "Volume model on Binance BTCUSDT perp 1 h since 2020 (first 30 days only build the map).")
+
+
+def h21b_liq_magnets_oi():
+    k, carry, tilt = _binance_btc()
+    oi = _hist("binance_btc_oi")
+    oi = oi[oi.oi > 0].copy()
+    k = k[k.index >= pd.Timestamp("2020-09-01 01:00", tz="UTC")]
+    v = bt.asof(k.index, oi, ["oi"])["oi"].ffill()
+    dv = v.diff().fillna(0.0).to_numpy()
+    lvl = v.bfill().to_numpy()
+    shrink = np.cumprod(np.where(dv < 0, np.maximum(1e-6, (lvl + dv) / np.maximum(lvl - dv, 1.0)), 1.0))  # running product of (after / before) on falls
+    feats = liq_features(k, np.maximum(dv, 0.0), tilt.reindex(k.index).to_numpy(), shrink)
+    return _magnets("H21b_liq_magnets_oi", k, k.c.astype(float), carry.reindex(k.index), feats, 24 * 30,
+                    "Open-interest model on Binance BTCUSDT perp since Sep 2020 (first 30 days only build the map).")
+
+
+EXPERIMENTS.update({"H21_liq_magnets": h21_liq_magnets, "H21b_liq_magnets_oi": h21b_liq_magnets_oi})
+
+
+# ---------------------------------------------------------------- H22: GEX and the opening gap (edge board, 24 Dec)
+def h22_gex_gap():
+    y = _hist("yahoo_daily")
+    sp = y[y.sym == "SPY"].sort_values("ts")   # tradable open; ^GSPC's official open is stale (void run 12:47:36)
+    sp = sp[sp.ts >= pd.Timestamp("2011-01-01", tz="UTC")].dropna(subset=["o", "c", "tk_open", "tk"])
+    o = bt.bars_from(sp.assign(tk=sp.tk_open), price="o")
+    c = bt.bars_from(sp, price="c")
+    px = pd.concat([o, c]).sort_index()                      # open and close bars interleaved
+    px = px[~px.index.duplicated(keep="last")]
+    is_open = pd.Series(px.index.isin(o.index), index=px.index)
+    prev_close = c.reindex(px.index, method="ffill")          # at an open bar: the latest close, i.e. the previous day
+    prev_close[~is_open] = np.nan
+    gap = (px / prev_close - 1).where(is_open)
+    g = _hist("squeeze_gex")
+    cost = bt.COSTS_BPS["cme"]
+    results, sigs = {}, {}
+
+    def positions(z, thr):
+        p = pd.Series(0.0, index=px.index)
+        big = is_open & (gap.abs() >= thr) & z.notna()
+        side = np.sign(gap) * np.where(z > 0, -1.0, 1.0)     # long gamma: fade; short gamma: follow
+        p[big] = side[big]
+        return p                                             # 0 at every close bar: flat overnight
+
+    for win in (252, 504):
+        zg = _z(g.set_index("tk")["gex"], win, win // 2).rename("z").reset_index()
+        z = bt.asof(px.index, zg, ["z"])["z"].where(is_open)
+        for thr in (0.0025, 0.005):
+            k = f"win{win}_gap{thr * 100:.2f}"
+            sigs[k] = (z, thr)
+            results[k] = bt.backtest(positions(z, thr), px, cost, ppy=504)
+
+    def placebo(name):
+        z, thr = sigs[name]
+        return (lambda s: stats.sharpe(bt.backtest(positions(s, thr), px, cost, ppy=504).pnl)), z
+
+    # descriptive context (not part of the decision): open-to-close return after big gaps by GEX sign
+    oc = (px.shift(-1) / px - 1).where(is_open)
+    z0 = sigs["win252_gap0.25"][0]
+    d = pd.DataFrame({"gap": gap, "oc": oc, "z": z0}).dropna()
+    d = d[d.gap.abs() >= 0.0025]
+    cont = np.sign(d.gap) * d.oc
+    notes = (f"{len(d)} days with |gap| >= 0.25 % since 2011. Mean open-to-close move in the gap's direction (bp): "
+             f"GEX z > 0 {cont[d.z > 0].mean() * 1e4:.1f} (n {(d.z > 0).sum()}), GEX z <= 0 {cont[d.z <= 0].mean() * 1e4:.1f} "
+             f"(n {(d.z <= 0).sum()}). Positive = the gap extends. Two bars per day, so ppy = 504.")
+    return gate.evaluate("H22_gex_gap", results, ppy=504, placebo_fn=placebo, horizon=1, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["H22_gex_gap"] = h22_gex_gap
+
+
+# ---------------------------------------------------------------- H24: term-premium yield shocks (sell-side papers, 24 Dec)
+def h24_term_premium_yield_shock():
+    y = _hist("yahoo_daily")
+    spy = y[y.sym == "SPY"].sort_values("ts")
+    px = bt.bars_from(spy, price="ac")
+    tp = pd.read_csv(paths.HIST / "threefytp10.csv")
+    tp = pd.DataFrame({"ts": pd.to_datetime(tp.iloc[:, 0], utc=True), "v": pd.to_numeric(tp.iloc[:, 1], errors="coerce")}).dropna()
+    tp["tk"] = tp.ts + pd.Timedelta(days=7)
+    y10 = _hist("fred_daily"); y10 = y10[y10.sid == "DGS10"].dropna(subset=["v"])
+    a10 = bt.asof(px.index, y10, ["v"])["v"]
+    atp = bt.asof(px.index, tp, ["v"])["v"]
+    d10 = (a10.shift(5) - a10.shift(25))                     # window ending 5 sessions ago: term premium known by then
+    dtp = (atp.shift(5) - atp.shift(25))
+    sig = d10.rolling(756, min_periods=500).std()
+    cost = bt.COSTS_BPS["spot_etf"]
+    bh = px.pct_change()
+    results, trig = {}, {}
+
+    def positions(k):
+        t = (d10 > k * sig) & (dtp >= 0.5 * d10) & (d10 > 0)
+        on = t.astype(float).rolling(20, min_periods=1).max()  # hold 20 sessions after any trigger
+        return (1.0 - 0.5 * on).where(sig.notna(), 1.0), t
+
+    for k in (1.5, 2.0):
+        p, t = positions(k)
+        trig[k] = t
+        results[f"k{k}"] = _excess(bt.backtest(p, px, cost, ppy=252), bh)
+
+    def placebo(name):
+        k = float(name[1:])
+        z = (d10 / sig)
+        def stat(s):
+            t = (s > k) & (dtp >= 0.5 * d10) & (d10 > 0)
+            on = t.astype(float).rolling(20, min_periods=1).max()
+            return stats.sharpe(_excess(bt.backtest((1.0 - 0.5 * on).where(sig.notna(), 1.0), px, cost, ppy=252), bh).pnl)
+        return stat, z
+
+    ep = {k: int((t & ~t.shift(1, fill_value=False)).sum()) for k, t in trig.items()}
+    notes = f"Trigger episodes (starts): k1.5 {ep[1.5]}, k2.0 {ep[2.0]}. Term premium assumed known 7 days after its date."
+    return gate.evaluate("H24_term_premium_yield_shock", results, ppy=252, placebo_fn=placebo, horizon=20, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["H24_term_premium_yield_shock"] = h24_term_premium_yield_shock
+
+
+def h25_calendar_month_seasonality():
+    syms = tuple(s for s in sorted(_hist("yahoo_daily").sym.unique()) if s not in ("^GSPC", "GC=F"))
+    px = _etf_px(syms)
+    cost = 5.0
+    me = px.groupby(px.index.to_period("M")).tail(1).index  # last trading day of each month (index in UTC)
+    mpx = px.loc[me]
+    mret = mpx.pct_change()  # return of the month ending at each month-end
+    cal = pd.Series([d.month for d in mret.index], index=mret.index)
+
+    def score(win):
+        """At month-end t: mean return of the coming calendar month over the past years, known at t."""
+        out = pd.DataFrame(np.nan, index=mret.index, columns=mret.columns)
+        for i in range(len(mret.index) - 1):
+            nxt = cal.iloc[i + 1]
+            past = mret.iloc[: i + 1]
+            past = past[cal.iloc[: i + 1].to_numpy() == nxt]
+            if win:
+                past = past.tail(win)
+            ok = past.notna().sum() >= 8
+            out.iloc[i] = past.mean().where(ok)
+        return out
+
+    def positions(sc, n):
+        rk_hi = sc.rank(axis=1, ascending=False)
+        rk_lo = sc.rank(axis=1, ascending=True)
+        enough = (sc.notna().sum(axis=1) >= 18).astype(float)
+        p = ((rk_hi <= n).astype(float) - (rk_lo <= n).astype(float)) / n
+        p = p.mul(enough, axis=0).fillna(0.0)
+        d = p.reindex(px.index).ffill().fillna(0.0)
+        return d
+
+    def run(sc, n):
+        return _portfolio(positions(sc, n), px, cost)
+
+    results, sigs = {}, {}
+    for win, n in itertools.product((10, 0), (5, 9)):
+        sc = score(win)
+        k = f"win{win or 'all'}_n{n}"
+        sigs[k] = (sc, n)
+        r = run(sc, n)
+        first = r.held[r.held > 0].index.min()
+        results[k] = bt.Result(*(x[x.index >= first] if hasattr(x, "index") and not isinstance(x, pd.DataFrame) else x
+                                 for x in (r.pnl, r.gross, r.cost, r.carry, r.held)), r.ppy, r.pos)
+
+    def placebo(name):
+        sc, n = sigs[name]
+        rows = pd.Series(np.arange(len(sc)), index=sc.index)
+        return (lambda s: stats.sharpe(run(_shift_rows(sc, s), n).pnl)), rows
+
+    # overlap with H8 momentum (12-month, long-short) on the same universe
+    mom = px.shift(0) / px.shift(252) - 1
+    sc8 = mom.rank(axis=1, pct=True)
+    p8 = _every(((sc8 >= 2 / 3).astype(float).div((sc8 >= 2 / 3).sum(axis=1).replace(0, np.nan), axis=0)
+                 - (sc8 <= 1 / 3).astype(float).div((sc8 <= 1 / 3).sum(axis=1).replace(0, np.nan), axis=0)).fillna(0.0), 21)
+    m8 = _portfolio(p8, px, cost).pnl
+    cors = {k: round(float(v.pnl.corr(m8.reindex(v.pnl.index))), 3) for k, v in results.items()}
+    return gate.evaluate("H25_calendar_month_seasonality", results, ppy=252, placebo_fn=placebo, horizon=21, holdout_days=365,
+                         notes=f"Universe {len(px.columns)} ETFs. Daily pnl correlation with 12-month long-short momentum: {cors}.")
+EXPERIMENTS["H25_calendar_month_seasonality"] = h25_calendar_month_seasonality
+
+
+def h26_copper_gold_rates():
+    px = _etf_px(("GC=F", "IEF"))
+    hg = pd.read_csv(paths.HIST / "hg_yahoo.csv", index_col=0, parse_dates=True)["hg"]
+    hg.index = pd.to_datetime(hg.index, utc=True).normalize()
+    px.index = px.index.normalize()
+    px = px[~px.index.duplicated()]
+    hg = hg[~hg.index.duplicated()].reindex(px.index).ffill(limit=3)
+    ief = px["IEF"].dropna()
+    ratio = np.log(hg / px["GC=F"]).reindex(ief.index)
+    cost = 2.0
+    bh_trend = {}
+    results, sigs = {}, {}
+    for L in (63, 126):
+        sig = -np.sign(ratio.diff(L))
+        tr = np.sign(np.log(ief).diff(L))
+        pos = _every(sig.where(sig.notna(), 0.0).to_frame("IEF"), 21)["IEF"]
+        pb = _every(tr.where(tr.notna(), 0.0).to_frame("IEF"), 21)["IEF"]
+        r = bt.backtest(pos, ief, cost)
+        b = bt.backtest(pb, ief, cost)
+        ok = ratio.diff(L).notna() & tr.notna()
+        first = ok[ok].index.min()
+        ex = (r.pnl - b.pnl.reindex(r.pnl.index).fillna(0.0))
+        m = r.pnl.index >= first
+        results[f"L{L}"] = bt.Result(ex[m], r.gross[m], r.cost[m], r.carry[m], r.held[m], 252, r.pos)
+        sigs[f"L{L}"] = (sig, b)
+
+    def placebo(name):
+        sig, b = sigs[name]
+        rows = pd.Series(np.arange(len(sig)), index=sig.index)
+        def stat(s):
+            ss = pd.Series(sig.to_numpy()[s.to_numpy()], index=sig.index)
+            p = _every(ss.where(ss.notna(), 0.0).to_frame("IEF"), 21)["IEF"]
+            rr = bt.backtest(p, ief, cost)
+            return stats.sharpe(rr.pnl - b.pnl.reindex(rr.pnl.index).fillna(0.0))
+        return stat, rows
+    raw = {k: round(np.sqrt(252) * stats.sharpe(bt.backtest(_every((-np.sign(ratio.diff(int(k[1:])))).fillna(0.0).to_frame("IEF"), 21)["IEF"], ief, cost).pnl), 2) for k in results}
+    return gate.evaluate("H26_copper_gold_rates", results, ppy=252, placebo_fn=placebo, horizon=21, holdout_days=365,
+                         notes=f"Scored as the difference with the IEF own-trend position. Raw annualised Sharpe of the copper/gold position alone (full sample, in-sample view): {raw}.")
+
+
+EXPERIMENTS["H26_copper_gold_rates"] = h26_copper_gold_rates
+
+# ---------------------------------------------------------------- H27: variance risk premium, adaptive model (Quant Guild video, 24 Dec)
+def h27_vrp_adaptive():
+    from . import vrp
+    return vrp.h27_vrp_adaptive(_hist("yahoo_daily"), _hist("yahoo_vol"))
+
+
+EXPERIMENTS["H27_vrp_adaptive"] = h27_vrp_adaptive
+
+
+# ---------------------------------------------------------------- H28: BTC and the dollar (from the relationship scan, 24 Dec)
+def h28_btc_dollar():
+    from . import explore as X
+    idx = X._wk_index("2010-07-01")
+    cm = _hist("coinmetrics")
+    b = cm[cm.asset == "btc"]
+    bars = idx + pd.Timedelta(days=1, hours=5)                 # Sunday 02:00 UTC: Saturday's close is known
+    px = bt.asof(bars, b, ["price"])["price"].dropna()
+    y = _hist("yahoo_daily")
+    fd = _hist("fred_daily")
+    dol = {"uup": bt.asof(idx, y[y.sym == "UUP"], ["ac"])["ac"],
+           "broad": bt.asof(idx, fd[fd.sid == "DTWEXBGS"].dropna(subset=["v"]), ["v"])["v"]}
+    bh = px.pct_change()
+    cost = bt.COSTS_BPS["crypto_spot"]
+    results, sigs = {}, {}
+
+    def pos_from(z, thr):
+        p = (z < thr).astype(float)
+        p[z.isna()] = 0.0
+        return p
+
+    for name, s in dol.items():
+        z = X._ez(np.log(s).diff(13))
+        z.index = bars
+        z = z.reindex(px.index)
+        for thr in (0.0, 0.5):
+            k = f"{name}_thr{thr:+.1f}"
+            sigs[k] = (z, thr)
+            results[k] = _excess(bt.backtest(pos_from(z, thr), px, cost, ppy=52), bh)
+    results = {k: v for k, v in results.items() if v.pnl.notna().sum() > 200}
+
+    def placebo(name):
+        z, thr = sigs[name]
+        return (lambda s: stats.sharpe(_excess(bt.backtest(pos_from(s, thr), px, cost, ppy=52), bh).pnl)), z
+
+    raw = {k: bt.backtest(pos_from(*sigs[k]), px, cost, ppy=52).metrics() for k in results}
+    hold = bt.backtest(pd.Series(1.0, index=px.index), px, cost, ppy=52).metrics()
+    notes = ("Raw (not excess) net metrics: " + "; ".join(f"{k}: Sharpe {m['sharpe_ann']:.2f}, max DD {m['max_dd']:.0%}, "
+             f"exposure {m['exposure']:.0%}" for k, m in raw.items()) +
+             f". Buy and hold BTC: Sharpe {hold['sharpe_ann']:.2f}, max DD {hold['max_dd']:.0%}. Weekly bars, ppy 52.")
+    return gate.evaluate("H28_btc_dollar", results, ppy=52, placebo_fn=placebo, horizon=13, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["H28_btc_dollar"] = h28_btc_dollar
+
+
+# ---------------------------------------------------------------- H29: bond hedge by the stock-bond correlation (edge board 19, F2)
+def h29_bond_hedge_corr():
+    y = _hist("yahoo_daily")
+    px = {s: bt.bars_from(y[y.sym == s], price="ac") for s in ("SPY", "IEF", "SHY")}
+    P = pd.DataFrame(px).dropna()
+    r = P.pct_change()
+    leg = (1 + (r.IEF - r.SHY).fillna(0.0)).cumprod()          # the bond leg's excess over cash
+    bh = leg.pct_change()
+    lr = np.log(P).diff()
+    cost = bt.COSTS_BPS["spot_etf"]
+    results, sigs = {}, {}
+
+    def pos_from(c, thr):
+        p = (c < thr).astype(float)
+        p[c.isna()] = 0.0
+        return p
+
+    for win in (63, 126):
+        c = lr.SPY.rolling(win).corr(lr.IEF)
+        for thr in (0.0, 0.2):
+            k = f"win{win}_thr{thr:+.1f}"
+            sigs[k] = (c, thr)
+            results[k] = _excess(bt.backtest(pos_from(c, thr), leg, cost, ppy=252), bh)
+
+    def placebo(name):
+        c, thr = sigs[name]
+        return (lambda s: stats.sharpe(_excess(bt.backtest(pos_from(s, thr), leg, cost, ppy=252), bh).pnl)), c
+
+    # context: the 60/40 with and without the rule (raw, not excess)
+    c0, t0 = sigs["win126_thr+0.0"]
+    held = pos_from(c0, t0).shift(1).fillna(0.0)
+    p_rule = 0.6 * r.SPY + 0.4 * (held * r.IEF + (1 - held) * r.SHY)
+    p_stat = 0.6 * r.SPY + 0.4 * r.IEF
+    def mm(x):
+        x = x.dropna(); eq = (1 + x).cumprod()
+        return f"Sharpe {x.mean() / x.std() * np.sqrt(252):.2f}, max DD {(eq / eq.cummax() - 1).min():.0%}, 2022 {((1 + x[x.index.year == 2022]).prod() - 1):.0%}"
+    notes = (f"Context (raw, win126 thr 0): 60/40 with the rule: {mm(p_rule)}; static 60/40: {mm(p_stat)}. "
+             f"Share of days in IEF: {held.mean():.0%}.")
+    return gate.evaluate("H29_bond_hedge_corr", results, ppy=252, placebo_fn=placebo, horizon=20, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["H29_bond_hedge_corr"] = h29_bond_hedge_corr
+
+
+# ---------------------------------------------------------------- H30: fade the unexplained move (attribution, 24 Dec)
+def h30_factor_residual_reversal():
+    from . import attribution
+    return attribution.h30()
+
+
+EXPERIMENTS["H30_factor_residual_reversal"] = h30_factor_residual_reversal
+
+
+def h31_factor_residual_weekly():
+    from . import attribution
+    return attribution.h30(weekly=True)
+
+
+EXPERIMENTS["H31_factor_residual_weekly"] = h31_factor_residual_weekly
+
+
+# ---------------------------------------------------------------- H32: volatility-managed S&P (edge board 19, F1)
+def h32_vol_managed_spx():
+    from . import relations
+    y = _hist("yahoo_daily")
+    px = bt.bars_from(y[y.sym == "SPY"], price="ac")
+    V = relations.weekly_var_forecasts()
+    V.index = pd.DatetimeIndex(V.index).tz_localize("UTC") + pd.Timedelta(hours=21)   # known at Friday's close
+    bh = px.pct_change()
+    cost = bt.COSTS_BPS["cme"]
+    results, sigs = {}, {}
+
+    def pos_from(v, cap):
+        tgt = v.expanding(52).median().shift(1)                  # target from past forecasts only
+        w = (tgt / v).clip(upper=cap)
+        return w.reindex(px.index).ffill().fillna(0.0)
+
+    for kind in ("har_vix", "vix_only"):
+        v = V[kind].dropna()
+        for cap in (1.5, 2.0):
+            k = f"{kind}_cap{cap}"
+            sigs[k] = (v, cap)
+            results[k] = _excess(bt.backtest(pos_from(v, cap), px, cost, ppy=252), bh)
+
+    def placebo(name):
+        v, cap = sigs[name]
+        return (lambda s: stats.sharpe(_excess(bt.backtest(pos_from(s, cap), px, cost, ppy=252), bh).pnl)), v
+
+    raw = {k: bt.backtest(pos_from(*sigs[k]), px, cost, ppy=252).metrics() for k in results}
+    hold = bt.backtest(pd.Series(1.0, index=px.index), px, cost, ppy=252).metrics()
+    notes = ("Raw net metrics: " + "; ".join(f"{k}: Sharpe {m['sharpe_ann']:.2f}, vol {m['vol_ann']:.0%}, max DD {m['max_dd']:.0%}, "
+             f"avg exposure {m['exposure']:.2f}" for k, m in raw.items()) +
+             f". SPY held: Sharpe {hold['sharpe_ann']:.2f}, vol {hold['vol_ann']:.0%}, max DD {hold['max_dd']:.0%}.")
+    return gate.evaluate("H32_vol_managed_spx", results, ppy=252, placebo_fn=placebo, horizon=5, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["H32_vol_managed_spx"] = h32_vol_managed_spx
+
+
+# ---------------------------------------------------------------- H33: SVXY premium, vol-targeted, curve exit (Pau, 24 Dec)
+def h33_svxy_premium_managed():
+    v = _hist("yahoo_vol")
+    px = bt.bars_from(v[v.sym == "SVXY"], price="ac")
+    vix = bt.bars_from(v[v.sym == "^VIX"], price="c").reindex(px.index).ffill()
+    vix3 = bt.bars_from(v[v.sym == "^VIX3M"], price="c").reindex(px.index).ffill()
+    r = px.pct_change()
+    rv = r.rolling(21).std() * np.sqrt(252)
+    inverted = vix >= vix3
+    cost = 5.0
+    results, sigs = {}, {}
+
+    def pos_from(score, tgt, filt):
+        w = (tgt / score).clip(upper=1.0)
+        if filt:
+            w = w.where(~inverted, 0.0)
+        return w.fillna(0.0)
+
+    for tgt in (0.20, 0.35):
+        for filt in (False, True):
+            k = f"tv{int(tgt * 100)}_{'term' if filt else 'none'}"
+            sigs[k] = (tgt, filt)
+            results[k] = bt.backtest(pos_from(rv, tgt, filt), px, cost, ppy=252)
+
+    def placebo(name):
+        tgt, filt = sigs[name]
+        return (lambda s: stats.sharpe(bt.backtest(pos_from(s, tgt, filt), px, cost, ppy=252).pnl)), rv
+
+    hold = bt.backtest(pd.Series(1.0, index=px.index), px, cost, ppy=252)
+    lines = []
+    for k, res in {**results, "hold_SVXY": hold}.items():
+        m = res.metrics()
+        p = res.pnl
+        yr = (1 + p).groupby(p.index.year).prod() - 1
+        def ep(a, b):
+            q = p[(p.index >= pd.Timestamp(a, tz="UTC")) & (p.index <= pd.Timestamp(b, tz="UTC"))]
+            return (1 + q).prod() - 1
+        lines.append(f"{k}: return {m['ret_ann']:.1%}/yr, vol {m['vol_ann']:.0%}, Sharpe {m['sharpe_ann']:.2f}, max DD {m['max_dd']:.0%}, "
+                     f"Feb 2018 {ep('2018-02-01', '2018-02-28'):.0%}, Mar 2020 {ep('2020-02-20', '2020-03-31'):.0%}, "
+                     f"Aug 2024 {ep('2024-07-25', '2024-08-15'):.0%}, Apr 2025 {ep('2025-04-01', '2025-04-30'):.0%}, "
+                     f"worst year {yr.min():.0%} ({yr.idxmin()}), avg weight {res.held.mean():.2f}")
+    notes = "Raw (absolute) results, full sample:\n\n" + "\n".join(f"- {l}" for l in lines)
+    return gate.evaluate("H33_svxy_premium_managed", results, ppy=252, placebo_fn=placebo, horizon=1, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["H33_svxy_premium_managed"] = h33_svxy_premium_managed
+
+
+# ---------------------------------------------------------------- H34: SVXY with a Markov regime exit (Pau, 24 Dec)
+def _tails(res):
+    p = res.pnl.dropna()
+    wk = (1 + p).resample("W").prod() - 1
+    q = p.quantile(0.01)
+    m = res.metrics()
+    def ep(a, b):
+        x = p[(p.index >= pd.Timestamp(a, tz="UTC")) & (p.index <= pd.Timestamp(b, tz="UTC"))]
+        return (1 + x).prod() - 1
+    return (f"return {m['ret_ann']:.1%}/yr, Sharpe {m['sharpe_ann']:.2f}, max DD {m['max_dd']:.0%}, worst day {p.min():.1%}, "
+            f"worst week {wk.min():.1%}, CVaR 1 % {p[p <= q].mean():.1%}, skew {p.skew():.1f}, time in {(res.held > 0).mean():.0%}; "
+            f"Feb 2018 {ep('2018-02-01', '2018-02-28'):.0%}, Mar 2020 {ep('2020-02-20', '2020-03-31'):.0%}, Aug 2024 {ep('2024-07-25', '2024-08-15'):.0%}, "
+            f"Apr 2025 {ep('2025-04-01', '2025-04-30'):.0%}")
+
+
+def h34_svxy_markov_exit():
+    from . import regime
+    v = _hist("yahoo_vol")
+    px = bt.bars_from(v[v.sym == "SVXY"], price="ac")
+    vix_all = bt.bars_from(v[v.sym == "^VIX"], price="c")
+    ph, params = regime.p_high_tomorrow(vix_all)
+    ph = ph.reindex(px.index).ffill()
+    vix = vix_all.reindex(px.index).ffill()
+    vix3 = bt.bars_from(v[v.sym == "^VIX3M"], price="c").reindex(px.index).ffill()
+    inverted = vix >= vix3
+    rv = px.pct_change().rolling(21).std() * np.sqrt(252)
+    cost = 5.0
+    base = (0.35 / rv).clip(upper=1.0)
+
+    def pos_from(p, thr, curve):
+        w = base.where(~(p > thr), 0.0)
+        if curve:
+            w = w.where(~inverted, 0.0)
+        w[p.isna()] = 0.0
+        return w.fillna(0.0)
+
+    results, sigs = {}, {}
+    for thr in (0.5, 0.3):
+        for curve in (False, True):
+            k = f"mk{int(thr * 100)}{'_curve' if curve else ''}"
+            sigs[k] = (thr, curve)
+            results[k] = bt.backtest(pos_from(ph, thr, curve), px, cost, ppy=252)
+
+    def placebo(name):
+        thr, curve = sigs[name]
+        return (lambda s: stats.sharpe(bt.backtest(pos_from(s, thr, curve), px, cost, ppy=252).pnl)), ph
+
+    h33 = bt.backtest(base.where(~inverted, 0.0).fillna(0.0), px, cost, ppy=252)
+    hold = bt.backtest(pd.Series(1.0, index=px.index), px, cost, ppy=252)
+    hit = pd.DataFrame({"p": ph, "next": px.pct_change().shift(-1)}).dropna()
+    worst = hit.next.nsmallest(20)
+    lines = [f"- {k}: {_tails(r)}" for k, r in results.items()] + [f"- H33 tv35 + curve: {_tails(h33)}", f"- SVXY held: {_tails(hold)}"]
+    notes = ("Raw (absolute) results and tails, full sample:\n\n" + "\n".join(lines) +
+             f"\n\nMarkov model: P(high tomorrow) > 0.5 on {(ph > 0.5).mean():.0%} of days; before the 20 worst SVXY days it was above 0.5 "
+             f"on {(hit.p[worst.index] > 0.5).sum()} and above 0.3 on {(hit.p[worst.index] > 0.3).sum()}. Fitted VIX levels by state "
+             f"(calm, high) in {max(params)}: {params[max(params)]['mu_vix']}; transition matrix {params[max(params)]['A']}.")
+    return gate.evaluate("H34_svxy_markov_exit", results, ppy=252, placebo_fn=placebo, horizon=1, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["H34_svxy_markov_exit"] = h34_svxy_markov_exit
+
+
+# ---------------------------------------------------------------- H35: short-vol premium in spot ETFs, small drawdown (Pau)
+def h35_svxy_spot_lowdd():
+    v, d = _hist("yahoo_vol"), _hist("yahoo_daily")
+    px = bt.bars_from(v[v.sym == "SVXY"], price="ac")
+    idx = px.index
+    other = {s: bt.bars_from(d[d.sym == s], price="ac").reindex(idx).ffill() for s in ("IEF", "GLD")}
+    vix = bt.bars_from(v[v.sym == "^VIX"], price="c").reindex(idx).ffill()
+    vix3 = bt.bars_from(v[v.sym == "^VIX3M"], price="c").reindex(idx).ffill()
+    inverted = vix >= vix3
+    closes = {"SVXY": px, **other}
+    rets = pd.DataFrame({k: c.pct_change() for k, c in closes.items()})
+    cost = 5.0
+
+    def weights(tv, div, inv):
+        cols = ["SVXY", "IEF", "GLD"] if div else ["SVXY"]
+        iv = 1 / rets[cols].rolling(63).std()
+        w = iv.div(iv.sum(1), axis=0)
+        port_vol = (rets[cols] * w.shift(1)).sum(1).rolling(63).std() * np.sqrt(252)
+        w = w.mul((tv / port_vol).clip(upper=1e9), axis=0)
+        w = w.div(w.sum(1).clip(lower=1.0), axis=0)          # no leverage
+        w["SVXY"] = w["SVXY"].where(~inv, 0.0)
+        return w.fillna(0.0)
+
+    def run(tv, div, inv=inverted):
+        w = weights(tv, div, inv)
+        parts = [bt.backtest(w[c], closes[c], cost, ppy=252) for c in w.columns]
+        r0 = parts[0]
+        tot = lambda a: sum(getattr(p, a) for p in parts)
+        return bt.Result(tot("pnl"), tot("gross"), tot("cost"), tot("carry"), tot("held"), 252, sum(p.pos for p in parts))
+
+    results, sigs = {}, {}
+    for tv in (0.10, 0.15):
+        for div in (False, True):
+            k = f"tv{int(tv * 100)}{'_ief_gld' if div else '_svxy'}"
+            sigs[k] = (tv, div)
+            results[k] = run(tv, div)
+
+    def placebo(name):
+        tv, div = sigs[name]
+        return (lambda s: stats.sharpe(run(tv, div, s.astype(bool)).pnl)), inverted.astype(float)
+
+    lines = [f"- {k}: {_tails(r)}" for k, r in results.items()]
+    notes = "Raw (absolute) results and tails, full sample since 2012:\n\n" + "\n".join(lines)
+    return gate.evaluate("H35_svxy_spot_lowdd", results, ppy=252, placebo_fn=placebo, horizon=1, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["H35_svxy_spot_lowdd"] = h35_svxy_spot_lowdd
+
+
+# ---------------------------------------------------------------- H36: SVXY + VIXM term spread in spot ETPs (Pau)
+def h36_svxy_vixm_term():
+    v, e = _hist("yahoo_vol"), _hist("yahoo_vix_etp")
+    sv = bt.bars_from(v[v.sym == "SVXY"], price="ac")
+    idx = sv.index
+    vm = bt.bars_from(e[e.sym == "VIXM"], price="ac").reindex(idx).ffill()
+    vix = bt.bars_from(v[v.sym == "^VIX"], price="c").reindex(idx).ffill()
+    vix3 = bt.bars_from(v[v.sym == "^VIX3M"], price="c").reindex(idx).ffill()
+    inverted = vix >= vix3
+    closes = {"SVXY": sv, "VIXM": vm}
+    rets = pd.DataFrame({k: c.pct_change() for k, c in closes.items()})
+    cost = 5.0
+
+    def run(h, curve, inv=inverted):
+        base = pd.DataFrame({"SVXY": 1.0, "VIXM": h}, index=idx) / (1 + h)
+        pv = (rets * base).sum(1).rolling(63).std() * np.sqrt(252)
+        w = base.mul((0.15 / pv).clip(upper=1.0), axis=0)        # total weight <= 1
+        if curve:
+            w = w.mul((~inv).astype(float), axis=0)
+        w = w.fillna(0.0)
+        parts = [bt.backtest(w[c], closes[c], cost, ppy=252) for c in w.columns]
+        tot = lambda a: sum(getattr(p, a) for p in parts)
+        return bt.Result(tot("pnl"), tot("gross"), tot("cost"), tot("carry"), tot("held"), 252, sum(p.pos for p in parts))
+
+    results, sigs = {}, {}
+    for h in (0.5, 1.0):
+        for curve in (False, True):
+            k = f"h{int(h * 100)}{'_curve' if curve else ''}"
+            sigs[k] = (h, curve)
+            results[k] = run(h, curve)
+
+    def placebo(name):
+        h, curve = sigs[name]
+        if not curve:
+            return None
+        return (lambda s: stats.sharpe(run(h, True, s.astype(bool)).pnl)), inverted.astype(float)
+
+    def plc(name):
+        out = placebo(name)
+        if out is None:      # no signal to shift: placebo on the curve arm with the same h
+            return placebo(name + "_curve")
+        return out
+
+    lines = [f"- {k}: {_tails(r)}" for k, r in results.items()]
+    notes = "Raw (absolute) results and tails, full sample since 2011:\n\n" + "\n".join(lines)
+    return gate.evaluate("H36_svxy_vixm_term", results, ppy=252, placebo_fn=plc, horizon=1, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["H36_svxy_vixm_term"] = h36_svxy_vixm_term
+
+
+# ---------------------------------------------------------------- H37: the video's VRP rule traded with SVXY (Pau)
+def _har_vol21(spy_close):
+    """SPY realised vol over the next 21 days (vol points) from a HAR on daily/weekly/monthly realised variance.
+    Expanding OLS refit at each month end on rows whose 21-day target was complete by then."""
+    r2 = np.log(spy_close).diff() ** 2 * 252
+    X = pd.DataFrame({"c": 1.0, "d": r2, "w": r2.rolling(5).mean(), "m": r2.rolling(22).mean()})
+    y = r2[::-1].rolling(21).mean()[::-1].shift(-1)          # mean of days t+1..t+21
+    ok = X.notna().all(1)
+    out = pd.Series(np.nan, index=X.index)
+    pos = {t: i for i, t in enumerate(X.index)}
+    ends = set(X.index.to_series().groupby([X.index.year, X.index.month]).max())
+    beta = None
+    for i, t in enumerate(X.index):
+        if beta is not None and ok.iloc[i]:
+            out.iloc[i] = 100 * np.sqrt(max(float(X.iloc[i].to_numpy() @ beta), 1e-4))
+        if t in ends:
+            last = pos[t] - 21                                 # targets complete by t
+            m = ok & y.notna()
+            m.iloc[max(last, 0):] = False
+            if m.sum() > 500:
+                A, b = X[m].to_numpy(), y[m].to_numpy()
+                beta = np.linalg.lstsq(A, b, rcond=None)[0]
+    return out
+
+
+def h37_svxy_vrp_rule():
+    v = _hist("yahoo_vol")
+    spy = bt.bars_from(v[v.sym == "SPY"], price="ac")
+    vix_all = bt.bars_from(v[v.sym == "^VIX"], price="c")
+    fc = _har_vol21(spy)
+    px = bt.bars_from(v[v.sym == "SVXY"], price="ac")
+    idx = px.index
+    gap = (vix_all.reindex(idx).ffill() - fc.reindex(idx).ffill())
+    rv = px.pct_change().rolling(21).std() * np.sqrt(252)
+    tvw = (0.35 / rv).clip(upper=1.0)
+    cost = 5.0
+
+    def pos_from(score, thr, tv):
+        w = (score > thr).astype(float) * (tvw if tv else 1.0)
+        w[score.isna()] = 0.0
+        return w.fillna(0.0)
+
+    results, sigs = {}, {}
+    for thr in (0.0, 3.0, 6.0):
+        for tv in (False, True):
+            k = f"thr{thr:.0f}{'_tv35' if tv else '_full'}"
+            sigs[k] = (thr, tv)
+            results[k] = bt.backtest(pos_from(gap, thr, tv), px, cost, ppy=252)
+
+    def placebo(name):
+        thr, tv = sigs[name]
+        return (lambda s: stats.sharpe(bt.backtest(pos_from(s, thr, tv), px, cost, ppy=252).pnl)), gap
+
+    hold = bt.backtest(pd.Series(1.0, index=idx), px, cost, ppy=252)
+    sp = pd.DataFrame({"vix": vix_all, "fc": fc, "real": (np.log(spy).diff() ** 2 * 252)[::-1].rolling(21).mean()[::-1].shift(-1) ** 0.5 * 100}).dropna()
+    lines = [f"- {k}: {_tails(r)}" for k, r in results.items()] + [f"- SVXY held: {_tails(hold)}"]
+    notes = (f"HAR forecast vs realised next 21 days (SPY, {len(sp)} days): mean forecast {sp.fc.mean():.1f}, realised {sp.real.mean():.1f}, "
+             f"VIX {sp.vix.mean():.1f}; VIX - forecast > 0 on {(sp.vix > sp.fc).mean():.0%} of days. Share of SVXY days with gap > 0 / 3 / 6: "
+             f"{(gap > 0).mean():.0%} / {(gap > 3).mean():.0%} / {(gap > 6).mean():.0%}.\n\nRaw (absolute) results and tails, full sample:\n\n" + "\n".join(lines))
+    return gate.evaluate("H37_svxy_vrp_rule", results, ppy=252, placebo_fn=placebo, horizon=1, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["H37_svxy_vrp_rule"] = h37_svxy_vrp_rule
+
+
+# ---------------------------------------------------------------- H38: SVXY + monthly OTM VIX calls (model prices, Pau)
+def _b76_call(F, K, T, iv):
+    from scipy.stats import norm
+    if T <= 0:
+        return max(F - K, 0.0)
+    s = iv * np.sqrt(T / 365)
+    d1 = (np.log(F / K) + s * s / 2) / s
+    return F * norm.cdf(d1) - K * norm.cdf(d1 - s)
+
+
+def _vix_call(vix, vix3, vvix, K, dte):
+    F = vix3 + (vix - vix3) * np.exp(-dte / 45)
+    iv = vvix / 100 * (30 / max(dte, 5)) ** 0.25 + 0.4 * max(np.log(K / F), 0.0)
+    return _b76_call(F, K, dte, iv), F
+
+
+def h38_svxy_vix_calls():
+    v = _hist("yahoo_vol")
+    px = bt.bars_from(v[v.sym == "SVXY"], price="ac")
+    idx = px.index
+    g = lambda s: bt.bars_from(v[v.sym == s], price="c").reindex(idx).ffill()
+    vix, vix3, vvix = g("^VIX"), g("^VIX3M"), g("^VVIX")
+    r = px.pct_change().fillna(0.0)
+    month = pd.Series(idx.year * 100 + idx.month, index=idx)
+    roll = month.ne(month.shift()).to_numpy()
+    half_spread, etf = 0.05, 5e-4
+
+    def run(b, mny):
+        eq, sv, n, K, expiry = 1.0, 0.0, 0.0, 0.0, None
+        out = []
+        for i, t in enumerate(idx):
+            sv *= 1 + r.iloc[i]
+            opt = 0.0
+            if n:
+                dte = (expiry - t).days
+                opt = n * _vix_call(vix.iloc[i], vix3.iloc[i], vvix.iloc[i], K, dte)[0]
+            eq = sv + opt
+            if roll[i] and np.isfinite(vvix.iloc[i]) and i > 0:
+                cash = sv + opt * (1 - half_spread) - (eq - opt) * 0 
+                eq = cash
+                prem, F = _vix_call(vix.iloc[i], vix3.iloc[i], vvix.iloc[i], 0.0 + mny * (vix3.iloc[i]), 75)
+                K = mny * F
+                prem = _vix_call(vix.iloc[i], vix3.iloc[i], vvix.iloc[i], K, 75)[0]
+                spend = b * eq
+                n = spend / (prem * (1 + half_spread)) if prem > 1e-6 else 0.0
+                new_sv = eq - spend
+                eq_cost = abs(new_sv - sv) * etf
+                sv = new_sv - eq_cost
+                expiry = t + pd.Timedelta(days=75)
+                eq = sv + n * prem
+            elif i == 0:
+                sv = 1.0
+                eq = 1.0
+            out.append(eq)
+        e = pd.Series(out, index=idx)
+        p = e.pct_change().iloc[1:]
+        z = pd.Series(1.0, index=p.index)
+        zero = p * 0
+        return bt.Result(p, p, zero, zero, z, 252, z)
+
+    results = {}
+    for b in (0.005, 0.01):
+        for mny in (1.3, 1.8):
+            results[f"b{b * 1000:.0f}pm_k{mny}"] = run(b, mny)
+    hold = run(0.0, 1.3)
+    cal = []
+    for t in pd.to_datetime(["2015-06-01", "2017-11-01", "2018-02-01", "2020-03-02", "2024-08-01"]).tz_localize("UTC"):
+        i = idx.searchsorted(t)
+        c, F = _vix_call(vix.iloc[i], vix3.iloc[i], vvix.iloc[i], 1.3 * vix3.iloc[i], 75)
+        cal.append(f"{idx[i].date()}: VIX {vix.iloc[i]:.1f}, F {F:.1f}, K {1.3 * F:.1f}, call {c:.2f}")
+    lines = [f"- {k}: {_tails(r)}" for k, r in results.items()] + [f"- SVXY held (same loop, b = 0): {_tails(hold)}"]
+    notes = ("MODEL PRICES (no VIX option data): Black-76 on F(T) = VIX3M + (VIX - VIX3M) exp(-T/45), IV = VVIX (30/T)^0.25 "
+             "+ 0.4 ln(K/F), 5 % of premium each side. Sample 75-day call prices: " + "; ".join(cal) +
+             ".\n\nRaw (absolute) results and tails, full sample:\n\n" + "\n".join(lines))
+    return gate.evaluate("H38_svxy_vix_calls", results, ppy=252, placebo_fn=None, horizon=1, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["H38_svxy_vix_calls"] = h38_svxy_vix_calls
+
+
+# ---------------------------------------------------------------- H39: the volatility traffic light (edge board 21-22)
+def h39_vol_light():
+    from . import semaforo
+    return semaforo.h39_vol_light()
+
+
+EXPERIMENTS["H39_vol_light"] = h39_vol_light
+
+
+# ---------------------------------------------------------------- H40: the video's traffic light, as rules (Pau)
+def h40_vol_light_rules():
+    v, e, d = _hist("yahoo_vol"), _hist("yahoo_vix_etp"), _hist("yahoo_daily")
+    sv = bt.bars_from(v[v.sym == "SVXY"], price="ac")
+    idx = sv.index
+    P = {"SVXY": sv, "GLD": bt.bars_from(d[d.sym == "GLD"], price="ac").reindex(idx).ffill(),
+         "VIXM": bt.bars_from(e[e.sym == "VIXM"], price="ac").reindex(idx).ffill()}
+    vixs = bt.bars_from(v[v.sym == "^VIX"], price="c")
+    vix3s = bt.bars_from(v[v.sym == "^VIX3M"], price="c")
+    full = pd.DataFrame({"vix": vixs, "vix3": vix3s}).ffill()
+    full["ratio"] = full.vix / full.vix3
+    cost = 5.0
+
+    def pct(s):                      # expanding percentile of today's reading, history since 1990 / 2006
+        s = s.dropna()
+        out = s.expanding(500).apply(lambda x: (x[:-1] < x[-1]).mean() if len(x) > 1 else np.nan, raw=True)
+        return out.reindex(idx).ffill()
+
+    pcts = {"vix": pct(full.vix), "ratio": pct(full.ratio)}
+
+    def light(p):
+        s = pd.Series(np.nan, index=idx)
+        s[p < 0.60] = 1; s[(p >= 0.60) & (p < 0.9735)] = 2; s[p >= 0.9735] = 3
+        return s
+
+    def run(lt, delay):
+        parts = []
+        for j, a in enumerate(("SVXY", "GLD", "VIXM"), start=1):
+            parts.append(bt.backtest((lt == j).astype(float), P[a], cost, delay=delay, ppy=252))
+        tot = lambda k: sum(getattr(p, k) for p in parts)
+        return bt.Result(tot("pnl"), tot("gross"), tot("cost"), tot("carry"), tot("held"), 252, lt)
+
+    results, sigs = {}, {}
+    for m in ("vix", "ratio"):
+        for delay, nm in ((1, "close"), (2, "next")):
+            k = f"{m}_{nm}"
+            sigs[k] = (m, delay)
+            results[k] = run(light(pcts[m]), delay)
+
+    def placebo(name):
+        m, delay = sigs[name]
+        return (lambda s: stats.sharpe(run(light(s), delay).pnl)), pcts[m]
+
+    legs = []
+    for m in ("vix", "ratio"):
+        lt = light(pcts[m])
+        sh = {a: float((lt == j).mean()) for j, a in enumerate(("SVXY", "GLD", "VIXM"), start=1)}
+        for j, a in enumerate(("SVXY", "GLD", "VIXM"), start=1):
+            r = bt.backtest((lt == j).astype(float), P[a], cost, delay=1, ppy=252)
+            legs.append(f"  - {m} · {a} only in its state ({sh[a]:.0%} of days): {_tails(r)}")
+    hold = bt.backtest(pd.Series(1.0, index=idx), P["SVXY"], cost, ppy=252)
+    lines = [f"- {k}: {_tails(r)}" for k, r in results.items()] + [f"- SVXY held: {_tails(hold)}"]
+    notes = ("Raw results and tails, full sample since 2011 (VIXM for the long-vol leg):\n\n" + "\n".join(lines) +
+             "\n\nEach leg alone (rest of the time in cash), same-close execution:\n\n" + "\n".join(legs))
+    return gate.evaluate("H40_vol_light_rules", results, ppy=252, placebo_fn=placebo, horizon=1, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["H40_vol_light_rules"] = h40_vol_light_rules
+# ---------------------------------------------------------------- H41: WTI day direction (Pau's oil model)
+OIL_FEATS = {"mkt": ["crack_chg", "dxy_chg", "wti_ret"], "mkt_cush": ["crack_chg", "dxy_chg", "wti_ret", "cush_chg"]}
+
+
+def oil_panel():
+    """One row per WTI trading day, indexed by the close (tk). Features only from what is known before that day's
+    open (23:00 UTC the evening before): yesterday's closes and the last EIA Cushing report out by then."""
+    e = _hist("energy_daily")
+    px = {s: e[e.sym == s].set_index("ts").sort_index() for s in ("CL=F", "RB=F", "HO=F", "DX-Y.NYB")}
+    cl = px["CL=F"]
+    cl = cl[(cl.o > 0) & (cl.c > 0) & ((cl.c / cl.o - 1).abs() < 0.3)]   # April 2020 negative prints out
+    d = pd.DataFrame({"o": cl.o, "c": cl.c, "tk": cl.tk, "tk_open": cl.tk_open})
+    for s, k in (("RB=F", "rb"), ("HO=F", "ho"), ("DX-Y.NYB", "dxy")):
+        d[k] = px[s].c.reindex(d.index).ffill(limit=3)
+    crack = (2 * d.rb * 42 + d.ho * 42 - 3 * d.c) / 3                    # 3:2:1, $/bbl
+    raw = pd.DataFrame({"crack_chg": crack.diff() / d.c, "dxy_chg": d.dxy.pct_change(), "wti_ret": d.c.pct_change()})
+    d = d.join(raw.shift(1))                                              # yesterday's values only
+    w = _hist("eia_weekly")
+    w = w[w.sid == "cushing"].sort_values("ts")
+    w = w.assign(cush_chg=w.v.pct_change())[["tk", "cush_chg"]]
+    d["cush_chg"] = bt.asof(pd.DatetimeIndex(d.tk_open), w, ["cush_chg"])["cush_chg"].to_numpy()
+    d["y"] = (d.c > d.o).astype(float)
+    d["r"] = d.c / d.o - 1
+    d = d[d.index >= pd.Timestamp("2004-06-01", tz="UTC")].dropna(subset=OIL_FEATS["mkt_cush"] + ["r"])
+    return d.set_index(pd.DatetimeIndex(d.tk)).drop(columns=["tk"])
+
+
+def oil_model(kind):
+    if kind == "lgbm":
+        import lightgbm as lgb   # Pau's parameters
+        return lgb.LGBMClassifier(n_estimators=150, learning_rate=0.03, max_depth=4, num_leaves=15, subsample=0.8,
+                                  subsample_freq=1, random_state=42, verbose=-1)
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+    return make_pipeline(StandardScaler(), LogisticRegression(C=0.1, max_iter=500))
+
+
+def oil_probs(d, feats, kind, min_train=750, refit=63):
+    """Expanding-window probability that the day closes green: the model used on day t was fitted on days whose
+    outcome was known before t (all earlier rows), refitted every `refit` days."""
+    X, y = d[feats].to_numpy(), d.y.to_numpy()
+    p = np.full(len(d), np.nan)
+    for a in range(min_train, len(d), refit):
+        m = oil_model(kind).fit(X[:a], y[:a])
+        p[a:a + refit] = m.predict_proba(X[a:a + refit])[:, 1]
+    return pd.Series(p, index=d.index)
+
+
+def oil_result(prob, d, thr, cost):
+    pos = pd.Series(np.where(prob > thr, 1.0, np.where(prob < 1 - thr, -1.0, 0.0)), index=d.index)
+    pos[prob.isna()] = 0.0
+    gross = pos * d.r
+    cst = pos.abs() * 2 * cost / 1e4
+    ok = prob.notna()
+    return bt.Result((gross - cst)[ok], gross[ok], cst[ok], gross[ok] * 0, pos[ok], 252, pos)
+
+
+def h41_oil_direction():
+    d = oil_panel()
+    cost = bt.COSTS_BPS["cme"]
+    bh = d.r
+    results, probs, notes = {}, {}, []
+    for fs, feats in OIL_FEATS.items():
+        for kind in ("lgbm", "logit"):
+            pr = oil_probs(d, feats, kind)
+            probs[(fs, kind)] = pr
+            ok = pr.notna()
+            auc_ok = d.y[ok]
+            from sklearn.metrics import roc_auc_score
+            notes.append(f"{fs}/{kind}: AUC {roc_auc_score(auc_ok, pr[ok]):.3f}")
+            for thr in (0.55, 0.60):
+                k = f"{fs}_{kind}_thr{thr:.2f}"
+                res = oil_result(pr, d, thr, cost)
+                act = res.held != 0
+                hit = float((np.sign(res.held[act]) == np.sign(d.r.reindex(res.held.index)[act])).mean()) if act.any() else float("nan")
+                notes.append(f"{k}: {int(act.sum())} signal days, hit {hit:.1%}")
+                results[k] = _excess(res, bh)
+
+    def placebo(name):
+        fs, kind, thr = name.split("_thr")[0].rsplit("_", 1)[0], name.split("_thr")[0].rsplit("_", 1)[1], float(name.split("_thr")[1])
+        return (lambda s: stats.sharpe(_excess(oil_result(s, d, thr, cost), bh).pnl)), probs[(fs, kind)]
+
+    base = float(d.y.mean())
+    txt = (f"Sample {d.index[0]:%Y-%m-%d} to {d.index[-1]:%Y-%m-%d}, {len(d)} days; green days {base:.1%}. "
+           "Hit = share of signal days whose open-to-close move had the predicted sign (Pau's «winrate»). " + " · ".join(notes))
+    return gate.evaluate("H41_oil_direction", results, ppy=252, placebo_fn=placebo, horizon=1, holdout_days=365, notes=txt)
+
+
+EXPERIMENTS["H41_oil_direction"] = h41_oil_direction

@@ -82,9 +82,9 @@ ok(!/CMDS=Object\.fromEntries|Object\.assign\(CMDS,/.test(html), 'CMDS must be t
 // 4. side menu
 SIDE.forEach(([g, items]) => {
   items.forEach(([k, f, n]) => { if (k !== '#colores') target(k, `SIDE ${g} › ${n}`) });
-  if (items.length > 7) warn.push(`SIDE group ${g}: ${items.length} entries (limit 7)`);
+  if (items.length > 7) fail.push(`SIDE group ${g}: ${items.length} entries (limit 7)`);
 });
-if (SIDE.length > 6) warn.push(`SIDE: ${SIDE.length} groups (limit 6)`);
+if (SIDE.length > 6) fail.push(`SIDE: ${SIDE.length} groups (limit 6)`);
 const VTAG = ev(lit(html, 'const VTAG='));
 Object.keys(VTAG).forEach(v => ok(VIEWS.includes(v), `VTAG.${v}: not a view`));
 
@@ -95,6 +95,24 @@ Object.keys(VTAG).forEach(v => ok(VIEWS.includes(v), `VTAG.${v}: not a view`));
   if (scr) ev('[[' + scr[1] + ']]').forEach(([v]) => ok(VIEWS.includes(v), `searchIndex screen «${v}» not in VIEWS`));
   for (const m of body.matchAll(/location\.hash='#([a-z]+(?:\/[a-z]+)?)'/g)) target(m[1], 'searchIndex');
   ok(/Object\.entries\(SECT\)\.filter\(\(\[v\]\)=>VIEWS\.includes\(v\)\)/.test(body), 'searchIndex must list SECT tabs of live views only');
+}
+
+// 6. evidence registry (v57): every EVID key is a real view (and section when the view has tabs; a third part is a block inside it),
+// every h-id has a file in research/findings/ (H… → H<id>_*.md, F1-F3 → _relations_19.md)
+{
+  const EVID = ev(lit(html, 'const EVID='));
+  const fdir = path.join(__dirname, '..', 'research', 'findings');
+  const files = fs.existsSync(fdir) ? fs.readdirSync(fdir) : [];
+  Object.entries(EVID).forEach(([k, e]) => {
+    const [v, sec] = k.split('/');
+    if (!VIEWS.includes(v)) { fail.push(`EVID.${k}: view «${v}» not in VIEWS`); return }
+    if (SECT[v] && sec) ok(SECT[v].some(t => t[0] === sec), `EVID.${k}: section «${v}/${sec}» not in SECT.${v}`);
+    ok(['tested', 'descriptive', 'insample', 'untested', 'refuted'].includes(e.s), `EVID.${k}: status «${e.s}» unknown`);
+    String(e.h || '').split(',').map(x => x.trim()).filter(Boolean).forEach(h => {
+      const hit = /^F\d+$/.test(h) ? files.includes('_relations_19.md') : files.some(f => f.startsWith(h + '_') && f.endsWith('.md'));
+      ok(hit, `EVID.${k}: finding ${h} has no file in research/findings/`);
+    });
+  });
 }
 
 warn.forEach(w => console.log('WARN ' + w));
