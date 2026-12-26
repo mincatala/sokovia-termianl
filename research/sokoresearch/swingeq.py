@@ -1107,3 +1107,92 @@ def hb31_data_selected_pairs(hid="HB31_data_selected_pairs"):
 
 
 EXPERIMENTS["HB31_data_selected_pairs"] = hb31_data_selected_pairs
+
+
+def _yd_px(syms):
+    y = _hist("yahoo_daily"); y = y[y.sym.isin(syms)].assign(d=lambda x: pd.to_datetime(x.ts, utc=True).dt.normalize())
+    return {f: y.pivot_table(index="d", columns="sym", values=f).sort_index() for f in ("o", "c", "ac")}
+
+
+def _sig_book(p, r, cost_bp=1.0):
+    cost = p.diff().abs().fillna(0.0) * cost_bp * 1e-4
+    bench = p.expanding().mean().shift(1).fillna(0.0) * r
+    ix = r.index + pd.Timedelta(hours=21)
+    f = lambda q: pd.Series(q.to_numpy(), index=ix)
+    return bt.Result(f(p * r - cost - bench), f(p * r - bench), f(cost), f(r * 0), f(p), 252)
+
+
+def _sig_test(hid, pos, notes, horizon):
+    results = {k: _sig_book(p, r) for k, (p, r) in pos.items()}
+
+    def placebo(name):
+        p, r = pos[name]; rows = pd.Series(np.arange(len(p)), index=p.index)
+        return (lambda q: stats.sharpe(_sig_book(pd.Series(p.to_numpy()[q.to_numpy()], index=p.index), r).pnl)), rows
+
+    return gate.evaluate(hid, results, ppy=252, placebo_fn=placebo, horizon=horizon, holdout_days=365, notes=notes)
+
+
+def hb32_leveraged_etf_rebalance(hid="HB32_leveraged_etf_rebalance"):
+    X = _yd_px(["SPY", "QQQ", "IWM"])
+    ac = X["ac"].dropna(); o, c = X["o"].reindex(ac.index), X["c"].reindex(ac.index)
+    rcc = np.log(ac).diff()
+    roc = np.log(c / o)                                     # day t+1 open to close
+    sd = rcc.rolling(60).std().shift(1)
+    comp = {}
+    for k in (1, 2):
+        sig = (-np.sign(rcc) * (rcc.abs() > k * sd)).fillna(0.0)       # known at the close of t
+        P = sig.shift(1).fillna(0.0)
+        for w in ("cc", "oc"):
+            comp[f"k{k}_{w}"] = (P, (rcc if w == "cc" else roc).fillna(0.0))
+
+    def book(P, R):
+        cost = P.diff().abs().fillna(0.0) * 1e-4 * (1 if True else 0)
+        if True:  # open-to-close: in and out every traded day
+            pass
+        bench = P.expanding().mean().shift(1).fillna(0.0) * R
+        f = lambda D: D.mean(axis=1)
+        pn, gr, co = f(P * R - cost - bench), f(P * R - bench), f(cost)
+        ix = P.index + pd.Timedelta(hours=21)
+        g = lambda q: pd.Series(q.to_numpy(), index=ix)
+        return bt.Result(g(pn), g(gr), g(co), g(pn * 0), g(P.abs().mean(axis=1)), 252)
+
+    def book_w(name, P):
+        R = comp[name][1]
+        if name.endswith("oc"):   # round trip each traded day
+            cost = P.abs() * 2e-4
+            bench = P.expanding().mean().shift(1).fillna(0.0) * R
+            f = lambda D: D.mean(axis=1)
+            pn, gr, co = f(P * R - cost - bench), f(P * R - bench), f(cost)
+            ix = P.index + pd.Timedelta(hours=21)
+            g = lambda q: pd.Series(q.to_numpy(), index=ix)
+            return bt.Result(g(pn), g(gr), g(co), g(pn * 0), g(P.abs().mean(axis=1)), 252)
+        return book(P, R)
+
+    results = {k: book_w(k, P) for k, (P, R) in comp.items()}
+
+    def placebo(name):
+        P = comp[name][0]; rows = pd.Series(np.arange(len(P)), index=P.index)
+        return (lambda q: stats.sharpe(book_w(name, pd.DataFrame(P.to_numpy()[q.to_numpy()], index=P.index, columns=P.columns)).pnl)), rows
+
+    return gate.evaluate(hid, results, ppy=252, placebo_fn=placebo, horizon=1, holdout_days=365,
+                         notes="SPY/QQQ/IWM equal weight; fade days with |r| > k x 60-day sd; next day close-to-close (1 bp per change) or open-to-close (round trip 2 bp).")
+
+
+def hb33_vol_target_deleveraging(hid="HB33_vol_target_deleveraging"):
+    ac = _yd_px(["SPY"])["ac"]["SPY"].dropna()
+    r = np.log(ac).diff()
+    ratio = r.rolling(5).std() / r.rolling(60).std()
+    pos = {}
+    for mode in ("ls", "short"):
+        raw = pd.Series(0.0, index=r.index)
+        raw[ratio > 1.5] = -1.0
+        if mode == "ls": raw[ratio < 0.7] = 1.0
+        for h in (5, 10):
+            # hold h days after each signal day: the latest signal within the last h days decides
+            p = raw.replace(0.0, np.nan).ffill(limit=h - 1).fillna(0.0).shift(1).fillna(0.0)
+            pos[f"{mode}_h{h}"] = (p, r.fillna(0.0))
+    return _sig_test(hid, pos, "SPY; 5-day / 60-day realised vol ratio; short above 1.5, long below 0.7 (ls).", 10)
+
+
+EXPERIMENTS["HB32_leveraged_etf_rebalance"] = hb32_leveraged_etf_rebalance
+EXPERIMENTS["HB33_vol_target_deleveraging"] = hb33_vol_target_deleveraging

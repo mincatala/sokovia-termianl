@@ -1,0 +1,98 @@
+{
+ "hid": "HB32_leveraged_etf_rebalance",
+ "title": "Leveraged ETF rebalancing: forced buying into the close after a big up day (selling after a down day) reverses the next day",
+ "run": "2026-12-26T08:57:41+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2010-08-20 21:00:00",
+   "k2_oc",
+   0.034675
+  ],
+  [
+   "2013-09-16 21:00:00",
+   "k2_cc",
+   0.033405
+  ],
+  [
+   "2016-10-07 21:00:00",
+   "k2_cc",
+   0.023864
+  ],
+  [
+   "2019-11-01 21:00:00",
+   "k2_cc",
+   0.024561
+  ],
+  [
+   "2022-11-25 21:00:00",
+   "k2_cc",
+   0.029281
+  ]
+ ],
+ "best_cfg": "k2_cc",
+ "oos": {
+  "sharpe_ann": 0.269728,
+  "ret_ann": 0.018636,
+  "vol_ann": 0.069091,
+  "sortino_ann": 0.33414,
+  "max_dd": -0.166227,
+  "turnover_ann": 25.417617,
+  "hit": 0.505155,
+  "exposure": 0.100518,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.940074,
+  "T": 3860
+ },
+ "dsr": {
+  "dsr": 0.501424,
+  "sr": 0.016991,
+  "sr0": 0.016936,
+  "n_trials": 4,
+  "T": 3860,
+  "skew": 5.30662,
+  "kurt": 342.106876
+ },
+ "pbo": {
+  "pbo": 0.889,
+  "n_comb": 2000,
+  "logit_median": -0.405465
+ },
+ "subperiods_sharpe": [
+  -0.162539,
+  0.73219,
+  -0.249113
+ ],
+ "boot_p": 0.142857,
+ "placebo": {
+  "obs": 0.02437,
+  "p": 0.009967,
+  "null_mean": -0.004145,
+  "null_p95": 0.016254
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.386865,
+  "ret_ann": 0.025255,
+  "vol_ann": 0.065281,
+  "sortino_ann": 0.498169,
+  "max_dd": -0.166227,
+  "turnover_ann": 25.46521,
+  "hit": 0.502242,
+  "exposure": 0.100105,
+  "cost_ann": 0.002838,
+  "carry_ann": 0.0,
+  "nw_t": 1.816617,
+  "T": 6683
+ },
+ "notes": "SPY/QQQ/IWM equal weight; fade days with |r| > k x 60-day sd; next day close-to-close (1 bp per change) or open-to-close (round trip 2 bp).",
+ "status": "rejected",
+ "why": [
+  "DSR 0.50 < 0.95",
+  "PBO 0.89 > 0.3",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.143 > 0.05"
+ ]
+}

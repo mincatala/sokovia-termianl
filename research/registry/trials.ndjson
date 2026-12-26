@@ -375,3 +375,11 @@
 {"hid":"HB31_data_selected_pairs","run":"2026-12-26T08:54:20+00:00","cfg":"distance_20","sr":0.01864189908835877,"T":7229}
 {"hid":"HB31_data_selected_pairs","run":"2026-12-26T08:54:20+00:00","cfg":"coint_5","sr":0.046250335561747666,"T":7228}
 {"hid":"HB31_data_selected_pairs","run":"2026-12-26T08:54:20+00:00","cfg":"coint_20","sr":0.01893333697215187,"T":7228}
+{"hid":"HB32_leveraged_etf_rebalance","run":"2026-12-26T08:57:41+00:00","cfg":"k1_cc","sr":0.021940286246644077,"T":6433}
+{"hid":"HB32_leveraged_etf_rebalance","run":"2026-12-26T08:57:41+00:00","cfg":"k1_oc","sr":0.015593171402736512,"T":6433}
+{"hid":"HB32_leveraged_etf_rebalance","run":"2026-12-26T08:57:41+00:00","cfg":"k2_cc","sr":0.02369632678506074,"T":6433}
+{"hid":"HB32_leveraged_etf_rebalance","run":"2026-12-26T08:57:41+00:00","cfg":"k2_oc","sr":0.021033377219342394,"T":6433}
+{"hid":"HB33_vol_target_deleveraging","run":"2026-12-26T08:57:45+00:00","cfg":"ls_h5","sr":-0.007671071887827554,"T":8283}
+{"hid":"HB33_vol_target_deleveraging","run":"2026-12-26T08:57:45+00:00","cfg":"ls_h10","sr":-0.008858164497489112,"T":8283}
+{"hid":"HB33_vol_target_deleveraging","run":"2026-12-26T08:57:45+00:00","cfg":"short_h5","sr":-0.0030305671170312003,"T":8283}
+{"hid":"HB33_vol_target_deleveraging","run":"2026-12-26T08:57:45+00:00","cfg":"short_h10","sr":-0.006502140550078454,"T":8283}

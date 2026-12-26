@@ -1,0 +1,99 @@
+{
+ "hid": "HB33_vol_target_deleveraging",
+ "title": "Volatility-target deleveraging: after realised vol jumps, forced selling by vol-target and risk-parity funds weighs on equities for days",
+ "run": "2026-12-26T08:57:45+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2006-03-24 21:00:00",
+   "ls_h5",
+   -0.01529
+  ],
+  [
+   "2010-03-08 21:00:00",
+   "short_h5",
+   -0.011182
+  ],
+  [
+   "2014-02-18 21:00:00",
+   "short_h5",
+   -0.010639
+  ],
+  [
+   "2018-01-29 21:00:00",
+   "short_h5",
+   -0.012722
+  ],
+  [
+   "2022-01-07 21:00:00",
+   "short_h5",
+   -0.00503
+  ]
+ ],
+ "best_cfg": "short_h5",
+ "oos": {
+  "sharpe_ann": 0.023418,
+  "ret_ann": 0.003156,
+  "vol_ann": 0.134784,
+  "sortino_ann": 0.026688,
+  "max_dd": -0.577988,
+  "turnover_ann": 11.15493,
+  "hit": 0.445262,
+  "exposure": 0.218712,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.110958,
+  "T": 4970
+ },
+ "dsr": {
+  "dsr": 0.171412,
+  "sr": 0.001475,
+  "sr0": 0.014924,
+  "n_trials": 4,
+  "T": 4970,
+  "skew": 0.837695,
+  "kurt": 62.573892
+ },
+ "pbo": {
+  "pbo": 0.5635,
+  "n_comb": 2000,
+  "logit_median": -0.405465
+ },
+ "subperiods_sharpe": [
+  -0.039799,
+  -0.158898,
+  0.236247
+ ],
+ "boot_p": 0.455544,
+ "placebo": {
+  "obs": -0.003161,
+  "p": 0.574751,
+  "null_mean": -0.000937,
+  "null_p95": 0.015572
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.050181,
+  "ret_ann": -0.004749,
+  "vol_ann": 0.094628,
+  "sortino_ann": -0.056025,
+  "max_dd": -0.430027,
+  "turnover_ann": 11.222313,
+  "hit": 0.450688,
+  "exposure": 0.204383,
+  "cost_ann": 0.001122,
+  "carry_ann": 0.0,
+  "nw_t": -0.349436,
+  "T": 8533
+ },
+ "notes": "SPY; 5-day / 60-day realised vol ratio; short above 1.5, long below 0.7 (ls).",
+ "status": "rejected",
+ "why": [
+  "DSR 0.17 < 0.95",
+  "PBO 0.56 > 0.3",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.456 > 0.05",
+  "placebo p 0.575 > 0.05"
+ ]
+}
