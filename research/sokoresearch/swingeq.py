@@ -1614,3 +1614,80 @@ def hb50_post_fomc_giveback_short(hid="HB50_post_fomc_giveback_short"):
 
 
 EXPERIMENTS["HB50_post_fomc_giveback_short"] = hb50_post_fomc_giveback_short
+
+
+def _event_window_pos(idx, dates, offsets):
+    ii = np.searchsorted(idx.values, dates.values)
+    ii = ii[(ii >= -min(offsets)) & (ii < len(idx) - max(offsets) - 1)]
+    p = np.zeros(len(idx))
+    for t in ii:
+        for k in offsets: p[t + k] = 1.0
+    return pd.Series(p, index=idx)
+
+
+def hb51_macro_release_premium(hid="HB51_macro_release_premium"):
+    y = _hist("fred_cmt_yields")
+    Y = y[y.sid.isin(["DGS5", "DGS10"])].pivot_table(index="ts", columns="sid", values="v").sort_index()["1999-01-01":]
+    a = _hist("alfred_releases")
+    rel = {s: pd.DatetimeIndex(pd.to_datetime(a[a.sid == s].ts, utc=True).drop_duplicates().sort_values()) for s in ("PAYEMS", "CPILFESL")}
+    pos = {}
+    for sid, dur in (("DGS5", 4.5), ("DGS10", 8.0)):
+        s = Y[sid].dropna(); idx = s.index; r = (-dur * s.diff() / 100).fillna(0.0)
+        for nm, dts in (("nfp", rel["PAYEMS"]), ("nfp_cpi", rel["PAYEMS"].union(rel["CPILFESL"]))):
+            # release at 8:30 ET on a trading day: hold the return of that day (close before -> close of the day)
+            p = pd.Series(idx.isin(dts.normalize()).astype(float), index=idx)
+            pos[f"{sid[3:]}y_{nm}"] = (p, r)
+    return _sig_test_c(hid, pos, 1.0, "FRED CMT; long duration on payroll / CPI release days (ALFRED vintage dates).", 1)
+
+
+def hb52_ecb_window_duration(hid="HB52_ecb_window_duration"):
+    import os
+    e = _hist("ecb_aaa_yields")
+    E = e.pivot_table(index="ts", columns="sid", values="v").sort_index()
+    E.index = pd.to_datetime(E.index, utc=True).normalize()
+    M = pd.read_csv(os.path.join(os.environ.get("SOKO_DB", ""), "hist", "ecb_meetings.csv"))
+    md = pd.DatetimeIndex(pd.to_datetime(M.date, utc=True))
+    pos = {}
+    for sid, dur in (("EA_AAA_PY_5Y", 4.7), ("EA_AAA_PY_10Y", 9.0)):
+        s = E[sid].dropna(); idx = s.index; r = (-dur * s.diff() / 100).fillna(0.0)
+        for w, offs in (("A", (-1, 0, 1)), ("B", (0, 1))):
+            pos[f"{sid.split('_')[-1]}_{w}"] = (_event_window_pos(idx, md, offs), r)
+    return _sig_test_c(hid, pos, 1.0, "ECB AAA par yields; long euro duration around ECB monetary policy meetings.", 3)
+
+
+EXPERIMENTS["HB51_macro_release_premium"] = hb51_macro_release_premium
+EXPERIMENTS["HB52_ecb_window_duration"] = hb52_ecb_window_duration
+
+
+def _fomc_dates():
+    import os
+    F = pd.read_csv(os.path.join(os.environ.get("SOKO_DB", ""), "hist", "fomc_scheduled.csv"))
+    return pd.DatetimeIndex(pd.to_datetime(F.fomc_date, utc=True))
+
+
+def hb53_fomc_window_bunds(hid="HB53_fomc_window_bunds"):
+    e = _hist("ecb_aaa_yields")
+    E = e.pivot_table(index="ts", columns="sid", values="v").sort_index()
+    E.index = pd.to_datetime(E.index, utc=True).normalize()
+    fd = _fomc_dates(); pos = {}
+    for sid, dur in (("EA_AAA_PY_5Y", 4.7), ("EA_AAA_PY_10Y", 9.0)):
+        s = E[sid].dropna(); idx = s.index; r = (-dur * s.diff() / 100).fillna(0.0)
+        for w, offs in (("A", (-1, 0, 1)), ("C", (0, 1))):
+            pos[f"{sid.split('_')[-1]}_{w}"] = (_event_window_pos(idx, fd, offs), r)
+    return _sig_test_c(hid, pos, 1.0, "ECB AAA par yields; long euro duration around scheduled FOMC meetings.", 3)
+
+
+def hb54_fomc_minutes_day(hid="HB54_fomc_minutes_day"):
+    y = _hist("fred_cmt_yields")
+    Y = y[y.sid.isin(["DGS10", "DGS30"])].pivot_table(index="ts", columns="sid", values="v").sort_index()["2005-01-01":]
+    fd = _fomc_dates(); md = pd.DatetimeIndex(fd[fd >= "2004-12-01"] + pd.Timedelta(days=21))
+    pos = {}
+    for sid, dur in (("DGS10", 8.0), ("DGS30", 17.0)):
+        s = Y[sid].dropna(); idx = s.index; r = (-dur * s.diff() / 100).fillna(0.0)
+        for w, offs in (("M", (0,)), ("M2", (0, 1))):
+            pos[f"{sid[3:]}y_{w}"] = (_event_window_pos(idx, md, offs), r)
+    return _sig_test_c(hid, pos, 1.0, "FRED CMT; long duration on FOMC minutes days (meeting + 21 days).", 2)
+
+
+EXPERIMENTS["HB53_fomc_window_bunds"] = hb53_fomc_window_bunds
+EXPERIMENTS["HB54_fomc_minutes_day"] = hb54_fomc_minutes_day

@@ -1,0 +1,99 @@
+{
+ "hid": "HB51_macro_release_premium",
+ "title": "Macro announcement premium in Treasuries: hold duration only on payroll and CPI release days",
+ "run": "2026-12-26T09:43:02+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-22 21:00:00",
+ "chosen": [
+  [
+   "2009-10-14 21:00:00",
+   "10y_nfp_cpi",
+   -0.003446
+  ],
+  [
+   "2013-01-08 21:00:00",
+   "10y_nfp_cpi",
+   -0.004008
+  ],
+  [
+   "2016-04-05 21:00:00",
+   "10y_nfp_cpi",
+   -0.008737
+  ],
+  [
+   "2019-07-01 21:00:00",
+   "10y_nfp_cpi",
+   -0.011414
+  ],
+  [
+   "2022-09-23 21:00:00",
+   "10y_nfp_cpi",
+   -0.014452
+  ]
+ ],
+ "best_cfg": "10y_nfp_cpi",
+ "oos": {
+  "sharpe_ann": -0.378558,
+  "ret_ann": -0.009451,
+  "vol_ann": 0.024965,
+  "sortino_ann": -0.411804,
+  "max_dd": -0.18486,
+  "turnover_ann": 49.292171,
+  "hit": 0.47619,
+  "exposure": 0.098543,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -1.523841,
+  "T": 4049
+ },
+ "dsr": {
+  "dsr": 0.005473,
+  "sr": -0.023847,
+  "sr0": 0.016537,
+  "n_trials": 4,
+  "T": 4049,
+  "skew": 0.618421,
+  "kurt": 36.07606
+ },
+ "pbo": {
+  "pbo": 0.152,
+  "n_comb": 2000,
+  "logit_median": 1.386294
+ },
+ "subperiods_sharpe": [
+  -0.459267,
+  -0.384005,
+  -0.331129
+ ],
+ "boot_p": 0.946054,
+ "placebo": {
+  "obs": -0.01553,
+  "p": 0.528239,
+  "null_mean": -0.014611,
+  "null_p95": 0.003947
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.246527,
+  "ret_ann": -0.006616,
+  "vol_ann": 0.026836,
+  "sortino_ann": -0.273324,
+  "max_dd": -0.219173,
+  "turnover_ann": 49.413177,
+  "hit": 0.488406,
+  "exposure": 0.098614,
+  "cost_ann": 0.004941,
+  "carry_ann": 0.0,
+  "nw_t": -1.304832,
+  "T": 6997
+ },
+ "notes": "FRED CMT; long duration on payroll / CPI release days (ALFRED vintage dates).",
+ "status": "rejected",
+ "why": [
+  "DSR 0.01 < 0.95",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.946 > 0.05",
+  "placebo p 0.528 > 0.05"
+ ]
+}
