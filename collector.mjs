@@ -1338,12 +1338,16 @@ const FC_SKIP = (k) => k >= '2020-03' && k <= '2021-06'; // pandemic months: exc
 function fcRun(rows, xNow, o) {
   rows = rows.filter((r) => !FC_SKIP(r.k) && r.x.every(Number.isFinite) && Number.isFinite(r.y) && Number.isFinite(r.nv));
   const minT = o.minTrain || 60; if (rows.length < minT + 24 || !xNow || !xNow.every(Number.isFinite)) return null;
-  const em = [], en = [], oos = [];
-  for (let i = minT; i < rows.length; i++) { const tr = rows.slice(0, i); const b = FX.ols(tr.map((r) => r.x), tr.map((r) => r.y)); if (!b) continue; const ph = FX.pred(b, rows[i].x); em.push(rows[i].y - ph); en.push(rows[i].y - rows[i].nv); const ad = (o.addOf && o.addOf(rows[i])) || 0; oos.push([rows[i].d || rows[i].k, FX.r(rows[i].y + ad, 3), FX.r(ph + ad, 3), FX.r(rows[i].nv + ad, 3)]); } // [period, actual, forecast, naive]
+  const em = [], en = [], oos = [], cs = [], cc = [], cp = [];
+  for (let i = minT; i < rows.length; i++) { const tr = rows.slice(0, i); const b = FX.ols(tr.map((r) => r.x), tr.map((r) => r.y)); if (!b) continue; const ph = FX.pred(b, rows[i].x); em.push(rows[i].y - ph); en.push(rows[i].y - rows[i].nv); const ad = (o.addOf && o.addOf(rows[i])) || 0, per = rows[i].d || rows[i].k; oos.push([per, FX.r(rows[i].y + ad, 3), FX.r(ph + ad, 3), FX.r(rows[i].nv + ad, 3)]); // [period, actual, forecast, naive]
+    const c = o.cons?.[per]; if (c && Number.isFinite(c[0]) && Number.isFinite(c[1])) { cs.push(c[0] - (ph + ad)); cc.push(c[0] - c[1]); cp.push(per); } }
   const b = FX.ols(rows.map((r) => r.x), rows.map((r) => r.y)); if (!b || em.length < 24) return null;
   const rm = Math.sqrt(FX.mean(em.map((e) => e * e))), rn = Math.sqrt(FX.mean(en.map((e) => e * e))), t = FX.dm(em, en, 1);
   const hit = em.filter((e, i) => Math.abs(e) < Math.abs(en[i])).length / em.length;
-  return { f: FX.r(FX.pred(b, xNow) + (o.add || 0), 3), se: FX.r(rm, 3), n: em.length, from: rows[minT].k, rmse: FX.r(rm, 3), rmseN: FX.r(rn, 3), skill: FX.r(1 - rm / rn, 3), dm: FX.r(t.stat, 2), p: FX.r(t.p, 3), hit: FX.r(hit, 2), coef: b.map((x) => FX.r(x, 4)), target: o.target, unit: o.unit, method: o.method, naive: o.naive, src: o.src, oos: oos.slice(-(o.keep || 120)) };
+  let cons = null; // v51: the same out-of-sample forecasts scored on the first print against the economists' consensus
+  if (cs.length >= 12) { const r1 = Math.sqrt(FX.mean(cs.map((e) => e * e))), r2 = Math.sqrt(FX.mean(cc.map((e) => e * e))), tc = FX.dm(cs, cc, o.consLag || 1);
+    cons = { n: cs.length, from: cp[0], to: cp.at(-1), rmse: FX.r(r1, 3), rmseC: FX.r(r2, 3), skill: FX.r(1 - r1 / r2, 3), dm: FX.r(tc.stat, 2), p: FX.r(tc.p, 3), hit: FX.r(cs.filter((e, i) => Math.abs(e) < Math.abs(cc[i])).length / cs.length, 2), trials: 8, src: 'ForexFactory consensus 2007-Feb 2023 (public dataset) + the engine’s frozen record' }; }
+  return { f: FX.r(FX.pred(b, xNow) + (o.add || 0), 3), se: FX.r(rm, 3), n: em.length, from: rows[minT].k, rmse: FX.r(rm, 3), rmseN: FX.r(rn, 3), skill: FX.r(1 - rm / rn, 3), dm: FX.r(t.stat, 2), p: FX.r(t.p, 3), hit: FX.r(hit, 2), coef: b.map((x) => FX.r(x, 4)), target: o.target, unit: o.unit, method: o.method, naive: o.naive, src: o.src, cons, oos: oos.slice(-(o.keep || 120)) };
 }
 /* =====================================================================
    MACRO REGIME (v41): 4-state Gaussian hidden Markov model (Hamilton 1989; Baum-Welch EM)
@@ -1434,7 +1438,7 @@ function buildRegime(raw) {
   };
 }
 function buildForecasts(raw) {
-  const M = (id, how) => FX.mon(raw[id], how), out = {}, errs = [];
+  const M = (id, how) => FX.mon(raw[id], how), out = {}, errs = [], CH = raw.__cons || {}; // CH[key][period] = [first print, consensus]
   const safe = (k, f) => { try { const r = f(); if (r) out[k] = r; } catch (e) { errs.push(k + ': ' + e.message); } };
   const cpi = FX.pct(M('CPIAUCSL')), core = FX.pct(M('CPILFESL')), food = FX.pct(M('CPIUFDSL')), gasL = M('GASREGW', 'avg'), gas = FX.pct(gasL);
   const gW = raw.GASREGW || [];
@@ -1444,14 +1448,14 @@ function buildForecasts(raw) {
   // headline CPI: Cleveland-style
   safe('cpi', () => { const rows = []; for (const [k, y] of cpi) { const x = [FX.avgPrev(core, k, 12), FX.avgPrev(food, k, 12), gas.get(k)]; if (x.every((v) => v != null)) rows.push({ k, x, y, nv: cpi.get(FX.mk(k, -1)) }); }
     rows.sort((a, b) => a.k < b.k ? -1 : 1); const T = FX.mk(lastK(cpi), 1); const xN = [FX.avgPrev(core, T, 12), FX.avgPrev(food, T, 12), gasNow(T)];
-    return fcRun(rows, xN, { target: T, unit: '%', method: 'Core and food trend (12 m) + this month’s retail gasoline (weekly, month to date)', naive: 'last print', src: 'Knotek & Zaman, Cleveland Fed' }); });
+    return fcRun(rows, xN, { cons: CH.cpi, target: T, unit: '%', method: 'Core and food trend (12 m) + this month’s retail gasoline (weekly, month to date)', naive: 'last print', src: 'Knotek & Zaman, Cleveland Fed' }); });
   safe('corecpi', () => { const rows = []; for (const [k, y] of core) { const x = [FX.avgPrev(core, k, 12), FX.avgPrev(core, k, 3)]; if (x.every((v) => v != null)) rows.push({ k, x, y, nv: core.get(FX.mk(k, -1)) }); }
     rows.sort((a, b) => a.k < b.k ? -1 : 1); const T = FX.mk(lastK(core), 1);
-    return fcRun(rows, [FX.avgPrev(core, T, 12), FX.avgPrev(core, T, 3)], { target: T, unit: '%', method: 'Core trend: 12-month and 3-month averages', naive: 'last print', src: 'Knotek & Zaman: core is hard to beat; consensus is competitive' }); });
+    return fcRun(rows, [FX.avgPrev(core, T, 12), FX.avgPrev(core, T, 3)], { cons: CH.corecpi, target: T, unit: '%', method: 'Core trend: 12-month and 3-month averages', naive: 'last print', src: 'Knotek & Zaman: core is hard to beat; consensus is competitive' }); });
   // when that month's CPI is not out yet, the bridge runs on the Sokovia CPI forecast for it (flagged, wider band)
   for (const [key, Y, X, nm, ck] of [['corepce', pcec, core, 'core ', 'corecpi'], ['pce', pce, cpi, '', 'cpi']]) safe(key, () => { const rows = []; for (const [k, y] of Y) { const x = [X.get(k), FX.avgPrev(Y, k, 12)]; if (x.every((v) => v != null)) rows.push({ k, x, y, nv: Y.get(FX.mk(k, -1)) }); }
     rows.sort((a, b) => a.k < b.k ? -1 : 1); const T = FX.mk(lastK(Y), 1), cf = out[ck], chain = !X.has(T) && cf?.target === T && cf.f != null;
-    const r = fcRun(rows, [chain ? cf.f : X.get(T), FX.avgPrev(Y, T, 12)], { target: T, unit: '%', method: chain ? `${nm}CPI for this month is not out yet: bridge run on the Sokovia ${nm}CPI forecast + PCE 12-month trend` : `Same month’s ${nm}CPI (published first) + PCE 12-month trend`, naive: 'last print', src: 'CPI→PCE bridge (standard sell-side practice)' });
+    const r = fcRun(rows, [chain ? cf.f : X.get(T), FX.avgPrev(Y, T, 12)], { cons: CH[key], target: T, unit: '%', method: chain ? `${nm}CPI for this month is not out yet: bridge run on the Sokovia ${nm}CPI forecast + PCE 12-month trend` : `Same month’s ${nm}CPI (published first) + PCE 12-month trend`, naive: 'last print', src: 'CPI→PCE bridge (standard sell-side practice)' });
     if (r && chain) { r.chain = ck; r.se = FX.r(Math.sqrt(r.se ** 2 + (r.coef[1] * cf.rmse) ** 2), 3); }
     return r; });
   // payrolls (thousands)
@@ -1459,7 +1463,7 @@ function buildForecasts(raw) {
   safe('nfp', () => { const T = FX.mk(lastK(nfp), 1), useA = adp.has(T); const rows = [];
     for (const [k, y] of nfp) { const x = [FX.avgPrev(nfp, k, 3), (icK.get(k) ?? NaN) - (icK.get(FX.mk(k, -1)) ?? NaN)]; if (useA) x.push(adp.get(k) ?? NaN); rows.push({ k, x, y, nv: FX.avgPrev(nfp, k, 3) ?? NaN }); }
     rows.sort((a, b) => a.k < b.k ? -1 : 1); const icT = FX.now(icK, T), icT1 = icK.get(FX.mk(T, -1)); const xN = [FX.avgPrev(nfp, T, 3), icT != null && icT1 != null ? icT - icT1 : NaN]; if (useA) xN.push(adp.get(T));
-    return fcRun(rows, xN, { target: T, unit: 'K', method: useA ? 'Bridge: 3-month trend + Δ initial claims + ADP private payrolls' : 'Bridge: 3-month trend + Δ initial claims (ADP for this month not out yet)', naive: '3-month average', src: 'Cajner et al. (Fed): ADP improves current-month accuracy', minTrain: 60 }); });
+    return fcRun(rows, xN, { cons: CH.nfp, target: T, unit: 'K', method: useA ? 'Bridge: 3-month trend + Δ initial claims + ADP private payrolls' : 'Bridge: 3-month trend + Δ initial claims (ADP for this month not out yet)', naive: '3-month average', src: 'Cajner et al. (Fed): ADP improves current-month accuracy', minTrain: 60 }); });
   // real GDP (v43): quarterly bridge equation on real PCE, industrial production and payrolls (quarterly averages,
   // q/q annualised). The quarter in progress uses the months published so far, the rest held at the last value
   // (Baffigi, Golinelli & Parigi; the same family as GDPNow's bridge block). Naive benchmark: last quarter's GDP.
@@ -1477,13 +1481,13 @@ function buildForecasts(raw) {
   // unemployment rate (change, then level)
   const ur = M('UNRATE'), cc = M('CCSA', 'avg'), dur = FX.dif(ur), ccp = FX.pct(cc), icp = FX.pct(ic);
   safe('ur', () => { const rows = []; for (const [k, y] of dur) rows.push({ k, x: [ccp.get(k) ?? NaN, icp.get(k) ?? NaN], y, nv: 0 }); rows.sort((a, b) => a.k < b.k ? -1 : 1);
-    const L = lastK(ur), T = FX.mk(L, 1); return fcRun(rows, [FX.now(ccp, T), FX.now(icp, T)], { target: T, unit: '%', add: ur.get(L), addOf: (r) => ur.get(FX.mk(r.k, -1)), method: 'Flows: change in the rate on the change in continuing and initial claims', naive: 'no change', src: 'Chicago Fed flow approach (simplified)' }); });
+    const L = lastK(ur), T = FX.mk(L, 1); return fcRun(rows, [FX.now(ccp, T), FX.now(icp, T)], { cons: CH.ur, target: T, unit: '%', add: ur.get(L), addOf: (r) => ur.get(FX.mk(r.k, -1)), method: 'Flows: change in the rate on the change in continuing and initial claims', naive: 'no change', src: 'Chicago Fed flow approach (simplified)' }); });
   // weekly initial claims (thousands)
   safe('claims', () => { const r = (raw.ICSA || []).map((x) => [x[0], x[1] / 1000]); const rows = []; for (let i = 5; i < r.length; i++) rows.push({ k: r[i][0].slice(0, 7), d: r[i][0], x: [FX.mean(r.slice(i - 4, i).map((q) => q[1])), r[i - 1][1]], y: r[i][1], nv: r[i - 1][1] });
-    const d = new Date(r.at(-1)[0]); d.setUTCDate(d.getUTCDate() + 7); return fcRun(rows, [FX.mean(r.slice(-4).map((q) => q[1])), r.at(-1)[1]], { target: d.toISOString().slice(0, 10), unit: 'K', method: 'Blend of the 4-week average and last week', naive: 'last week', src: 'time-series benchmark', minTrain: 260 }); });
+    const d = new Date(r.at(-1)[0]); d.setUTCDate(d.getUTCDate() + 7); return fcRun(rows, [FX.mean(r.slice(-4).map((q) => q[1])), r.at(-1)[1]], { cons: CH.claims, consLag: 5, target: d.toISOString().slice(0, 10), unit: 'K', method: 'Blend of the 4-week average and last week', naive: 'last week', src: 'time-series benchmark', minTrain: 260 }); });
   // retail sales
   for (const [key, id] of [['retail', 'RSAFS'], ['coreretail', 'RSXFS']]) safe(key, () => { const Y = FX.pct(M(id)); const rows = []; for (const [k, y] of Y) { const x = [FX.avgPrev(Y, k, 3), gas.get(k)]; if (x.every((v) => v != null)) rows.push({ k, x, y, nv: Y.get(FX.mk(k, -1)) }); }
-    rows.sort((a, b) => a.k < b.k ? -1 : 1); const T = FX.mk(lastK(Y), 1); return fcRun(rows, [FX.avgPrev(Y, T, 3), gasNow(T)], { target: T, unit: '%', method: '3-month trend + gasoline price change (gas stations ≈ 8% of sales)', naive: 'last print', src: 'bridge equation' }); });
+    rows.sort((a, b) => a.k < b.k ? -1 : 1); const T = FX.mk(lastK(Y), 1); return fcRun(rows, [FX.avgPrev(Y, T, 3), gasNow(T)], { cons: CH[key], target: T, unit: '%', method: '3-month trend + gasoline price change (gas stations ≈ 8% of sales)', naive: 'last print', src: 'bridge equation' }); });
 
   // ---------- policy: horse races on realised outcomes ----------
   const ff = M('DFF', 'avg'), y2 = M('DGS2', 'avg'), tp2 = M('THREEFYTP2', 'avg'), be5 = M('T5YIE', 'avg'), e5 = M('EXPINF5YR'), cpiL = M('CPIAUCSL');
@@ -1694,10 +1698,45 @@ async function fredLong() {
   try { fs.writeFileSync(FRL_FILE, JSON.stringify({ at: Date.now(), raw })); } catch {}
   return raw;
 }
+// v51: consensus history for the release models. ForexFactory consensus and first print, Jan 2007 to Feb 2023, from the
+// public dataset github.com/epsoft/dataset-forexfactory (GPL-3; downloaded once, ≈4 MB, cached in conshist.json), plus the
+// engine's own frozen record (fclog.json, from Dec 2026). Each release model is then scored against the consensus on the
+// first print (fcRun → cons). Research behind it: research/checks/consensus/ (nothing beat the consensus there).
+const CNH_FILE = path.join(DIR, 'conshist.json'), CNH_URL = 'https://codeload.github.com/epsoft/dataset-forexfactory/zip/refs/heads/main';
+const CNH_T = { 'CPI m/m': 'cpi', 'Core CPI m/m': 'corecpi', 'Core PCE Price Index m/m': 'corepce', 'Non-Farm Employment Change': 'nfp', 'Unemployment Rate': 'ur', 'Unemployment Claims': 'claims', 'Retail Sales m/m': 'retail', 'Core Retail Sales m/m': 'coreretail' };
+const ffNum = (s) => { s = String(s ?? '').trim().replace(/,/g, ''); if (!s) return null; const u = s.at(-1), mul = { K: 1, M: 1e3, B: 1e6, '%': 1 }[u]; const v = parseFloat(mul ? s.slice(0, -1) : s); return Number.isFinite(v) ? v * (mul || 1) : null; };
+function cnhRef(k, y, m, d) { // reference period of a release dated y-m-d (New York); same rules as research/checks/consensus/build.py
+  const mk = (n) => FX.mk(`${y}-${String(m).padStart(2, '0')}`, n);
+  if (k === 'claims') { const t = new Date(Date.UTC(y, m - 1, d)); t.setUTCDate(t.getUTCDate() - (t.getUTCDay() + 1) % 7); return t.toISOString().slice(0, 10); } // the Saturday before
+  if (k === 'corepce') return mk(d >= 20 ? -1 : -2);
+  if (['cpi', 'corecpi', 'retail', 'coreretail'].includes(k) && d <= 7) return mk(-2); // releases pushed back by a shutdown
+  return mk(-1);
+}
+async function consHist() {
+  let c = null; try { c = JSON.parse(fs.readFileSync(CNH_FILE, 'utf8')); } catch {}
+  if (!c?.h) {
+    const buf = Buffer.from(await (await req(CNH_URL, { timeout: 120000 })).arrayBuffer());
+    const csv = Object.values(await unzipEntries(buf, (f) => /\/events\.csv$/.test(f)))[0] || ''; const h = {};
+    for (const line of csv.split(/\r?\n/).slice(1)) {
+      const f = line.split(','); if (f.length < 8 || f[1] !== 'USD') continue; const k = CNH_T[f[3]]; if (!k) continue;
+      const dt = /^(\d+)\/(\d+)\/(\d+)/.exec(f[7]); if (!dt) continue; const y = 2000 + +dt[1], m = +dt[2], d = +dt[3];
+      const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      if (['retail', 'coreretail', 'corepce'].includes(k) && iso > '2019-01-15' && iso < '2019-04-15') continue; // Dec 2018-Jan 2019 shutdown: reference month ambiguous
+      const a = ffNum(f[6]), cv = ffNum(f[5]); if (a == null || cv == null) continue;
+      (h[k] ||= {})[cnhRef(k, y, m, d)] = [a, cv];
+    }
+    if (Object.keys(h).length < 6) throw new Error('consensus history: unexpected file');
+    c = { at: Date.now(), src: CNH_URL, h }; try { fs.writeFileSync(CNH_FILE, JSON.stringify(c)); } catch {}
+  }
+  const h = JSON.parse(JSON.stringify(c.h));
+  for (const e of Object.values(FCL.e)) { const a = ffNum(e.a), cv = ffNum(e.cons); if (e.k && e.T && a != null && cv != null) (h[e.k] ||= {})[e.T] = [a, cv]; } // the live record
+  return h;
+}
 async function buildMacroV2(prev) {
   const ids = [...new Set([...MACRO_CAT.filter((c) => !c.der).map((c) => c.id), 'USREC', 'A091RC1Q027SBEA', 'W006RC1Q027SBEA'])];
   const { raw, errors } = await fetchFredThrottled(ids);
   try { raw.__long = await fredLong(); } catch { raw.__long = {}; }
+  try { raw.__cons = await consHist(); } catch (e) { raw.__cons = {}; status('Consensus history (ForexFactory archive)', 'error', e.message); }
   try { await offRefresh(); } catch (e) { status('BLS (official)', 'error', e.message); }
   const offSrc = offMerge(raw); // BLS / BEA replace FRED wherever they have the period; FRED keeps the older history
   const series = {};
