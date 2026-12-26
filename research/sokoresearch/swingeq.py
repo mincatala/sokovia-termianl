@@ -609,3 +609,38 @@ def hb21_kospi_december_dividend(hid="HB21_kospi_december_dividend"):
 
 
 EXPERIMENTS["HB21_kospi_december_dividend"] = hb21_kospi_december_dividend
+
+
+def hb22_jpy_fiscal_repatriation(hid="HB22_jpy_fiscal_repatriation"):
+    fd = _hist("fred_daily").copy(); fd["d"] = pd.to_datetime(fd.ts, utc=True).dt.normalize()
+    jp = fd[fd.sid == "DEXJPUS"].set_index("d").v.sort_index().dropna()
+    r = -np.log(jp).diff().fillna(0.0)                     # + = yen up
+    r = r[r.index >= pd.Timestamp("1990-01-01", tz="UTC")]
+    idx = r.index; ym = idx.tz_localize(None).to_period("M")
+    k = pd.Series(np.arange(len(idx)), index=idx)
+    fs = k.groupby(ym).cumcount().to_numpy() + 1
+    last = ym == ym[-1]
+    pos = {}
+    for st in (10, 15):
+        p = pd.Series(((ym.month.isin([3, 9])) & (fs > st) & ~last).astype(float), index=idx)  # pos[t] earns r[t]: bought at the close of business day st
+        pos[f"from_bd{st}"] = p
+
+    def book(p):
+        cost = p.diff().abs().fillna(0.0) * 1e-4
+        bench = p.expanding().mean().shift(1).fillna(0.0) * r
+        ix = r.index + pd.Timedelta(hours=17)
+        f = lambda q: pd.Series(q.to_numpy(), index=ix)
+        return bt.Result(f(p * r - cost - bench), f(p * r - bench), f(cost), f(r * 0), f(p), 252)
+
+    results = {k_: book(v) for k_, v in pos.items()}
+
+    def placebo(name):
+        p = pos[name]
+        rows = pd.Series(np.arange(len(p)), index=p.index)
+        return (lambda q: stats.sharpe(book(pd.Series(p.to_numpy()[q.to_numpy()], index=p.index)).pnl)), rows
+
+    return gate.evaluate(hid, results, ppy=252, placebo_fn=placebo, horizon=10, holdout_days=365,
+                         notes="FRED H.10 noon rates; window from business day 10 or 15 to month end of March and September.")
+
+
+EXPERIMENTS["HB22_jpy_fiscal_repatriation"] = hb22_jpy_fiscal_repatriation
