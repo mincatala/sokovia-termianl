@@ -436,3 +436,98 @@ def hb18_euro_front_end_trend(hid="HB18_euro_front_end_trend"):
 
 
 EXPERIMENTS["HB18_euro_front_end_trend"] = hb18_euro_front_end_trend
+
+
+def _me_panel():
+    """One row per month: features at the close of business day -4 and the 5-year excess return over the last 3 days."""
+    y = _hist("fred_cmt_yields")
+    Y = y.pivot_table(index="ts", columns="sid", values="v").sort_index()
+    Y.index = pd.to_datetime(Y.index, utc=True).normalize()
+    Y = Y[["DGS2", "DGS5", "DGS10", "DGS3MO"]].dropna(subset=["DGS5"]).ffill()
+    Y = Y[Y.index >= pd.Timestamp("1989-01-01", tz="UTC")]
+    r = _par_excess("DGS5", 5.0)
+    r.index = r.index.normalize()
+    r = r.reindex(Y.index).fillna(0.0)
+    sp = _yd("^GSPC"); sp.index = sp.index.normalize(); sp = sp.reindex(Y.index).ffill()
+    import os
+    auc = pd.read_csv(os.path.join(os.environ.get("SOKO_DB", ""), "hist", "treasury_auctions.csv"))
+    auc = auc[auc.yrs >= 2]
+    auc["m"] = pd.to_datetime(auc.auction_date).dt.to_period("M")
+    supply = auc.groupby("m").offering_amt.sum() / 1e9
+    supply = supply[supply.index < auc.m.max()]          # the source's last month is partial: unknown, not zero
+    idx = Y.index; ym = idx.tz_localize(None).to_period("M")
+    k = pd.Series(np.arange(len(idx)), index=idx)
+    fe = k.groupby(ym).transform("count").to_numpy() - k.groupby(ym).cumcount().to_numpy()
+    y5 = Y.DGS5; vol = y5.diff().rolling(20).std()
+    spv = np.log(sp).diff().rolling(20).std()
+    rows, prev_ret, pe = [], np.nan, None
+    for m, g in pd.Series(idx, index=idx).groupby(ym):
+        gi = pd.DatetimeIndex(g.to_numpy())
+        if len(gi) < 8 or pe is None:
+            pe = gi[-1]; continue
+        d4 = gi[-4]
+        i4 = idx.get_loc(d4)
+        ret = r.loc[gi[-3:]].sum()
+        rows.append(dict(m=m, d4=d4, ret=ret, done=bool(fe[idx.get_loc(gi[-1])] == 1) and m != ym[-1],
+                         mtd=y5[d4] - y5[pe], ch3=y5[d4] - y5.iloc[max(0, i4 - 63)], ch12=y5[d4] - y5.iloc[max(0, i4 - 252)],
+                         lvl=y5[d4], slope=Y.DGS10[d4] - Y.DGS2[d4], vol=vol[d4], spmtd=sp[d4] / sp[pe] - 1, spvol=spv[d4],
+                         moq=(m.month - 1) % 3 + 1, mon=m.month, prev=prev_ret, supply=supply.get(m, np.nan)))
+        prev_ret = ret; pe = gi[-1]
+    return pd.DataFrame(rows).set_index("m"), r
+
+
+def xgb_forecasts(P, feats, first_year=2000):
+    import xgboost as xgb
+    out = pd.Series(np.nan, index=P.index)
+    for yr in range(first_year, P.index.max().year + 1):
+        tr = P[(P.index.year < yr) & P.done].dropna(subset=feats + ["ret"])
+        te = P[P.index.year == yr]
+        if len(tr) < 60 or te.empty:
+            continue
+        mdl = xgb.XGBRegressor(n_estimators=150, max_depth=2, learning_rate=0.05, subsample=0.8, colsample_bytree=0.8,
+                               random_state=7, n_jobs=2)
+        mdl.fit(tr[feats], tr.ret)
+        out[te.index] = mdl.predict(te[feats])
+    return out
+
+
+def xgb_me_book(r, P, dec, cost_bps=1.0):
+    idx = r.index; ym = idx.tz_localize(None).to_period("M")
+    k = pd.Series(np.arange(len(idx)), index=idx)
+    fe = k.groupby(ym).transform("count").to_numpy() - k.groupby(ym).cumcount().to_numpy()
+    s = pd.Series(dec.reindex(ym).to_numpy(), index=idx).fillna(0.0)
+    last = ym == ym[-1]
+    p = s.where((fe <= 3) & ~last, 0.0)
+    cost = p.diff().abs().fillna(0.0) * cost_bps / 1e4
+    bench = p.expanding().mean().shift(1).fillna(0.0) * r
+    ix = idx + pd.Timedelta(hours=21)
+    f = lambda q: pd.Series(q.to_numpy(), index=ix)
+    return bt.Result(f(p * r - cost - bench), f(p * r - bench), f(cost), f(r * 0), f(p), 252)
+
+
+ME_FEATS = ["mtd", "ch3", "ch12", "lvl", "slope", "vol", "spmtd", "spvol", "moq", "mon", "prev"]
+
+
+def hb19_month_end_xgb_filter(hid="HB19_month_end_xgb_filter"):
+    P, r = _me_panel()
+    r = r[r.index >= pd.Timestamp("2000-01-01", tz="UTC")]
+    results, decs = {}, {}
+    for fs, feats in (("state", ME_FEATS), ("supply", ME_FEATS + ["supply"])):
+        fc = xgb_forecasts(P, feats)
+        for rule in ("LF", "LS"):
+            d = (fc > 0).astype(float) if rule == "LF" else np.sign(fc)
+            d = d.where(fc.notna())
+            k = f"{fs}_{rule}"
+            decs[k] = d.dropna()
+            results[k] = xgb_me_book(r, P, decs[k])
+
+    def placebo(name):
+        d = decs[name]
+        rows = pd.Series(np.arange(len(d)), index=d.index)
+        return (lambda q: stats.sharpe(xgb_me_book(r, P, pd.Series(d.to_numpy()[q.to_numpy()], index=d.index)).pnl)), rows
+
+    return gate.evaluate(hid, results, ppy=252, placebo_fn=placebo, horizon=3, holdout_days=365,
+                         notes="5-year par excess returns from FRED yields; XGBoost retrained each January on closed month-ends only.")
+
+
+EXPERIMENTS["HB19_month_end_xgb_filter"] = hb19_month_end_xgb_filter

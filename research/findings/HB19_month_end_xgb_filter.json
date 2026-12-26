@@ -1,0 +1,95 @@
+{
+ "hid": "HB19_month_end_xgb_filter",
+ "title": "XGBoost timing of the Treasury month-end trade: trade the last 3 days only when the model expects a gain",
+ "run": "2026-12-26T07:39:18+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-22 21:00:00",
+ "chosen": [
+  [
+   "2010-05-21 21:00:00",
+   "supply_LF",
+   0.037582
+  ],
+  [
+   "2013-07-02 21:00:00",
+   "supply_LF",
+   0.043138
+  ],
+  [
+   "2016-08-12 21:00:00",
+   "supply_LF",
+   0.050185
+  ],
+  [
+   "2019-09-25 21:00:00",
+   "supply_LF",
+   0.052864
+  ],
+  [
+   "2022-11-07 21:00:00",
+   "supply_LF",
+   0.061707
+  ]
+ ],
+ "best_cfg": "supply_LF",
+ "oos": {
+  "sharpe_ann": 1.215912,
+  "ret_ann": 0.015071,
+  "vol_ann": 0.012395,
+  "sortino_ann": 1.673764,
+  "max_dd": -0.025946,
+  "turnover_ann": 22.1098,
+  "hit": 0.606238,
+  "exposure": 0.131606,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 4.915745,
+  "T": 3898
+ },
+ "dsr": {
+  "dsr": 0.999957,
+  "sr": 0.076595,
+  "sr0": 0.016876,
+  "n_trials": 4,
+  "T": 3898,
+  "skew": 2.03723,
+  "kurt": 40.369929
+ },
+ "pbo": {
+  "pbo": 0.0065,
+  "n_comb": 2000,
+  "logit_median": 1.386294
+ },
+ "subperiods_sharpe": [
+  1.285029,
+  1.631867,
+  0.884912
+ ],
+ "boot_p": 0.000999,
+ "placebo": {
+  "obs": 0.05563,
+  "p": 0.229236,
+  "null_mean": 0.05154,
+  "null_p95": 0.061003
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.883104,
+  "ret_ann": 0.012329,
+  "vol_ann": 0.013961,
+  "sortino_ann": 1.151813,
+  "max_dd": -0.037008,
+  "turnover_ann": 19.87311,
+  "hit": 0.58396,
+  "exposure": 0.118292,
+  "cost_ann": 0.001987,
+  "carry_ann": 0.0,
+  "nw_t": 4.693024,
+  "T": 6746
+ },
+ "notes": "5-year par excess returns from FRED yields; XGBoost retrained each January on closed month-ends only.",
+ "status": "rejected",
+ "why": [
+  "placebo p 0.229 > 0.05"
+ ]
+}

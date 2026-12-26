@@ -129,6 +129,7 @@ Nothing has passed. Every line is out of sample, net of costs; details in `resea
 | HB16 euro government bond month-end (EXX6 / EXHF Xetra, last 2/3 days) | rejected 25 Dec 2026: OOS 0.43, DSR 0.46 (8 trials after a voided crash run), PBO 0.02, boot p 0.08; subperiod 2015-18 negative. |
 | HB17 pension rebalancing at month end (SPY signed by −(SPY − TLT/IEF) MTD at day −4, last 2/3 days) | rejected 25 Dec 2026: OOS 0.45, DSR 0.73, PBO 0.60, boot p 0.035. |
 | HB18 euro front-end trend (HB13 rule unchanged on ECB AAA 2-year, 2004-2026) | rejected 25 Dec 2026: OOS −0.02, DSR 0.13, PBO 0.94. HB13 does not replicate in the euro area (zero-rate years). |
+| HB19 XGBoost timing of the month-end trade (5-year, 11-12 state features known at day −4, yearly retrain from 2000; long/flat or sign) | rejected 26 Dec 2026 on the placebo (p 0.23): OOS Sharpe 1.22 and DSR 1.00 come from the month-end effect itself, not from choosing months. Forecast vs outcome correlation −0.03 / −0.01 over 2000-2025; months it skipped did as well as months it traded. 2026 with the filter: −1,058 € (state) or −267 € (supply, long every month) vs −267 € unfiltered. |
 
 Reading: the textbook premia (trend, carry, momentum, positioning) are weak or gone in liquid ETFs and futures
 since 2000 once costs, out-of-sample selection and every trial are counted. H2 and H7 are the only ones near the
