@@ -1,0 +1,39 @@
+# Beating the consensus on US releases (26 Dec 2026)
+
+Spec fixed before the run: `SPEC.md`. Data: `build.py` (ForexFactory consensus and first prints, Jan 2007 to Feb 2023,
+from the public GPL-3 dataset github.com/epsoft/dataset-forexfactory, kept in `research-hist/ff_consensus.parquet`, not in
+the repo; TOTALSA from FRED). Scored on the first print, out of sample 2012-2017 and 2018-Feb 2023, pandemic months out.
+
+## 1. The engine's current models vs the consensus (`baseline.py`)
+RMSE ratio engine / consensus (below 1 = engine better). Revised inputs flatter the engine, so a loss is conclusive.
+
+| Release | 2012-17 | 2018-23 |
+|---|---|---|
+| CPI m/m | 1.56 (p 0.001) | 1.51 (p 0.001) |
+| Core CPI m/m | **0.92** (p 0.11) | 1.16 |
+| Core PCE m/m | 1.06 | 1.37 (p 0.004) |
+| Payrolls | 1.16 | 1.17 |
+| Unemployment rate | 1.06 | 1.06 |
+| Retail sales | 1.16 | 1.50 |
+| Core retail sales | 1.07 | 1.08 |
+
+## 2. Consensus + predicted surprise (`surprise.py`)
+Surprise regressed on gasoline, ADP surprise, survey-week claims, vehicle sales, CPI/PPI surprises, anchoring
+(consensus − previous print) and the previous surprise. RMSE skill vs consensus (above 0 = better), DM p:
+
+| Release | 2012-17 | 2018-23 |
+|---|---|---|
+| CPI m/m | +0.2 % | −3.5 % |
+| Core CPI m/m | +6.5 % (p 0.044, 0.35 after ×8) | −7.7 % |
+| Core PCE m/m | +2.3 % | +1.3 % (MAE worse in both) |
+| Payrolls | −2.0 % | −13.5 % |
+| Unemployment rate | +0.1 % | −2.1 % |
+| Retail sales | −4.3 % | +2.5 % |
+| Core retail sales | −0.5 % | +4.1 % |
+| Initial claims (weekly) | −0.9 % | +1.6 % |
+
+None beats the consensus in both halves; no p-value survives the ×8 adjustment. Full-sample coefficients say why:
+the consensus already prices gasoline (CPI coefficient 0.004 per 1 % gas move), the ADP surprise (−0.06) and claims.
+
+Reading: with public inputs the consensus is the best forecast of the first print; a model can only add value with
+information the surveyed economists do not have, or by combining with them. Not investment advice.
