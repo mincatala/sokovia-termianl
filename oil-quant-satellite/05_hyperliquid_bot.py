@@ -14,12 +14,13 @@ There is no mainnet mode. Not investment advice.
 
 Run alone: python 05_hyperliquid_bot.py (one tick with the live mids)."""
 import datetime as dt
+import math
 import os
 
 import pandas as pd
 
 from oq_common import (INSTRUMENTS, SESSION_END, SESSION_LAST, SESSION_OPEN, connect, et_to_utc, in_session, journal, log,
-                       now_utc, run, session_day, update_state)
+                       now_utc, ny_now, run, session_day, update_state)
 
 L = log("05_hyperliquid_bot")
 MODE = os.environ.get("OIL_BOT_MODE", "paper").lower()
@@ -286,6 +287,124 @@ def tick_v2(con, mids):
                                                       "px": px, "sl": sl, "tp": tp, "atr1h": float(a1), "prob": prob, "mode": V2})
         journal("entry", f"{model.upper()} [variant] {bias} {size} bbl at {px:.2f}: bias {prob:.0%} + 1h close crossed EMA20 ({e1:.2f}), RSI {r1:.0f} · stop {sl:.2f} · target {tp:.2f}. Paper.", model=model)
     summary_v2(con, mids)
+
+
+# ------------------------------------------------------------------ v3 «retail»: daily trend side + VWAP pullback in the NY session (paper only)
+V3 = "v3-retail"
+V3_RULES = {"coin": "xyz:CL", "sma": 50, "atr": 14, "entry_from": "09:30", "entry_until": "13:00", "eia_blackout": "Wed 10:00-11:00 ET",
+            "stretch_atr": 1.5, "stop_atr": 1.0, "target_r": 3.0, "risk_pct": 0.5, "max_per_day": 1, "flat": "15:00 ET"}
+_V3_BAR = {}
+
+
+def v3_side(con):
+    """Yesterday's CL=F close against its 50-day average: above → longs only, below → shorts only."""
+    d = con.execute("select date, close from yf_daily where sym='CL=F' order by date").df()
+    d = d[pd.to_datetime(d.date) < pd.Timestamp(session_day())]
+    if len(d) < V3_RULES["sma"]:
+        return None, None, None
+    c = d.close.astype(float)
+    sma = float(c.tail(V3_RULES["sma"]).mean())
+    return ("LONG" if c.iloc[-1] > sma else "SHORT"), float(c.iloc[-1]), sma
+
+
+def _session_5m(con, coin, day):
+    t0, t1 = et_to_utc(day, SESSION_OPEN), et_to_utc(day, SESSION_END)
+    d = con.execute("select t, open, high, low, close, volume from hl_candles where coin=? and interval='5m' and t >= ? and t < ? order by t",
+                    [coin, t0, t1]).df()
+    return d[d.t + pd.Timedelta(minutes=5) <= pd.Timestamp(now_utc().replace(tzinfo=None))].reset_index(drop=True)   # finished bars
+
+
+def tick_v3(con, mids):
+    """The retail plan, fixed before any live result (backtest on CL=F 1h 2024-26 in the thread: no edge after costs,
+    about −12 bp a trade; it is a risk discipline to measure, not a tested signal).
+      side     yesterday's CL=F close vs its 50-day average (trend: longs only above, shorts only below)
+      when     09:30-13:00 ET on NYMEX days; nothing 10:00-11:00 ET on Wednesdays (EIA at 10:30); nothing once the day
+               has moved more than 1.5 × ATR14 (daily) from the 09:00 ET open
+      entry    a finished 5m bar that touches the session VWAP (from 09:00 ET) after the bar before closed on the trend
+               side: buy (sell) at the live mid
+      risk     stop 1 × ATR14 daily; size = 0.5 % of the book's equity ÷ stop distance (0.001 bbl steps, at most 2x)
+      exit     stop, a far 3R target, or 15:00 ET; one trade a day, WTI only (Brent would be the same bet)."""
+    now = now_utc()
+    day = session_day(now)
+    coin = V3_RULES["coin"]
+    st = {"rules": V3_RULES}
+    side, last, sma = v3_side(con)
+    st.update(side=side, last_close=last, sma50=sma)
+    n = ny_now(now)
+    hm = n.hour * 60 + n.minute
+    open_ = in_session(now) and 9 * 60 + 30 <= hm < 13 * 60
+    if n.weekday() == 2 and 10 * 60 <= hm < 11 * 60:
+        open_, st["why"] = False, "EIA hour"
+    px, a = mids.get(coin), atr(con, coin, V3_RULES["atr"])
+    st.update(atr=a)
+    if not open_ or side is None or px is None or a is None:
+        st.setdefault("why", "outside 09:30-13:00 ET" if side else "no trend side yet")
+        return summary_book(con, V3, mids, extra=st)
+    if (open_trades(con, V3).model == "wti").any() or \
+            run(con, "select count(*) from paper_trades where mode=? and day=?", [V3, str(day)])[0][0] >= V3_RULES["max_per_day"]:
+        st["why"] = "today's trade already taken"
+        return summary_book(con, V3, mids, extra=st)
+    b = _session_5m(con, coin, day)
+    if len(b) < 3:
+        st["why"] = "waiting for 5m bars"
+        return summary_book(con, V3, mids, extra=st)
+    o9 = float(b.open.iloc[0])
+    if abs(px - o9) > V3_RULES["stretch_atr"] * a:
+        st["why"] = "day already moved > 1.5 ATR"
+        return summary_book(con, V3, mids, extra=st)
+    tp_ = (b.high + b.low + b.close) / 3
+    vw = (tp_ * b.volume).cumsum() / b.volume.cumsum().replace(0, float("nan"))
+    st["vwap"] = None if pd.isna(vw.iloc[-1]) else float(vw.iloc[-1])
+    bar = str(b.t.iloc[-1])
+    if _V3_BAR.get(coin) == bar:
+        return summary_book(con, V3, mids, extra=st)
+    _V3_BAR[coin] = bar
+    v_prev, c_prev, lo, hi = vw.iloc[-2], b.close.iloc[-2], b.low.iloc[-1], b.high.iloc[-1]
+    if pd.isna(v_prev) or not (lo <= v_prev <= hi) or not ((side == "LONG" and c_prev > v_prev) or (side == "SHORT" and c_prev < v_prev)):
+        st["why"] = "waiting for a pullback to VWAP"
+        return summary_book(con, V3, mids, extra=st)
+    sign = 1 if side == "LONG" else -1
+    dist = V3_RULES["stop_atr"] * a
+    eq = book_equity(con, V3)
+    size = math.floor(eq * V3_RULES["risk_pct"] / 100 / dist * 1000) / 1000
+    size = min(size, math.floor(MAX_LEVERAGE * eq / px * 1000) / 1000)
+    if size <= 0:
+        st["why"] = "size rounds to zero"
+        return summary_book(con, V3, mids, extra=st)
+    sl, tp = px - sign * dist, px + sign * dist * V3_RULES["target_r"]
+    tid = f"{V3}-wti-{day}"
+    run(con, "insert or ignore into paper_trades values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        [tid, V3, "wti", coin, str(day), side, size, now.replace(tzinfo=None), px, sl, tp, a, px * size / MAX_LEVERAGE,
+         None, None, None, None, px * size * TAKER_FEE, 0.0])
+    from importlib import import_module
+    import_module("04_train_model").chain_append({"kind": "entry", "id": tid, "model": "wti", "coin": coin, "side": side, "size_bbl": size,
+                                                  "px": px, "sl": sl, "tp": tp, "atr": a, "vwap": float(v_prev), "sma50": sma, "mode": V3})
+    journal("entry", f"WTI [retail] {side} {size:g} bbl at {px:.2f}: trend {'above' if sign > 0 else 'below'} the 50-day average "
+            f"({last:.2f} vs {sma:.2f}) + pullback to VWAP {v_prev:.2f} · stop {sl:.2f} (1×ATR {a:.2f}, risk 0.5 %) · out by 15:00 ET. Paper.", model="wti")
+    st["why"] = "entered"
+    return summary_book(con, V3, mids, extra=st)
+
+
+def book_equity(con, mode):
+    r = run(con, "select coalesce(sum(pnl_usd - fees_usd + funding_usd), 0) from paper_trades where exit_t is not null and mode=?", [mode])
+    return ACCOUNT_USDC + float(r[0][0])
+
+
+def summary_book(con, mode, mids=None, extra=None):
+    """State block of a paper book (bot_v3 for the retail plan)."""
+    tr = con.execute("select * from paper_trades where mode=? order by entry_t", [mode]).df()
+    done = tr[tr.exit_t.notna()]
+    net = (done.pnl_usd - done.fees_usd + done.funding_usd) if len(done) else pd.Series(dtype=float)
+    risk = (done.entry - done.sl).abs() * done.size_bbl if len(done) else pd.Series(dtype=float)
+    opn = [{"model": t.model, "coin": t.coin, "side": t.side, "size": t.size_bbl, "entry": t.entry, "sl": t.sl, "tp": t.tp,
+            "px": (mids or {}).get(t.coin), "upnl": None if (mids or {}).get(t.coin) is None else (1 if t.side == "LONG" else -1) * ((mids or {})[t.coin] - t.entry) * t.size_bbl}
+           for t in tr[tr.exit_t.isna()].itertuples()]
+    curve = [[str(t.exit_t)[:16], round(ACCOUNT_USDC + float(c), 2)] for t, c in zip(done.itertuples(), net.cumsum())] if len(done) else []
+    s = {"mode": mode, "equity": round(book_equity(con, mode), 2), "start": ACCOUNT_USDC, "n": int(len(done)),
+         "wins": int((net > 0).sum()) if len(net) else 0, "avg_r": round(float((net / risk.replace(0, float("nan"))).mean()), 2) if len(net) else None,
+         "open": opn, "curve": curve[-400:], "tick": now_utc().isoformat(timespec="seconds"), **(extra or {})}
+    update_state(**{"bot_v3" if mode == V3 else f"bot_{mode}": s})
+    return s
 
 
 # ------------------------------------------------------------------ catch-up after the PC was off (or asleep)

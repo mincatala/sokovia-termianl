@@ -85,6 +85,33 @@ con.execute("insert or replace into predictions values (?,?,?,?,?,?,?)", [dt.dat
 CLOCK[0] = dt.datetime(2027, 1, 2, 14, 30, tzinfo=dt.timezone.utc)
 M5.tick(con, mids)
 check("no trade on Saturday", len(M5.open_trades(con)) == 0)
+
+# v3 retail: rising CL=F (longs only), 5m bars from 09:00 ET Mon 28 Dec drifting up, then a bar back to VWAP
+con.execute("delete from paper_trades")
+for i in range(60):
+    con.execute("insert or replace into yf_daily values (?,?,?,?,?,?,?)", ["CL=F", dt.date(2026, 10, 20) + dt.timedelta(days=i), 70 + i * 0.1, 0, 0, 70 + i * 0.1, 0])
+t0 = pd.Timestamp("2026-12-28 14:00")
+bars5 = []
+for k in range(14):                 # 09:00-10:10 ET: 80.0 → 80.65 climbing
+    c = 80.0 + 0.05 * k
+    bars5.append(("xyz:CL", "5m", t0 + pd.Timedelta(minutes=5 * k), c - 0.02, c + 0.03, c - 0.03, c, 100.0))
+pull = 80.25                        # bar 14 (10:10-10:15 ET) dips through the VWAP (~80.33)
+bars5.append(("xyz:CL", "5m", t0 + pd.Timedelta(minutes=70), 80.6, 80.62, pull, 80.4, 100.0))
+con.executemany("insert or replace into hl_candles values (?,?,?,?,?,?,?,?)", bars5)
+CLOCK[0] = dt.datetime(2026, 12, 28, 15, 16, tzinfo=dt.timezone.utc)      # 10:16 ET, bar 14 finished
+st = M5.tick_v3(con, {"xyz:CL": 80.4})
+tr = con.execute("select side, size_bbl, sl, entry from paper_trades where mode='v3-retail'").fetchall()
+check("retail enters long on the VWAP pullback with the trend", len(tr) == 1 and tr[0][0] == "LONG")
+check("retail risk = 0.5 % of 200 USDC at the stop", tr and abs((tr[0][3] - tr[0][2]) * tr[0][1] - 1.0) < 0.01)
+M5.tick_v3(con, {"xyz:CL": 80.4})
+check("one retail trade a day", con.execute("select count(*) from paper_trades where mode='v3-retail'").fetchone()[0] == 1)
+CLOCK[0] = dt.datetime(2026, 12, 28, 20, 0, tzinfo=dt.timezone.utc)
+M5.tick(con, {"xyz:CL": 81.0, "xyz:BRENTOIL": 88.0})
+check("retail flat at 15:00 ET", con.execute("select reason from paper_trades where mode='v3-retail'").fetchone()[0] == "session end")
+CLOCK[0] = dt.datetime(2026, 12, 30, 15, 30, tzinfo=dt.timezone.utc)      # Wednesday 10:30 ET: EIA hour
+st = M5.tick_v3(con, {"xyz:CL": 80.4})
+check("no retail entry in the EIA hour", st.get("why") == "EIA hour")
+
 # forward record: a v1.2 prediction is scored on its session (open of the 09:00 ET bar → close of the 14:00 ET bar)
 RP = importlib.import_module("run_paper")
 RP.now_utc = lambda: CLOCK[0]

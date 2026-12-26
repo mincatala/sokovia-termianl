@@ -22,7 +22,7 @@ import traceback
 import pandas as pd
 
 from oq_common import (FREEZE_AT, SESSION_END, SESSION_OPEN, connect, et_to_utc, journal, log, now_utc, ny_now, run,
-                       session_day, update_state)
+                       in_session, session_day, update_state)
 
 L = log("run_paper")
 M1, M2, M3, M4, M5 = (importlib.import_module(n) for n in ("01_market_data", "02_ais_collector", "03_satellite_sar", "04_train_model", "05_hyperliquid_bot"))
@@ -286,7 +286,7 @@ async def main():
     update_state(pipeline={"version": VERSION, "started": now_utc().isoformat(timespec="seconds"), "python": sys.version.split()[0],
                            "mode": M5.MODE})
     live = {}
-    journal("start", f"Pipeline {VERSION} started in {M5.MODE} mode: AIS feeds, Hyperliquid every minute, bias frozen 08:55 ET, trades only the New York session 09:00-15:00 ET on NYMEX days, Sentinel-1 every 6 h.")
+    journal("start", f"Pipeline {VERSION} started in {M5.MODE} mode: AIS feeds, Hyperliquid every minute, bias frozen 08:55 ET, trades only the New York session 09:00-15:00 ET on NYMEX days (books: original, variant, retail), Sentinel-1 every 6 h.")
 
     try:   # PC was off: fetch the missed 1h candles and book what happened meanwhile (stops, targets, variant entries)
         cur = con.cursor()
@@ -325,6 +325,12 @@ async def main():
             M5.tick_v2(cur, mids)
         except Exception as e:
             update_state(errors={"variant": f"{now_utc():%Y-%m-%d %H:%M} {e}"[:200]})
+        try:   # v3 retail: fresh finished 5m bars of WTI during the session
+            if in_session(None, SESSION_END) and now_utc().minute % 5 == 1:
+                M1.load_hl_candles(cur, "5m", 1, ["xyz:CL"])
+            M5.tick_v3(cur, mids)
+        except Exception as e:
+            update_state(errors={"retail": f"{now_utc():%Y-%m-%d %H:%M} {e}"[:200]})
         update_state(live={k: v for k, v in mids.items()}, heartbeat=now_utc().isoformat(timespec="seconds"))
 
     def light():
