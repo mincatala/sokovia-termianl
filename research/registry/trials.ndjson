@@ -347,3 +347,7 @@
 {"hid":"HB22_jpy_fiscal_repatriation","run":"2026-12-26T08:36:13+00:00","cfg":"from_bd15","sr":-0.012785939994072145,"T":9026}
 {"hid":"HB23_vix_settlement_bias","run":"2026-12-26T08:39:29+00:00","cfg":"entry_1d","sr":-0.005095457120262971,"T":3167}
 {"hid":"HB23_vix_settlement_bias","run":"2026-12-26T08:39:29+00:00","cfg":"entry_2d","sr":-0.007926855167976577,"T":3167}
+{"hid":"HB24_funding_settlement_hour","run":"2026-12-26T08:43:12+00:00","cfg":"short_before","sr":-0.008569076778872918,"T":52416}
+{"hid":"HB24_funding_settlement_hour","run":"2026-12-26T08:43:12+00:00","cfg":"short_before_long_after","sr":-0.010319784803665136,"T":52416}
+{"hid":"HB25_cme_btc_expiry_window","run":"2026-12-26T08:43:25+00:00","cfg":"short_window","sr":-0.0010035648755848654,"T":52416}
+{"hid":"HB25_cme_btc_expiry_window","run":"2026-12-26T08:43:25+00:00","cfg":"short_window_long_next","sr":-0.0056228910094989525,"T":52416}

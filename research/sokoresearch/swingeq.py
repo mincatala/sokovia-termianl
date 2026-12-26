@@ -694,3 +694,65 @@ def hb23_vix_settlement_bias(hid="HB23_vix_settlement_bias"):
 
 
 EXPERIMENTS["HB23_vix_settlement_bias"] = hb23_vix_settlement_bias
+
+
+def _btc1h():
+    d = _hist("binance_btc_1h").copy(); d["ts"] = pd.to_datetime(d.ts, utc=True)
+    d = d.drop_duplicates("ts").set_index("ts").sort_index()
+    r = (d.c / d.o - 1).fillna(0.0)            # bar return open->close, bar labelled by its open time
+    return d, r
+
+
+def _hour_book(r, p, cost_bps=4.5):
+    cost = p.diff().abs().fillna(0.0) * cost_bps / 1e4
+    bench = p.expanding().mean().shift(1).fillna(0.0) * r
+    ix = r.index + pd.Timedelta(hours=1)
+    f = lambda q: pd.Series(q.to_numpy(), index=ix)
+    return bt.Result(f(p * r - cost - bench), f(p * r - bench), f(cost), f(r * 0), f(p), 24 * 365)
+
+
+def _hour_placebo(pos, r):
+    def placebo(name):
+        p = pos[name]
+        rows = pd.Series(np.arange(len(p)), index=p.index)
+        return (lambda q: stats.sharpe(_hour_book(r, pd.Series(p.to_numpy()[q.to_numpy()], index=p.index)).pnl)), rows
+    return placebo
+
+
+def hb24_funding_settlement_hour(hid="HB24_funding_settlement_hour"):
+    d, r = _btc1h()
+    fund = d.funding.where(d.index.hour.isin([0, 8, 16]))
+    settled = fund.dropna()
+    thr = settled.expanding(min_periods=90).quantile(0.75)
+    last = settled.reindex(d.index).ffill().shift(1)       # last settled value known before the bar opens
+    lthr = thr.reindex(d.index).ffill().shift(1)
+    high = (last > lthr).fillna(False)
+    h = d.index.hour
+    before = high & np.isin(h, [23, 7, 15])
+    after = pd.Series(before.to_numpy(), index=d.index).shift(1).fillna(False).astype(bool)
+    pos = {"short_before": pd.Series(np.where(before, -1.0, 0.0), index=d.index)}
+    pos["short_before_long_after"] = pd.Series(np.where(before, -1.0, np.where(after, 1.0, 0.0)), index=d.index)
+    results = {k: _hour_book(r, v) for k, v in pos.items()}
+    return gate.evaluate(hid, results, ppy=24 * 365, placebo_fn=_hour_placebo(pos, r), horizon=24, holdout_days=365,
+                         notes="Binance 1h bars; signal from the last settled funding vs its expanding 75th percentile.")
+
+
+def hb25_cme_btc_expiry_window(hid="HB25_cme_btc_expiry_window"):
+    d, r = _btc1h()
+    loc = d.index.tz_convert("Europe/London")
+    fri = (loc.weekday == 4)
+    days = pd.Series(loc.date, index=d.index)
+    lastfri = set()
+    for m, g in days[fri].groupby(loc[fri].to_period("M")):
+        lastfri.add(max(g))
+    win = np.array([(dd in lastfri) and (hh == 15) for dd, hh in zip(days, loc.hour)])
+    nxt = np.roll(win, 1); nxt[0] = False
+    pos = {"short_window": pd.Series(np.where(win, -1.0, 0.0), index=d.index)}
+    pos["short_window_long_next"] = pd.Series(np.where(win, -1.0, np.where(nxt, 1.0, 0.0)), index=d.index)
+    results = {k: _hour_book(r, v) for k, v in pos.items()}
+    return gate.evaluate(hid, results, ppy=24 * 365, placebo_fn=_hour_placebo(pos, r), horizon=24, holdout_days=365,
+                         notes="Binance 1h bars; 15:00-16:00 London on the last Friday of each month (CME BRR window).")
+
+
+EXPERIMENTS["HB24_funding_settlement_hour"] = hb24_funding_settlement_hour
+EXPERIMENTS["HB25_cme_btc_expiry_window"] = hb25_cme_btc_expiry_window
