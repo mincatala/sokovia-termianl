@@ -834,3 +834,92 @@ def hb27_us_leads_world(hid="HB27_us_leads_world"):
 
 EXPERIMENTS["HB26_equity_leads_credit"] = hb26_equity_leads_credit
 EXPERIMENTS["HB27_us_leads_world"] = hb27_us_leads_world
+
+
+PAIRS = [("EWA", "EWC"), ("EWG", "EWQ"), ("EWI", "EWP"), ("EWH", "EWS"), ("EWY", "EWT"), ("XLU", "XLP"), ("GLD", "SLV"), ("LQD", "IEF")]
+
+
+def _adf_t(s):
+    s = np.asarray(s); ds = np.diff(s); x = s[:-1]
+    X = np.column_stack([np.ones_like(x), x]); b, *_ = np.linalg.lstsq(X, ds, rcond=None)
+    e = ds - X @ b; s2 = e @ e / (len(e) - 2); cov = s2 * np.linalg.inv(X.T @ X)
+    return b[1] / np.sqrt(cov[1, 1])
+
+
+def pair_positions(la, lb, entry, need_coint):
+    """la, lb: log prices on a common index. Returns daily position in the spread (+1 long A short beta*B) and the spread return."""
+    idx = la.index; ym = idx.tz_localize(None).to_period("M")
+    beta = pd.Series(np.nan, index=idx); ok = pd.Series(False, index=idx)
+    starts = pd.Series(np.arange(len(idx)), index=idx).groupby(ym).first()
+    for m, i0 in starts.items():
+        if i0 < 252: continue
+        a, b = la.iloc[i0 - 252:i0].to_numpy(), lb.iloc[i0 - 252:i0].to_numpy()
+        X = np.column_stack([np.ones_like(b), b]); co, *_ = np.linalg.lstsq(X, a, rcond=None)
+        res = a - X @ co
+        sel = ym == m
+        beta[sel] = co[1]; ok[sel] = (_adf_t(res) < -3.34) or not need_coint
+    spread = la - beta * lb
+    z = (spread - spread.rolling(60).mean()) / spread.rolling(60).std()
+    ra, rb = la.diff(), lb.diff()
+    sret = (ra - beta.shift(1) * rb) / (1 + beta.shift(1).abs())     # per unit gross notional
+    pos = np.zeros(len(idx)); cur = 0.0; age = 0
+    zz, okk = z.to_numpy(), ok.to_numpy()
+    for t in range(len(idx)):
+        if cur != 0:
+            age += 1
+            if (cur > 0 and zz[t] >= 0) or (cur < 0 and zz[t] <= 0) or abs(zz[t]) > 4 or age >= 20 or not okk[t]:
+                cur, age = 0.0, 0
+        if cur == 0 and okk[t] and not np.isnan(zz[t]):
+            if zz[t] > entry and zz[t] <= 4: cur, age = -1.0, 0
+            elif zz[t] < -entry and zz[t] >= -4: cur, age = 1.0, 0
+        pos[t] = cur
+    p = pd.Series(pos, index=idx).shift(1).fillna(0.0)         # decided at the close, held from the next day
+    return p, sret.fillna(0.0)
+
+
+def hb28_cointegrated_pairs(hid="HB28_cointegrated_pairs"):
+    R = _yd_r(sorted({s for pr in PAIRS for s in pr}))
+    L = R.cumsum()
+    results, comp = {}, {}
+    for entry in (1.5, 2.0):
+        for need in (True, False):
+            k = f"z{entry}_{'coint' if need else 'all'}"
+            legs = []
+            for a, b in PAIRS:
+                df = L[[a, b]].dropna()
+                p, sr = pair_positions(df[a], df[b], entry, need)
+                legs.append((p, sr))
+            comp[k] = legs
+            results[k] = _pairs_book(legs)
+
+    def placebo(name):
+        legs = comp[name]
+        n = min(len(p) for p, _ in legs)
+        rows = pd.Series(np.arange(n), index=legs[0][0].index[-n:])
+        def stat(q):
+            sh = []
+            for p, sr in legs:
+                pp = p.iloc[-n:]
+                sh.append((pd.Series(pp.to_numpy()[q.to_numpy()], index=pp.index), sr.iloc[-n:]))
+            return stats.sharpe(_pairs_book(sh).pnl)
+        return stat, rows
+
+    return gate.evaluate(hid, results, ppy=252, placebo_fn=placebo, horizon=10, holdout_days=365,
+                         notes="Yahoo adjusted closes; monthly OLS hedge ratio and Engle-Granger ADF on 252 days; 60-day z; 8 economically linked pairs.")
+
+
+def _pairs_book(legs):
+    pn, gr, co = [], [], []
+    for p, sr in legs:
+        cost = p.diff().abs().fillna(0.0) * 4e-4 / 2          # 2 bp per leg, gross notional 1 split over two legs
+        bench = p.expanding().mean().shift(1).fillna(0.0) * sr
+        pn.append(p * sr - cost - bench); gr.append(p * sr - bench); co.append(cost)
+    f = lambda L: pd.concat(L, axis=1).mean(axis=1).fillna(0.0)
+    P, G, C = f(pn), f(gr), f(co)
+    held = pd.concat([p.abs() for p, _ in legs], axis=1).mean(axis=1).fillna(0.0)
+    ix = P.index + pd.Timedelta(hours=21)
+    g = lambda q: pd.Series(q.to_numpy(), index=ix)
+    return bt.Result(g(P), g(G), g(C), g(P * 0), g(held), 252)
+
+
+EXPERIMENTS["HB28_cointegrated_pairs"] = hb28_cointegrated_pairs
