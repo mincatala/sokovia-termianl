@@ -13,3 +13,17 @@ One-shot test, evaluated once on the 16 scheduled meetings of 2026 and 2027 toge
 - reject otherwise. No other variant, threshold or window is added. Evaluated after the December 2027 meeting.
 
 Not investment advice.
+
+## Addendum, same day, still before any look at 2026
+
+Exploratory decomposition 1990-2025 (not evidence; chosen after seeing the research data):
+- Shape per meeting (bp): 10y yield +0.27 on t-2, then -0.58 (t-1), -0.98 (t), -0.53 (t+1); +0.91 on t+3 (partial give-back).
+- It is real yields: 10y -1.97 bp per window, of which DFII10 -2.29 and breakeven +0.32 (2003-2025).
+- The S&P 500 rises in the same windows (+30.7 bp per window: +12 on t-1, +24 on t), the known pre-FOMC drift.
+- Hit rate 58 % (10y down); 66 % in cutting cycles, 54 % in hiking cycles. Volatility scaling does not help (0.41).
+- Raw Sharpe 1990-2025 (no benchmark, 1 bp cost): 30y 0.53, 10y 0.48, 5y 0.44, S&P 0.39;
+  10y + S&P at equal risk in the window 0.63 (0.79 / 0.50 by half); ZF month-end 0.82; ZF month-end + (10y + S&P) at equal risk 0.98 (0.96 / 1.00), max drawdown -5.7 %.
+
+Secondary lines frozen for the same one-shot 2026-2027 test (reported, not used to pass the primary rule):
+1. 10y + S&P 500 at equal risk (trailing 252-day vol, known) in window A.
+2. Portfolio: ZF month-end (last 3 trading days, 5y) + line 1, at equal risk.
