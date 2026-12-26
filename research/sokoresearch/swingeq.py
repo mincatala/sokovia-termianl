@@ -1372,3 +1372,68 @@ def hb41_pce_breakeven_gap_2y(hid="HB41_pce_breakeven_gap_2y"):
 
 
 EXPERIMENTS["HB41_pce_breakeven_gap_2y"] = hb41_pce_breakeven_gap_2y
+
+
+def hb42_slope_predicts_bond_excess(hid="HB42_slope_predicts_bond_excess"):
+    y = _hist("fred_cmt_yields")
+    Y = y[y.sid.isin(["DGS2", "DGS5"])].pivot_table(index="ts", columns="sid", values="v").sort_index()
+    f = _hist("fred_daily"); tb = f[f.sid == "DTB3"].set_index("ts").v.sort_index()
+    Y["DTB3"] = tb.reindex(Y.index).ffill()
+    Y = Y["1980-01-01":].dropna()
+    msig, rr = {}, {}
+    for sid, dur in (("DGS2", 1.9), ("DGS5", 4.5)):
+        r = (Y[sid].shift(1) / 100 / 252 - dur * Y[sid].diff() / 100 - Y.DTB3.shift(1) / 100 / 252).dropna()
+        sl = _month_end(Y[sid] - Y.DTB3)
+        z = (sl - sl.rolling(60).mean()) / sl.rolling(60).std()
+        rr[sid] = r
+        msig[(sid, "lf")] = (z > 0).astype(float).where(z.notna())
+        msig[(sid, "ls")] = np.sign(z)
+    # two return series: run each instrument through the monthly tester, then merge the four configs
+    res, pl = {}, {}
+    for sid in ("DGS2", "DGS5"):
+        r = rr[sid]; ym = r.index.tz_localize(None).to_period("M")
+        for mode in ("lf", "ls"):
+            s = msig[(sid, mode)]
+            p = pd.Series(s.shift(1).reindex(ym).to_numpy(), index=r.index).fillna(0.0)
+            k = f"{sid[3:]}y_{mode}"; res[k] = _sig_book(p, r); pl[k] = (s, r, ym)
+
+    def placebo(name):
+        s, r, ym = pl[name]; s = s.dropna(); rows = pd.Series(np.arange(len(s)), index=s.index)
+        def stat(q):
+            sh = pd.Series(s.to_numpy()[q.to_numpy()], index=s.index)
+            return stats.sharpe(_sig_book(pd.Series(sh.shift(1).reindex(ym).to_numpy(), index=r.index).fillna(0.0), r).pnl)
+        return stat, rows
+
+    return gate.evaluate(hid, res, ppy=252, placebo_fn=placebo, horizon=21, holdout_days=365,
+                         notes="Excess return over 3m bills; slope z vs 60 months; monthly.")
+
+
+def hb43_breakeven_oil_residual(hid="HB43_breakeven_oil_residual"):
+    R = _yd_r(["TIP", "IEF"])
+    b = (R.TIP.rolling(252).cov(R.IEF) / R.IEF.rolling(252).var()).shift(1)
+    tr = (R.TIP - b * R.IEF).dropna()
+    be = _fred_extra("T5YIE"); oil = np.log(_fred_extra("DCOILWTICO"))
+    df = pd.concat([be, oil], axis=1, keys=["be", "oil"]).dropna()
+    df.index = df.index.normalize()
+    pos = {}
+    for w in (126, 252):
+        cov = df.be.rolling(w).cov(df.oil); var = df.oil.rolling(w).var()
+        beta = cov / var; alpha = df.be.rolling(w).mean() - beta * df.oil.rolling(w).mean()
+        res = df.be - (alpha + beta * df.oil)                          # uses today's be and oil and the window ending today
+        z = (res - res.rolling(252).mean()) / res.rolling(252).std()
+        z = z.reindex(tr.index.normalize()).set_axis(tr.index)
+        for entry in (1.5, 2.0):
+            # breakeven too low (z < -entry) -> long TIP vs IEF
+            pos[f"z{entry}_w{w}"] = (_z_positions(z, entry), tr.fillna(0.0))
+    res_ = {k: _sig_book(p, r, 1.5) for k, (p, r) in pos.items()}
+
+    def placebo(name):
+        p, r = pos[name]; rows = pd.Series(np.arange(len(p)), index=p.index)
+        return (lambda q: stats.sharpe(_sig_book(pd.Series(p.to_numpy()[q.to_numpy()], index=p.index), r, 1.5).pnl)), rows
+
+    return gate.evaluate(hid, res_, ppy=252, placebo_fn=placebo, horizon=10, holdout_days=365,
+                         notes="T5YIE residual on log WTI (rolling OLS), z vs 252 days; TIP minus IEF beta.")
+
+
+EXPERIMENTS["HB42_slope_predicts_bond_excess"] = hb42_slope_predicts_bond_excess
+EXPERIMENTS["HB43_breakeven_oil_residual"] = hb43_breakeven_oil_residual

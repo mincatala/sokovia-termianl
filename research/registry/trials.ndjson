@@ -415,3 +415,11 @@
 {"hid":"HB41_pce_breakeven_gap_2y","run":"2026-12-26T09:10:47+00:00","cfg":"level_1sd","sr":0.016064722312491852,"T":5481}
 {"hid":"HB41_pce_breakeven_gap_2y","run":"2026-12-26T09:10:47+00:00","cfg":"chg3_sign","sr":0.018840544033945646,"T":5481}
 {"hid":"HB41_pce_breakeven_gap_2y","run":"2026-12-26T09:10:47+00:00","cfg":"chg3_1sd","sr":-0.00071205144930394,"T":5481}
+{"hid":"HB42_slope_predicts_bond_excess","run":"2026-12-26T09:13:38+00:00","cfg":"2y_lf","sr":0.0038890988955981366,"T":11493}
+{"hid":"HB42_slope_predicts_bond_excess","run":"2026-12-26T09:13:38+00:00","cfg":"2y_ls","sr":-0.00931160879381276,"T":11493}
+{"hid":"HB42_slope_predicts_bond_excess","run":"2026-12-26T09:13:38+00:00","cfg":"5y_lf","sr":0.016972052078216098,"T":11493}
+{"hid":"HB42_slope_predicts_bond_excess","run":"2026-12-26T09:13:38+00:00","cfg":"5y_ls","sr":0.007607732692479712,"T":11493}
+{"hid":"HB43_breakeven_oil_residual","run":"2026-12-26T09:13:43+00:00","cfg":"z1.5_w126","sr":-0.01530240111361442,"T":5295}
+{"hid":"HB43_breakeven_oil_residual","run":"2026-12-26T09:13:43+00:00","cfg":"z2.0_w126","sr":-0.006389613604376645,"T":5295}
+{"hid":"HB43_breakeven_oil_residual","run":"2026-12-26T09:13:43+00:00","cfg":"z1.5_w252","sr":-0.015497236969396028,"T":5295}
+{"hid":"HB43_breakeven_oil_residual","run":"2026-12-26T09:13:43+00:00","cfg":"z2.0_w252","sr":-0.015611757558302384,"T":5295}
