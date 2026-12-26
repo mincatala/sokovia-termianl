@@ -1529,3 +1529,43 @@ def hb47_japan_etf_july_distribution(hid="HB47_japan_etf_july_distribution"):
 
 
 EXPERIMENTS["HB47_japan_etf_july_distribution"] = hb47_japan_etf_july_distribution
+
+
+def _vx_cm():
+    """1-month constant-maturity blend of the first two VX contracts (settle to settle), and the 2nd contract alone."""
+    d = _hist("cboe_vx").copy()
+    d["td"] = pd.to_datetime(d["Trade Date"]); d["ex"] = pd.to_datetime(d["expiry"])
+    d = d[(d.Settle > 0)].drop_duplicates(["td", "ex"], keep="last")
+    S = d.pivot_table(index="td", columns="ex", values="Settle").sort_index()
+    exps = np.array(sorted(S.columns))
+    days = S.index
+    r_cm, r_2 = [], []
+    for i in range(1, len(days)):
+        t0, t1 = days[i - 1], days[i]
+        fut = exps[exps > t0]                       # contracts alive after t0's close (front expires after t0)
+        if len(fut) < 2: r_cm.append(np.nan); r_2.append(np.nan); continue
+        e1, e2 = fut[0], fut[1]
+        prev_ex = exps[exps <= t0][-1] if (exps <= t0).any() else e1 - pd.Timedelta(days=30)
+        w1 = (e1 - t0).days / max((e1 - prev_ex).days, 1)
+        w1 = min(max(w1, 0.0), 1.0)
+        def ret(e):
+            a, b = S.at[t0, e], S.at[t1, e] if e in S.columns else np.nan
+            return b / a - 1 if (a == a and b == b and a > 0) else np.nan
+        x1, x2 = ret(e1), ret(e2)
+        r_cm.append(w1 * x1 + (1 - w1) * x2); r_2.append(x2)
+    ix = pd.DatetimeIndex(days[1:]).tz_localize("UTC") + pd.Timedelta(hours=21)
+    return pd.Series(r_cm, index=ix).fillna(0.0), pd.Series(r_2, index=ix).fillna(0.0)
+
+
+def hb48_vix_etp_close_rebalance(hid="HB48_vix_etp_close_rebalance"):
+    cm, m2 = _vx_cm()
+    sd = cm.rolling(60).std().shift(1)
+    pos = {}
+    for nm, r in (("cm", cm), ("m2", m2)):
+        for filt in ("all", "1sd"):
+            sig = -np.sign(cm) if filt == "all" else -np.sign(cm) * (cm.abs() > sd)
+            pos[f"{nm}_{filt}"] = (sig.shift(1).fillna(0.0), r)
+    return _sig_test_c(hid, pos, 12.0, "Cboe VX settlements; fade the day's move of the 1M blend over the next day.", 1)
+
+
+EXPERIMENTS["HB48_vix_etp_close_rebalance"] = hb48_vix_etp_close_rebalance

@@ -440,3 +440,7 @@
 {"hid":"HB47_japan_etf_july_distribution","run":"2026-12-26T09:22:59+00:00","cfg":"k5_D2","sr":0.00857563816918521,"T":3667}
 {"hid":"HB47_japan_etf_july_distribution","run":"2026-12-26T09:22:59+00:00","cfg":"k10_D1","sr":-0.005214719341876805,"T":3667}
 {"hid":"HB47_japan_etf_july_distribution","run":"2026-12-26T09:22:59+00:00","cfg":"k10_D2","sr":-0.007574726718083748,"T":3667}
+{"hid":"HB48_vix_etp_close_rebalance","run":"2026-12-26T09:24:53+00:00","cfg":"cm_all","sr":-0.006890772414483267,"T":3167}
+{"hid":"HB48_vix_etp_close_rebalance","run":"2026-12-26T09:24:53+00:00","cfg":"cm_1sd","sr":-0.014668888296427467,"T":3167}
+{"hid":"HB48_vix_etp_close_rebalance","run":"2026-12-26T09:24:53+00:00","cfg":"m2_all","sr":-0.015633927106491172,"T":3167}
+{"hid":"HB48_vix_etp_close_rebalance","run":"2026-12-26T09:24:53+00:00","cfg":"m2_1sd","sr":-0.021027249593298113,"T":3167}

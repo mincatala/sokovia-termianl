@@ -1,0 +1,100 @@
+{
+ "hid": "HB48_vix_etp_close_rebalance",
+ "title": "VIX ETP close rebalancing: after a VIX futures rise, leveraged and inverse ETPs must buy at the close; the overshoot reverts the next day",
+ "run": "2026-12-26T09:24:53+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-17 18:00:00",
+ "chosen": [
+  [
+   "2018-05-31 18:00:00",
+   "cm_all",
+   -0.012114
+  ],
+  [
+   "2019-11-30 18:00:00",
+   "cm_1sd",
+   -0.003224
+  ],
+  [
+   "2021-06-05 18:00:00",
+   "cm_all",
+   -0.007217
+  ],
+  [
+   "2022-12-07 18:00:00",
+   "cm_all",
+   -0.006967
+  ],
+  [
+   "2024-06-13 18:00:00",
+   "cm_all",
+   -0.012312
+  ]
+ ],
+ "best_cfg": "cm_all",
+ "oos": {
+  "sharpe_ann": -0.194404,
+  "ret_ann": -0.133097,
+  "vol_ann": 0.68464,
+  "sortino_ann": -0.236789,
+  "max_dd": -0.986882,
+  "turnover_ann": 239.141504,
+  "hit": 0.461053,
+  "exposure": 0.999474,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.552282,
+  "T": 1901
+ },
+ "dsr": {
+  "dsr": 0.05533,
+  "sr": -0.012246,
+  "sr0": 0.024132,
+  "n_trials": 4,
+  "T": 1901,
+  "skew": -1.029052,
+  "kurt": 18.903261
+ },
+ "pbo": {
+  "pbo": 0.419,
+  "n_comb": 2000,
+  "logit_median": 0.405465
+ },
+ "subperiods_sharpe": [
+  -0.328201,
+  -0.070892,
+  -0.201006
+ ],
+ "boot_p": 0.71029,
+ "placebo": {
+  "obs": -0.001552,
+  "p": 0.096346,
+  "null_mean": -0.023841,
+  "null_p95": 0.004953
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.024641,
+  "ret_ann": -0.019462,
+  "vol_ann": 0.789838,
+  "sortino_ann": -0.028348,
+  "max_dd": -1.075058,
+  "turnover_ann": 243.44763,
+  "hit": 0.471386,
+  "exposure": 0.991808,
+  "cost_ann": 0.292137,
+  "carry_ann": 0.0,
+  "nw_t": -0.100121,
+  "T": 3418
+ },
+ "notes": "Cboe VX settlements; fade the day's move of the 1M blend over the next day.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.06 < 0.95",
+  "PBO 0.42 > 0.3",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.710 > 0.05",
+  "placebo p 0.096 > 0.05"
+ ]
+}
