@@ -574,3 +574,38 @@ def hb20_nikkei_dividend_reinvestment(hid="HB20_nikkei_dividend_reinvestment"):
 
 
 EXPERIMENTS["HB20_nikkei_dividend_reinvestment"] = hb20_nikkei_dividend_reinvestment
+
+
+def hb21_kospi_december_dividend(hid="HB21_kospi_december_dividend"):
+    d = _hist("ks11_daily").copy(); d["ts"] = pd.to_datetime(d.ts, utc=True)
+    c = d.set_index("ts").c.sort_index()
+    r = np.log(c).diff().fillna(0.0)
+    r = r.where(r.abs() < 0.2, 0.0)
+    idx = r.index; loc = pd.Series(np.arange(len(idx)), index=idx)
+    cum = []
+    for m, g in pd.Series(idx, index=idx).groupby(idx.tz_localize(None).to_period("M")):
+        if m.month == 12 and len(g) > 6 and m.year < idx[-1].year:
+            cum.append(loc[g.index[-1]] - 2)
+    pos = {}
+    p = pd.Series(0.0, index=idx); p.iloc[cum] = 1.0; pos["cum_day"] = p.copy()
+    for k in (1, 2, 3):
+        p.iloc[[i - k for i in cum]] = 1.0
+    pos["cum_4days"] = p
+
+    def book(p):
+        cost = p.diff().abs().fillna(0.0) * 2e-4
+        bench = p.expanding().mean().shift(1).fillna(0.0) * r
+        return bt.Result(p * r - cost - bench, p * r - bench, cost, r * 0, p, 252)
+
+    results = {k: book(v) for k, v in pos.items()}
+
+    def placebo(name):
+        p = pos[name]
+        rows = pd.Series(np.arange(len(p)), index=p.index)
+        return (lambda q: stats.sharpe(book(pd.Series(p.to_numpy()[q.to_numpy()], index=p.index)).pnl)), rows
+
+    return gate.evaluate(hid, results, ppy=252, placebo_fn=placebo, horizon=4, holdout_days=365,
+                         notes="Yahoo ^KS11 closes; record date = last December trading day; T+2.")
+
+
+EXPERIMENTS["HB21_kospi_december_dividend"] = hb21_kospi_december_dividend

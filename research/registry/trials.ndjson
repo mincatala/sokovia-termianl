@@ -341,3 +341,5 @@
 {"hid":"HB19_month_end_xgb_filter","run":"2026-12-26T07:39:18+00:00","cfg":"supply_LS","sr":0.04031462113077001,"T":6496}
 {"hid":"HB20_nikkei_dividend_reinvestment","run":"2026-12-26T08:29:45+00:00","cfg":"long_cum","sr":0.022456058317497744,"T":6366}
 {"hid":"HB20_nikkei_dividend_reinvestment","run":"2026-12-26T08:29:45+00:00","cfg":"cum_long_ex_short","sr":0.02996827415398975,"T":6366}
+{"hid":"HB21_kospi_december_dividend","run":"2026-12-26T08:35:28+00:00","cfg":"cum_day","sr":-0.01428169232739942,"T":7138}
+{"hid":"HB21_kospi_december_dividend","run":"2026-12-26T08:35:28+00:00","cfg":"cum_4days","sr":-0.011774917236157919,"T":7138}
