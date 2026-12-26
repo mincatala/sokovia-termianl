@@ -391,3 +391,7 @@
 {"hid":"HB35_stocks_lead_treasuries","run":"2026-12-26T09:01:10+00:00","cfg":"IEF_1sd","sr":0.008955725498776376,"T":8283}
 {"hid":"HB35_stocks_lead_treasuries","run":"2026-12-26T09:01:10+00:00","cfg":"TLT_all","sr":0.007334453196053743,"T":8283}
 {"hid":"HB35_stocks_lead_treasuries","run":"2026-12-26T09:01:10+00:00","cfg":"TLT_1sd","sr":0.013941811881721217,"T":8283}
+{"hid":"HB36_equity_next_day_reversal","run":"2026-12-26T09:02:30+00:00","cfg":"SPY_all","sr":0.02108881204081343,"T":5530}
+{"hid":"HB36_equity_next_day_reversal","run":"2026-12-26T09:02:30+00:00","cfg":"SPY_1sd","sr":0.025761468716781033,"T":5530}
+{"hid":"HB36_equity_next_day_reversal","run":"2026-12-26T09:02:30+00:00","cfg":"basket_all","sr":0.026450490552786747,"T":5530}
+{"hid":"HB36_equity_next_day_reversal","run":"2026-12-26T09:02:30+00:00","cfg":"basket_1sd","sr":0.019023458909853665,"T":5530}

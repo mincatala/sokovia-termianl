@@ -1231,3 +1231,22 @@ def hb35_stocks_lead_treasuries(hid="HB35_stocks_lead_treasuries"):
 
 EXPERIMENTS["HB34_oil_leads_tips"] = hb34_oil_leads_tips
 EXPERIMENTS["HB35_stocks_lead_treasuries"] = hb35_stocks_lead_treasuries
+
+
+EQ_ETFS = ["SPY", "QQQ", "IWM", "EFA", "EEM", "EWA", "EWC", "EWD", "EWG", "EWH", "EWI", "EWJ", "EWL", "EWN", "EWP", "EWQ",
+           "EWS", "EWT", "EWU", "EWW", "EWY", "EWZ", "XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"]
+
+
+def hb36_equity_next_day_reversal(hid="HB36_equity_next_day_reversal"):
+    R = _yd_r(EQ_ETFS)["2004":]
+    bask = R.mean(axis=1, skipna=True)
+    pos = {}
+    for name, r in (("SPY", R.SPY), ("basket", bask)):
+        sd = r.rolling(60).std().shift(1)
+        for filt in ("all", "1sd"):
+            sig = -np.sign(r) if filt == "all" else -np.sign(r) * (r.abs() > sd)
+            pos[f"{name}_{filt}"] = (sig.shift(1).fillna(0.0), r.fillna(0.0))
+    return _sig_test(hid, pos, "Fade today's SPY / equal-weight equity ETF basket move over the next day.", 1)
+
+
+EXPERIMENTS["HB36_equity_next_day_reversal"] = hb36_equity_next_day_reversal
