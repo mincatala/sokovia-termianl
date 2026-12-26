@@ -678,3 +678,9 @@
 {"hid":"H41_oil_direction","run":"2026-12-24T17:10:21+00:00","cfg":"mkt_cush_lgbm_thr0.60","sr":0.0002292182876499763,"T":4672}
 {"hid":"H41_oil_direction","run":"2026-12-24T17:10:21+00:00","cfg":"mkt_cush_logit_thr0.55","sr":-0.00695605988442345,"T":4672}
 {"hid":"H41_oil_direction","run":"2026-12-24T17:10:21+00:00","cfg":"mkt_cush_logit_thr0.60","sr":-0.008242003255320153,"T":4672}
+{"hid":"SW1_scanner_regime_filter","run":"2026-12-26T16:53:01+00:00","cfg":"T200_none","sr":0.0019392797228411198,"T":5271}
+{"hid":"SW1_scanner_regime_filter","run":"2026-12-26T16:53:01+00:00","cfg":"T200_sector","sr":0.007953121866077112,"T":5271}
+{"hid":"SW1_scanner_regime_filter","run":"2026-12-26T16:53:01+00:00","cfg":"T200K_none","sr":0.013553752598225506,"T":5271}
+{"hid":"SW1_scanner_regime_filter","run":"2026-12-26T16:53:01+00:00","cfg":"T200K_sector","sr":0.016370919200541824,"T":5271}
+{"hid":"SW2_scanner_xgb_rank","run":"2026-12-26T16:59:33+00:00","cfg":"xgb_d2_top5","sr":0.006449986188191565,"T":4272}
+{"hid":"SW2_scanner_xgb_rank","run":"2026-12-26T16:59:33+00:00","cfg":"xgb_d3_top5","sr":0.013151890439049853,"T":4272}

@@ -81,6 +81,19 @@ const bars = []; { let p = 100; for (let i = 0; i < 130; i++) { const o = p, cl 
   ok(/T005/.test(await p.locator('#sw-pan').innerText()), '#scan/<ticker> opens its panel');
   await p.keyboard.press('Escape'); await p.evaluate(() => { location.hash = '#today'; }); await p.waitForTimeout(600); await p.keyboard.press('s'); await p.waitForTimeout(600);
   ok(await p.evaluate(() => location.hash) === '#scan', 'letter S opens the scanner');
+  // «Fits the regime» (SW1): risk-on tape, sector scores stubbed → the 24 long signals in XLK / XLI / XLE sectors
+  await E("(SWV._ssk = (S.sect?.at || 0) + '|' + (S.macro?.at || 0) + '|' + (S.mkt?.at || 0), SWV._ss = { XLK: 0.3, XLV: -0.2, XLI: 0.1, XLF: -0.4, XLE: 0, XLY: -0.1 }, swRender(), 1)");
+  await p.locator('#sw-list [data-swfit]').click(); await p.waitForTimeout(300);
+  ok(await p.locator('#sw-tbl tbody tr').count() === 24, 'fit filter: 24 rows');
+  ok(/Fits the regime: 24 of 54 stocks/.test(await p.locator('#sw-brain').innerText()), 'fit line in the Brain block');
+  const cs = await p.locator('#sw-brain table').nth(1).locator('tbody tr td:first-child b').allInnerTexts();
+  ok(cs.length > 0 && cs.every((t) => [0, 2, 4].includes(+t.slice(1) % 6)), 'fit filter: candidates only from fitting sectors');
+  ok(await p.evaluate(() => localStorage.getItem('swfit')) === '1', 'fit filter remembered');
+  await p.locator('#sw-tbl tbody tr').first().click(); await p.waitForTimeout(300);
+  ok(/Regime: fits/.test(await p.locator('#sw-pan').innerText()), 'panel says the stock fits');
+  await p.screenshot({ path: path.join(out, 'scan-fit.png'), fullPage: true });
+  await p.locator('#sw-list [data-swfit]').click(); await p.waitForTimeout(300);
+  ok(await p.locator('#sw-tbl tbody tr').count() === 120, 'fit filter off: back to 120 rows');
   ok(!errs.length, 'console errors: ' + errs.slice(0, 5).join(' | '));
   await b.close(); srv.close();
   fail.forEach((f) => console.log('FAIL ' + f));

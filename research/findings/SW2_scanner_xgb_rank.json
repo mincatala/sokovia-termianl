@@ -1,0 +1,117 @@
+{
+ "hid": "SW2_scanner_xgb_rank",
+ "title": "Stock scanner: XGBoost ranking of the day's long signals, walk-forward with purge",
+ "run": "2026-12-26T16:59:33+00:00",
+ "configs": 2,
+ "trials_total": 2,
+ "research_end": "2025-12-24 21:00:00",
+ "chosen": [
+  [
+   "2015-10-15 21:00:00",
+   "xgb_d3_top5",
+   0.018073
+  ],
+  [
+   "2017-10-26 21:00:00",
+   "xgb_d3_top5",
+   0.007736
+  ],
+  [
+   "2019-11-11 21:00:00",
+   "xgb_d3_top5",
+   0.018291
+  ],
+  [
+   "2021-11-23 21:00:00",
+   "xgb_d3_top5",
+   0.016767
+  ],
+  [
+   "2023-12-08 21:00:00",
+   "xgb_d3_top5",
+   0.009039
+  ]
+ ],
+ "best_cfg": "xgb_d3_top5",
+ "oos": {
+  "sharpe_ann": 0.168878,
+  "ret_ann": 0.01098,
+  "vol_ann": 0.065015,
+  "sortino_ann": 0.214153,
+  "max_dd": -0.170513,
+  "turnover_ann": 5.5039,
+  "hit": 0.493445,
+  "exposure": 0.981669,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.553933,
+  "T": 2564
+ },
+ "dsr": {
+  "dsr": 0.50748,
+  "sr": 0.010638,
+  "sr0": 0.010265,
+  "n_trials": 2,
+  "T": 2564,
+  "skew": -1.516126,
+  "kurt": 31.271758
+ },
+ "pbo": {
+  "pbo": 0.307,
+  "n_comb": 2000,
+  "logit_median": 0.693147
+ },
+ "subperiods_sharpe": [
+  0.467564,
+  -0.168364,
+  0.245584
+ ],
+ "boot_p": 0.280719,
+ "placebo": {
+  "obs": -0.003361,
+  "p": 0.047619,
+  "null": [
+   -0.0388,
+   -0.0292,
+   -0.0295,
+   -0.0188,
+   -0.0266,
+   -0.0165,
+   -0.0257,
+   -0.0148,
+   -0.0145,
+   -0.0311,
+   -0.0251,
+   -0.0035,
+   -0.0096,
+   -0.0057,
+   -0.0104,
+   -0.0383,
+   -0.0115,
+   -0.0284,
+   -0.0423,
+   -0.0223
+  ]
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.053346,
+  "ret_ann": -0.003132,
+  "vol_ann": 0.058717,
+  "sortino_ann": -0.066888,
+  "max_dd": -0.313437,
+  "turnover_ann": 7.688702,
+  "hit": 0.488414,
+  "exposure": 0.973248,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.221258,
+  "T": 4523
+ },
+ "notes": "Signals 2009+: 102,224 on 4,402 days (median 22 a day). Mean daily rank IC of the prediction vs the 10-session excess: {\"2\": 0.0051, \"3\": 0.0046}. Benchmarks (annualised Sharpe of the book difference, not gated): top 5 by RS minus all = 0.31; all long signals minus nothing (raw book) = -0.20. Within-day label-shuffle placebo for `xgb_d3_top5`: p = 0.048 over 20 refits (null Sharpes per day [-0.0388, -0.0292, -0.0295, -0.0188, -0.0266, -0.0165, -0.0257, -0.0148, -0.0145, -0.0311, -0.0251, -0.0035, -0.0096, -0.0057, -0.0104, -0.0383, -0.0115, -0.0284, -0.0423, -0.0223]). Survivorship as in SW1.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.51 < 0.95",
+  "PBO 0.31 > 0.3",
+  "bootstrap p 0.281 > 0.05"
+ ]
+}
