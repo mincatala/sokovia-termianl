@@ -1861,3 +1861,82 @@ def hb61_turn_of_month_small_markets(hid="HB61_turn_of_month_small_markets"):
 
 
 EXPERIMENTS["HB61_turn_of_month_small_markets"] = hb61_turn_of_month_small_markets
+
+
+# HB62: thin futures continue their own residual move in the next session (order splitting where institutions can't trade)
+_THIN = {  # market: (factors, contract size multiplier to $ per price unit, tick value $, slippage ticks per side)
+    "ZO=F": (["ZC=F", "ZW=F", "ZS=F"], 50.0, 12.50, 1.5),      # 5,000 bu, price in cents
+    "ZR=F": (["ZC=F", "ZW=F", "ZS=F"], 2000.0, 10.00, 2.0),    # 2,000 cwt, price in $/cwt
+    "OJ=F": (["SB=F", "KC=F", "BRL=X"], 150.0, 7.50, 3.0),     # 15,000 lb, price in cents
+    "DC=F": (["ZC=F", "ZM=F", "LE=F"], 2000.0, 20.00, 2.0),    # 2,000 cwt, price in $/cwt
+    "GF=F": (["LE=F", "ZC=F"], 500.0, 12.50, 1.5),             # 50,000 lb, price in cents
+}
+
+
+def _thin_panel():
+    d = _hist("yahoo_thin_ohlc").copy()
+    d["d"] = pd.to_datetime(d.ts, utc=True).dt.tz_localize(None).dt.normalize()
+    d = d.dropna(subset=["c"]).drop_duplicates(["sym", "d"], keep="last")
+    return {s: g.set_index("d").sort_index()[["o", "h", "l", "c", "v"]] for s, g in d.groupby("sym")}
+
+
+def _thin_rets(px):
+    r = np.log(px).diff()
+    z = r / (r.abs().rolling(60, min_periods=20).median() * 1.4826)
+    return r.where((z.abs() <= 5) | z.isna())
+
+
+def _roll_beta(y, X, w=250):
+    B = np.full((len(y), X.shape[1]), np.nan); yv, Xv = y.to_numpy(), X.to_numpy()
+    for i in range(w, len(y)):
+        a, b = Xv[i - w + 1:i + 1], yv[i - w + 1:i + 1]
+        m = ~np.isnan(a).any(1) & ~np.isnan(b)
+        if m.sum() > 150: B[i] = np.linalg.lstsq(np.c_[np.ones(m.sum()), a[m]], b[m], rcond=None)[0][1:]
+    return pd.DataFrame(B, index=y.index, columns=X.columns)
+
+
+def _thin_signals():
+    Q = _thin_panel(); Z, R, C = {}, {}, {}
+    for a, (fs, mult, tick, slip) in _THIN.items():
+        P = pd.concat({k: Q[k].c for k in [a] + fs}, axis=1).dropna(); P = P[(P > 0).all(1)]
+        Rt = P.apply(_thin_rets); y, X = Rt[a], Rt[fs]
+        e = y - (_roll_beta(y, X) * X).sum(1, min_count=len(fs))
+        Z[a] = e / e.rolling(250, min_periods=120).std()                        # known at the close of t
+        q = Q[a]; traded = q.h > q.l
+        R[a] = np.log(q.c / q.o).where(traded, 0.0)                              # session t: open -> settlement
+        C[a] = (2 * (2.60 + slip * tick) / (q.o * mult) * 1e4).where(traded, 0.0)  # round trip in bp
+    idx = pd.DatetimeIndex(sorted(set().union(*[z.index for z in Z.values()])))
+    f = lambda D: pd.DataFrame(D).reindex(idx)
+    return f(Z), f(R).fillna(0.0), f(C).fillna(0.0)
+
+
+def _thin_book(P, R, C, cmul=1.0):
+    gross = P * R
+    cost = P.abs() * C * cmul * 1e-4
+    bench = P.expanding().mean().shift(1).fillna(0.0) * R
+    n = P.shape[1]; ix = P.index + pd.Timedelta(hours=21)
+    f = lambda D: pd.Series((D.sum(1) / n).to_numpy(), index=ix)
+    pnl, gr, co = f(gross - cost - bench), f(gross - bench), f(cost)
+    return bt.Result(pnl, gr, co, pnl * 0, f(P.abs()), 252)
+
+
+def hb62_thin_futures_residual_continuation(hid="HB62_thin_futures_residual_continuation"):
+    Z, R, C = _thin_signals()
+    Z, R, C = Z.loc["2002-06-01":], R.loc["2002-06-01":], C.loc["2002-06-01":]
+    pos = {}
+    for k in (1.0, 1.5, 2.0):
+        pos[f"k{k}"] = np.sign(Z).where(Z.abs() > k, 0.0).shift(1).fillna(0.0)   # signal at close t -> session t+1
+    res = {name: _thin_book(P, R, C) for name, P in pos.items()}
+
+    def placebo(name):
+        P = pos[name]; rows = pd.Series(np.arange(len(P)), index=P.index)
+        return (lambda q: stats.sharpe(_thin_book(pd.DataFrame(P.to_numpy()[q.to_numpy()], index=P.index, columns=P.columns), R, C).pnl)), rows
+
+    x2 = {name: round(stats.sharpe(_thin_book(P, R, C, 2.0).pnl), 2) for name, P in pos.items()}
+    per_mkt = {name: {m: round(float((P[m] * R[m] - P[m].abs() * C[m] * 1e-4)[P[m] != 0].mean() * 1e4), 1) for m in P} for name, P in pos.items()}
+    notes = (f"Thin futures {list(_THIN)}: residual vs liquid factors, next session open->settle. "
+             f"Full-sample Sharpe at 2x costs {x2}. Net bp per trade by market {per_mkt}.")
+    return gate.evaluate(hid, res, ppy=252, placebo_fn=placebo, horizon=1, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["HB62_thin_futures_residual_continuation"] = hb62_thin_futures_residual_continuation

@@ -496,3 +496,6 @@
 {"hid":"HB61_turn_of_month_small_markets","run":"2026-12-26T10:37:21+00:00","cfg":"em_F3","sr":0.01958496118418873,"T":7482}
 {"hid":"HB61_turn_of_month_small_markets","run":"2026-12-26T10:37:21+00:00","cfg":"em_small_TOM","sr":0.02169628080200418,"T":7482}
 {"hid":"HB61_turn_of_month_small_markets","run":"2026-12-26T10:37:21+00:00","cfg":"em_small_F3","sr":0.017176064130856476,"T":7482}
+{"hid":"HB62_thin_futures_residual_continuation","run":"2026-12-26T10:48:46+00:00","cfg":"k1.0","sr":-0.0004037336313232515,"T":5934}
+{"hid":"HB62_thin_futures_residual_continuation","run":"2026-12-26T10:48:46+00:00","cfg":"k1.5","sr":-0.0011746601371899023,"T":5934}
+{"hid":"HB62_thin_futures_residual_continuation","run":"2026-12-26T10:48:46+00:00","cfg":"k2.0","sr":0.00807248194243255,"T":5934}
