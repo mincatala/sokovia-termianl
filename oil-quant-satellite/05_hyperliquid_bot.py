@@ -2,8 +2,9 @@
 
 Rules (from the prompt): isolated margin, at most 2x effective leverage on the whole account, fixed size of 2 to 3
 barrels, stop loss 1.5 × ATR(14) of the daily candles, take profit at 1:2 (twice the stop distance). It acts on the
-day's frozen prediction from 04_train_model.py: > 0.60 long, < 0.40 short, otherwise flat. A position still open at
-the end of the UTC day is closed then (the model predicts the day's candle).
+day's frozen prediction from 04_train_model.py: > 0.60 long, < 0.40 short, otherwise flat.
+v1.2 (Pau, 26 Dec): only the New York session of NYMEX trading days. The bias is frozen at 08:55 ET, entries from
+09:00 to 14:00 ET, everything still open is closed at 15:00 ET. No trades on weekends or US holidays.
 
 Modes (OIL_BOT_MODE):
   paper    default. Simulated fills at Hyperliquid's live mid, taker fee and hourly funding charged. No key, no orders.
@@ -13,11 +14,13 @@ There is no mainnet mode. Not investment advice.
 
 Run alone: python 05_hyperliquid_bot.py (one tick with the live mids)."""
 import datetime as dt
+import math
 import os
 
 import pandas as pd
 
-from oq_common import INSTRUMENTS, connect, journal, log, now_utc, run, update_state
+from oq_common import (INSTRUMENTS, SESSION_END, SESSION_LAST, SESSION_OPEN, connect, et_to_utc, in_session, journal, log,
+                       now_utc, ny_now, run, session_day, update_state)
 
 L = log("05_hyperliquid_bot")
 MODE = os.environ.get("OIL_BOT_MODE", "paper").lower()
@@ -27,6 +30,10 @@ SIZE_MIN, SIZE_MAX = 2, 3          # barrels (1 unit of xyz:CL / xyz:BRENTOIL = 
 ATR_N, SL_ATR, TP_R = 14, 1.5, 2.0
 TAKER_FEE = 0.00045                # Hyperliquid base-tier taker fee per side (check the market's own fee in the app)
 COINS = {m: c for m, (_, c) in INSTRUMENTS.items()}
+# Books that may open new trades (26 Dec, Pau: «deja solo el intradiario»). The original (daily model) and the variant
+# (bias + 1h) are retired: their open trades still close by their own rules and their history stays, but they open
+# nothing new. OIL_BOOKS=original,variant,retail turns them back on.
+BOOKS = {b.strip() for b in os.environ.get("OIL_BOOKS", "retail").lower().split(",") if b.strip()}
 
 
 def atr(con, coin, n=ATR_N):
@@ -150,11 +157,17 @@ def _close(con, t, px, reason, at=None, funding=None):
     journal("exit", f"{t.model.upper()}{tag} {t.side} closed at {px:.2f} ({reason}): {pnl - fees + fund:+.2f} USDC after fees.", model=t.model, pnl=pnl - fees + fund)
 
 
+def session_end(day):
+    """Naive UTC moment a trade of that New York day must be flat (15:00 ET)."""
+    return et_to_utc(pd.Timestamp(day).date(), SESSION_END)
+
+
 def tick(con, mids, funding=None):
-    """Called every minute with {coin: mid}. Opens the day's trade, watches stop / target, closes at day end,
-    charges funding once an hour. Returns a summary for the state file."""
+    """Called every minute with {coin: mid}. Opens the session's trade (09:00-14:00 ET), watches stop / target,
+    closes at 15:00 ET, charges funding once an hour. Returns a summary for the state file."""
     now = now_utc()
-    today = now.date()
+    today = session_day(now)
+    nown = now.replace(tzinfo=None)
     for t in open_trades(con, "*").itertuples():     # same exit rules for every book
         px = mids.get(t.coin)
         if px is None:
@@ -166,12 +179,14 @@ def tick(con, mids, funding=None):
             hit = "stop" if px >= t.sl else "target" if px <= t.tp else None
         if hit:
             _close(con, t, t.sl if hit == "stop" else t.tp, hit)
-        elif pd.Timestamp(t.day).date() < today:
-            _close(con, t, px, "day end")
+        elif nown >= session_end(t.day):
+            _close(con, t, px, "session end")
         elif funding and funding.get(t.coin) is not None and now.minute == 0:
             sign = 1 if t.side == "LONG" else -1
             run(con, "update paper_trades set funding_usd = funding_usd - ? where id=?", [sign * funding[t.coin] * px * t.size_bbl, t.id])
 
+    if not in_session(now) or "original" not in BOOKS:
+        return summary(con, mids)
     sig = {m: run(con, "select signal from predictions where model=? and day=?", [m, str(today)]) for m in COINS}
     slots = len(open_trades(con)) + sum(1 for m, r in sig.items() if r and r[0][0] in ("LONG", "SHORT")
                                         and not run(con, "select 1 from paper_trades where model=? and day=? and mode=?", [m, str(today), MODE]))
@@ -214,7 +229,7 @@ def tick(con, mids, funding=None):
 # ------------------------------------------------------------------ variant: daily bias + 1h technical entries (paper only)
 V2 = "v2-bias-tech"
 V2_RULES = {"bias_long": 0.55, "bias_short": 0.45, "ema": 20, "rsi": 14, "atr": 14, "sl_atr": 1.5, "tp_r": 2.0, "size": 2,
-            "max_per_day": 3, "last_entry_utc": 22}
+            "max_per_day": 3, "session": "entries 09:00-14:00 ET, flat 15:00 ET, NYMEX days"}
 _V2_BAR = {}
 
 
@@ -233,11 +248,11 @@ def _ind(d):
 def tick_v2(con, mids):
     """Fixed rules, written before any result: the day's frozen probability sets the bias (above 55 % long only,
     below 45 % short only); a finished 1h candle that crosses its EMA20 in the bias direction with RSI14 on that side
-    of 50 opens 2 barrels, stop 1.5 × ATR14(1h), target 1:2. One open trade per market, at most 3 a day, no entry
-    after 22:00 UTC, out at the end of the UTC day like the original. Paper only, its own book (mode v2-bias-tech)."""
+    of 50 opens 2 barrels, stop 1.5 × ATR14(1h), target 1:2. One open trade per market, at most 3 a day, entries only
+    09:00-14:00 ET, out at 15:00 ET like the original (v1.2). Paper only, its own book (mode v2-bias-tech)."""
     now = now_utc()
-    today = now.date()
-    if now.hour >= V2_RULES["last_entry_utc"]:
+    today = session_day(now)
+    if not in_session(now) or "variant" not in BOOKS:
         return
     for model, coin in COINS.items():
         p = run(con, "select prob_green from predictions where model=? and day=?", [model, str(today)])
@@ -278,6 +293,124 @@ def tick_v2(con, mids):
     summary_v2(con, mids)
 
 
+# ------------------------------------------------------------------ v3 «retail»: daily trend side + VWAP pullback in the NY session (paper only)
+V3 = "v3-retail"
+V3_RULES = {"coin": "xyz:CL", "sma": 50, "atr": 14, "entry_from": "09:30", "entry_until": "13:00", "eia_blackout": "Wed 10:00-11:00 ET",
+            "stretch_atr": 1.5, "stop_atr": 1.0, "target_r": 3.0, "risk_pct": 0.5, "max_per_day": 1, "flat": "15:00 ET"}
+_V3_BAR = {}
+
+
+def v3_side(con):
+    """Yesterday's CL=F close against its 50-day average: above → longs only, below → shorts only."""
+    d = con.execute("select date, close from yf_daily where sym='CL=F' order by date").df()
+    d = d[pd.to_datetime(d.date) < pd.Timestamp(session_day())]
+    if len(d) < V3_RULES["sma"]:
+        return None, None, None
+    c = d.close.astype(float)
+    sma = float(c.tail(V3_RULES["sma"]).mean())
+    return ("LONG" if c.iloc[-1] > sma else "SHORT"), float(c.iloc[-1]), sma
+
+
+def _session_5m(con, coin, day):
+    t0, t1 = et_to_utc(day, SESSION_OPEN), et_to_utc(day, SESSION_END)
+    d = con.execute("select t, open, high, low, close, volume from hl_candles where coin=? and interval='5m' and t >= ? and t < ? order by t",
+                    [coin, t0, t1]).df()
+    return d[d.t + pd.Timedelta(minutes=5) <= pd.Timestamp(now_utc().replace(tzinfo=None))].reset_index(drop=True)   # finished bars
+
+
+def tick_v3(con, mids):
+    """The retail plan, fixed before any live result (backtest on CL=F 1h 2024-26 in the thread: no edge after costs,
+    about −12 bp a trade; it is a risk discipline to measure, not a tested signal).
+      side     yesterday's CL=F close vs its 50-day average (trend: longs only above, shorts only below)
+      when     09:30-13:00 ET on NYMEX days; nothing 10:00-11:00 ET on Wednesdays (EIA at 10:30); nothing once the day
+               has moved more than 1.5 × ATR14 (daily) from the 09:00 ET open
+      entry    a finished 5m bar that touches the session VWAP (from 09:00 ET) after the bar before closed on the trend
+               side: buy (sell) at the live mid
+      risk     stop 1 × ATR14 daily; size = 0.5 % of the book's equity ÷ stop distance (0.001 bbl steps, at most 2x)
+      exit     stop, a far 3R target, or 15:00 ET; one trade a day, WTI only (Brent would be the same bet)."""
+    now = now_utc()
+    day = session_day(now)
+    coin = V3_RULES["coin"]
+    st = {"rules": V3_RULES}
+    side, last, sma = v3_side(con)
+    st.update(side=side, last_close=last, sma50=sma)
+    n = ny_now(now)
+    hm = n.hour * 60 + n.minute
+    open_ = in_session(now) and 9 * 60 + 30 <= hm < 13 * 60
+    if n.weekday() == 2 and 10 * 60 <= hm < 11 * 60:
+        open_, st["why"] = False, "EIA hour"
+    px, a = mids.get(coin), atr(con, coin, V3_RULES["atr"])
+    st.update(atr=a)
+    if not open_ or side is None or px is None or a is None:
+        st.setdefault("why", "outside 09:30-13:00 ET" if side else "no trend side yet")
+        return summary_book(con, V3, mids, extra=st)
+    if (open_trades(con, V3).model == "wti").any() or \
+            run(con, "select count(*) from paper_trades where mode=? and day=?", [V3, str(day)])[0][0] >= V3_RULES["max_per_day"]:
+        st["why"] = "today's trade already taken"
+        return summary_book(con, V3, mids, extra=st)
+    b = _session_5m(con, coin, day)
+    if len(b) < 3:
+        st["why"] = "waiting for 5m bars"
+        return summary_book(con, V3, mids, extra=st)
+    o9 = float(b.open.iloc[0])
+    if abs(px - o9) > V3_RULES["stretch_atr"] * a:
+        st["why"] = "day already moved > 1.5 ATR"
+        return summary_book(con, V3, mids, extra=st)
+    tp_ = (b.high + b.low + b.close) / 3
+    vw = (tp_ * b.volume).cumsum() / b.volume.cumsum().replace(0, float("nan"))
+    st["vwap"] = None if pd.isna(vw.iloc[-1]) else float(vw.iloc[-1])
+    bar = str(b.t.iloc[-1])
+    if _V3_BAR.get(coin) == bar:
+        return summary_book(con, V3, mids, extra=st)
+    _V3_BAR[coin] = bar
+    v_prev, c_prev, lo, hi = vw.iloc[-2], b.close.iloc[-2], b.low.iloc[-1], b.high.iloc[-1]
+    if pd.isna(v_prev) or not (lo <= v_prev <= hi) or not ((side == "LONG" and c_prev > v_prev) or (side == "SHORT" and c_prev < v_prev)):
+        st["why"] = "waiting for a pullback to VWAP"
+        return summary_book(con, V3, mids, extra=st)
+    sign = 1 if side == "LONG" else -1
+    dist = V3_RULES["stop_atr"] * a
+    eq = book_equity(con, V3)
+    size = math.floor(eq * V3_RULES["risk_pct"] / 100 / dist * 1000) / 1000
+    size = min(size, math.floor(MAX_LEVERAGE * eq / px * 1000) / 1000)
+    if size <= 0:
+        st["why"] = "size rounds to zero"
+        return summary_book(con, V3, mids, extra=st)
+    sl, tp = px - sign * dist, px + sign * dist * V3_RULES["target_r"]
+    tid = f"{V3}-wti-{day}"
+    run(con, "insert or ignore into paper_trades values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        [tid, V3, "wti", coin, str(day), side, size, now.replace(tzinfo=None), px, sl, tp, a, px * size / MAX_LEVERAGE,
+         None, None, None, None, px * size * TAKER_FEE, 0.0])
+    from importlib import import_module
+    import_module("04_train_model").chain_append({"kind": "entry", "id": tid, "model": "wti", "coin": coin, "side": side, "size_bbl": size,
+                                                  "px": px, "sl": sl, "tp": tp, "atr": a, "vwap": float(v_prev), "sma50": sma, "mode": V3})
+    journal("entry", f"WTI [retail] {side} {size:g} bbl at {px:.2f}: trend {'above' if sign > 0 else 'below'} the 50-day average "
+            f"({last:.2f} vs {sma:.2f}) + pullback to VWAP {v_prev:.2f} · stop {sl:.2f} (1×ATR {a:.2f}, risk 0.5 %) · out by 15:00 ET. Paper.", model="wti")
+    st["why"] = "entered"
+    return summary_book(con, V3, mids, extra=st)
+
+
+def book_equity(con, mode):
+    r = run(con, "select coalesce(sum(pnl_usd - fees_usd + funding_usd), 0) from paper_trades where exit_t is not null and mode=?", [mode])
+    return ACCOUNT_USDC + float(r[0][0])
+
+
+def summary_book(con, mode, mids=None, extra=None):
+    """State block of a paper book (bot_v3 for the retail plan)."""
+    tr = con.execute("select * from paper_trades where mode=? order by entry_t", [mode]).df()
+    done = tr[tr.exit_t.notna()]
+    net = (done.pnl_usd - done.fees_usd + done.funding_usd) if len(done) else pd.Series(dtype=float)
+    risk = (done.entry - done.sl).abs() * done.size_bbl if len(done) else pd.Series(dtype=float)
+    opn = [{"model": t.model, "coin": t.coin, "side": t.side, "size": t.size_bbl, "entry": t.entry, "sl": t.sl, "tp": t.tp,
+            "px": (mids or {}).get(t.coin), "upnl": None if (mids or {}).get(t.coin) is None else (1 if t.side == "LONG" else -1) * ((mids or {})[t.coin] - t.entry) * t.size_bbl}
+           for t in tr[tr.exit_t.isna()].itertuples()]
+    curve = [[str(t.exit_t)[:16], round(ACCOUNT_USDC + float(c), 2)] for t, c in zip(done.itertuples(), net.cumsum())] if len(done) else []
+    s = {"mode": mode, "equity": round(book_equity(con, mode), 2), "start": ACCOUNT_USDC, "n": int(len(done)),
+         "wins": int((net > 0).sum()) if len(net) else 0, "avg_r": round(float((net / risk.replace(0, float("nan"))).mean()), 2) if len(net) else None,
+         "open": opn, "curve": curve[-400:], "tick": now_utc().isoformat(timespec="seconds"), **(extra or {})}
+    update_state(**{"bot_v3" if mode == V3 else f"bot_{mode}": s})
+    return s
+
+
 # ------------------------------------------------------------------ catch-up after the PC was off (or asleep)
 REPLAY = " · replayed"      # suffix on the reason of every exit rebuilt from 1h candles
 
@@ -296,14 +429,14 @@ def _fund(con, coin, side, size, px, t0, t1):
 
 def _walk(t, bars):
     """First exit of an open trade on finished 1h bars after its entry: stop / target touched by the bar's low-high
-    (both in one bar → the stop, the conservative reading), or day end at the first bar of the next UTC day."""
+    (both in one bar → the stop, the conservative reading), or session end at the open of the 15:00 ET bar."""
     L = t.side == "LONG"
-    day = pd.Timestamp(t.day).date()
+    end = pd.Timestamp(session_end(t.day))
     for b in bars.itertuples():
         if b.t + pd.Timedelta(hours=1) <= pd.Timestamp(t.entry_t):
             continue
-        if b.t.date() > day:
-            return b.t, float(b.open), "day end"
+        if b.t >= end:
+            return b.t, float(b.open), "session end"
         st = b.low <= t.sl if L else b.high >= t.sl
         tg = b.high >= t.tp if L else b.low <= t.tp
         if st:
@@ -317,7 +450,7 @@ def catch_up(con, since=None):
     """Run after a gap (PC off or asleep). 1) Every book's open trades are walked bar by bar on Hyperliquid's 1h
     candles, so a stop, target or day end that happened while the PC was off is booked at its own time and level, not
     at today's price. 2) The variant's rules are replayed on the missed bars: same bias (only days whose probability
-    was frozen at 00:03 UTC; a day whose freeze was missed has no bias and no trades), same cross, entry at the next
+    was frozen at 08:55 ET; a day whose freeze was missed has no bias and no trades), same cross, entry at the next
     bar's open. Rebuilt exits and entries say «replayed» in the reason and the diary. Returns how many it booked."""
     from importlib import import_module
     chain = import_module("04_train_model").chain_append
@@ -332,8 +465,8 @@ def catch_up(con, since=None):
             at, px, why = x
             _close(con, t, px, why + REPLAY, at=at.to_pydatetime(), funding=t.funding_usd + _fund(con, t.coin, t.side, t.size_bbl, px, max(pd.Timestamp(t.entry_t), since), at))
             n += 1
-    # 2) variant entries on the missed bars
-    for model, coin in COINS.items():
+    # 2) variant entries on the missed bars (only while the variant book is on)
+    for model, coin in (COINS.items() if "variant" in BOOKS else ()):
         d = _bars(con, coin, since - pd.Timedelta(hours=100))
         if len(d) < 32:
             continue
@@ -352,9 +485,9 @@ def catch_up(con, since=None):
             if cur is not None:
                 continue
             tc = b.t + pd.Timedelta(hours=1)                      # the moment the bar closed = the live decision time
-            if tc.hour >= V2_RULES["last_entry_utc"]:
+            if not in_session(tc.to_pydatetime()):
                 continue
-            day = str(tc.date())
+            day = str(session_day(tc.to_pydatetime()))
             p = run(con, "select prob_green from predictions where model=? and day=?", [model, day])
             if not p:
                 continue
@@ -384,8 +517,10 @@ def catch_up(con, since=None):
             cur = next(iter(open_trades(con, V2).query("id == @tid").itertuples()), None)
         if len(d):
             _V2_BAR[model] = str(d.t.iloc[-2])   # the live tick still judges the last finished bar
-    missed = [str(x[0]) for x in run(con, "select distinct cast(t as date) from hl_candles where coin='xyz:CL' and interval='1h' and t >= ? and t < ? "
-                                          "and cast(t as date) not in (select day from predictions where model='wti') order by 1", [since, now.normalize()])]
+    from oq_common import trading_day
+    have = {str(x[0]) for x in run(con, "select day from predictions where model='wti' and day >= ?", [since.date()])}
+    missed = [str(d.date()) for d in pd.date_range(since.normalize(), now.normalize() - pd.Timedelta(days=1))
+              if trading_day(d.date()) and str(d.date()) not in have]
     update_state(catch_up={"at": now_utc().isoformat(timespec="seconds"), "since": str(since)[:16], "booked": n, "no_bias_days": missed[-10:]})
     if n:
         journal("replay", f"PC back after a gap since {since:%d %b %H:%M} UTC: {n} trade event(s) rebuilt from Hyperliquid 1h candles (marked «replayed»)."

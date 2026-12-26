@@ -3,9 +3,10 @@
   AIS collector                continuous (02)
   Hyperliquid live + paper bot every minute (01 live snapshot → 05 tick)
   Hyperliquid candles/funding  every 15 minutes (01)
-  Daily run, 00:03 UTC         yfinance + EIA + Hyperliquid (01) → train and freeze the day's prediction (04)
+  Daily run, 08:40-08:55 ET    yfinance + EIA + Hyperliquid (01) → train and freeze the NY session's bias (04)
+  Bot                          only the New York session: entries 09:00-14:00 ET, flat at 15:00 ET, NYMEX days only
   Sentinel-1 over Cushing      every 6 hours (03)
-  Forward record               every 15 minutes: every frozen prediction scored against its Hyperliquid daily candle
+  Forward record               every 15 minutes: every frozen prediction scored on its session (09:00-15:00 ET, HL 1h)
 
 Everything lands in data/processed/oil_quant.duckdb, paper_log.ndjson (hash chain) and oil_state.json (read by the
 terminal). Not investment advice."""
@@ -20,11 +21,12 @@ import traceback
 
 import pandas as pd
 
-from oq_common import connect, journal, log, now_utc, run, update_state
+from oq_common import (FREEZE_AT, SESSION_END, SESSION_OPEN, connect, et_to_utc, journal, log, now_utc, ny_now, run,
+                       in_session, session_day, update_state)
 
 L = log("run_paper")
 M1, M2, M3, M4, M5 = (importlib.import_module(n) for n in ("01_market_data", "02_ais_collector", "03_satellite_sar", "04_train_model", "05_hyperliquid_bot"))
-VERSION = "1.1"
+VERSION = "1.2"
 
 
 VALID_N, VALID_P = 60, 0.05   # forward validation: >= 60 signal days, one-sided binomial p <= 0.05 vs a coin, paper P&L > 0
@@ -37,14 +39,46 @@ def binom_p(k, n):
     return float(sum(math.comb(n, i) for i in range(k, n + 1)) / 2 ** n)
 
 
+SESSION_SINCE = pd.Timestamp("2026-12-26 12:00")   # v1.2: predictions frozen after this are for the NY session
+
+
+def _session_candles(con, coin, days):
+    """{day: (open, close)} of the 09:00-15:00 ET session from Hyperliquid 1h candles (open of the 09:00 bar, close of
+    the 14:00 bar); a day with any of the six bars missing is left out."""
+    if not days:
+        return {}
+    h = con.execute("select t, open, close from hl_candles where coin=? and interval='1h' and t >= ?",
+                    [coin, et_to_utc(min(days), SESSION_OPEN)]).df()
+    h = h.set_index("t")
+    out = {}
+    for d in days:
+        t0, t1 = pd.Timestamp(et_to_utc(d, SESSION_OPEN)), pd.Timestamp(et_to_utc(d, SESSION_END))
+        b = h[(h.index >= t0) & (h.index < t1)]
+        if len(b) == int((t1 - t0) / pd.Timedelta(hours=1)) and t1 <= pd.Timestamp(now_utc().replace(tzinfo=None)):
+            out[d] = (float(b.open.iloc[0]), float(b.close.iloc[-1]))
+    return out
+
+
 def record(con):
-    """Forward record of the frozen predictions (paper validation): only days that have finished."""
-    p = con.execute("select model, day, prob_green, signal from predictions order by day").df()
+    """Forward record of the frozen predictions (paper validation): only finished days. From v1.2 a prediction is
+    scored on its New York session (09:00-15:00 ET); the earlier ones on their UTC daily candle, as they were made."""
+    p = con.execute("select made_at, model, day, prob_green, signal from predictions order by day").df()
     c = con.execute("select coin, cast(t as date) as day, open, close from hl_candles where interval='1d'").df()
     out = {}
     for model, coin in M5.COINS.items():
-        a = p[p.model == model].merge(c[c.coin == coin], on="day", how="inner")
-        a = a[pd.to_datetime(a.day) < pd.Timestamp(now_utc().date())]
+        pm = p[p.model == model].copy()
+        pm["day"] = pd.to_datetime(pm.day).dt.date
+        new = pm[pd.to_datetime(pm.made_at) >= SESSION_SINCE]
+        old = pm[pd.to_datetime(pm.made_at) < SESSION_SINCE]
+        cc = c[c.coin == coin].copy()
+        cc["day"] = pd.to_datetime(cc.day).dt.date
+        a_old = old.merge(cc[["day", "open", "close"]], on="day", how="inner")
+        a_old = a_old[a_old.day < now_utc().date()]
+        sess = _session_candles(con, coin, list(new.day))
+        a_new = new[new.day.isin(sess)].copy()
+        a_new["open"] = [sess[d][0] for d in a_new.day]
+        a_new["close"] = [sess[d][1] for d in a_new.day]
+        a = pd.concat([a_old, a_new]).sort_values("day")
         if not len(a):
             out[model] = {"days": 0}
             continue
@@ -55,9 +89,10 @@ def record(con):
         hits = int(((sig.signal == "LONG") == sg).sum()) if len(sig) else 0
         out[model] = {"days": int(len(a)), "dir_hit": float((call == green).mean()), "base_green": float(green.mean()),
                       "signals": int(len(sig)), "sig_hit": float(hits / len(sig)) if len(sig) else None, "sig_hits": hits,
-                      "p_binom": binom_p(hits, int(len(sig))),
+                      "p_binom": binom_p(hits, int(len(sig))), "session_days": int(len(a_new)),
                       "last": [{"day": str(r.day)[:10], "prob": round(float(r.prob_green), 3), "signal": r.signal,
-                                "green": bool(r.close > r.open), "ret": round(float(r.close / r.open - 1), 5)} for r in a.tail(30).itertuples()]}
+                                "green": bool(r.close > r.open), "ret": round(float(r.close / r.open - 1), 5),
+                                "on": "session" if pd.Timestamp(r.made_at) >= SESSION_SINCE else "utc day"} for r in a.tail(30).itertuples()]}
     update_state(record=out, validation={"n": VALID_N, "p": VALID_P})
     return out
 
@@ -206,22 +241,28 @@ async def every(sec, fn, name, first=0):
 
 
 async def daily(con):
-    last = None
+    """Once per New York day: refresh the daily data from 08:40 ET, then retrain and freeze the session's bias at
+    08:55 ET (before the 09:00 ET open). Started later in the day, it still runs once and shows a preview that
+    never counts (04_train_model.freeze_open)."""
+    fetched, last = None, None
     while True:
         now = now_utc()
-        if last != now.date() and now.time() >= dt.time(0, 3):
-            try:
+        day, ny = session_day(now), ny_now(now)
+        try:
+            if fetched != day and ny.time() >= dt.time(8, 40):
                 cur = con.cursor()
                 full = run(cur, "select count(*) from yf_daily")[0][0] == 0
                 await asyncio.to_thread(M1.run_daily, cur, full)
-                await asyncio.to_thread(M4.predict_day, cur)
-                last = now.date()
-            except Exception as e:
-                L.warning("daily: %s\n%s", e, traceback.format_exc())
-                update_state(errors={"daily": f"{now:%Y-%m-%d %H:%M} {e}"[:240]})
-                await asyncio.sleep(300)
-                continue
-        await asyncio.sleep(30)
+                fetched = day
+            if fetched == day and last != day and ny.time() >= dt.time(*FREEZE_AT):
+                await asyncio.to_thread(M4.predict_day, con.cursor(), day)
+                last = day
+        except Exception as e:
+            L.warning("daily: %s\n%s", e, traceback.format_exc())
+            update_state(errors={"daily": f"{now:%Y-%m-%d %H:%M} {e}"[:240]})
+            await asyncio.sleep(60)
+            continue
+        await asyncio.sleep(20)
 
 
 async def sar_loop(con):
@@ -245,7 +286,7 @@ async def main():
     update_state(pipeline={"version": VERSION, "started": now_utc().isoformat(timespec="seconds"), "python": sys.version.split()[0],
                            "mode": M5.MODE})
     live = {}
-    journal("start", f"Pipeline {VERSION} started in {M5.MODE} mode: AIS feeds, Hyperliquid every minute, retrain and freeze at 00:03 UTC, Sentinel-1 every 6 h.")
+    journal("start", f"Pipeline {VERSION} started in {M5.MODE} mode: AIS feeds, Hyperliquid every minute, bias frozen 08:55 ET, only the retail intraday book trades (NY session, VWAP pullback; original and variant retired, OIL_BOOKS turns them back on), Sentinel-1 every 6 h.")
 
     try:   # PC was off: fetch the missed 1h candles and book what happened meanwhile (stops, targets, variant entries)
         cur = con.cursor()
@@ -284,6 +325,12 @@ async def main():
             M5.tick_v2(cur, mids)
         except Exception as e:
             update_state(errors={"variant": f"{now_utc():%Y-%m-%d %H:%M} {e}"[:200]})
+        try:   # v3 retail: fresh finished 5m bars of WTI during the session
+            if in_session(None, SESSION_END) and now_utc().minute % 5 == 1:
+                M1.load_hl_candles(cur, "5m", 1, ["xyz:CL"])
+            M5.tick_v3(cur, mids)
+        except Exception as e:
+            update_state(errors={"retail": f"{now_utc():%Y-%m-%d %H:%M} {e}"[:200]})
         update_state(live={k: v for k, v in mids.items()}, heartbeat=now_utc().isoformat(timespec="seconds"))
 
     def light():
