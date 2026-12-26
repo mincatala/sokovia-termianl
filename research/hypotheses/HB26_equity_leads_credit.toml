@@ -1,0 +1,17 @@
+id = "HB26_equity_leads_credit"
+title = "Equity leads credit: yesterday's S&P move predicts today's duration-hedged corporate bond ETF return"
+hypothesis = """Corporate bonds trade over the counter and sparsely; dealer quotes and therefore bond and bond-ETF prices
+absorb firm and market news more slowly than equities (Kwan 1996; Downing, Underwood and Xing 2009). So the credit part of
+HYG/LQD (return minus its rolling Treasury beta times IEF) moves today in the direction the S&P moved yesterday. Holding the
+duration-hedged credit return with the sign of the S&P return earns a positive return net of costs."""
+payer = """Bond liquidity providers and ETF arbitrage pricing off stale quotes; investors who trade credit at prices that
+have not caught up. Theory-first, registered 26 Dec 2026 before looking at the lead-lag in these series."""
+data = ["yahoo_daily: SPY, HYG, LQD, IEF adjusted closes 2002/2007-2026"]
+universe = ["HYG and LQD, each hedged with IEF by a rolling 252-day beta known in advance"]
+bar = "1d close; signal = sign of SPY's return on day t"
+configs = "{HYG, LQD} x {held on day t+1 (trade at the close of t), held on day t+2 (one more day of delay)} = 4"
+costs = "2 bp per unit of change on the credit leg plus 1 bp on the hedge"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the daily signal"
+kill = "rejected if the gate fails, or if 2007-2015 and 2016-2025 disagree in sign"
+registered = "2026-12-26"

@@ -1,0 +1,100 @@
+{
+ "hid": "HB27_us_leads_world",
+ "title": "The US leads the world: last month's S&P 500 return predicts next month's international equities",
+ "run": "2026-12-26T08:47:03+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2011-05-20 21:00:00",
+   "EFA_LS",
+   0.015239
+  ],
+  [
+   "2014-04-23 21:00:00",
+   "EFA_LS",
+   0.013045
+  ],
+  [
+   "2017-03-22 21:00:00",
+   "EFA_LS",
+   0.008246
+  ],
+  [
+   "2020-02-21 21:00:00",
+   "EFA_LS",
+   0.004254
+  ],
+  [
+   "2023-01-20 21:00:00",
+   "EFA_LS",
+   0.003375
+  ]
+ ],
+ "best_cfg": "EFA_LS",
+ "oos": {
+  "sharpe_ann": -0.191701,
+  "ret_ann": -0.036503,
+  "vol_ann": 0.190417,
+  "sortino_ann": -0.259453,
+  "max_dd": -0.724143,
+  "turnover_ann": 10.15963,
+  "hit": 0.503133,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.758293,
+  "T": 3671
+ },
+ "dsr": {
+  "dsr": 0.038231,
+  "sr": -0.012076,
+  "sr0": 0.017366,
+  "n_trials": 4,
+  "T": 3671,
+  "skew": 1.053255,
+  "kurt": 24.931895
+ },
+ "pbo": {
+  "pbo": 0.5865,
+  "n_comb": 2000,
+  "logit_median": -0.405465
+ },
+ "subperiods_sharpe": [
+  -0.159653,
+  0.076792,
+  -0.551254
+ ],
+ "boot_p": 0.805195,
+ "placebo": {
+  "obs": -0.000265,
+  "p": 0.491694,
+  "null_mean": -0.001505,
+  "null_p95": 0.015753
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.004208,
+  "ret_ann": -0.000912,
+  "vol_ann": 0.21674,
+  "sortino_ann": -0.005377,
+  "max_dd": -0.803131,
+  "turnover_ann": 10.607193,
+  "hit": 0.504005,
+  "exposure": 1.0,
+  "cost_ann": 0.002121,
+  "carry_ann": 0.0,
+  "nw_t": -0.023433,
+  "T": 6367
+ },
+ "notes": "Yahoo adjusted closes; signal = sign of last month's S&P 500 return.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.04 < 0.95",
+  "PBO 0.59 > 0.3",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.805 > 0.05",
+  "placebo p 0.492 > 0.05"
+ ]
+}

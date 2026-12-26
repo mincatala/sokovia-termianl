@@ -351,3 +351,11 @@
 {"hid":"HB24_funding_settlement_hour","run":"2026-12-26T08:43:12+00:00","cfg":"short_before_long_after","sr":-0.010319784803665136,"T":52416}
 {"hid":"HB25_cme_btc_expiry_window","run":"2026-12-26T08:43:25+00:00","cfg":"short_window","sr":-0.0010035648755848654,"T":52416}
 {"hid":"HB25_cme_btc_expiry_window","run":"2026-12-26T08:43:25+00:00","cfg":"short_window_long_next","sr":-0.0056228910094989525,"T":52416}
+{"hid":"HB26_equity_leads_credit","run":"2026-12-26T08:47:00+00:00","cfg":"HYG_t+1","sr":-0.043590295961180525,"T":4455}
+{"hid":"HB26_equity_leads_credit","run":"2026-12-26T08:47:00+00:00","cfg":"HYG_t+2","sr":-0.0480610205449601,"T":4455}
+{"hid":"HB26_equity_leads_credit","run":"2026-12-26T08:47:00+00:00","cfg":"LQD_t+1","sr":-0.05907086194416441,"T":5637}
+{"hid":"HB26_equity_leads_credit","run":"2026-12-26T08:47:00+00:00","cfg":"LQD_t+2","sr":-0.05607954750783441,"T":5637}
+{"hid":"HB27_us_leads_world","run":"2026-12-26T08:47:03+00:00","cfg":"EFA_LF","sr":-0.00045594924723843175,"T":6117}
+{"hid":"HB27_us_leads_world","run":"2026-12-26T08:47:03+00:00","cfg":"EFA_LS","sr":-0.0003185642009198952,"T":6117}
+{"hid":"HB27_us_leads_world","run":"2026-12-26T08:47:03+00:00","cfg":"EEM_LF","sr":-0.005433698867357746,"T":5711}
+{"hid":"HB27_us_leads_world","run":"2026-12-26T08:47:03+00:00","cfg":"EEM_LS","sr":-0.005546461072220929,"T":5711}

@@ -756,3 +756,81 @@ def hb25_cme_btc_expiry_window(hid="HB25_cme_btc_expiry_window"):
 
 EXPERIMENTS["HB24_funding_settlement_hour"] = hb24_funding_settlement_hour
 EXPERIMENTS["HB25_cme_btc_expiry_window"] = hb25_cme_btc_expiry_window
+
+
+def _yd_r(syms):
+    y = _hist("yahoo_daily")
+    y = y[y.sym.isin(syms)].assign(d=lambda x: pd.to_datetime(x.ts, utc=True).dt.normalize())
+    P = y.pivot_table(index="d", columns="sym", values="ac").sort_index()
+    return np.log(P).diff()
+
+
+def hb26_equity_leads_credit(hid="HB26_equity_leads_credit"):
+    R = _yd_r(["SPY", "HYG", "LQD", "IEF"])
+    results, pos = {}, {}
+    for c in ("HYG", "LQD"):
+        df = R[["SPY", c, "IEF"]].dropna()
+        beta = (df[c].rolling(252).cov(df.IEF) / df.IEF.rolling(252).var()).shift(1)
+        cr = (df[c] - beta * df.IEF).dropna()
+        sig = np.sign(df.SPY).reindex(cr.index)
+        for lag in (1, 2):
+            p = sig.shift(lag).fillna(0.0)
+            k = f"{c}_t+{lag}"
+            pos[k] = (p, cr)
+
+    def book(p, cr):
+        cost = p.diff().abs().fillna(0.0) * 3e-4
+        bench = p.expanding().mean().shift(1).fillna(0.0) * cr
+        ix = cr.index + pd.Timedelta(hours=21)
+        f = lambda q: pd.Series(q.to_numpy(), index=ix)
+        return bt.Result(f(p * cr - cost - bench), f(p * cr - bench), f(cost), f(cr * 0), f(p), 252)
+
+    results = {k: book(*v) for k, v in pos.items()}
+
+    def placebo(name):
+        p, cr = pos[name]
+        rows = pd.Series(np.arange(len(p)), index=p.index)
+        return (lambda q: stats.sharpe(book(pd.Series(p.to_numpy()[q.to_numpy()], index=p.index), cr).pnl)), rows
+
+    return gate.evaluate(hid, results, ppy=252, placebo_fn=placebo, horizon=2, holdout_days=365,
+                         notes="Yahoo adjusted closes; credit = ETF minus rolling 252-day IEF beta (known); signal = sign of SPY's day-t return.")
+
+
+def hb27_us_leads_world(hid="HB27_us_leads_world"):
+    R = _yd_r(["^GSPC", "EFA", "EEM"])
+    sp = R["^GSPC"].dropna()
+    m = sp.groupby(sp.index.tz_localize(None).to_period("M")).sum()
+    pos = {}
+    for c in ("EFA", "EEM"):
+        r = R[c].dropna()
+        ym = r.index.tz_localize(None).to_period("M")
+        s = pd.Series(m.shift(1).reindex(ym).to_numpy(), index=r.index)    # last month's S&P, known at that month-end
+        for ls in (False, True):
+            p = (np.sign(s) if ls else (s > 0).astype(float)).fillna(0.0)
+            pos[f"{c}_{'LS' if ls else 'LF'}"] = (p, r)
+
+    def book(p, r):
+        cost = p.diff().abs().fillna(0.0) * 2e-4
+        bench = p.expanding().mean().shift(1).fillna(0.0) * r
+        ix = r.index + pd.Timedelta(hours=21)
+        f = lambda q: pd.Series(q.to_numpy(), index=ix)
+        return bt.Result(f(p * r - cost - bench), f(p * r - bench), f(cost), f(r * 0), f(p), 252)
+
+    results = {k: book(*v) for k, v in pos.items()}
+
+    def placebo(name):
+        p, r = pos[name]
+        mm = p.groupby(p.index.tz_localize(None).to_period("M")).first()
+        rows = pd.Series(np.arange(len(mm)), index=mm.index)
+        def stat(q):
+            sh = pd.Series(mm.to_numpy()[q.to_numpy()], index=mm.index)
+            pp = pd.Series(sh.reindex(p.index.tz_localize(None).to_period("M")).to_numpy(), index=p.index)
+            return stats.sharpe(book(pp, r).pnl)
+        return stat, rows
+
+    return gate.evaluate(hid, results, ppy=252, placebo_fn=placebo, horizon=21, holdout_days=365,
+                         notes="Yahoo adjusted closes; signal = sign of last month's S&P 500 return.")
+
+
+EXPERIMENTS["HB26_equity_leads_credit"] = hb26_equity_leads_credit
+EXPERIMENTS["HB27_us_leads_world"] = hb27_us_leads_world
