@@ -37,3 +37,17 @@ the consensus already prices gasoline (CPI coefficient 0.004 per 1 % gas move), 
 
 Reading: with public inputs the consensus is the best forecast of the first print; a model can only add value with
 information the surveyed economists do not have, or by combining with them. Not investment advice.
+
+## 3. Round 2: core CPI from the bottom up (`bottomup.py`, spec `SPEC2_core_bottomup.md`)
+14 components, each with its own driver (Manheim used-vehicle index for used and new cars, jet fuel for airfares, the
+6-month rent panel for OER and rent, used-car prices six months before for transportation services), weights estimated
+from the previous 60 months. Scored against the consensus on the first print.
+
+| | 2012-17 | 2018-Feb 2023 | Apr 2023-Mar 2025 (trial 2b, one look) |
+|---|---|---|---|
+| Bottom-up RMSE vs consensus | 0.079 vs 0.086 (sign right 76 %) | 0.134 vs 0.115 | 0.082 vs 0.076 (sign 8 of 14) |
+| Consensus + b × (bottom-up − consensus) | 0.080 (DM p 0.003) | 0.120 | 0.076 vs 0.076 (p 0.93) |
+
+It beat the consensus in the calm years and lost in the 2021-23 shock; the registered follow-up on untouched 2023-25
+data failed too, so core CPI bottom-up is closed. The surveyed economists use the same inputs (Manheim, jet fuel, the
+rent panel) and adapt faster when the regime changes.

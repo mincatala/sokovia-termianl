@@ -133,6 +133,17 @@ if __name__ == '__main__':
     ok = {m: all(T[(T.model == m)].skill > 0) for m in ('bu', 'comb')}
     print('development pass (better than the consensus in both halves):', ok)
     R.to_csv('/tmp/bottomup_dev.csv', index=False)
+    if '--trial2b' in sys.argv:  # registered follow-up (SPEC2, trial 2b): one look at Apr 2023-Mar 2025 whatever development said
+        from math import comb
+        cf = pd.read_parquet(H + 'ff_consensus_2325.parquet')
+        Rc = run(pd.concat([dev[dev.key == 'corecpi'], cf[cf.key == 'corecpi']]))
+        Tc = score(Rc, [('2023-25', '2023-04-01', '2025-04-01')])
+        print(Tc.round(3).to_string(index=False))
+        x = Rc[(Rc.ts >= '2023-04-01') & (Rc.y != Rc.cons)].dropna()
+        for m in ('bu', 'comb'):
+            k, n = int((np.sign(x[m] - x.cons) == np.sign(x.y - x.cons)).sum()), len(x)
+            print(m, f'sign right {k} of {n}, one-sided binomial p', round(sum(comb(n, j) for j in range(k, n + 1)) / 2 ** n, 3))
+        Rc[Rc.ts >= '2023-04-01'].to_csv('/tmp/bottomup_2b.csv', index=False)
     if CONFIRM:
         if not any(ok.values()):
             print('confirmation not run: nothing passed development')
