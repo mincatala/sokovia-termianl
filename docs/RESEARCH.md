@@ -170,6 +170,8 @@ Nothing has passed. Every line is out of sample, net of costs; details in `resea
 | HB53 FOMC window in Bunds (euro AAA 5y/10y around FOMC meetings) | rejected 26 Dec 2026: OOS 0.18, subperiods −0.29/−0.51/+0.62, PBO 0.74. |
 | HB54 FOMC minutes day (long 10y/30y on minutes day, meeting + 21 days, 2005-2026) | rejected 26 Dec 2026: OOS −0.31, PBO 0.92. |
 | Reading of HB49-HB54 | The window effect is specific to the FOMC decision in US Treasuries: it does not appear around macro releases, ECB meetings, in Bunds, or on minutes days. This is consistent with Hillenbrand's Fed-specific mechanism, but it also means there is no family of similar effects to diversify with; HB49 stands or falls on its 2026-27 forward test. |
+| HB55 GDPNow momentum → rates (duration against the sign of the 10/20-day change in the Atlanta Fed nowcast; real-time archive 2014-2026 saved to research-hist/gdpnow_archive.parquet) | rejected 26 Dec 2026: OOS −0.43, all subperiods negative. No relation at 10-day horizons: Spearman of the GDPNow change with the 2y change is 0.01 in the same window and −0.05 for the next (2020 left out). |
+| HB56 inflation carry (TIP−IEF in the sign of core CPI 3m/6m momentum, first prints, minus 5y breakeven) | rejected 26 Dec 2026: OOS −0.02, placebo 0.49. Monthly 2004-2025: breakeven and core CPI momentum correlate 0.43 in level; the breakeven change leads next month's CPI momentum change (+0.13) and does not follow it (−0.13): the market is ahead of CPI, not behind. |
 
 Reading: the textbook premia (trend, carry, momentum, positioning) are weak or gone in liquid ETFs and futures
 since 2000 once costs, out-of-sample selection and every trial are counted. H2 and H7 are the only ones near the

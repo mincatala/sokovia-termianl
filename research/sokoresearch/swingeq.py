@@ -1691,3 +1691,50 @@ def hb54_fomc_minutes_day(hid="HB54_fomc_minutes_day"):
 
 EXPERIMENTS["HB53_fomc_window_bunds"] = hb53_fomc_window_bunds
 EXPERIMENTS["HB54_fomc_minutes_day"] = hb54_fomc_minutes_day
+
+
+def hb55_gdpnow_momentum_rates(hid="HB55_gdpnow_momentum_rates"):
+    g = _hist("gdpnow_archive").sort_values("date")
+    y = _hist("fred_cmt_yields")
+    Y = y[y.sid.isin(["DGS2", "DGS10"])].pivot_table(index="ts", columns="sid", values="v").sort_index()["2014-05-01":]
+    idx = Y.dropna().index
+    gd = pd.to_datetime(g.date, utc=True).dt.normalize()
+    val = pd.Series(g.gdpnow.to_numpy(), index=gd).groupby(level=0).last().reindex(idx, method="ffill")
+    qtr = pd.Series(pd.to_datetime(g.quarter).to_numpy(), index=gd).groupby(level=0).last().reindex(idx, method="ffill")
+    pos = {}
+    for L in (10, 20):
+        ch = val - val.shift(L)
+        same = qtr == qtr.shift(L)
+        sig = (-np.sign(ch)).where(same, 0.0).fillna(0.0)
+        for sid, dur in (("DGS2", 1.9), ("DGS10", 8.0)):
+            r = (-dur * Y[sid].reindex(idx).diff() / 100).fillna(0.0)
+            pos[f"{sid[3:]}y_L{L}"] = (sig.shift(1).fillna(0.0), r)
+    return _sig_test_c(hid, pos, 1.0, "GDPNow real-time archive; duration against the sign of the nowcast change over L days.", 5)
+
+
+def hb56_cpi_momentum_breakeven_carry(hid="HB56_cpi_momentum_breakeven_carry"):
+    a = _hist("alfred_releases"); a = a[a.sid == "CPILFESL"].copy()
+    a["ts"] = pd.to_datetime(a.ts, utc=True); a["obs"] = pd.to_datetime(a.obs, utc=True)
+    rows = []
+    for rd, g in a.groupby("ts"):                      # each release day: the vintage known that day
+        g = g.sort_values("obs")
+        v = g.set_index("obs").value
+        if len(v) < 7: continue
+        rows.append((rd, (v.iloc[-1] / v.iloc[-4]) ** 4 * 100 - 100, (v.iloc[-1] / v.iloc[-7]) ** 2 * 100 - 100))
+    m = pd.DataFrame(rows, columns=["d", "m3", "m6"]).set_index("d").sort_index()
+    m.index = m.index.normalize()
+    R = _yd_r(["TIP", "IEF"]); tr = _hedged(R.TIP.dropna(), R.IEF.reindex(R.TIP.dropna().index))
+    idx = tr.index
+    be = _fred_extra("T5YIE"); be.index = be.index.normalize(); be = be.groupby(level=0).last().reindex(idx, method="ffill")
+    mm = m.groupby(level=0).last().reindex(idx, method="ffill")
+    pos = {}
+    for k in ("m3", "m6"):
+        gap = mm[k] - be
+        for filt in ("all", "05"):
+            sig = np.sign(gap) if filt == "all" else np.sign(gap) * (gap.abs() > 0.5)
+            pos[f"{k}_{filt}"] = (sig.fillna(0.0).shift(1).fillna(0.0), tr.fillna(0.0))
+    return _sig_test_c(hid, pos, 1.5, "TIP minus IEF beta; sign of core CPI momentum (first prints) minus 5y breakeven.", 21)
+
+
+EXPERIMENTS["HB55_gdpnow_momentum_rates"] = hb55_gdpnow_momentum_rates
+EXPERIMENTS["HB56_cpi_momentum_breakeven_carry"] = hb56_cpi_momentum_breakeven_carry
