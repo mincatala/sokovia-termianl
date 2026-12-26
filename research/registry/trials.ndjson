@@ -383,3 +383,11 @@
 {"hid":"HB33_vol_target_deleveraging","run":"2026-12-26T08:57:45+00:00","cfg":"ls_h10","sr":-0.008858164497489112,"T":8283}
 {"hid":"HB33_vol_target_deleveraging","run":"2026-12-26T08:57:45+00:00","cfg":"short_h5","sr":-0.0030305671170312003,"T":8283}
 {"hid":"HB33_vol_target_deleveraging","run":"2026-12-26T08:57:45+00:00","cfg":"short_h10","sr":-0.006502140550078454,"T":8283}
+{"hid":"HB34_oil_leads_tips","run":"2026-12-26T09:01:07+00:00","cfg":"XLE_all","sr":0.00515629773926419,"T":5295}
+{"hid":"HB34_oil_leads_tips","run":"2026-12-26T09:01:07+00:00","cfg":"XLE_1sd","sr":0.03892314286710841,"T":5295}
+{"hid":"HB34_oil_leads_tips","run":"2026-12-26T09:01:07+00:00","cfg":"USO_all","sr":-0.009748792658328082,"T":5295}
+{"hid":"HB34_oil_leads_tips","run":"2026-12-26T09:01:07+00:00","cfg":"USO_1sd","sr":0.003243763983898608,"T":5295}
+{"hid":"HB35_stocks_lead_treasuries","run":"2026-12-26T09:01:10+00:00","cfg":"IEF_all","sr":-0.0001854368787291859,"T":8283}
+{"hid":"HB35_stocks_lead_treasuries","run":"2026-12-26T09:01:10+00:00","cfg":"IEF_1sd","sr":0.008955725498776376,"T":8283}
+{"hid":"HB35_stocks_lead_treasuries","run":"2026-12-26T09:01:10+00:00","cfg":"TLT_all","sr":0.007334453196053743,"T":8283}
+{"hid":"HB35_stocks_lead_treasuries","run":"2026-12-26T09:01:10+00:00","cfg":"TLT_1sd","sr":0.013941811881721217,"T":8283}

@@ -1196,3 +1196,38 @@ def hb33_vol_target_deleveraging(hid="HB33_vol_target_deleveraging"):
 
 EXPERIMENTS["HB32_leveraged_etf_rebalance"] = hb32_leveraged_etf_rebalance
 EXPERIMENTS["HB33_vol_target_deleveraging"] = hb33_vol_target_deleveraging
+
+
+def hb34_oil_leads_tips(hid="HB34_oil_leads_tips"):
+    R = _yd_r(["XLE", "USO", "TIP", "IEF"])
+    b = (R.TIP.rolling(252).cov(R.IEF) / R.IEF.rolling(252).var()).shift(1)
+    be = (R.TIP - b * R.IEF).dropna()
+    pos = {}
+    for src in ("XLE", "USO"):
+        x = R[src].reindex(be.index); sd = x.rolling(60).std().shift(1)
+        for filt in ("all", "1sd"):
+            sig = np.sign(x) if filt == "all" else np.sign(x) * (x.abs() > sd)
+            pos[f"{src}_{filt}"] = (sig.shift(1).fillna(0.0), be.fillna(0.0))
+    res = {k: _sig_book(p, r, 1.5) for k, (p, r) in pos.items()}
+
+    def placebo(name):
+        p, r = pos[name]; rows = pd.Series(np.arange(len(p)), index=p.index)
+        return (lambda q: stats.sharpe(_sig_book(pd.Series(p.to_numpy()[q.to_numpy()], index=p.index), r, 1.5).pnl)), rows
+
+    return gate.evaluate(hid, res, ppy=252, placebo_fn=placebo, horizon=1, holdout_days=365,
+                         notes="TIP minus rolling IEF beta, next day, in the sign of today's XLE/USO return.")
+
+
+def hb35_stocks_lead_treasuries(hid="HB35_stocks_lead_treasuries"):
+    R = _yd_r(["SPY", "IEF", "TLT"])
+    x = R.SPY; sd = x.rolling(60).std().shift(1)
+    pos = {}
+    for c in ("IEF", "TLT"):
+        for filt in ("all", "1sd"):
+            sig = np.sign(x) if filt == "all" else np.sign(x) * (x.abs() > sd)
+            pos[f"{c}_{filt}"] = (sig.shift(1).fillna(0.0), R[c].fillna(0.0))
+    return _sig_test(hid, pos, "IEF/TLT next day in the sign of today's SPY return.", 1)
+
+
+EXPERIMENTS["HB34_oil_leads_tips"] = hb34_oil_leads_tips
+EXPERIMENTS["HB35_stocks_lead_treasuries"] = hb35_stocks_lead_treasuries
