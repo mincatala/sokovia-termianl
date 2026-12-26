@@ -1,0 +1,20 @@
+id = "HB47_japan_etf_july_distribution"
+title = "Japanese ETF July distribution selling: the Nikkei 225 weakens into the ETFs' 8 and 10 July accounting dates"
+hypothesis = """The large Japanese index ETFs (NEXT FUNDS 1321, Nikko 1330 on 8 July; TOPIX ETFs 1306 and 1305 on 10 July) must
+pay out a year of dividends in cash, so around their accounting dates they sell stocks and futures: about 1.2 trillion yen
+over the two days in 2024 (Matsui). The selling is forced, dated and large against the day's volume, and is pre-sold by
+hedge funds in the days before. Being short the Nikkei 225 in the days before the selling earns a positive return. The
+ETFs became this large with the Bank of Japan's ETF buying from December 2010, so the sample starts in 2011."""
+payer = """The ETFs (and through them the Bank of Japan, their largest holder), which must raise cash on fixed dates at any
+price. Forced, narrow on the day, two days a year (flows memo of 26 Dec 2026, flow 3). Registered before looking at July
+Nikkei returns."""
+data = ["yahoo ^N225 daily closes 2000-2026 (sample 2011-2026)"]
+universe = ["Nikkei 225 (traded through Nikkei micro futures)"]
+bar = """selling days: D1 = the last trading day on or before 8 July, D2 = the last trading day on or before 10 July.
+Short from the close of the trading day k days before D1 to the close of the exit day."""
+configs = "entry k {5, 10} trading days before D1 x exit {close of D1, close of D2} = 4"
+costs = "2 bp per unit of change"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days (July 2026); placebo = circular shift of the position"
+kill = "rejected if the gate fails, or if 2011-2018 and 2019-2025 disagree in sign"
+registered = "2026-12-26"

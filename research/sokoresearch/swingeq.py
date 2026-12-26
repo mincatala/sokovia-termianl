@@ -1504,3 +1504,28 @@ def hb46_muni_month_end_hedged(hid="HB46_muni_month_end_hedged"):
 EXPERIMENTS["HB44_tips_month_end_hedged"] = hb44_tips_month_end_hedged
 EXPERIMENTS["HB45_muni_summer_reinvestment"] = hb45_muni_summer_reinvestment
 EXPERIMENTS["HB46_muni_month_end_hedged"] = hb46_muni_month_end_hedged
+
+
+def hb47_japan_etf_july_distribution(hid="HB47_japan_etf_july_distribution"):
+    d = _hist("n225_daily").copy(); d["ts"] = pd.to_datetime(d.ts, utc=True)
+    c = d.set_index("ts").c.sort_index()
+    r = np.log(c).diff().fillna(0.0)["2011-01-01":]
+    idx = r.index; loc = pd.Series(np.arange(len(idx)), index=idx)
+    pos = {}
+    for k in (5, 10):
+        for ex in ("D1", "D2"):
+            p = np.zeros(len(idx))
+            for y in sorted(set(idx.year)):
+                g = idx[(idx.year == y) & (idx.month == 7)]
+                d1 = g[g.day <= 8]; d2 = g[g.day <= 10]
+                if len(d1) == 0: continue
+                i1 = loc[d1[-1]]; i2 = loc[d2[-1]]
+                end = i1 if ex == "D1" else i2
+                start = i1 - k                                  # short from the close of day i1-k: returns of days i1-k+1 .. end
+                if start < 1: continue
+                p[start + 1:end + 1] = -1.0
+            pos[f"k{k}_{ex}"] = (pd.Series(p, index=idx), r)
+    return _sig_test_c(hid, pos, 2.0, "Yahoo ^N225; short into the Japanese ETFs' 8/10 July accounting dates.", 10)
+
+
+EXPERIMENTS["HB47_japan_etf_july_distribution"] = hb47_japan_etf_july_distribution
