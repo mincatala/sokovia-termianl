@@ -1437,3 +1437,70 @@ def hb43_breakeven_oil_residual(hid="HB43_breakeven_oil_residual"):
 
 EXPERIMENTS["HB42_slope_predicts_bond_excess"] = hb42_slope_predicts_bond_excess
 EXPERIMENTS["HB43_breakeven_oil_residual"] = hb43_breakeven_oil_residual
+
+
+def _last_k_days(idx, k):
+    ym = pd.Series(idx.tz_localize(None).to_period("M") if idx.tz is not None else idx.to_period("M"), index=idx)
+    rank = ym.groupby(ym).cumcount(ascending=False)          # 0 = last trading day of the month
+    last_month = ym == ym.iloc[-1]
+    return ((rank < k) & ~last_month).astype(float)          # the current, unfinished month is left out
+
+
+def _hedged(sym_r, ief_r):
+    b = (sym_r.rolling(252).cov(ief_r) / ief_r.rolling(252).var()).shift(1)
+    return (sym_r - b * ief_r).dropna()
+
+
+def _muni_r():
+    m = _hist("yahoo_muni"); m = m.assign(d=pd.to_datetime(m.ts, utc=True).dt.normalize())
+    P = m.pivot_table(index="d", columns="sym", values="ac").sort_index()
+    ief = _yd_r(["IEF"])["IEF"]
+    R = np.log(P).diff()
+    R = R.reindex(ief.index)                                  # NYSE trading days of the ETF file
+    return {s: _hedged(R[s].dropna(), ief.reindex(R[s].dropna().index)) for s in ("VWITX", "MUB")}
+
+
+def hb44_tips_month_end_hedged(hid="HB44_tips_month_end_hedged"):
+    R = _yd_r(["TIP", "IEF"]); tr = _hedged(R.TIP.dropna(), R.IEF.reindex(R.TIP.dropna().index))
+    f = _hist("fred_daily"); y = _hist("fred_cmt_yields")
+    ri = f[f.sid == "DFII10"].set_index("ts").v.sort_index()
+    nm = y[y.sid == "DGS10"].set_index("ts").v.sort_index()
+    df = pd.concat([nm, ri], axis=1, keys=["n", "r"]).dropna()
+    be = (8.0 * (df.n.diff() - df.r.diff()) / 100).dropna()
+    pos = {}
+    for nmz, r in (("tipief", tr), ("fredbe", be)):
+        for k in (3, 5):
+            pos[f"{nmz}_last{k}"] = (_last_k_days(r.index, k), r)
+    return _sig_test_c(hid, pos, 1.5, "TIP hedged with IEF beta, or FRED 10y breakeven return; last k trading days of each month.", 5)
+
+
+def _sig_test_c(hid, pos, cost_bp, notes, horizon):
+    res = {k: _sig_book(p, r, cost_bp) for k, (p, r) in pos.items()}
+
+    def placebo(name):
+        p, r = pos[name]; rows = pd.Series(np.arange(len(p)), index=p.index)
+        return (lambda q: stats.sharpe(_sig_book(pd.Series(p.to_numpy()[q.to_numpy()], index=p.index), r, cost_bp).pnl)), rows
+
+    return gate.evaluate(hid, res, ppy=252, placebo_fn=placebo, horizon=horizon, holdout_days=365, notes=notes)
+
+
+def hb45_muni_summer_reinvestment(hid="HB45_muni_summer_reinvestment"):
+    M = _muni_r(); pos = {}
+    for s, r in M.items():
+        mo = pd.Series(r.index.month, index=r.index)
+        pos[f"{s}_junjul"] = (mo.isin([6, 7]).astype(float), r)
+        pos[f"{s}_junjul_decjan"] = (mo.isin([6, 7, 12, 1]).astype(float), r)
+    return _sig_test_c(hid, pos, 2.0, "VWITX/MUB hedged with IEF beta; June-July (and December-January) windows.", 21)
+
+
+def hb46_muni_month_end_hedged(hid="HB46_muni_month_end_hedged"):
+    M = _muni_r(); pos = {}
+    for s, r in M.items():
+        for k in (3, 5):
+            pos[f"{s}_last{k}"] = (_last_k_days(r.index, k), r)
+    return _sig_test_c(hid, pos, 2.0, "VWITX/MUB hedged with IEF beta; last k trading days of each month.", 5)
+
+
+EXPERIMENTS["HB44_tips_month_end_hedged"] = hb44_tips_month_end_hedged
+EXPERIMENTS["HB45_muni_summer_reinvestment"] = hb45_muni_summer_reinvestment
+EXPERIMENTS["HB46_muni_month_end_hedged"] = hb46_muni_month_end_hedged
