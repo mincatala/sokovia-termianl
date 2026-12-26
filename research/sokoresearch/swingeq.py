@@ -923,3 +923,88 @@ def _pairs_book(legs):
 
 
 EXPERIMENTS["HB28_cointegrated_pairs"] = hb28_cointegrated_pairs
+
+
+def _eia_c2_dollar():
+    """Contract-2 settle and roll-stitched daily dollar change for wti, rbob, heatoil (EIA NYMEX)."""
+    d = _hist("eia_futures")
+    d = d[d.sym.isin(["wti", "rbob", "heatoil"]) & d.c.isin([2, 3])]
+    P = d.pivot_table(index="ts", columns=["sym", "c"], values="px").sort_index()
+    P = P[P.index >= "2005-10-03"]
+    idx = P.index; days = pd.Series(idx, index=idx)
+    # RBOB/HO expire on the last business day of the month: contract 2 changes on the first trading day of a month.
+    first_of_month = days.dt.to_period("M") != days.shift(1).dt.to_period("M")
+    # WTI expires 3 business days before the 25th (or before the last business day before it): roll the next day.
+    wroll = pd.Series(False, index=idx)
+    for m, g in days.groupby(days.dt.to_period("M")):
+        before = g[g.dt.day < 25] if (g.dt.day == 25).any() else g[g.dt.day < 25]
+        if len(before) >= 3:
+            exp = before.iloc[-3] if (g.dt.day == 25).any() else before.iloc[-3]
+            nxt = g[g > exp]
+            if len(nxt): wroll[nxt.iloc[0]] = True
+    lvl, dd = {}, {}
+    for s in ("wti", "rbob", "heatoil"):
+        c2, c3 = P[(s, 2)], P[(s, 3)]
+        roll = wroll if s == "wti" else first_of_month
+        ch = c2 - c2.shift(1)
+        ch[roll] = (c2 - c3.shift(1))[roll]
+        lvl[s], dd[s] = c2, ch
+    return pd.DataFrame(lvl), pd.DataFrame(dd)
+
+
+def _z_positions(z, entry):
+    pos = np.zeros(len(z)); cur = 0.0; age = 0; zz = z.to_numpy()
+    for t in range(len(zz)):
+        if cur != 0:
+            age += 1
+            if (cur > 0 and zz[t] >= 0) or (cur < 0 and zz[t] <= 0) or abs(zz[t]) > 4 or age >= 20 or np.isnan(zz[t]):
+                cur, age = 0.0, 0
+        if cur == 0 and not np.isnan(zz[t]):
+            if entry < zz[t] <= 4: cur, age = -1.0, 0
+            elif -4 <= zz[t] < -entry: cur, age = 1.0, 0
+        pos[t] = cur
+    return pd.Series(pos, index=z.index).shift(1).fillna(0.0)
+
+
+def _spread_book(p, r, cost_bp):
+    cost = p.diff().abs().fillna(0.0) * cost_bp * 1e-4
+    bench = p.expanding().mean().shift(1).fillna(0.0) * r
+    ix = r.index + pd.Timedelta(hours=22)
+    f = lambda q: pd.Series(q.to_numpy(), index=ix)
+    return bt.Result(f(p * r - cost - bench), f(p * r - bench), f(cost), f(r * 0), f(p), 252)
+
+
+def _spread_test(hid, spread, ret, cost_bp, notes):
+    pos = {}
+    for entry in (1.5, 2.0):
+        for lb in (60, 250):
+            z = (spread - spread.rolling(lb).mean()) / spread.rolling(lb).std()
+            pos[f"z{entry}_lb{lb}"] = _z_positions(z, entry)
+    results = {k: _spread_book(p, ret, cost_bp) for k, p in pos.items()}
+
+    def placebo(name):
+        p = pos[name]; rows = pd.Series(np.arange(len(p)), index=p.index)
+        return (lambda q: stats.sharpe(_spread_book(pd.Series(p.to_numpy()[q.to_numpy()], index=p.index), ret, cost_bp).pnl)), rows
+
+    return gate.evaluate(hid, results, ppy=252, placebo_fn=placebo, horizon=10, holdout_days=365, notes=notes)
+
+
+def hb29_crack_spread_reversion(hid="HB29_crack_spread_reversion"):
+    L, D = _eia_c2_dollar()
+    L, D = L.dropna(), D.reindex(L.dropna().index)
+    crack = (2 * 42 * L.rbob + 42 * L.heatoil - 3 * L.wti) / 3                    # $/bbl
+    notional = (2 * 42 * L.rbob + 42 * L.heatoil + 3 * L.wti).shift(1)
+    ret = ((2 * 42 * D.rbob + 42 * D.heatoil - 3 * D.wti) / notional).fillna(0.0)  # long crack, per unit gross notional
+    return _spread_test(hid, crack, ret, 3.0, "EIA NYMEX contract 2, roll-stitched dollar changes; long crack = long 2 RB + 1 HO, short 3 CL.")
+
+
+def hb30_gasoline_diesel_spread(hid="HB30_gasoline_diesel_spread"):
+    L, D = _eia_c2_dollar()
+    L, D = L.dropna(), D.reindex(L.dropna().index)
+    spread = L.rbob - L.heatoil
+    ret = (0.5 * D.rbob / L.rbob.shift(1) - 0.5 * D.heatoil / L.heatoil.shift(1)).fillna(0.0)
+    return _spread_test(hid, spread, ret, 3.0, "EIA NYMEX contract 2, roll-stitched; long spread = long RBOB, short HO, equal dollars.")
+
+
+EXPERIMENTS["HB29_crack_spread_reversion"] = hb29_crack_spread_reversion
+EXPERIMENTS["HB30_gasoline_diesel_spread"] = hb30_gasoline_diesel_spread

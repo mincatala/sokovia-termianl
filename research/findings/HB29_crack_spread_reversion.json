@@ -1,0 +1,100 @@
+{
+ "hid": "HB29_crack_spread_reversion",
+ "title": "The 3-2-1 crack spread reverts: refiners' margin is pulled back by physical arbitrage",
+ "run": "2026-12-26T08:52:04+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2023-04-06 22:00:00",
+ "chosen": [
+  [
+   "2012-12-05 22:00:00",
+   "z2.0_lb250",
+   0.00065
+  ],
+  [
+   "2014-12-26 22:00:00",
+   "z2.0_lb250",
+   0.003333
+  ],
+  [
+   "2017-01-26 22:00:00",
+   "z1.5_lb250",
+   0.013011
+  ],
+  [
+   "2019-02-22 22:00:00",
+   "z1.5_lb250",
+   0.010357
+  ],
+  [
+   "2021-03-17 22:00:00",
+   "z1.5_lb250",
+   0.005607
+  ]
+ ],
+ "best_cfg": "z1.5_lb250",
+ "oos": {
+  "sharpe_ann": -0.166097,
+  "ret_ann": -0.014351,
+  "vol_ann": 0.086401,
+  "sortino_ann": -0.151932,
+  "max_dd": -0.256884,
+  "turnover_ann": 7.98146,
+  "hit": 0.479709,
+  "exposure": 0.371186,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.77939,
+  "T": 2589
+ },
+ "dsr": {
+  "dsr": 0.048895,
+  "sr": -0.010463,
+  "sr0": 0.020678,
+  "n_trials": 4,
+  "T": 2589,
+  "skew": -8.754095,
+  "kurt": 263.193917
+ },
+ "pbo": {
+  "pbo": 0.728,
+  "n_comb": 2000,
+  "logit_median": -0.405465
+ },
+ "subperiods_sharpe": [
+  -0.060894,
+  0.024243,
+  -0.298232
+ ],
+ "boot_p": 0.805195,
+ "placebo": {
+  "obs": 0.000476,
+  "p": 0.438538,
+  "null_mean": -0.002028,
+  "null_p95": 0.020192
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.007561,
+  "ret_ann": 0.000554,
+  "vol_ann": 0.073309,
+  "sortino_ann": 0.006998,
+  "max_dd": -0.256884,
+  "turnover_ann": 6.625767,
+  "hit": 0.482597,
+  "exposure": 0.327344,
+  "cost_ann": 0.001988,
+  "carry_ann": 0.0,
+  "nw_t": 0.042683,
+  "T": 4564
+ },
+ "notes": "EIA NYMEX contract 2, roll-stitched dollar changes; long crack = long 2 RB + 1 HO, short 3 CL.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.05 < 0.95",
+  "PBO 0.73 > 0.3",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.805 > 0.05",
+  "placebo p 0.439 > 0.05"
+ ]
+}

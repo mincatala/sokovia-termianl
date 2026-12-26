@@ -1,0 +1,97 @@
+{
+ "hid": "HB30_gasoline_diesel_spread",
+ "title": "Gasoline vs heating oil spread reverts: refiners shift the product slate",
+ "run": "2026-12-26T08:52:06+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2023-04-06 22:00:00",
+ "chosen": [
+  [
+   "2012-12-05 22:00:00",
+   "z2.0_lb250",
+   0.0065
+  ],
+  [
+   "2014-12-26 22:00:00",
+   "z2.0_lb250",
+   0.0051
+  ],
+  [
+   "2017-01-26 22:00:00",
+   "z2.0_lb250",
+   0.006742
+  ],
+  [
+   "2019-02-22 22:00:00",
+   "z2.0_lb250",
+   0.002934
+  ],
+  [
+   "2021-03-17 22:00:00",
+   "z2.0_lb250",
+   0.022537
+  ]
+ ],
+ "best_cfg": "z2.0_lb250",
+ "oos": {
+  "sharpe_ann": 0.380421,
+  "ret_ann": 0.022008,
+  "vol_ann": 0.057852,
+  "sortino_ann": 0.500431,
+  "max_dd": -0.119586,
+  "turnover_ann": 2.141367,
+  "hit": 0.507143,
+  "exposure": 0.10815,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 1.144965,
+  "T": 2589
+ },
+ "dsr": {
+  "dsr": 0.570902,
+  "sr": 0.023964,
+  "sr0": 0.020681,
+  "n_trials": 4,
+  "T": 2589,
+  "skew": 6.054379,
+  "kurt": 134.724425
+ },
+ "pbo": {
+  "pbo": 0.286,
+  "n_comb": 2000,
+  "logit_median": 1.386294
+ },
+ "subperiods_sharpe": [
+  0.150727,
+  -0.258433,
+  0.746981
+ ],
+ "boot_p": 0.142857,
+ "placebo": {
+  "obs": 0.017721,
+  "p": 0.129568,
+  "null_mean": -0.00043,
+  "null_p95": 0.022062
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.281312,
+  "ret_ann": 0.014207,
+  "vol_ann": 0.050503,
+  "sortino_ann": 0.330973,
+  "max_dd": -0.119586,
+  "turnover_ann": 1.98773,
+  "hit": 0.512963,
+  "exposure": 0.118317,
+  "cost_ann": 0.000596,
+  "carry_ann": 0.0,
+  "nw_t": 1.124476,
+  "T": 4564
+ },
+ "notes": "EIA NYMEX contract 2, roll-stitched; long spread = long RBOB, short HO, equal dollars.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.57 < 0.95",
+  "bootstrap p 0.143 > 0.05",
+  "placebo p 0.130 > 0.05"
+ ]
+}

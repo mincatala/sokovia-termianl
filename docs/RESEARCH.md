@@ -139,6 +139,8 @@ Nothing has passed. Every line is out of sample, net of costs; details in `resea
 | HB26 equity leads credit (sign of SPY's day-t return held in IEF-hedged HYG/LQD on t+1 or t+2) | rejected 26 Dec 2026: OOS −1.72. The lead was real in 2008-2015 (HYG: corr +0.11, gross Sharpe 0.69) and reversed in 2016-2025 (corr −0.08, gross −0.77): electronic bond trading and ETF liquidity closed the lag. |
 | HB27 US leads the world (sign of last month's S&P 500 return held in EFA/EEM next month) | rejected 26 Dec 2026: OOS −0.19, DSR 0.04, PBO 0.59, placebo 0.49. |
 | HB28 cointegrated pairs (8 economically linked ETF pairs, monthly OLS hedge ratio + Engle-Granger, 60-day z, entry 1.5/2.0, exit at 0) | rejected 26 Dec 2026: OOS −0.13, DSR 0.05, PBO 0.39, placebo 0.50. Worked gross in 2003-2014 (EWA/EWC +0.81, LQD/IEF +0.52, EWG/EWQ +0.39) and faded to about 0 after 2015, when the cointegration test rarely passes (time in market 0-12 %). GLD/SLV loses in both halves. |
+| HB29 3-2-1 crack spread reversion (EIA NYMEX contract 2, roll-stitched, z vs 60/250 days) | rejected 26 Dec 2026: OOS −0.17, DSR 0.05, PBO 0.73. |
+| HB30 gasoline vs heating oil spread reversion | rejected 26 Dec 2026: OOS 0.38 (z 2.0, 250 days), DSR 0.57, boot p 0.14, placebo 0.13; subperiods +0.15 / −0.26 / +0.75. Near miss; EIA data stop in Apr 2024, so a re-test needs another source of contract prices. |
 
 Reading: the textbook premia (trend, carry, momentum, positioning) are weak or gone in liquid ETFs and futures
 since 2000 once costs, out-of-sample selection and every trial are counted. H2 and H7 are the only ones near the
