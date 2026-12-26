@@ -1940,3 +1940,35 @@ def hb62_thin_futures_residual_continuation(hid="HB62_thin_futures_residual_cont
 
 
 EXPERIMENTS["HB62_thin_futures_residual_continuation"] = hb62_thin_futures_residual_continuation
+
+
+# HB63: leveraged VIX ETP drag, short UVXY / long L x VIXY held statically between rebalances
+def _drag_book(C, h, borrow=0.063, tc_bp=4.0):
+    ch = pd.Timestamp("2018-02-28")
+    idx = C.index; ru, rv = C.UVXY.pct_change().fillna(0.0), C.VIXY.pct_change().fillna(0.0)
+    vu = vv = 0.0; last = -10 ** 9
+    pnl, gross, cost, posn = (np.zeros(len(idx)) for _ in range(4))
+    for i, t in enumerate(idx):
+        g = vu * ru.iloc[i] + vv * rv.iloc[i]            # yesterday's holdings move with today's return
+        vu *= 1 + ru.iloc[i]; vv *= 1 + rv.iloc[i]
+        c = abs(vu) * borrow / 252
+        L = 2.0 if t < ch else 1.5
+        if i - last >= h or (t == ch):
+            c += tc_bp * 1e-4 * (abs(-1.0 - vu) + abs(L - vv)); vu, vv, last = -1.0, L, i
+        gross[i], cost[i], pnl[i], posn[i] = g, c, g - c, 1.0
+    ix = idx + pd.Timedelta(hours=21)
+    f = lambda a: pd.Series(a, index=ix)
+    return bt.Result(f(pnl), f(gross), f(cost), f(gross * 0), f(posn), 252)
+
+
+def hb63_uvxy_drag_static_pair(hid="HB63_uvxy_drag_static_pair"):
+    d = _hist("yahoo_vix_etp").copy(); d["d"] = pd.to_datetime(d.ts, utc=True).dt.tz_localize(None).dt.normalize()
+    C = d.drop_duplicates(["sym", "d"], keep="last").pivot(index="d", columns="sym", values="ac")[["UVXY", "VIXY"]].dropna()
+    res = {f"h{h}": _drag_book(C, h) for h in (5, 10, 21)}
+    x2 = {f"h{h}": round(stats.sharpe(_drag_book(C, h, borrow=0.126, tc_bp=8.0).pnl) * np.sqrt(252), 2) for h in (5, 10, 21)}
+    gr = {k: round(stats.sharpe(r.gross) * np.sqrt(252), 2) for k, r in res.items()}
+    notes = f"Short 1 $ UVXY / long L $ VIXY, static between rebalances. Full-sample annualised Sharpe gross {gr}; at 2x borrow and costs {x2}."
+    return gate.evaluate(hid, res, ppy=252, placebo_fn=None, horizon=5, holdout_days=365, notes=notes)
+
+
+EXPERIMENTS["HB63_uvxy_drag_static_pair"] = hb63_uvxy_drag_static_pair
