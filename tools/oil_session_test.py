@@ -54,6 +54,11 @@ at(13, 30)                     # 08:30 ET: before the open
 M5.tick(con, mids)
 check("no entry before 09:00 ET", len(M5.open_trades(con)) == 0)
 at(14, 1)                      # 09:01 ET
+M5.BOOKS = {"retail"}          # default since 26 Dec: original and variant retired
+M5.tick(con, mids)
+M5.tick_v2(con, mids)
+check("retired books open nothing by default", len(M5.open_trades(con, "*")) == 0)
+M5.BOOKS = {"original", "variant", "retail"}   # the rest of the test checks their rules (OIL_BOOKS turns them back on)
 M5.tick(con, mids)
 check("entries at the open (2 books' original: WTI + Brent)", len(M5.open_trades(con)) == 2)
 at(19, 30)                     # 14:30 ET: still open
