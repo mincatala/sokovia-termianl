@@ -73,5 +73,28 @@ def main(work):
     print('TOTALSA', len(t), t.ts.min().date(), t.ts.max().date())
 
 
+
+
+def confirm(csv_path):
+    """Confirmation sample (never used to design or tune): releases from Apr 2023 in the second public FF file
+    (huggingface.co/datasets/obrotowy/Forex_Factory_Calendar, to Apr 2025; times in Tehran time, converted to New York).
+    Written to research-hist/ff_consensus_2325.parquet, apart from the development file."""
+    d = pd.read_csv(csv_path, dtype=str, usecols=['DateTime', 'Currency', 'Event', 'Actual', 'Forecast', 'Previous'])
+    d = d[(d.Currency == 'USD') & d.Event.isin(TITLES)].copy()
+    d['key'] = d.Event.map(TITLES)
+    d['ts'] = pd.to_datetime(d.DateTime, utc=True).dt.tz_convert('America/New_York').dt.tz_localize(None)
+    d = d[d.ts >= '2023-04-01']
+    for a, b in [('Actual', 'actual'), ('Forecast', 'cons'), ('Previous', 'prev')]:
+        d[b] = d[a].map(num)
+    d['ref'] = [ref_period(k, t) for k, t in zip(d.key, d.ts)]
+    d = d[['key', 'ts', 'ref', 'actual', 'cons', 'prev']].dropna(subset=['actual', 'cons']).sort_values(['key', 'ts'])
+    d = d[~d.duplicated(['key', 'ref'], keep='last')].reset_index(drop=True)
+    d.to_parquet(OUT + 'ff_consensus_2325.parquet', index=False)
+    print(d.groupby('key').agg(n=('ref', 'size'), first=('ref', 'min'), last=('ref', 'max')).to_string())
+
+
 if __name__ == '__main__':
-    main(sys.argv[1])
+    if sys.argv[1] == 'confirm':
+        confirm(sys.argv[2])
+    else:
+        main(sys.argv[1])
