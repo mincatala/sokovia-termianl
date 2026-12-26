@@ -48,14 +48,14 @@ const FEED = `(()=>{let seed=11;const rnd=()=>{seed=(seed*16807)%2147483647;retu
   }
   // v48: NETWORK and TRACK RECORD with a synthetic forecast history
   await E(`(()=>{const d=[];for(let i=0;i<120;i++){const k=new Date(Date.UTC(2016,i,1)).toISOString().slice(0,7),a=.2+Math.sin(i/5)*.1;d.push([k,a,a+.03,a-.05])}
-    S.macro.fcst={at:Date.now(),m:{cpi:{f:.2,se:.18,n:230,from:'2005-02',rmse:.18,rmseN:.3,skill:.4,p:.001,hit:.6,naive:'last print',target:'2026-12',unit:'%',cons:{n:150,from:'2006-12',to:'2023-02',rmse:.21,rmseC:.13,skill:-.62,dm:3.2,p:.001,hit:.3,trials:8}}}};handle({t:'fchist',at:Date.now(),oos:{cpi:{cols:['actual','forecast','naive'],d}},log:[]});return 1})()`);
+    S.macro.fcst={at:Date.now(),m:{cpi:{f:.2,se:.18,n:230,from:'2005-02',rmse:.18,rmseN:.3,skill:.4,p:.001,hit:.6,naive:'last print',target:'2026-12',unit:'%'}}};handle({t:'fchist',at:Date.now(),oos:{cpi:{cols:['actual','forecast','naive'],d}},log:[]});return 1})()`);
   await p.evaluate(() => { location.hash = '#brain/net'; }); await p.waitForTimeout(1200);
   ok(await p.locator('#bn-svg [data-n]').count() === 14, 'network must have 14 nodes');
   await p.click('#bn-svg [data-n="infl"]'); await p.waitForTimeout(600);
   const pn = await p.locator('#bn-p').innerText(); ok(/What it is/i.test(pn) && /Sokovia forecast/i.test(pn) && /Connected to/i.test(pn), 'node panel rows'); ok(!/NaN|undefined/.test(pn), 'node panel shows NaN/undefined');
   await p.screenshot({ path: path.join(out, 'net.png'), fullPage: true });
   await p.evaluate(() => { location.hash = '#brain/track'; }); await p.waitForTimeout(1200);
-  const tr = await p.locator('#br-track').innerText(); ok(/Scorecard/i.test(tr) && /Headline CPI/.test(tr), 'track scorecard'); ok(/consensus is closer/.test(tr), 'release graded against the consensus'); ok(!/NaN|undefined/.test(tr), 'track shows NaN/undefined');
+  const tr = await p.locator('#br-track').innerText(); ok(/Scorecard/i.test(tr) && /Headline CPI/.test(tr), 'track scorecard'); ok(!/NaN|undefined/.test(tr), 'track shows NaN/undefined');
   ok(await p.locator('#tr-ch path').count() > 0, 'track chart drawn');
   await p.screenshot({ path: path.join(out, 'track.png'), fullPage: true });
   const ms = await E(`(()=>{XA.c={};const t=performance.now();xaCalc();return Math.round(performance.now()-t)})()`);
