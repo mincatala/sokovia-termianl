@@ -48,6 +48,7 @@ const REC_T = {
   chain: [60 * 60e3, () => '', (o) => o],
   nowc: [0, () => '', (o) => o],
   ecal: [60 * 60e3, () => '', (o) => o],
+  swu: [0, () => '', (o) => ({ asof: o.asof, rg: o.rg, cnt: Object.fromEntries(Object.entries(o.cnt || {}).map(([k, a]) => [k, a[a.length - 1]])), sig: (o.rows || []).filter((r) => r.st?.length).map((r) => [r.s, r.st.join('+'), r.c, r.rs, r.rv, r.gap, r.er || null]) })],
   dots: [0, () => '', (o) => o],
   mkt: [6 * 3600e3, () => '', (o) => o],
   macro: [0, () => '', (o) => (o.cached ? null : o)],
@@ -1944,6 +1945,8 @@ process.stdin.on('data', async (ch) => {
       if (c.cmd === 'hlsub') { hlLive(c.coin, c.interval); if (CF_COINS.includes(c.coin) && CF.sel !== c.coin) { CF.sel = c.coin; cfWalls(c.coin).then(cfEmit); } }
       if (c.cmd === 'mkt' && MKT.at) out({ t: 'mkt', at: MKT.at, d: MKT.d });
       if (c.cmd === 'xhist' && XH.d) out({ t: 'xhist', ...XH.d });
+      if (c.cmd === 'swu' && SW.d) out({ t: 'swu', ...SW.d, cached: true });
+      if (c.cmd === 'swbar' && SW.bars[c.s]) out({ t: 'swbar', s: c.s, b: SW.bars[c.s].slice(-130) });
       if (c.cmd === 'mhist') { const L = MRAW[c.id]; if (L) out({ t: 'mhist', id: c.id, L0: L[0][0], L: L.map((x) => r42(x[1])) }); }
       if (c.cmd === 'pmhist') { const m = PM.markets.get(c.id) || [...PM.earn.values()].find((x) => x.id === c.id); if (m?.token) out({ t: 'pmhist', id: c.id, h: c.h, pts: await pmHistory(m.token, c.h) }); }
     } catch {}
@@ -2035,6 +2038,187 @@ async function mktLoad() {
   status('Mercado (Yahoo)', bad.length > MKT_SYMS.length / 2 ? 'error' : 'ok', `${ok}/${MKT_SYMS.length} daily series` + (bad.length ? ' · failing ' + bad.slice(0, 5).join(', ') : ''));
 }
 
+/* ---------- STOCK SCANNER (v63): US stocks ≥ US$1 bn, daily OHLCV from Yahoo, setups after the US close ----------
+   Universe from the Nasdaq screener once a day (common stocks and ADRs ≥ US$1 bn, price ≥ $5, top SW_N by dollar volume).
+   Bars (split-adjusted OHLCV, last SW_KEEP sessions) are cached in ~/.terminal-geomacro/swu/bars.json.gz; after the first
+   2-year load only the last month is fetched. Setups use completed sessions only (a bar is final after 16:20 New York).
+   → {t:'swu'} with the full table (local); the page shares a slim copy as live/swu. Descriptive: no setup here has passed
+   the research gate; the forward point-in-time record of every day's signals goes to db/raw/swu. */
+const SW_N = 2500, SW_KEEP = 400, SW_H = 140, SW_FWD = 10;
+const SW = { dir: path.join(DIR, 'swu'), univ: null, uat: 0, bars: {}, at: 0, d: null, busy: false, earn: new Map() };
+const etNow = (t = Date.now()) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short' }).formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+  return { d: `${p.year}-${p.month}-${p.day}`, hm: +p.hour * 60 + +p.minute, wk: p.weekday !== 'Sat' && p.weekday !== 'Sun' };
+};
+const swNum = (s) => +String(s ?? '').replace(/[$,%\s]/g, '') || 0;
+async function swUniverse() {
+  const j = await getJSON('https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=10000&offset=0&download=true', { headers: NASDAQ_H, timeout: 60000 });
+  const rows = j?.data?.rows || j?.data?.table?.rows || [];
+  const U = [];
+  for (const r of rows) {
+    const s = String(r.symbol || '').trim(), nm = String(r.name || '').trim();
+    if (!/^[A-Z]{1,5}([./][A-Z])?$/.test(s)) continue;
+    if (/warrant|\bunits?\b|\brights?\b|preferred|each representing|notes due|debentures?|subordinated|\d+(\.\d+)?\s?%/i.test(nm)) continue;
+    const mc = swNum(r.marketCap), px = swNum(r.lastsale), vol = swNum(r.volume);
+    if (mc < 1e9 || px < 5) continue;
+    U.push({ s: s.replace(/[./]/, '-'), n: nm.replace(/\s+(Common Stock|Ordinary Shares|Class [A-C] (Common|Ordinary) (Stock|Shares?)|Common Shares|American Depositary Shares?|Sponsored ADR)\b.*$/i, '').slice(0, 42), mc: Math.round(mc / 1e8) / 10, sec: String(r.sector || '').slice(0, 28), ind: String(r.industry || '').slice(0, 48), dv: px * vol });
+  }
+  U.sort((a, b) => b.dv - a.dv);
+  return U.slice(0, SW_N).map(({ dv, ...u }) => u);
+}
+async function swYahoo(sym, range) {
+  const j = await getJSON(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=1d&includePrePost=false`, { headers: UA, timeout: 20000 });
+  const r = j?.chart?.result?.[0]; if (!r?.timestamp) throw new Error(j?.chart?.error?.description || 'no data');
+  const q = r.indicators?.quote?.[0] || {}, B = [], p6 = (x) => +x.toPrecision(6);
+  r.timestamp.forEach((t, i) => {
+    const o = q.open?.[i], h = q.high?.[i], l = q.low?.[i], c = q.close?.[i];
+    if ([o, h, l, c].every((x) => x != null && isFinite(x) && x > 0)) B.push([new Date(t * 1000).toISOString().slice(0, 10), p6(o), p6(Math.max(h, o, c)), p6(Math.min(l, o, c)), p6(c), q.volume?.[i] || 0]);
+  });
+  return B;
+}
+async function swPool(items, n, fn) { let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const k = i++; await fn(items[k], k); } })); }
+// sliding max / min over the last w values ending at i (inclusive)
+function swSlide(a, w, mx) {
+  const out = new Array(a.length), dq = [];
+  for (let i = 0; i < a.length; i++) {
+    while (dq.length && (mx ? a[dq[dq.length - 1]] <= a[i] : a[dq[dq.length - 1]] >= a[i])) dq.pop();
+    dq.push(i); if (dq[0] <= i - w) dq.shift(); out[i] = a[dq[0]];
+  }
+  return out;
+}
+// indicators of one symbol, on its own bars
+function swInd(b) {
+  const n = b.length, o = b.map((x) => x[1]), h = b.map((x) => x[2]), l = b.map((x) => x[3]), c = b.map((x) => x[4]), v = b.map((x) => x[5]);
+  const P = (f) => { const p = [0]; for (let i = 0; i < n; i++) p.push(p[i] + f(i)); return p; };
+  const pc = P((i) => c[i]), pv = P((i) => v[i]), pdv = P((i) => c[i] * v[i]), padr = P((i) => h[i] / l[i] - 1);
+  const ptr = P((i) => (i ? Math.max(h[i] - l[i], Math.abs(h[i] - c[i - 1]), Math.abs(l[i] - c[i - 1])) : h[i] - l[i]));
+  const avg = (p, w, i) => (i + 1 >= w ? (p[i + 1] - p[i + 1 - w]) / w : null);
+  const rsi = new Array(n).fill(null); { let ag = 0, al = 0; for (let i = 1; i < n; i++) { const d = c[i] - c[i - 1], g = Math.max(d, 0), lo = Math.max(-d, 0); if (i <= 2) { ag += g / 2; al += lo / 2; } else { ag = (ag + g) / 2; al = (al + lo) / 2; } if (i >= 2) rsi[i] = al === 0 ? 100 : 100 - 100 / (1 + ag / al); } }
+  return { n, o, h, l, c, v, avg, pc, pv, pdv, padr, ptr, rsi, mxC: swSlide(c, 251, true), mnC: swSlide(c, 251, false), mxH: swSlide(h, 252, true), mnL: swSlide(l, 252, false), mxH10: swSlide(h, 10, true), mnL10: swSlide(l, 10, false), mnL20: swSlide(l, 20, false), ix: new Map(b.map((x, i) => [x[0], i])) };
+}
+const SW_R = (x, d = 2) => (x == null || !isFinite(x) ? null : Math.round(x * 10 ** d) / 10 ** d);
+const swPx = (x) => SW_R(x, x >= 1 ? 2 : 4);
+function swCompute() {
+  const e = etNow(), cut = e.wk && e.hm < 16 * 60 + 20 ? e.d : '9999-12-31';
+  const B = {}; for (const s in SW.bars) { const a = SW.bars[s].filter((x) => x[0] < cut); if (a.length >= 60) B[s] = a; }
+  if (!B.SPY) throw new Error('no SPY bars');
+  const days = B.SPY.map((x) => x[0]).slice(-(SW_H + 1)), D = days.length, asof = days[D - 1];
+  const meta = new Map(SW.univ.map((u) => [u.s, u])), syms = Object.keys(B).filter((s) => meta.has(s));
+  const I = {}; for (const s of [...syms, 'SPY']) I[s] = swInd(B[s]);
+  // regime per day: SPY vs 200-day; Kullamägi filter = 10-day average above the 20-day, both rising
+  const sp = I.SPY, rg = days.map((d) => { const i = sp.ix.get(d), a = (w, k) => sp.avg(sp.pc, w, k); const s200 = a(200, i), k10 = a(10, i), k20 = a(20, i);
+    const kf = k10 > k20 && k10 > a(10, i - 1) && k20 > a(20, i - 1); return { c: sp.c[i], s200, kf, up: sp.c[i] > s200 }; });
+  // RS composite per (symbol, day) → percentile across the universe that day
+  const rs = {}, rawRs = days.map(() => []);
+  for (const s of syms) { const X = I[s]; rs[s] = new Array(D).fill(null);
+    days.forEach((d, k) => { const i = X.ix.get(d); if (i == null || i < 126) return; const r = (m) => (i >= m ? X.c[i] / X.c[i - m] - 1 : null);
+      const r189 = r(189) ?? r(126), r252 = r(252) ?? r189; rawRs[k].push([s, 2 * r(63) + r(126) + r189 + r252]); }); }
+  rawRs.forEach((a, k) => { a.sort((x, y) => x[1] - y[1]); a.forEach(([s], j) => { rs[s][k] = Math.max(1, Math.min(99, Math.round((j + 0.5) / a.length * 100))); }); });
+  const SET = ['brk', 'ep', 'vcp', 'pb', 'bd'], cnt = Object.fromEntries(SET.map((k) => [k, new Array(D).fill(0)])), sig = Object.fromEntries(SET.map((k) => [k, []]));
+  const b50 = new Array(D).fill(0), b200 = new Array(D).fill(0), nb = new Array(D).fill(0), uf = days.map(() => []);
+  const rows = [], cand = Object.fromEntries(SET.map((k) => [k, []]));
+  const earnOf = (s) => { const a = (SW.earn.get(s) || []).filter((x) => x.d >= days[Math.max(0, D - 4)]).sort((x, y) => (x.d < y.d ? -1 : 1)); return a.find((x) => x.d >= asof) || a[a.length - 1] || null; };
+  for (const s of syms) {
+    const X = I[s], { o, h, l, c, v, avg } = X;
+    days.forEach((d, k) => {
+      const i = X.ix.get(d); if (i == null || i < 20) return;
+      const sma = (w) => avg(X.pc, w, i), s50 = sma(50), s150 = sma(150), s200 = sma(200), s200p = i >= 220 ? avg(X.pc, 200, i - 20) : null;
+      const atr = avg(X.ptr, 14, i), adr = avg(X.padr, 20, i), dv20 = avg(X.pdv, 20, i), vol50 = i >= 51 ? (X.pv[i] - X.pv[i - 50]) / 50 : null, v10 = avg(X.pv, 10, i);
+      const R = rs[s][k], rv = vol50 ? v[i] / vol50 : null, gap = o[i] / c[i - 1] - 1, rng10 = (X.mxH10[i] - X.mnL10[i]) / c[i];
+      nb[k]++; if (s50 != null && c[i] > s50) b50[k]++; if (s200 != null && c[i] > s200) b200[k]++;
+      const f = i + SW_FWD < X.n ? X.c[i + SW_FWD] / o[i + 1] - 1 : null; if (f != null) uf[k].push(f);
+      const liq = dv20 >= 10e6 && c[i] >= 5;
+      const tt = s200 != null && s200p != null && R != null && c[i] > s150 && c[i] > s200 && s150 > s200 && s200 > s200p && s50 > s150 && c[i] > s50 && c[i] >= 1.3 * X.mnL[i] && c[i] >= 0.75 * X.mxH[i] && R >= 70;
+      const st = [];
+      if (liq && i >= 120 && R != null && R >= 80 && c[i] > X.mxC[i - 1]) st.push('brk');
+      if (liq && vol50 && gap >= 0.04 && v[i] >= 3 * vol50) st.push('ep');
+      if (liq && tt && !st.includes('brk') && rng10 <= Math.min(0.12, 2.5 * adr) && c[i] >= 0.85 * X.mxH[i] && v10 < vol50) st.push('vcp');
+      if (liq && s200 != null && c[i] > s200 && X.rsi[i] != null && X.rsi[i] < 10 && R != null && R >= 60) st.push('pb');
+      if (liq && i >= 120 && R != null && R <= 20 && c[i] < X.mnC[i - 1] && c[i] < (s200 ?? s50)) st.push('bd');
+      for (const t of st) { cnt[t][k]++; if (f != null) sig[t].push([k, f, rg[k].up ? 1 : 0]); }
+      if (k !== D - 1) return;
+      // today's row
+      const r = (m) => (i >= m ? SW_R((c[i] / c[i - m] - 1) * 100, 1) : null), m = meta.get(s), er = earnOf(s);
+      const L = {}, lv = (t, trg, stp, tgt, x) => { L[t] = [swPx(trg), swPx(stp), swPx(tgt), ...(x != null ? [swPx(x)] : [])]; };
+      if (st.includes('brk')) { const stp = h[i] - 2 * atr; lv('brk', h[i], stp, h[i] + 2 * (h[i] - stp), X.mnL20[i]); }
+      if (st.includes('ep')) lv('ep', h[i], l[i], h[i] + 2 * (h[i] - l[i]));
+      if (st.includes('vcp')) lv('vcp', X.mxH10[i], X.mnL10[i], X.mxH10[i] + 2 * (X.mxH10[i] - X.mnL10[i]));
+      if (st.includes('pb')) lv('pb', c[i], c[i] - 2 * atr, avg(X.pc, 5, i));
+      if (st.includes('bd')) { const stp = l[i] + 2 * atr; lv('bd', l[i], stp, l[i] - 2 * (stp - l[i])); }
+      const row = { s, n: m.n, sec: m.sec, ind: m.ind, mc: m.mc, c: swPx(c[i]), ch: SW_R((c[i] / c[i - 1] - 1) * 100, 2), gap: SW_R(gap * 100, 1), rv: SW_R(rv, 1), rs: R,
+        h52: SW_R((c[i] / X.mxH[i] - 1) * 100, 1), atr: SW_R(atr / c[i] * 100, 1), adr: SW_R(adr * 100, 1), rsi2: SW_R(X.rsi[i], 0), rng: SW_R(rng10 * 100, 1), tt: tt ? 1 : 0,
+        a50: s50 != null && c[i] > s50 ? 1 : 0, a200: s200 != null && c[i] > s200 ? 1 : 0, dv: SW_R(dv20 / 1e6, 0), r1: r(21), r3: r(63), r6: r(126), st, L, nb: X.n };
+      if (er) { row.er = er.d; if (er.tm) row.et = er.tm; }
+      rows.push(row);
+      const sc = { brk: R + 10 * Math.min(rv || 0, 3), ep: gap * 100 * Math.min(rv || 0, 10) / 3 + (er && er.d <= asof && er.d >= days[D - 2] ? 10 : 0), vcp: (R || 0) + 30 * (1 - rng10 / 0.12), pb: (R || 0) + 10 - (X.rsi[i] || 0), bd: 100 - (R || 0) + 10 * Math.min(rv || 0, 3) };
+      for (const t of st) cand[t].push({ s, sc: SW_R(sc[t], 1) });
+    });
+  }
+  const uMean = uf.map((a) => (a.length ? mean(a) : null));
+  // forward stats of past signals: entry at the next open, exit at the close SW_FWD sessions later; excess vs the universe
+  // average of the same trade that day; t clustered by day (overlapping windows still flatter it: in-sample, survivors)
+  const stat = (A, sh) => { if (A.length < 5) return { n: A.length }; const g = sh ? -1 : 1, rr = A.map((x) => g * x[1]).sort((a, b) => a - b);
+    const byDay = new Map(); A.forEach(([k, f]) => { const e2 = g * (f - (uMean[k] ?? 0)); byDay.set(k, [...(byDay.get(k) || []), e2]); });
+    const dm = [...byDay.values()].map(mean), m = mean(A.map(([k, f]) => g * (f - (uMean[k] ?? 0))));
+    return { n: A.length, days: dm.length, mean: SW_R(mean(rr) * 100, 2), med: SW_R(rr[rr.length >> 1] * 100, 2), hit: SW_R(rr.filter((x) => x > 0).length / rr.length * 100, 0), ex: SW_R(m * 100, 2), t: dm.length > 2 ? SW_R(mean(dm) / (sd(dm) / Math.sqrt(dm.length)), 1) : null }; };
+  const todayUp = rg[D - 1].up ? 1 : 0;
+  const stats = Object.fromEntries(SET.map((t) => [t, { all: stat(sig[t], t === 'bd'), rg: stat(sig[t].filter((x) => x[2] === todayUp), t === 'bd') }]));
+  for (const t of SET) { cand[t].sort((a, b) => b.sc - a.sc); cand[t] = cand[t].slice(0, 12); cand[t].slice(0, 8).forEach((x) => { const X = I[x.s]; x.k = X.c.slice(-60).map(swPx); }); }
+  const norm = Object.fromEntries(SET.map((t) => { const a = cnt[t].slice(0, -1), srt = [...a].sort((x, y) => x - y); return [t, { med: srt[srt.length >> 1] ?? 0, mean: SW_R(mean(a), 1), sd: SW_R(sd(a), 1), p90: srt[Math.floor(srt.length * 0.9)] ?? 0 }]; }));
+  rows.sort((a, b) => (b.rs ?? 0) - (a.rs ?? 0));
+  const R0 = rg[D - 1];
+  return { asof, at: Date.now(), univ: SW.univ.length, n: rows.length, fwd: SW_FWD, days, spy: rg.map((x) => swPx(x.c)), b50: b50.map((x, k) => SW_R(x / (nb[k] || 1) * 100, 0)), b200: b200.map((x, k) => SW_R(x / (nb[k] || 1) * 100, 0)),
+    cnt, norm, stats, cand, rg: { c: swPx(R0.c), s200: swPx(R0.s200), up: R0.up ? 1 : 0, kf: R0.kf ? 1 : 0 }, rows };
+}
+async function swLoad() {
+  if (SW.busy) return; SW.busy = true;
+  try {
+    if (!SW.univ || Date.now() - SW.uat > 20 * 3600e3) {
+      try { const U = await swUniverse(); if (U.length < 300) throw new Error('only ' + U.length + ' stocks'); SW.univ = U; SW.uat = Date.now(); fs.writeFileSync(path.join(SW.dir, 'univ.json'), JSON.stringify({ at: SW.uat, u: U })); status('Stock universe (Nasdaq)', 'ok', U.length + ' US stocks ≥ $1 bn'); }
+      catch (e) { status('Stock universe (Nasdaq)', 'error', e.message + (SW.univ ? ' · using the list of ' + new Date(SW.uat).toISOString().slice(0, 10) : '')); }
+    }
+    if (!SW.univ) throw new Error('no stock universe (Nasdaq screener)');
+    const syms = ['SPY', ...SW.univ.map((u) => u.s)], keep = new Set(syms), bad = [];
+    for (const s in SW.bars) if (!keep.has(s)) delete SW.bars[s];
+    let ok = 0, pause = 0, t0 = Date.now();
+    await swPool(syms, 4, async (s) => {
+      const old = SW.bars[s], last = old?.[old.length - 1]?.[0], age = last ? (Date.now() - Date.parse(last)) / 864e5 : 1e9;
+      const range = !old || old.length < 60 || age > 80 ? '2y' : age > 25 ? '6mo' : '1mo';
+      let done = false;
+      for (let a = 0; a < 3 && !done; a++) {
+        if (pause > Date.now()) await sleep(pause - Date.now());
+        try {
+          let n = await swYahoo(s, range);
+          if (old && range !== '2y') {
+            const om = new Map(old.map((x) => [x[0], x[4]]));
+            if (n.some((x) => om.has(x[0]) && Math.abs(x[4] / om.get(x[0]) - 1) > 0.02)) n = await swYahoo(s, '2y'); // split or restatement since the cache
+            else { const m = new Map(old.map((x) => [x[0], x])); n.forEach((x) => m.set(x[0], x)); n = [...m.values()].sort((x, y) => (x[0] < y[0] ? -1 : 1)); }
+          }
+          SW.bars[s] = n.slice(-SW_KEEP); ok++; done = true;
+        } catch (e) { if (/429/.test(e.message)) pause = Date.now() + 60000; else if (/Not Found|no data|delisted|404/i.test(e.message)) break; else await sleep(1500); }
+      }
+      if (!done) bad.push(s);
+      await sleep(120);
+    });
+    try { fs.writeFileSync(path.join(SW.dir, 'bars.json.gz'), zlib.gzipSync(JSON.stringify({ at: Date.now(), b: SW.bars }))); } catch {}
+    SW.d = swCompute(); SW.at = SW.d.at;
+    try { fs.writeFileSync(path.join(SW.dir, 'last.json'), JSON.stringify(SW.d)); } catch {}
+    out({ t: 'swu', ...SW.d });
+    status('Stock scanner (Yahoo)', bad.length > syms.length / 3 ? 'error' : 'ok', `${SW.d.n} stocks · session ${SW.d.asof} · ${Math.round((Date.now() - t0) / 1000)} s` + (bad.length ? ` · ${bad.length} failing (${bad.slice(0, 4).join(', ')})` : ''));
+  } finally { SW.busy = false; }
+}
+function startSwu() {
+  try { fs.mkdirSync(SW.dir, { recursive: true }); } catch {}
+  try { const u = JSON.parse(fs.readFileSync(path.join(SW.dir, 'univ.json'), 'utf8')); if (u?.u?.length) { SW.univ = u.u; SW.uat = u.at; } } catch {}
+  try { const b = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(SW.dir, 'bars.json.gz'))).toString()); if (b?.b) SW.bars = b.b; } catch {}
+  try { const d = JSON.parse(fs.readFileSync(path.join(SW.dir, 'last.json'), 'utf8')); if (d?.rows) { SW.d = d; SW.at = d.at; out({ t: 'swu', ...d, cached: true }); } } catch {}
+  // run when the last final session is missing (after 16:20 New York on a weekday), and at most every 20 h otherwise
+  const due = () => { if (SW.busy) return false; const e = etNow(), fin = e.wk && e.hm >= 16 * 60 + 20; const age = Date.now() - SW.at;
+    return !SW.d || (fin && SW.d.asof < e.d && age > 3 * 3600e3) || (e.wk && age > 20 * 3600e3); };
+  const run = () => swLoad().catch((e) => status('Stock scanner (Yahoo)', 'error', e.message));
+  setTimeout(() => { if (due()) run(); }, 120000);
+  setInterval(() => { if (due()) run(); }, 20 * 60000);
+}
 /* ---------- LIVE QUOTES for the Charts watchlist (Yahoo, on request, at most every 45 s): US yields, Treasury futures, dollar, volatility ---------- */
 const YQ_SYMS = ['^IRX', '2YY=F', '5YY=F', '10Y=F', '30Y=F', '^TNX', '^FVX', '^TYX', 'ZT=F', 'ZF=F', 'ZN=F', 'ZB=F', 'DX-Y.NYB', '^VIX', '^MOVE'];
 const YQ = { q: {}, at: 0, busy: false };
@@ -2735,6 +2919,7 @@ function startEarnings() {
         const j = await getJSON(`https://api.nasdaq.com/api/calendar/earnings?date=${day}`, { headers: NASDAQ_H });
         for (const r of j?.data?.rows || []) {
           const mc = +String(r.marketCap || '').replace(/[$,]/g, '') || 0;
+          if (mc >= 1e9 && r.symbol) { const k = String(r.symbol).replace(/[./]/, '-'), a = (SW.earn.get(k) || []).filter((x) => x.d !== day); a.push({ d: day, tm: String(r.time || '').replace('time-', '').replace('not-supplied', '') }); SW.earn.set(k, a.slice(-6)); }
           if (mc < 2e10 && !FOCUS_ALL.has(r.symbol)) continue;
           rows.push({ d: day, tk: r.symbol, name: String(r.name || '').replace(/,? (Inc|Corporation|Corp|plc|Ltd|Limited|Company|Co)\.?$/, '').slice(0, 30), mc: Math.round(mc / 1e9), time: String(r.time || '').replace('time-', ''), est: r.epsForecast || '', n: +r.noOfEsts || 0, ly: r.lastYearEPS || '', eps: r.eps || '', sur: r.surprise || '', fq: r.fiscalQuarterEnding || '' });
         }
@@ -2863,7 +3048,7 @@ else {
     for (const l of lines) { try { const o = JSON.parse(l); if (o.t === 'news') recent.push({ ...o, tk: tokens(o.title || '') }); out({ ...o, old: true, replay: true }); } catch {} }
   } catch {}
   startHyperliquid(); startPolymarket(); startFeeds(); startTelegram(); startGdelt(); startFirms(); startAis(); startUsgs();
-  startMacro(); startNowcasts(); startPmHistory(); startMarket(); startCryptoFlow(); startChain(); startCmdty(); startOil();
+  startMacro(); startNowcasts(); startPmHistory(); startMarket(); startCryptoFlow(); startChain(); startCmdty(); startOil(); startSwu();
   setTimeout(hlUniverse, 8000); setInterval(hlUniverse, 5 * 60000);
   setInterval(scan, 60000); setTimeout(scan, 25000);
   detectOllama().then(aiLoop);

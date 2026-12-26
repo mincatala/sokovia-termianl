@@ -11,7 +11,7 @@ args=sys.argv[1:]
 warn_missing='--warn-missing' in args
 if warn_missing: args.remove('--warn-missing')
 # expected docs and their usual refresh, in hours (index.html DOCX)
-EXPECT={'macro':36,'mkt':36,'surp':168,'gex':36,'nowc':168,'fchist':168,'chain':48,'cmdty':48,'oil':36,'xhist':72,'treas':72,'ecal':72,'estado':36,'noticias':36}
+EXPECT={'macro':36,'mkt':36,'surp':168,'gex':36,'nowc':168,'fchist':168,'chain':48,'cmdty':48,'oil':36,'swu':84,'xhist':72,'treas':72,'ecal':72,'estado':36,'noticias':36}
 def ts(v):
     if isinstance(v,(int,float)): return v
     try: return datetime.fromisoformat(str(v).replace('Z','+00:00')).timestamp()*1000
@@ -28,7 +28,7 @@ for line in open(src,encoding='utf-8'):
     try:o=json.loads(line[i:])
     except Exception: continue
     if 'id' in o and o.get('data') is not None: docs[o['id']]=o['data']
-keep=['estado','noticias','conflictos','politicas','calendario','macro','poly','mkt','mkt_1','mkt_2','mkt_3','xhist','sect','ecal','treas','lev','gex','dots','surp','nowc','chain','cmdty','fchist','oil']
+keep=['estado','noticias','conflictos','politicas','calendario','macro','poly','mkt','mkt_1','mkt_2','mkt_3','xhist','sect','ecal','treas','lev','gex','dots','surp','nowc','chain','cmdty','fchist','oil','swu']
 warn=None
 if warn_missing:
     now=time.time()*1000
