@@ -531,3 +531,46 @@ def hb19_month_end_xgb_filter(hid="HB19_month_end_xgb_filter"):
 
 
 EXPERIMENTS["HB19_month_end_xgb_filter"] = hb19_month_end_xgb_filter
+
+
+def nikkei_div_days(idx):
+    """Last cum-dividend day and ex day for the March and September record dates (calendar known in advance)."""
+    cum, ex = [], []
+    loc = pd.Series(np.arange(len(idx)), index=idx)
+    for m, g in pd.Series(idx, index=idx).groupby(idx.tz_localize(None).to_period("M")):
+        if m.month not in (3, 9) or len(g) < 6:
+            continue
+        rec = loc[g.index[-1]]
+        lag = 3 if g.index[-1] < pd.Timestamp("2019-07-16", tz="UTC") else 2
+        cum.append(idx[rec - lag]); ex.append(idx[rec - lag + 1])
+    return pd.DatetimeIndex(cum), pd.DatetimeIndex(ex)
+
+
+def hb20_nikkei_dividend_reinvestment(hid="HB20_nikkei_dividend_reinvestment"):
+    d = _hist("n225_daily").copy(); d["ts"] = pd.to_datetime(d.ts, utc=True)
+    c = d.set_index("ts").c.sort_index()
+    r = np.log(c).diff().fillna(0.0)
+    cum, ex = nikkei_div_days(r.index)
+    pos = {}
+    p = pd.Series(0.0, index=r.index); p[cum] = 1.0
+    pos["long_cum"] = p.copy()
+    p[ex] = -1.0
+    pos["cum_long_ex_short"] = p
+
+    def book(p):
+        cost = p.diff().abs().fillna(0.0) * 2e-4
+        bench = p.expanding().mean().shift(1).fillna(0.0) * r
+        return bt.Result(p * r - cost - bench, p * r - bench, cost, r * 0, p, 252)
+
+    results = {k: book(v) for k, v in pos.items()}
+
+    def placebo(name):
+        p = pos[name]
+        rows = pd.Series(np.arange(len(p)), index=p.index)
+        return (lambda q: stats.sharpe(book(pd.Series(p.to_numpy()[q.to_numpy()], index=p.index)).pnl)), rows
+
+    return gate.evaluate(hid, results, ppy=252, placebo_fn=placebo, horizon=1, holdout_days=365,
+                         notes="Yahoo ^N225 closes; last cum-dividend day from the record date and the settlement cycle (T+3, T+2 from 16 Jul 2019).")
+
+
+EXPERIMENTS["HB20_nikkei_dividend_reinvestment"] = hb20_nikkei_dividend_reinvestment
