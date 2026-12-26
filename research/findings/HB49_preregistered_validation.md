@@ -47,3 +47,10 @@ Pau chose to open the 8 scheduled meetings of 2026 now for the validation report
 Rules applied exactly as frozen above (primary HB49 rule, HB50 short rule, secondary lines 1-3). From now on the clean
 one-shot test rests only on the 8 meetings of 2027, with the same pass conditions scaled to 8 meetings. 2026 results are
 reported in research/checks/fomc_cycle_pdf and in the PDF, and cannot be used again as unseen data.
+
+## 2027 calendar (26 Dec 2026, before any 2027 data exists)
+
+The Fed's 12 Nov 2026 release sets 8 meetings for 2027: Jan 26-27, Mar 16-17, Apr 27-28, Jun 8-9, Jul 27-28, Sep 14-15,
+Oct 26-27 and Nov 16-17. The October meeting is dedicated to strategy and has no usual policy announcement, so it is left
+out. The one-shot test therefore rests on 7 meetings (decision days Jan 27, Mar 17, Apr 28, Jun 9, Jul 28, Sep 15,
+Nov 17), with the same pass conditions. Dates added to research-hist/fomc_scheduled.csv.
