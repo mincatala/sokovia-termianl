@@ -148,6 +148,8 @@ Nothing has passed. Every line is out of sample, net of costs; details in `resea
 | HB34 oil leads TIPS breakevens (TIP minus IEF beta on t+1 in the sign of XLE/USO on t) | rejected 26 Dec 2026 on DSR only: best XLE with |r| > 1σ OOS 0.47, subperiods 0.31/0.44/0.66, PBO 0.0005, boot p 0.040, DSR 0.67. Gross Sharpe 1.2-1.5 in both decades; 1.5 bp per change takes most of it (net +1.8 %/yr and +1.4 %/yr on a 3.7 %-vol spread). Holdout 2026 unopened: re-test on 2027 data. |
 | HB35 stocks lead Treasuries (IEF/TLT on t+1 in the sign of SPY on t) | rejected 26 Dec 2026: OOS 0.28, DSR 0.58, PBO 0.61, boot p 0.11. |
 | HB36 equity next-day reversal (fade SPY / 30-ETF basket, every day or > 1σ) | rejected 26 Dec 2026: OOS 0.10, DSR 0.25, PBO 0.77. The reversal pays in crashes (2008 +37-47 %, 2020 +29 %, 2009 +20 %) and loses in calm trending years (2022-2024 −6 to −14 %); without 2008 and 2020 the Sharpe is 0.02-0.22. It behaves like a long-volatility crisis trade, not a steady edge. |
+| Weekly lead-lag scan 26 Dec 2026 (45 ETFs, weekly returns, lags 1/2/4 weeks, 5,940 tests, BH 2004-2014 then p < 0.01 2015-2025) | nothing passes. |
+| Crypto hourly lead-lag 26 Dec 2026 (BTC, ETH, BNB, SOL, XRP, DOGE on Binance, lags 1-3 h, 2020-22 vs 2023-25) | BTC does not lead alts: lag-1 correlations are −0.01 to −0.03 (slight reversal); after a > 2σ BTC hour the next alt hour moves −12 to +1 bp, below the 4.5 bp taker fee. Not registered. |
 
 Reading: the textbook premia (trend, carry, momentum, positioning) are weak or gone in liquid ETFs and futures
 since 2000 once costs, out-of-sample selection and every trial are counted. H2 and H7 are the only ones near the
