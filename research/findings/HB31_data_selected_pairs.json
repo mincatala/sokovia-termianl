@@ -1,0 +1,95 @@
+{
+ "hid": "HB31_data_selected_pairs",
+ "title": "Data-selected pairs: each month pick the most tightly linked ETF pairs of the past year and trade their z-score anomalies next month",
+ "run": "2026-12-26T08:54:20+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2008-09-26 21:00:00",
+   "coint_5",
+   0.068176
+  ],
+  [
+   "2012-03-07 21:00:00",
+   "coint_5",
+   0.064375
+  ],
+  [
+   "2015-08-19 21:00:00",
+   "coint_5",
+   0.055596
+  ],
+  [
+   "2019-01-30 21:00:00",
+   "coint_5",
+   0.050962
+  ],
+  [
+   "2022-07-12 21:00:00",
+   "coint_5",
+   0.043496
+  ]
+ ],
+ "best_cfg": "coint_5",
+ "oos": {
+  "sharpe_ann": 0.396155,
+  "ret_ann": 0.010884,
+  "vol_ann": 0.027475,
+  "sortino_ann": 0.508331,
+  "max_dd": -0.07162,
+  "turnover_ann": 14.708714,
+  "hit": 0.512613,
+  "exposure": 0.767635,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 1.793156,
+  "T": 4338
+ },
+ "dsr": {
+  "dsr": 0.723652,
+  "sr": 0.024955,
+  "sr0": 0.015977,
+  "n_trials": 4,
+  "T": 4338,
+  "skew": 0.436262,
+  "kurt": 18.492814
+ },
+ "pbo": {
+  "pbo": 0.0065,
+  "n_comb": 2000,
+  "logit_median": 1.386294
+ },
+ "subperiods_sharpe": [
+  0.570495,
+  -0.016445,
+  0.66297
+ ],
+ "boot_p": 0.034965,
+ "placebo": {
+  "obs": 0.0433,
+  "p": 0.003322,
+  "null_mean": -0.007809,
+  "null_p95": 0.008179
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.687359,
+  "ret_ann": 0.021124,
+  "vol_ann": 0.030733,
+  "sortino_ann": 0.926543,
+  "max_dd": -0.07162,
+  "turnover_ann": 14.827494,
+  "hit": 0.515483,
+  "exposure": 0.781626,
+  "cost_ann": 0.003019,
+  "carry_ann": 0.0,
+  "nw_t": 4.300991,
+  "T": 7478
+ },
+ "notes": "45 Yahoo ETFs; monthly formation 252 days; distance or Engle-Granger selection; |z|>2 entry, exit at 0, closed at month end.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.72 < 0.95"
+ ]
+}

@@ -371,3 +371,7 @@
 {"hid":"HB30_gasoline_diesel_spread","run":"2026-12-26T08:52:06+00:00","cfg":"z1.5_lb250","sr":0.006427742665556581,"T":4314}
 {"hid":"HB30_gasoline_diesel_spread","run":"2026-12-26T08:52:06+00:00","cfg":"z2.0_lb60","sr":0.0036546565274828973,"T":4314}
 {"hid":"HB30_gasoline_diesel_spread","run":"2026-12-26T08:52:06+00:00","cfg":"z2.0_lb250","sr":0.018052794359007363,"T":4314}
+{"hid":"HB31_data_selected_pairs","run":"2026-12-26T08:54:20+00:00","cfg":"distance_5","sr":0.014056097326428152,"T":7226}
+{"hid":"HB31_data_selected_pairs","run":"2026-12-26T08:54:20+00:00","cfg":"distance_20","sr":0.01864189908835877,"T":7229}
+{"hid":"HB31_data_selected_pairs","run":"2026-12-26T08:54:20+00:00","cfg":"coint_5","sr":0.046250335561747666,"T":7228}
+{"hid":"HB31_data_selected_pairs","run":"2026-12-26T08:54:20+00:00","cfg":"coint_20","sr":0.01893333697215187,"T":7228}

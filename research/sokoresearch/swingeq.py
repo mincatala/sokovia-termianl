@@ -1008,3 +1008,102 @@ def hb30_gasoline_diesel_spread(hid="HB30_gasoline_diesel_spread"):
 
 EXPERIMENTS["HB29_crack_spread_reversion"] = hb29_crack_spread_reversion
 EXPERIMENTS["HB30_gasoline_diesel_spread"] = hb30_gasoline_diesel_spread
+
+
+def _hb31_slots(method, npairs):
+    R = _yd_r(None) if False else None
+    y = _hist("yahoo_daily"); y = y[~y.sym.isin(["^GSPC", "GC=F"])]
+    y = y.assign(d=pd.to_datetime(y.ts, utc=True).dt.normalize())
+    Px = y.pivot_table(index="d", columns="sym", values="ac").sort_index()
+    LP = np.log(Px); RT = LP.diff()
+    idx = LP.index; ym = idx.tz_localize(None).to_period("M")
+    starts = pd.Series(np.arange(len(idx)), index=idx).groupby(ym).first()
+    syms = np.array(LP.columns)
+    P = np.zeros((len(idx), npairs)); RR = np.zeros((len(idx), npairs))
+    for m, i0 in starts.items():
+        if i0 < 252: continue
+        sel = np.where(ym == m)[0]
+        W = LP.iloc[i0 - 252:i0]
+        ok = W.notna().all().to_numpy() & LP.iloc[sel].notna().all().to_numpy()
+        cols = syms[ok]
+        if len(cols) < 2: continue
+        X = W[cols].to_numpy()                                   # T x n log prices
+        rc = np.corrcoef(np.diff(X, axis=0).T)
+        iu = np.triu_indices(len(cols), 1)
+        keep = rc[iu] < 0.995
+        a_i, b_i = iu[0][keep], iu[1][keep]
+        if method == "distance":
+            N = X - X[0]
+            dist = ((N[:, a_i] - N[:, b_i]) ** 2).sum(0)
+            order = np.argsort(dist)
+            beta = np.ones(len(a_i))
+        else:
+            xa, xb = X[:, a_i], X[:, b_i]
+            xbm, xam = xb - xb.mean(0), xa - xa.mean(0)
+            beta = (xam * xbm).sum(0) / (xbm ** 2).sum(0)
+            res = xam - beta * xbm
+            dr, lr = np.diff(res, axis=0), res[:-1]
+            lrm = lr - lr.mean(0); drm = dr - dr.mean(0)
+            g = (lrm * drm).sum(0) / (lrm ** 2).sum(0)
+            e = drm - g * lrm
+            se = np.sqrt((e ** 2).sum(0) / (len(e) - 2) / (lrm ** 2).sum(0))
+            t = g / se
+            order = np.argsort(t); order = order[t[order] < -3.34]
+        used = set(); k = 0
+        for j in order:
+            if k >= npairs: break
+            A, B = cols[a_i[j]], cols[b_i[j]]
+            if A in used or B in used: continue
+            used |= {A, B}
+            bt_ = beta[j]
+            if method == "distance":
+                fa, fb = W[A] - W[A].iloc[0], W[B] - W[B].iloc[0]
+                fs = fa - fb
+                tr = (LP[A].iloc[sel] - W[A].iloc[0]) - (LP[B].iloc[sel] - W[B].iloc[0])
+                r = (RT[A].iloc[sel] - RT[B].iloc[sel]) / 2
+            else:
+                fs = W[A] - bt_ * W[B]
+                tr = LP[A].iloc[sel] - bt_ * LP[B].iloc[sel]
+                r = (RT[A].iloc[sel] - bt_ * RT[B].iloc[sel]) / (1 + abs(bt_))
+            z = ((tr - fs.mean()) / fs.std()).to_numpy()
+            cur = 0.0; pos = np.zeros(len(sel))
+            for t_ in range(len(sel)):
+                if cur > 0 and z[t_] >= 0 or cur < 0 and z[t_] <= 0: cur = 0.0
+                if cur == 0:
+                    if z[t_] > 2: cur = -1.0
+                    elif z[t_] < -2: cur = 1.0
+                pos[t_] = cur
+            held = np.r_[0.0, pos[:-1]]                          # decided at the close, held next day; flat at month start
+            P[sel, k] = held; RR[sel, k] = np.nan_to_num(r.to_numpy())
+            k += 1
+    return pd.DataFrame(P, index=idx), pd.DataFrame(RR, index=idx)
+
+
+def _slots_book(P, RR):
+    cost = P.diff().abs().fillna(0.0) * 2e-4
+    bench = P.expanding().mean().shift(1).fillna(0.0) * RR
+    f = lambda D: D.mean(axis=1)
+    pn, gr, co = f(P * RR - cost - bench), f(P * RR - bench), f(cost)
+    ix = P.index + pd.Timedelta(hours=21)
+    g = lambda q: pd.Series(q.to_numpy(), index=ix)
+    return bt.Result(g(pn), g(gr), g(co), g(pn * 0), g(P.abs().mean(axis=1)), 252)
+
+
+def hb31_data_selected_pairs(hid="HB31_data_selected_pairs"):
+    comp, results = {}, {}
+    for method in ("distance", "coint"):
+        for n in (5, 20):
+            P, RR = _hb31_slots(method, n)
+            first = P.abs().sum(axis=1).to_numpy().nonzero()[0][0]
+            P, RR = P.iloc[first:], RR.iloc[first:]
+            comp[f"{method}_{n}"] = (P, RR); results[f"{method}_{n}"] = _slots_book(P, RR)
+
+    def placebo(name):
+        P, RR = comp[name]; rows = pd.Series(np.arange(len(P)), index=P.index)
+        return (lambda q: stats.sharpe(_slots_book(pd.DataFrame(P.to_numpy()[q.to_numpy()], index=P.index), RR).pnl)), rows
+
+    return gate.evaluate(hid, results, ppy=252, placebo_fn=placebo, horizon=10, holdout_days=365,
+                         notes="45 Yahoo ETFs; monthly formation 252 days; distance or Engle-Granger selection; |z|>2 entry, exit at 0, closed at month end.")
+
+
+EXPERIMENTS["HB31_data_selected_pairs"] = hb31_data_selected_pairs
