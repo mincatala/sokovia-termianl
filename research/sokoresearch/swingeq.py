@@ -644,3 +644,53 @@ def hb22_jpy_fiscal_repatriation(hid="HB22_jpy_fiscal_repatriation"):
 
 
 EXPERIMENTS["HB22_jpy_fiscal_repatriation"] = hb22_jpy_fiscal_repatriation
+
+
+def _vx_front():
+    """Daily return of the front monthly VIX future (settle to settle, final day to the final settlement)."""
+    d = _hist("cboe_vx").copy()
+    d["td"] = pd.to_datetime(d["Trade Date"]); d["ex"] = pd.to_datetime(d["expiry"])
+    d = d[(d.td <= d.ex) & (d.Settle > 0)].sort_values(["ex", "td"])
+    out, last_flag = [], []
+    prev_ex = None
+    for ex, g in d.groupby("ex"):
+        g = g.drop_duplicates("td", keep="last")
+        start = prev_ex if prev_ex is not None else g.td.iloc[0]
+        s = g.set_index("td").Settle
+        r = (s.diff() / s.shift(1))
+        r = r[r.index > start]
+        out.append(r)
+        lf = pd.Series(0, index=r.index); lf.iloc[-1] = 1
+        last_flag.append(lf)
+        prev_ex = ex
+    r = pd.concat(out).sort_index(); lf = pd.concat(last_flag).sort_index()
+    r.index = r.index.tz_localize("UTC") + pd.Timedelta(hours=14); lf.index = r.index
+    return r.fillna(0.0), lf
+
+
+def hb23_vix_settlement_bias(hid="HB23_vix_settlement_bias"):
+    r, lf = _vx_front()
+    k = pd.Series(np.arange(len(r)), index=r.index)
+    last_i = k[lf == 1].to_numpy()
+    pos = {}
+    p = pd.Series(0.0, index=r.index); p.iloc[last_i] = 1.0; pos["entry_1d"] = p.copy()
+    p.iloc[last_i - 1] = 1.0; pos["entry_2d"] = p
+
+    def book(p):
+        entries = ((p > 0) & (p.shift(1).fillna(0) == 0)).astype(float)
+        cost = entries * 0.03 / 20.0                       # 0.03 VIX points on a ~20 level, per trade
+        bench = p.expanding().mean().shift(1).fillna(0.0) * r
+        return bt.Result(p * r - cost - bench, p * r - bench, cost, r * 0, p, 252)
+
+    results = {k_: book(v) for k_, v in pos.items()}
+
+    def placebo(name):
+        p = pos[name]
+        rows = pd.Series(np.arange(len(p)), index=p.index)
+        return (lambda q: stats.sharpe(book(pd.Series(p.to_numpy()[q.to_numpy()], index=p.index)).pnl)), rows
+
+    return gate.evaluate(hid, results, ppy=252, placebo_fn=placebo, horizon=2, holdout_days=365,
+                         notes="Cboe CFE per-contract settles; the last day's return runs to the final settlement (VRO).")
+
+
+EXPERIMENTS["HB23_vix_settlement_bias"] = hb23_vix_settlement_bias
