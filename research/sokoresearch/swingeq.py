@@ -1569,3 +1569,26 @@ def hb48_vix_etp_close_rebalance(hid="HB48_vix_etp_close_rebalance"):
 
 
 EXPERIMENTS["HB48_vix_etp_close_rebalance"] = hb48_vix_etp_close_rebalance
+
+
+def hb49_fomc_window_duration(hid="HB49_fomc_window_duration"):
+    import os
+    y = _hist("fred_cmt_yields")
+    Y = y[y.sid.isin(["DGS10", "DGS30"])].pivot_table(index="ts", columns="sid", values="v").sort_index()["1990-01-01":]
+    F = pd.read_csv(os.path.join(os.environ.get("SOKO_DB", ""), "hist", "fomc_scheduled.csv"))
+    fd = pd.to_datetime(F.fomc_date, utc=True)
+    pos = {}
+    for sid, dur in (("DGS10", 8.0), ("DGS30", 17.0)):
+        s = Y[sid].dropna(); idx = s.index
+        r = (-dur * s.diff() / 100).fillna(0.0)
+        ii = np.searchsorted(idx.values, fd.values)            # first trading day on or after the meeting day
+        ii = ii[(ii >= 2) & (ii < len(idx) - 1)]
+        for w, (a, b) in (("A", (-1, 1)), ("B", (0, 1))):
+            p = np.zeros(len(idx))
+            for t in ii:
+                p[t + a:t + b + 1] = 1.0
+            pos[f"{sid[3:]}y_{w}"] = (pd.Series(p, index=idx), r)
+    return _sig_test_c(hid, pos, 1.0, "FRED CMT, r = -D dy; long duration on days around scheduled FOMC meetings.", 3)
+
+
+EXPERIMENTS["HB49_fomc_window_duration"] = hb49_fomc_window_duration
