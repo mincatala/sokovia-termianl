@@ -411,3 +411,7 @@
 {"hid":"HB39_copper_gold_leads_yields","run":"2026-12-26T09:07:30+00:00","cfg":"lb1_so","sr":0.0010537539423410847,"T":6053}
 {"hid":"HB39_copper_gold_leads_yields","run":"2026-12-26T09:07:30+00:00","cfg":"lb3_ls","sr":0.01838876064248616,"T":6053}
 {"hid":"HB39_copper_gold_leads_yields","run":"2026-12-26T09:07:30+00:00","cfg":"lb3_so","sr":0.016579894782568185,"T":6053}
+{"hid":"HB41_pce_breakeven_gap_2y","run":"2026-12-26T09:10:47+00:00","cfg":"level_sign","sr":0.0067557442028422215,"T":5481}
+{"hid":"HB41_pce_breakeven_gap_2y","run":"2026-12-26T09:10:47+00:00","cfg":"level_1sd","sr":0.016064722312491852,"T":5481}
+{"hid":"HB41_pce_breakeven_gap_2y","run":"2026-12-26T09:10:47+00:00","cfg":"chg3_sign","sr":0.018840544033945646,"T":5481}
+{"hid":"HB41_pce_breakeven_gap_2y","run":"2026-12-26T09:10:47+00:00","cfg":"chg3_1sd","sr":-0.00071205144930394,"T":5481}

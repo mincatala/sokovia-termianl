@@ -154,6 +154,7 @@ Nothing has passed. Every line is out of sample, net of costs; details in `resea
 | HB38 oil predicts stocks (Driesprong et al. 2008; S&P next month against last month's WTI change) | rejected 26 Dec 2026: OOS 0.08, DSR 0.25, boot p 0.34, placebo 0.27. |
 | HB39 copper/gold leads the 10y yield (short duration next month after the ratio rose) | rejected 26 Dec 2026: OOS 0.15 (3-month lookback), subperiods 0.43/0.52/−0.33, DSR 0.32, placebo 0.10. Worked to about 2019, lost since. |
 | HB40 credit leads stocks (S&P next month against last month's Baa−10y change; FRED BAA10Y fetched to research-hist/fred_extra.parquet) | rejected 26 Dec 2026: OOS 0.08, DSR 0.26, PBO 0.55. |
+| HB41 core PCE minus 5y breakeven gap → 2y next month (owner's idea; PCE current vintage, known with a 2-month lag) | rejected 26 Dec 2026: best 3-month change in the gap OOS 0.65, boot p 0.017, but DSR 0.91, PBO 0.53, placebo 0.056 and subperiods −0.01/−0.12/+1.36. Works only in the 2021-25 inflation regime (corr of gap with next-month Δ2y +0.26, of its change +0.31); in 2004-09 it was −0.26 (2008: inflation high, Fed cut). A regime-conditioned version would be a new variant: register it and test on 2027+ data. Reading in Nov 2026: core PCE 3.13 %, 5y BE 2.17 %, gap +0.96 (z 2.2). |
 
 Reading: the textbook premia (trend, carry, momentum, positioning) are weak or gone in liquid ETFs and futures
 since 2000 once costs, out-of-sample selection and every trial are counted. H2 and H7 are the only ones near the

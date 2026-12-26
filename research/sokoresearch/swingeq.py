@@ -1351,3 +1351,24 @@ def hb40_credit_leads_stocks(hid="HB40_credit_leads_stocks"):
 EXPERIMENTS["HB38_oil_predicts_stocks"] = hb38_oil_predicts_stocks
 EXPERIMENTS["HB39_copper_gold_leads_yields"] = hb39_copper_gold_leads_yields
 EXPERIMENTS["HB40_credit_leads_stocks"] = hb40_credit_leads_stocks
+
+
+def hb41_pce_breakeven_gap_2y(hid="HB41_pce_breakeven_gap_2y"):
+    d = _hist("fred_extra")
+    pce = d[d.sid == "PCEPILFE"].sort_values("ts")
+    yoy = pd.Series((np.log(pce.v).diff(12) * 100).to_numpy(), index=pd.to_datetime(pce.tk, utc=True))   # indexed by time known
+    be = _fred_extra("T5YIE")
+    pce_known = yoy.dropna().reindex(be.index.union(yoy.index)).ffill().reindex(be.index)
+    gap = _month_end(pce_known - be)
+    y = _hist("fred_cmt_yields"); y2 = y[y.sid == "DGS2"].set_index("ts").v.sort_index()
+    r = (-1.9 * y2.diff() / 100).dropna()["2003-02-01":]
+    zl = (gap - gap.rolling(36).mean()) / gap.rolling(36).std()
+    ch = gap.diff(3); zc = ch / ch.rolling(36).std()
+    msig = {}
+    for nm, z in (("level", zl), ("chg3", zc)):
+        msig[f"{nm}_sign"] = -np.sign(z)
+        msig[f"{nm}_1sd"] = -np.sign(z) * (z.abs() > 1)
+    return _monthly_sig_test(hid, msig, r, "core PCE yoy (known with a 2-month lag) minus 5y breakeven; 2y duration next month.")
+
+
+EXPERIMENTS["HB41_pce_breakeven_gap_2y"] = hb41_pce_breakeven_gap_2y
