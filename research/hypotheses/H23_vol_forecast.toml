@@ -1,0 +1,13 @@
+id = "H23_vol_forecast"
+kind = "forecast"
+title = "GEX, the OpEx calendar and cross-asset fragility improve the 5-day SPY variance forecast over HAR + VIX"
+hypothesis = """Adding (1) SqueezeMetrics GEX z on its expanding history, (2) the share of the next 5 sessions that fall in the
+5 sessions after monthly options expiry and (3) fragility breadth (share of our ETFs with |r| > 3 x their 21-day std,
+5-day average) to a HAR + VIX regression of log 5-day realised variance lowers out-of-sample QLIKE loss."""
+rationale = "H4 showed GEX predicts the day's range; the House of Arbitrage library and the BofA/UBS papers say dealer gamma, expiry and fragility drive realised vol. Edge board 16."
+payer = "none directly: a risk-sizing utility, not a trade"
+euro_value_if_true = "lower drawdown at the same exposure; small"
+data = ["hist_yahoo_daily SPY and ETF adjusted closes", "hist_squeeze_gex GEX (known 13:00 UTC next day, so at close t the latest is GEX(t-1))", "FRED VIXCLS (close of t)"]
+spec = "docs/edge-board/16-board-decision.md Decision 2, one config, no variants"
+pass_rule = "2018+: QLIKE gain >= 3 %, one-sided DM p < 0.05 (NW lag 5, HLN), gain > 0 in 2018-21 and in 2022+"
+registered = "2026-12-24"

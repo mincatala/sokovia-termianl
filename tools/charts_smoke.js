@@ -72,7 +72,7 @@ const ok = (c, m) => { if (!c) fail.push(m); };
   await E(`UIP.thm='bbg';applyUI();route()`);
   errs.forEach(e => fail.push('console: ' + e));
   // device pixel ratio 1 / 1.5 and Look › Size 115 %: fresh pages, candles screenshot each
-  for (const [dpr, zoom, th] of [[1, 100, 'bbg'], [1.5, 100, 'bbg'], [1.25, 115, 'frost'], [1.5, 85, 'swiss']]) {
+  for (const [dpr, zoom, th] of [[1, 100, 'bbg'], [1.25, 100, 'bbg'], [1.5, 100, 'bbg'], [2, 100, 'bbg'], [1.25, 115, 'frost'], [1.5, 85, 'swiss']]) {
     const q = await b.newPage({ viewport: { width: 1500, height: 900 }, deviceScaleFactor: dpr }); const er = [];
     q.on('console', m => { if (m.type() === 'error') er.push(m.text()); }); q.on('pageerror', e => er.push('PAGEERR ' + e.message));
     await q.addInitScript(([z, t]) => { localStorage.setItem('thm3', t); localStorage.setItem('uip', JSON.stringify({ font: 'sys', zoom: z, f40: 1 })) }, [zoom, th]);
@@ -84,6 +84,53 @@ const ok = (c, m) => { if (!c) fail.push(m); };
     ok(await F(`(()=>{const s=$('#gc-scl');return [...s.children].every(b=>b.scrollWidth<=b.clientWidth+1)})()`), `dpr ${dpr} zoom ${zoom}: % LOG AUTO must fit`);
     await q.screenshot({ path: path.join(out, `dpr${dpr}-z${zoom}-${th}.png`) });
     er.forEach(e => fail.push(`console (dpr ${dpr} zoom ${zoom}): ` + e)); await q.close();
+  }
+  // ---- v51: liquidation heatmap (OI × leverage by exchange), order-flow patterns, crisp rendering at dpr 1 / 1.25 / 2, dark and light
+  const LIQSET = `(()=>{const ms=6e4,n=1500;let px=60000;const c=[];let t=Math.floor(Date.now()/ms)*ms-(n-1)*ms;let seed=7;const R=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+    for(let i=0;i<n;i++,t+=ms){const o=px;let ch=(R()-.5)*px*.0016+px*.00002+Math.sin(i/90)*px*.0002;if(i>=n-450&&i<n-140)ch=(R()-.5)*px*.0008+(c[n-451]?.[4]-px||0)*.05;if(i===n-140)ch=-px*.028;if(i===n-139)ch=-px*.004;px=o+ch;const h=Math.max(o,px)+px*.0004*R(),l=Math.min(o,px)-px*.0004*R()-(i===n-140?px*.004:0);c.push([t,o,h,l,px,2e6*(.5+R())*(i===n-140?12:1)])}
+    S.hlc['GC|BTC|1m']={c,at:Date.now()};const T0=c[0][0];
+    // OI: Binance and Bybit every 5 min (coarser than the bar), Hyperliquid every minute for the last 600 bars, OKX empty with an error
+    const mk=(step,from,base)=>{const a=[];let oi=base;for(let i=from;i<n;i+=step){const k=c[i];oi*=1+(R()-.45)*.004+(i>=n-450&&i<n-140?.0015*step:0);if(i>=n-141&&i<=n-139)oi*=.95;a.push([k[0]+ms-1,oi])}return a};
+    onOih({t:'oih',rid:'BTC|1m',coin:'BTC',interval:'1m',p:3e5,venues:{Binance:mk(5,0,8e9),Bybit:mk(5,2,5e9),OKX:[],Hyperliquid:mk(1,n-600,2e9)},err:{OKX:'HTTP 403 (synthetic)'}});
+    // flow by exchange and liquidations (aggregate + by venue), with a spike on the drop bar
+    const fv={},lq=[],lv={Binance:[],Bybit:[],OKX:[]};for(const v of ['Binance futures','Bybit futures','Hyperliquid','Binance spot'])fv[v]=c.map(k=>[k[0],Math.round(1e6*R()),Math.round(1e6*R())]);
+    c.forEach((k,i)=>{const sp=i===n-140?40:1,L=i===n-140?2e6:Math.round(2e4*R()*sp*(R()<.3?1:0)),Sh=Math.round(1e4*R()*(R()<.3?1:0));if(!L&&!Sh)return;lq.push([k[0],L,Sh,k[3],k[2]]);lv.Binance.push([k[0],L*.6,Sh*.6,k[3],k[2]]);lv.Bybit.push([k[0],L*.3,Sh*.3,k[3],k[2]]);lv.OKX.push([k[0],L*.1,Sh*.1,k[3],k[2]])});
+    onCflow({t:'cflow',coin:'BTC',inc:false,venues:fv,liq:lq,liqv:lv,walls:null,hm:[],big:[]});
+    GC.iv='1m';GC.hm=0;GC.mc=0;GC.lm=1;GC.lb=1;GC.ofp=1;GC.side=1;GC.lmv={Binance:1,Bybit:1,OKX:1,Hyperliquid:1};GC.ema={20:1,50:0};GC.type='c';GC.scale='lin';gcSet('BTC');GV.sp=6;gcLayout();gcDraw();$('#toast')?.classList.remove('show');return n})()`;
+  for (const [dpr, th] of [[1, 'bbg'], [2, 'bbg'], [1, 'frost'], [2, 'frost'], [1.25, 'bbg']]) {
+    const q = await b.newPage({ viewport: { width: 1500, height: 900 }, deviceScaleFactor: dpr }); const er = [];
+    q.on('console', m => { if (m.type() === 'error') er.push(m.text()); }); q.on('pageerror', e => er.push('PAGEERR ' + e.message));
+    await q.addInitScript(([t]) => { localStorage.setItem('thm3', t); localStorage.setItem('uip', JSON.stringify({ font: 'sys', zoom: 100, f40: 1 })) }, [th]);
+    await q.goto('http://localhost:8799/index.html#studio'); await q.waitForTimeout(1500);
+    const F = c => q.evaluate(c => __ev(c), c);
+    await F(LIQSET); await q.waitForTimeout(300);
+    const st = JSON.parse(await F(`(()=>{const M=GV.lmM,R=GV.ofr;const ts=[];for(let i=0;i<5;i++){LMC.k='';const t=performance.now();gcLiqGrid(GV.all);ts.push(performance.now()-t)}
+      // consistency: the crosshair read-out (level list) equals the grid cell
+      let bad=0,chk=0;for(let s=0;s<300;s++){const i=M.st+Math.floor(Math.random()*M.n),b=Math.floor(Math.random()*M.B);const g=M.G[(i-M.st)*M.B+b],o=lmAt(M,i,M.k0+b);chk++;if(Math.abs((o?.t||0)-g)>Math.max(1,g*1e-3))bad++}
+      // live levels are all on the right side of the price path since they were born
+      let wrong=0;for(let x=0;x<M.nl;x++){if(M.Le[x]<M.n)continue;const p=(M.Lk[x]+M.k0+.5)*M.bs,j=M.Lj[x];for(let k=j+1;k<M.n;k++){const c=GV.all[M.st+k];if(M.Ls[x]?c[2]>=p+M.bs:c[3]<=p-M.bs){wrong++;break}}if(x>4000)break}
+      let ov=performance.now();for(let i=0;i<200;i++){GV.mx=300+i;GV.my=200+i%50;gcCross()}ov=(performance.now()-ov)/200;let base=performance.now();for(let i=0;i<10;i++)gcDraw();base=(performance.now()-base)/10;
+      GV.mx=GV.q.PW-12;GV.my=GV.q.Y((GV.liqm||[])[0]?.p||GV.all.at(-1)[4]);gcCross();gcSide();
+      return JSON.stringify({build:Math.min(...ts),buildMax:Math.max(...ts),fallback:M.fallback,VN:M.VN,levels:M.nl,B:M.B,bad,chk,wrong,casc:R.casc.length,sweep:R.sweep.length,regOn:GV.regOn,ov,base,clusters:(GV.liqm||[]).length,read:!!GV.lmH,side:!!$('#gc-side section[data-k="lq"]'),sq:$('#gc-side section[data-k="lq"]')?.textContent.includes('within ±3')})})()`));
+    ok(st.build < 40, `liq grid build must be < 40 ms (dpr ${dpr}): ` + st.build.toFixed(1));
+    ok(!st.fallback && st.VN.join() === 'Binance,Bybit,Hyperliquid', 'OI venues with data must be used, the empty one skipped: ' + st.VN);
+    ok(st.bad === 0, `crosshair read-out must match the grid (${st.bad}/${st.chk})`);
+    ok(st.wrong === 0, 'a level still alive must never have been traded through: ' + st.wrong);
+    ok(st.casc >= 1 && st.sweep >= 1, 'the synthetic drop must flag a cascade and a sweep: ' + JSON.stringify({ c: st.casc, s: st.sweep }));
+    ok(st.regOn, 'OI × price regime strip must draw');
+    ok(st.ov < st.base && st.ov < 4, `overlay must stay cheap with the liq heatmap on: ov ${st.ov.toFixed(2)} ms vs base ${st.base.toFixed(2)} ms`);
+    ok(st.clusters >= 1 && st.read && st.side && st.sq, 'clusters, crosshair read-out and LIQUIDATION FUEL panel expected: ' + JSON.stringify(st));
+    if (dpr === 1 && th === 'bbg') console.log('liq', JSON.stringify(st));
+    await q.screenshot({ path: path.join(out, `liq-dpr${dpr}-${th}.png`) });
+    for (const k of ['lq', 'op']) await q.locator(`#gc-side section[data-k="${k}"]`).screenshot({ path: path.join(out, `side-${k}-dpr${dpr}-${th}.png`) }).catch(e => fail.push('side screenshot ' + k + ': ' + e.message));
+    // no OI: volume model, said in the legend
+    if (dpr === 1 && th === 'bbg') { const fb = await F(`(()=>{delete S.oih['BTC|1m'];LMC.k='';GV.mx=null;gcDraw();return GV.lmM.fallback&&$('#gc-leg').textContent.includes('model on volume · no OI')})()`); ok(fb, 'without OI the heatmap must fall back to volume and say so'); await q.screenshot({ path: path.join(out, 'liq-fallback.png') }); }
+    // the engine request: once a minute per coin|interval
+    if (dpr === 1 && th === 'bbg') { const rq = await F(`(()=>{const W=[],P=proc;proc={stdin:{write:s=>W.push(JSON.parse(s))}};try{for(const k in OIHT)delete OIHT[k];gcDraw();gcDraw();return JSON.stringify(W.filter(w=>w.cmd==='oih'))}finally{proc=P}})()`); ok(JSON.parse(rq).length === 1 && JSON.parse(rq)[0].rid === 'BTC|1m', 'oih must be requested once: ' + rq); }
+    // book heatmap: one snapshot per minute, drawn as one image (hard-edged cells, no seams)
+    if (dpr === 1.25) { const bk = JSON.parse(await F(`(()=>{const c=GV.all,H=[];for(let i=c.length-400;i<c.length;i++){const m=c[i][4],lv=[];for(let k=-60;k<=60;k++){const p=m*(1+k*.0006);lv.push([p,k<0?3e5*Math.random()*(k%7?1:6):0,k>0?3e5*Math.random()*(k%9?1:6):0])}H.push([c[i][0]+30e3,m,lv])}S.cfhm.BTC=H;GC.hm=1;GC.lm=0;GC.ofp=0;GV.mx=null;gcDraw();let t=performance.now();for(let i=0;i<10;i++)gcDraw();return JSON.stringify({ms:(performance.now()-t)/10,img:!!GCOC.hm})})()`));
+      ok(bk.img && bk.ms < 25, 'book heatmap must paint through the offscreen image and stay cheap: ' + JSON.stringify(bk)); await q.screenshot({ path: path.join(out, 'book-heatmap-dpr1.25.png') }); }
+    er.forEach(e => fail.push(`console (liq dpr ${dpr} ${th}): ` + e)); await q.close();
   }
   console.log(JSON.stringify({ perf, screenshots: out }));
   await b.close(); srv.close(); fs.rmSync(site, { recursive: true, force: true });

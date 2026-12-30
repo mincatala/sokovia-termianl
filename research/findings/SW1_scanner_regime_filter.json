@@ -1,0 +1,98 @@
+{
+ "hid": "SW1_scanner_regime_filter",
+ "title": "Stock scanner: keep only the signals that fit the terminal's regime (index tape and the macro sector score)",
+ "run": "2026-12-26T16:53:01+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-24 21:00:00",
+ "chosen": [
+  [
+   "2013-05-31 21:00:00",
+   "T200K_sector",
+   0.009655
+  ],
+  [
+   "2015-12-02 21:00:00",
+   "T200K_none",
+   0.010358
+  ],
+  [
+   "2018-06-08 21:00:00",
+   "T200K_none",
+   0.010503
+  ],
+  [
+   "2020-12-10 21:00:00",
+   "T200K_sector",
+   0.005732
+  ],
+  [
+   "2023-06-20 21:00:00",
+   "T200K_sector",
+   0.010028
+  ]
+ ],
+ "best_cfg": "T200K_sector",
+ "oos": {
+  "sharpe_ann": 0.336222,
+  "ret_ann": 0.034684,
+  "vol_ann": 0.103157,
+  "sortino_ann": 0.420234,
+  "max_dd": -0.288168,
+  "turnover_ann": 35.374012,
+  "hit": 0.517986,
+  "exposure": 0.571293,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 1.281931,
+  "T": 3163
+ },
+ "dsr": {
+  "dsr": 0.555077,
+  "sr": 0.02118,
+  "sr0": 0.01871,
+  "n_trials": 4,
+  "T": 3163,
+  "skew": -0.135898,
+  "kurt": 28.510209
+ },
+ "pbo": {
+  "pbo": 0.4635,
+  "n_comb": 2000,
+  "logit_median": 0.405465
+ },
+ "subperiods_sharpe": [
+  0.225985,
+  -0.309525,
+  1.011465
+ ],
+ "boot_p": 0.07992,
+ "placebo": {
+  "obs": 0.019628,
+  "p": 0.401993,
+  "null_mean": 0.018861,
+  "null_p95": 0.032694
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.311586,
+  "ret_ann": 0.036027,
+  "vol_ann": 0.115624,
+  "sortino_ann": 0.408052,
+  "max_dd": -0.28558,
+  "turnover_ann": 36.599783,
+  "hit": 0.509489,
+  "exposure": 0.563021,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 1.709786,
+  "T": 5522
+ },
+ "notes": "Universe: S&P 500 members on each date with Yahoo prices (688 of 1,055 tickers since 2004; delisted names missing, so survivorship flatters long setups). Kullamaegi tape as in the engine: 10-day above 20-day, both rising on the day. Sector score = Sectors screen without valuation, point in time; macro data are revised vintages. PnL = fit book minus all-signal book, both net of 25 bp a side. Signals per setup over the whole sample (count, mean 10-session excess vs the universe in %): {\"brk\": {\"n\": 68256, \"ex10\": -0.10143536366357139}, \"ep\": {\"n\": 2704, \"ex10\": -0.010381352337983681}, \"vcp\": {\"n\": 46566, \"ex10\": -0.05535301401609567}, \"bd\": {\"n\": 27165, \"ex10\": -0.12355607093790143}}.\n\nFit vs not fit, mean 10-session excess in % by half:\n\n| cfg | setup | half | fit_n | fit_ex | out_n | out_ex |\n|---|---|---|---|---|---|---|\n| T200_none | brk | 2005-15 | 24229 | -0.04 | 2510 | -0.20 |\n| T200_none | brk | 2016-26 | 38158 | -0.05 | 3312 | -1.08 |\n| T200_none | ep | 2005-15 | 876 | 0.21 | 249 | 1.11 |\n| T200_none | ep | 2016-26 | 1284 | -0.06 | 292 | -1.41 |\n| T200_none | vcp | 2005-15 | 16776 | 0.21 | 1714 | 0.39 |\n| T200_none | vcp | 2016-26 | 25764 | -0.14 | 2244 | -1.42 |\n| T200_none | bd | 2005-15 | 6156 | -0.78 | 4009 | 0.35 |\n| T200_none | bd | 2016-26 | 6713 | 0.04 | 10198 | -0.03 |\n| T200_sector | brk | 2005-15 | 17523 | -0.07 | 9216 | -0.04 |\n| T200_sector | brk | 2016-26 | 27793 | -0.07 | 13677 | -0.25 |\n| T200_sector | ep | 2005-15 | 583 | 0.35 | 542 | 0.47 |\n| T200_sector | ep | 2016-26 | 840 | 0.21 | 736 | -0.91 |\n| T200_sector | vcp | 2005-15 | 11198 | 0.16 | 7292 | 0.33 |\n| T200_sector | vcp | 2016-26 | 17404 | -0.19 | 10604 | -0.33 |\n| T200_sector | bd | 2005-15 | 3757 | -1.10 | 6408 | 0.12 |\n| T200_sector | bd | 2016-26 | 4148 | -0.32 | 12763 | 0.10 |\n| T200K_none | brk | 2005-15 | 16045 | 0.01 | 10694 | -0.16 |\n| T200K_none | brk | 2016-26 | 26655 | 0.11 | 14815 | -0.57 |\n| T200K_none | ep | 2005-15 | 490 | 0.32 | 635 | 0.47 |\n| T200K_none | ep | 2016-26 | 720 | -0.21 | 856 | -0.39 |\n| T200K_none | vcp | 2005-15 | 10592 | 0.24 | 7898 | 0.21 |\n| T200K_none | vcp | 2016-26 | 15910 | -0.14 | 12098 | -0.38 |\n| T200K_none | bd | 2005-15 | 5906 | -0.80 | 4259 | 0.32 |\n| T200K_none | bd | 2016-26 | 6485 | 0.04 | 10426 | -0.02 |\n| T200K_sector | brk | 2005-15 | 11719 | 0.01 | 15020 | -0.11 |\n| T200K_sector | brk | 2016-26 | 19646 | 0.09 | 21824 | -0.33 |\n| T200K_sector | ep | 2005-15 | 325 | 0.38 | 800 | 0.42 |\n| T200K_sector | ep | 2016-26 | 490 | 0.07 | 1086 | -0.48 |\n| T200K_sector | vcp | 2005-15 | 7064 | 0.22 | 11426 | 0.23 |\n| T200K_sector | vcp | 2016-26 | 10762 | -0.17 | 17246 | -0.29 |\n| T200K_sector | bd | 2005-15 | 3630 | -1.11 | 6535 | 0.10 |\n| T200K_sector | bd | 2016-26 | 4011 | -0.32 | 12900 | 0.10 |",
+ "status": "rejected",
+ "why": [
+  "DSR 0.56 < 0.95",
+  "PBO 0.46 > 0.3",
+  "bootstrap p 0.080 > 0.05",
+  "placebo p 0.402 > 0.05"
+ ]
+}

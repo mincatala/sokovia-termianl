@@ -1,0 +1,100 @@
+{
+ "hid": "HB54_fomc_minutes_day",
+ "title": "FOMC minutes day: Treasury yields fall when the minutes of the last meeting are released",
+ "run": "2026-12-26T09:43:35+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-22 21:00:00",
+ "chosen": [
+  [
+   "2013-05-20 21:00:00",
+   "10y_M",
+   -0.031087
+  ],
+  [
+   "2015-11-23 21:00:00",
+   "10y_M2",
+   -0.033302
+  ],
+  [
+   "2018-05-31 21:00:00",
+   "10y_M2",
+   -0.023495
+  ],
+  [
+   "2020-12-08 21:00:00",
+   "10y_M2",
+   -0.021665
+  ],
+  [
+   "2023-06-14 21:00:00",
+   "10y_M2",
+   -0.016719
+  ]
+ ],
+ "best_cfg": "30y_M",
+ "oos": {
+  "sharpe_ann": -0.312239,
+  "ret_ann": -0.00448,
+  "vol_ann": 0.014349,
+  "sortino_ann": -0.299708,
+  "max_dd": -0.079003,
+  "turnover_ann": 16.005081,
+  "hit": 0.46,
+  "exposure": 0.031756,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -1.050469,
+  "T": 3149
+ },
+ "dsr": {
+  "dsr": 0.014281,
+  "sr": -0.019669,
+  "sr0": 0.018751,
+  "n_trials": 4,
+  "T": 3149,
+  "skew": -1.852875,
+  "kurt": 60.556823
+ },
+ "pbo": {
+  "pbo": 0.9185,
+  "n_comb": 2000,
+  "logit_median": -0.405465
+ },
+ "subperiods_sharpe": [
+  -0.317852,
+  0.210018,
+  -0.642917
+ ],
+ "boot_p": 0.867133,
+ "placebo": {
+  "obs": -0.018898,
+  "p": 0.833887,
+  "null_mean": -0.004741,
+  "null_p95": 0.019046
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.299993,
+  "ret_ann": -0.007365,
+  "vol_ann": 0.024551,
+  "sortino_ann": -0.289657,
+  "max_dd": -0.209948,
+  "turnover_ann": 16.045116,
+  "hit": 0.428571,
+  "exposure": 0.031836,
+  "cost_ann": 0.001605,
+  "carry_ann": 0.0,
+  "nw_t": -1.40195,
+  "T": 5497
+ },
+ "notes": "FRED CMT; long duration on FOMC minutes days (meeting + 21 days).",
+ "status": "rejected",
+ "why": [
+  "DSR 0.01 < 0.95",
+  "PBO 0.92 > 0.3",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.867 > 0.05",
+  "placebo p 0.834 > 0.05"
+ ]
+}

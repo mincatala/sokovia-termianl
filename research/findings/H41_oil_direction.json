@@ -1,0 +1,98 @@
+{
+ "hid": "H41_oil_direction",
+ "title": "WTI day direction (open to close) from crack spread, dollar, momentum and Cushing stocks",
+ "run": "2026-12-24T17:10:21+00:00",
+ "configs": 8,
+ "trials_total": 8,
+ "research_end": "2025-12-23 22:00:00",
+ "chosen": [
+  [
+   "2014-10-28 22:00:00",
+   "mkt_cush_logit_thr0.55",
+   -0.013457
+  ],
+  [
+   "2017-01-23 22:00:00",
+   "mkt_cush_logit_thr0.55",
+   -0.002094
+  ],
+  [
+   "2019-04-16 22:00:00",
+   "mkt_cush_logit_thr0.55",
+   0.006949
+  ],
+  [
+   "2021-07-12 22:00:00",
+   "mkt_cush_lgbm_thr0.55",
+   -0.000931
+  ],
+  [
+   "2023-10-03 22:00:00",
+   "mkt_cush_lgbm_thr0.55",
+   -0.00029
+  ]
+ ],
+ "best_cfg": "mkt_cush_lgbm_thr0.55",
+ "oos": {
+  "sharpe_ann": 0.118048,
+  "ret_ann": 0.028231,
+  "vol_ann": 0.239147,
+  "sortino_ann": 0.130782,
+  "max_dd": -0.622451,
+  "turnover_ann": 146.310984,
+  "hit": 0.495704,
+  "exposure": 0.415121,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.397931,
+  "T": 2804
+ },
+ "dsr": {
+  "dsr": 0.143706,
+  "sr": 0.007436,
+  "sr0": 0.027553,
+  "n_trials": 8,
+  "T": 2804,
+  "skew": -0.219633,
+  "kurt": 53.460585
+ },
+ "pbo": {
+  "pbo": 0.75,
+  "n_comb": 2000,
+  "logit_median": -0.693147
+ },
+ "subperiods_sharpe": [
+  0.419398,
+  -0.056135,
+  0.16693
+ ],
+ "boot_p": 0.352647,
+ "placebo": {
+  "obs": -0.000231,
+  "p": 0.209302,
+  "null_mean": -0.011792,
+  "null_p95": 0.010854
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.003664,
+  "ret_ann": -0.001159,
+  "vol_ann": 0.316283,
+  "sortino_ann": -0.00441,
+  "max_dd": -0.871392,
+  "turnover_ann": 154.435101,
+  "hit": 0.500439,
+  "exposure": 0.462726,
+  "cost_ann": 0.046643,
+  "carry_ann": 0.0,
+  "nw_t": -0.015593,
+  "T": 4923
+ },
+ "notes": "Sample 2004-06-01 to 2026-12-23, 5673 days; green days 51.4%. Hit = share of signal days whose open-to-close move had the predicted sign (Pau's «winrate»). mkt/lgbm: AUC 0.499 · mkt_lgbm_thr0.55: 2226 signal days, hit 50.3% · mkt_lgbm_thr0.60: 768 signal days, hit 51.6% · mkt/logit: AUC 0.498 · mkt_logit_thr0.55: 258 signal days, hit 50.8% · mkt_logit_thr0.60: 45 signal days, hit 51.1% · mkt_cush/lgbm: AUC 0.507 · mkt_cush_lgbm_thr0.55: 2278 signal days, hit 51.5% · mkt_cush_lgbm_thr0.60: 795 signal days, hit 51.4% · mkt_cush/logit: AUC 0.502 · mkt_cush_logit_thr0.55: 319 signal days, hit 49.2% · mkt_cush_logit_thr0.60: 45 signal days, hit 48.9%",
+ "status": "rejected",
+ "why": [
+  "DSR 0.14 < 0.95",
+  "PBO 0.75 > 0.3",
+  "bootstrap p 0.353 > 0.05",
+  "placebo p 0.209 > 0.05"
+ ]
+}

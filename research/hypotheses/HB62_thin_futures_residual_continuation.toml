@@ -1,0 +1,33 @@
+id = "HB62_thin_futures_residual_continuation"
+title = "Thin futures continue their own idiosyncratic move in the next session (partial adjustment where institutions cannot trade)"
+hypothesis = """In futures markets too small for institutional capital (oats, rough rice, orange juice, Class III milk,
+feeder cattle), a large hedger's order (a miller, an exporter, a juice processor, a feedlot) cannot be filled in one day
+without moving the price, so it is worked over several sessions (Kyle 1985 order splitting; Amihud-Mendelson 1987 partial
+adjustment). The part of today's move that the liquid related markets do not explain (the residual against corn, wheat,
+soybeans, live cattle, softs and the real) is therefore partly the start of a flow that continues tomorrow. In liquid
+markets the same residual is absorbed at once. Theory comes first (House of Arbitrage: Price Discovery, Liquidity &
+Transaction Costs, 'fish where the institutional boats cannot'); the factor scan of 26 Dec 2026
+(research/checks/r2_thin/scan.py, 2001-2025, 2026 not looked at) is disclosed: the residual's next-session continuation
+was positive in both halves in oats, rice (second half only), orange juice, feeder cattle and lean hogs, about zero in
+the liquid grains and in milk, and it survived an entry at the session's average price, so it is not an opening-print
+artefact. The overnight gap carries the stale-price catch-up to the factors, which is not tradable and is not used."""
+payer = """The large hedger who must work an order through a thin book over several days and pays the price impact, and
+the local liquidity provider who fades the first day's move too early. It stays because the capacity is tiny: oats trades
+about 300 front-month contracts a day (about 5 M$ of notional), so a fund cannot take it; CTAs and commodity indices
+leave these contracts out. A one- or two-lot account can."""
+data = ["Yahoo daily OHLC of continuous front-month futures (yahoo_thin_ohlc.parquet): ZO ZR OJ DC GF and the factors ZC ZW ZS ZM LE SB KC, plus BRL=X; 2001-2026"]
+universe = """Fixed by a liquidity rule, not by the scan: the five US agricultural futures with front-month median volume
+below 5,000 contracts a day (ZO, ZR, OJ, DC, GF). Milk (DC) stays in although the scan found nothing there."""
+factors = "ZO, ZR: ZC ZW ZS · GF: LE ZC · DC: ZC ZM LE · OJ: SB KC BRL=X (fixed by theory before the scan)"
+signal = """e_t = r_t - b'f_t with b a rolling 250-day OLS of daily log returns known at the close of t (roll jumps, |r| > 5
+robust sd, give no signal); z_t = e_t / rolling 250-day sd of e. Trade the sign of z_t when |z_t| > k: enter at the open
+of t+1, exit at the settlement of t+1. Equal notional per market, portfolio = sum / 5."""
+configs = "k in {1.0, 1.5, 2.0} = 3"
+costs = """Per side and contract: 2.60 $ commission and fees plus a spread and slippage of ZO 1.5, ZR 2, OJ 3, DC 2,
+GF 1.5 ticks (tick values 12.50, 10, 7.50, 20, 12.50 $), converted to bp with that day's price; a round trip on every
+traded session; no cost on sessions with no trade (high = low). Spreads are assumptions (no quote data); 2x costs reported."""
+benchmark = "the house signed-exposure benchmark (expanding mean position x return), about zero for a signed signal"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the whole position matrix"
+kill = """Rejected if the gate fails. If it passes: paper trading from January 2027 with the frozen rule, killed if after
+100 trades the net mean per trade is below zero or the fill at the open is worse than the assumed slippage."""
+registered = "2026-12-26"

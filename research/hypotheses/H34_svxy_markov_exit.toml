@@ -1,0 +1,25 @@
+id = "H34_svxy_markov_exit"
+title = "SVXY premium with an exit when a Markov model says the VIX is switching to high volatility"
+hypothesis = """Pau's follow-up to H33. A two-state Gaussian hidden Markov model (calm / high volatility) on the daily VIX
+(log level and log change), fitted by Baum-Welch on VIX since 1990 and re-estimated every January on data up to
+the previous December only, gives each day the filtered probability that tomorrow is in the high-volatility state
+(filtered state x transition matrix). Strategy: SVXY with H33's volatility target (35 % a year, weight capped at 1),
+flat when that probability is above a fixed level, in two arms also flat when VIX >= VIX3M. Net of costs it has a
+positive out-of-sample Sharpe (benchmark zero) and thinner tails (worst day, worst week, 1 % CVaR, max drawdown)
+than H33's rule."""
+rationale = """Volatility regimes are persistent and switch abruptly (Hamilton 1989; Guidolin and Timmermann 2007); a regime
+model can flag the switch earlier than the VIX-curve inversion, which only fires once futures are already priced
+for stress. Same payer as H33 (crash-insurance buyers). The 35 % target is taken from H33's best configuration, which
+was chosen after seeing H33: the DSR counts those trials."""
+payer = "crash-insurance buyers (risk premium)"
+euro_value_if_true = "guess: same premium, fewer crashes"
+data = ["hist_yahoo_vol SVXY (2011+), ^VIX (1990+), ^VIX3M"]
+universe = ["SVXY"]
+bar = "1d"
+horizons_bars = [1]
+grid = "Fixed: exit if P(high tomorrow) > 0.5 or > 0.3 x with or without the VIX >= VIX3M exit (4 configs), vol target 35 %."
+costs = "ETF 5 bp a side"
+benchmark = "zero (absolute return); H33's tv35 + curve rule reported for comparison"
+kill = "OOS net Sharpe <= 0, or wrong sign in 2 of 3 subperiods: rejected, no variants."
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-24"

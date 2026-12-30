@@ -1,0 +1,17 @@
+id = "H17_polymarket_price_moves"
+title = "Polymarket macro prices trend or revert before the release: trade the move, not the outcome"
+hypothesis = """Instead of holding a bucket to resolution, trade its price: after a move of more than a threshold over the last
+k 12-hour buckets, take a position for the next 12 hours, in the direction of the move (momentum) or against it
+(reversal), and close it. Only trades that close at least 24 hours before the market's end date count, so no trade
+holds through the release: the profit comes from price moves, not from knowing the outcome."""
+rationale = """Momentum: news (ADP, claims, Fed speakers, gasoline) reaches a thin crowd slowly and prices under-react.
+Reversal: thin books overshoot on one large order and come back. Who pays: impatient or late bettors. Trap: last-trade
+prices bounce between bid and ask, which looks like reversal; the 2-cent round-trip cost and the 0.05-0.95 band are
+there for that, and a 4-cent run is reported as a robustness check."""
+universe = ["all buckets of H10 (US CPI, core CPI, payrolls, unemployment), H15 (FOMC) and H16 (non-US) markets with a Yes price between 0.05 and 0.95 at entry"]
+configs = "direction {momentum, reversal} × lookback k {1, 2} buckets × threshold {0.03, 0.06}: 8 configurations; hold 1 bucket; 20 % of bankroll spread over that bucket's trades; 2 cents round trip"
+data = ["pm_macro_prices", "pm_fed_prices", "pm_other_prices", "their market tables"]
+costs = "2 cents per share round trip (4 cents as robustness)"
+benchmark = "zero"
+decision = "docs/RESEARCH.md gate, holdout 180 days. Disclosed: these markets' prices were used before, but only at one moment per market; their dynamics were never looked at"
+registered = "2026-12-24"

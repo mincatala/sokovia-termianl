@@ -1,0 +1,99 @@
+{
+ "hid": "HB1_btc_intraday_reversal",
+ "title": "BTC intraday reversal: lean against the last hours' move, as a taker or as a maker",
+ "run": "2026-12-25T20:25:20+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 23:00:00",
+ "chosen": [
+  [
+   "2022-05-23 14:00:00",
+   "L24_maker",
+   -0.001456
+  ],
+  [
+   "2023-02-09 16:00:00",
+   "L24_maker",
+   -0.002658
+  ],
+  [
+   "2023-10-29 18:00:00",
+   "L24_maker",
+   -0.004276
+  ],
+  [
+   "2024-07-17 20:00:00",
+   "L24_maker",
+   -0.003815
+  ],
+  [
+   "2025-04-05 22:00:00",
+   "L24_maker",
+   -0.002142
+  ]
+ ],
+ "best_cfg": "L24_maker",
+ "oos": {
+  "sharpe_ann": -0.157747,
+  "ret_ann": -0.043382,
+  "vol_ann": 0.275009,
+  "sortino_ann": -0.168567,
+  "max_dd": -0.545145,
+  "turnover_ann": 393.824784,
+  "hit": 0.513641,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.298481,
+  "T": 31450
+ },
+ "dsr": {
+  "dsr": 0.004774,
+  "sr": -0.001685,
+  "sr0": 0.012926,
+  "n_trials": 4,
+  "T": 31450,
+  "skew": -0.3422,
+  "kurt": 54.840274
+ },
+ "pbo": {
+  "pbo": 0.0275,
+  "n_comb": 2000,
+  "logit_median": 1.386294
+ },
+ "subperiods_sharpe": [
+  -0.964223,
+  -0.203795,
+  0.918383
+ ],
+ "boot_p": 0.645355,
+ "placebo": {
+  "obs": -0.003602,
+  "p": 0.48505,
+  "null_mean": -0.004053,
+  "null_p95": 0.002376
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.337153,
+  "ret_ann": -0.116413,
+  "vol_ann": 0.345284,
+  "sortino_ann": -0.345761,
+  "max_dd": -0.727188,
+  "turnover_ann": 401.219582,
+  "hit": 0.513213,
+  "exposure": 0.998333,
+  "cost_ann": 0.080234,
+  "carry_ann": 0.0,
+  "nw_t": -0.950896,
+  "T": 61176
+ },
+ "notes": "Binance BTCUSDT perp 1 h, 2020-2026. Maker fills need the bar to trade strictly through the quote, so unfilled orders and adverse selection are in the result. Funding paid at each settlement.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.00 < 0.95",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.645 > 0.05",
+  "placebo p 0.485 > 0.05"
+ ]
+}

@@ -1,0 +1,18 @@
+id = "H21b_liq_magnets_oi"
+title = "BTC toward liquidation magnets (open-interest model of the Charts heatmap)"
+hypothesis = """Same trade as H21 (go toward the side with more estimated liquidations inside ±d %, exit at the
+biggest cluster or after H hours; d = 1 / 3 %, R = 2 / 4, H = 6 / 24 h, 8 configs), but the map is built as the
+terminal builds it when the engine has open interest: each hour's increase in Binance BTCUSDT open interest (USD) is
+split long/short 50/50 tilted by that hour's taker flow (0.5 + 0.3 x (buy - sell) / (buy + sell)), spread over
+leverage 5-100x at the hour's typical price ± 1/leverage, removed once traded through or after 30 days; an hour where
+open interest falls shrinks every open level pro rata."""
+rationale = """As H21. Open interest says how much leverage was actually added, so the map should be closer to the
+real resting liquidations than the volume model."""
+data = ["hist_binance_btc_1h (klines, taker buy volume, funding)", "hist_binance_btc_oi (Binance BTCUSDT open interest value, last 5-minute sample of each hour, since Sep 2020; known at the hour's end)"]
+universe = ["BTC"]
+bar = "1h"
+horizons_bars = [6, 24]
+costs = "binance perp taker + slippage 7 bp a side; Binance 8-hourly funding on the held position"
+benchmark = "zero (long or short timing): raw net return"
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses; holdout = last 365 days"
+registered = "2026-12-24"

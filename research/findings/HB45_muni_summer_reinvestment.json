@@ -1,0 +1,97 @@
+{
+ "hid": "HB45_muni_summer_reinvestment",
+ "title": "Muni summer reinvestment: municipal bonds outperform Treasuries in June-July, when coupons and redemptions must be reinvested",
+ "run": "2026-12-26T09:17:08+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-21 21:00:00",
+ "chosen": [
+  [
+   "2012-07-12 21:00:00",
+   "VWITX_junjul_decjan",
+   0.02729
+  ],
+  [
+   "2015-03-23 21:00:00",
+   "VWITX_junjul_decjan",
+   0.012823
+  ],
+  [
+   "2017-11-24 21:00:00",
+   "VWITX_junjul_decjan",
+   0.01916
+  ],
+  [
+   "2020-08-04 21:00:00",
+   "VWITX_junjul_decjan",
+   0.023058
+  ],
+  [
+   "2023-04-12 21:00:00",
+   "VWITX_junjul_decjan",
+   0.031436
+  ]
+ ],
+ "best_cfg": "VWITX_junjul_decjan",
+ "oos": {
+  "sharpe_ann": 0.53486,
+  "ret_ann": 0.006327,
+  "vol_ann": 0.01183,
+  "sortino_ann": 0.647992,
+  "max_dd": -0.03769,
+  "turnover_ann": 4.024845,
+  "hit": 0.558348,
+  "exposure": 0.329488,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 1.541176,
+  "T": 3381
+ },
+ "dsr": {
+  "dsr": 0.815374,
+  "sr": 0.033693,
+  "sr0": 0.0181,
+  "n_trials": 4,
+  "T": 3381,
+  "skew": -0.155969,
+  "kurt": 51.067891
+ },
+ "pbo": {
+  "pbo": 0.085,
+  "n_comb": 2000,
+  "logit_median": 1.386294
+ },
+ "subperiods_sharpe": [
+  0.128597,
+  0.604713,
+  0.815019
+ ],
+ "boot_p": 0.053946,
+ "placebo": {
+  "obs": 0.027873,
+  "p": 0.245847,
+  "null_mean": -0.003834,
+  "null_p95": 0.064999
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.44247,
+  "ret_ann": 0.005319,
+  "vol_ann": 0.012021,
+  "sortino_ann": 0.569127,
+  "max_dd": -0.0414,
+  "turnover_ann": 4.024465,
+  "hit": 0.542268,
+  "exposure": 0.329596,
+  "cost_ann": 0.000805,
+  "carry_ann": 0.0,
+  "nw_t": 1.519366,
+  "T": 5886
+ },
+ "notes": "VWITX/MUB hedged with IEF beta; June-July (and December-January) windows.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.82 < 0.95",
+  "bootstrap p 0.054 > 0.05",
+  "placebo p 0.246 > 0.05"
+ ]
+}

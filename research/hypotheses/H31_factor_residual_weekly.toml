@@ -1,0 +1,20 @@
+id = "H31_factor_residual_weekly"
+title = "H30's residual reversal rebalanced weekly, to pay less for it"
+hypothesis = """Child of H30, written after seeing it: H30's residual reversal earned about +5 % a year gross (placebo p 0.003)
+but paid 11-17 % in costs by trading daily. Same residual (six tradable factors, rolling 252-day betas known the day
+before, 10-day residual z), positions set only every 5th day and held 5 days, entry |z| >= 1.5 or 2.0. Net of the
+same costs it is positive out of sample. Born from a seen result: its trials add to H30's in spirit, and the DSR
+counts both."""
+rationale = "Same payer as H30. Weekly rebalancing cuts turnover about 5x; the question is whether the reversal survives a 5-day hold."
+payer = "single-ETF liquidity demanders paying the liquidity provider"
+euro_value_if_true = "guess: small"
+data = ["hist_yahoo_daily adjusted closes of 46 ETFs (2007+)"]
+universe = ["same 39 ETFs as H30"]
+bar = "1d, rebalanced every 5 bars"
+horizons_bars = [5]
+grid = "Fixed: L = 10, entry |z| >= 1.5 or 2.0 (2 configs)."
+costs = "ETF 2 bp a side on the ETF leg and the hedge legs"
+benchmark = "zero (factor-neutral long-short)"
+kill = "OOS net Sharpe <= 0: rejected, no more children."
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-24"

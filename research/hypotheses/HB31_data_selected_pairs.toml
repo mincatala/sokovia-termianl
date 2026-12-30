@@ -1,0 +1,21 @@
+id = "HB31_data_selected_pairs"
+title = "Data-selected pairs: each month pick the most tightly linked ETF pairs of the past year and trade their z-score anomalies next month"
+hypothesis = """Pairs that moved together most closely over the past year share a common driver; a sudden gap between them is
+more often a temporary liquidity or flow shock than news, and closes within days or weeks (Gatev, Goetzmann and Rouwenhorst
+2006, distance method; Vidyamurthy 2004, cointegration method). Selecting pairs from the data only, without economic
+judgement, and trading |z| > 2 back to the mean earns a positive return net of costs."""
+payer = """Liquidity demanders whose flows into one ETF push it away from its twin (creations, redemptions, rebalancing),
+paying the investor who takes the other side. Registered 26 Dec 2026 at the owner's request: data-first pair selection."""
+data = ["yahoo_daily adjusted closes of 45 ETFs (all symbols except ^GSPC and GC=F, which duplicate SPY and GLD), 2003-2026"]
+universe = ["all pairs of those ETFs with 252 days of history at formation (up to 990)"]
+bar = """monthly: formation = last 252 trading days. Distance method: pairs with the smallest sum of squared differences of
+normalised prices; spread = difference of normalised prices, z with the formation mean and sd. Cointegration method:
+OLS hedge ratio on log prices, pairs with the most negative Engle-Granger ADF t (must be < -3.34), z of the residual with
+the formation mean and sd. Pairs whose daily return correlation exceeds 0.995 are skipped (same index). Trading month:
+enter at |z| > 2, exit when z crosses 0, everything closed at month end; position from the next day."""
+configs = "method {distance, cointegration} x pairs {5, 20} = 4; book = equal weight per pair slot"
+costs = "2 bp per unit of change per leg"
+benchmark = "the house signed-exposure benchmark per pair slot"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the slot positions against the slot returns"
+kill = "rejected if the gate fails, or if 2004-2014 and 2015-2025 disagree in sign"
+registered = "2026-12-26"

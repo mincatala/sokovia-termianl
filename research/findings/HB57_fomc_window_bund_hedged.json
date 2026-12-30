@@ -1,0 +1,96 @@
+{
+ "hid": "HB57_fomc_window_bund_hedged",
+ "title": "FOMC window hedged with Bunds: long US duration against euro AAA duration around FOMC meetings",
+ "run": "2026-12-26T09:59:43+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-22 21:00:00",
+ "chosen": [
+  [
+   "2013-03-06 21:00:00",
+   "US10_EA10_A",
+   0.025919
+  ],
+  [
+   "2015-09-23 21:00:00",
+   "US10_EA10_A",
+   0.015911
+  ],
+  [
+   "2018-04-16 21:00:00",
+   "US10_EA10_A",
+   0.013448
+  ],
+  [
+   "2020-11-09 21:00:00",
+   "US10_EA10_A",
+   0.01504
+  ],
+  [
+   "2023-06-01 21:00:00",
+   "US10_EA10_A",
+   0.018028
+  ]
+ ],
+ "best_cfg": "US10_EA10_A",
+ "oos": {
+  "sharpe_ann": 0.148062,
+  "ret_ann": 0.002992,
+  "vol_ann": 0.020208,
+  "sortino_ann": 0.171071,
+  "max_dd": -0.035241,
+  "turnover_ann": 16.273504,
+  "hit": 0.5,
+  "exposure": 0.096866,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.585472,
+  "T": 3159
+ },
+ "dsr": {
+  "dsr": 0.298113,
+  "sr": 0.009327,
+  "sr0": 0.01872,
+  "n_trials": 4,
+  "T": 3159,
+  "skew": 0.910561,
+  "kurt": 45.161125
+ },
+ "pbo": {
+  "pbo": 0.291,
+  "n_comb": 2000,
+  "logit_median": 0.405465
+ },
+ "subperiods_sharpe": [
+  -0.327223,
+  0.380404,
+  0.399478
+ ],
+ "boot_p": 0.298701,
+ "placebo": {
+  "obs": 0.016033,
+  "p": 0.006645,
+  "null_mean": -0.011132,
+  "null_p95": 0.008464
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.254523,
+  "ret_ann": 0.005861,
+  "vol_ann": 0.023026,
+  "sortino_ann": 0.319317,
+  "max_dd": -0.068408,
+  "turnover_ann": 16.278715,
+  "hit": 0.494382,
+  "exposure": 0.096897,
+  "cost_ann": 0.003256,
+  "carry_ann": 0.0,
+  "nw_t": 1.342559,
+  "T": 5511
+ },
+ "notes": "US CMT minus euro AAA 10y, DV01-matched, in FOMC windows.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.30 < 0.95",
+  "bootstrap p 0.299 > 0.05"
+ ]
+}

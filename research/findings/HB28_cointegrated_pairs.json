@@ -1,0 +1,100 @@
+{
+ "hid": "HB28_cointegrated_pairs",
+ "title": "Cointegrated pairs with an economic link: trade the z-score of the spread back to its mean",
+ "run": "2026-12-26T08:49:50+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2008-02-13 21:00:00",
+   "z2.0_coint",
+   0.029864
+  ],
+  [
+   "2011-09-07 21:00:00",
+   "z2.0_coint",
+   0.024949
+  ],
+  [
+   "2015-04-07 21:00:00",
+   "z2.0_coint",
+   0.022869
+  ],
+  [
+   "2018-10-29 21:00:00",
+   "z2.0_coint",
+   0.019327
+  ],
+  [
+   "2022-05-25 21:00:00",
+   "z2.0_coint",
+   0.018566
+  ]
+ ],
+ "best_cfg": "z2.0_coint",
+ "oos": {
+  "sharpe_ann": -0.12984,
+  "ret_ann": -0.000691,
+  "vol_ann": 0.005322,
+  "sortino_ann": -0.142535,
+  "max_dd": -0.030523,
+  "turnover_ann": 1.156285,
+  "hit": 0.510274,
+  "exposure": 0.324805,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.594483,
+  "T": 4495
+ },
+ "dsr": {
+  "dsr": 0.054583,
+  "sr": -0.008179,
+  "sr0": 0.015693,
+  "n_trials": 4,
+  "T": 4495,
+  "skew": -0.290458,
+  "kurt": 22.048389
+ },
+ "pbo": {
+  "pbo": 0.3935,
+  "n_comb": 2000,
+  "logit_median": 0.405465
+ },
+ "subperiods_sharpe": [
+  -0.052558,
+  -0.388475,
+  -0.017082
+ ],
+ "boot_p": 0.698302,
+ "placebo": {
+  "obs": -0.001904,
+  "p": 0.498339,
+  "null_mean": -0.00253,
+  "null_p95": 0.017692
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.26103,
+  "ret_ann": 0.003315,
+  "vol_ann": 0.0127,
+  "sortino_ann": 0.283853,
+  "max_dd": -0.030523,
+  "turnover_ann": 1.965172,
+  "hit": 0.510191,
+  "exposure": 0.392972,
+  "cost_ann": 0.000438,
+  "carry_ann": 0.0,
+  "nw_t": 1.94731,
+  "T": 7741
+ },
+ "notes": "Yahoo adjusted closes; monthly OLS hedge ratio and Engle-Granger ADF on 252 days; 60-day z; 8 economically linked pairs.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.05 < 0.95",
+  "PBO 0.39 > 0.3",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.698 > 0.05",
+  "placebo p 0.498 > 0.05"
+ ]
+}

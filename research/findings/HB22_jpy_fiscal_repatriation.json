@@ -1,0 +1,100 @@
+{
+ "hid": "HB22_jpy_fiscal_repatriation",
+ "title": "Japanese fiscal-period repatriation: long yen in the second half of March and September",
+ "run": "2026-12-26T08:36:13+00:00",
+ "configs": 2,
+ "trials_total": 2,
+ "research_end": "2025-12-18 17:00:00",
+ "chosen": [
+  [
+   "2004-05-11 17:00:00",
+   "from_bd10",
+   0.002573
+  ],
+  [
+   "2008-08-25 17:00:00",
+   "from_bd10",
+   -0.003453
+  ],
+  [
+   "2012-12-18 17:00:00",
+   "from_bd10",
+   -0.004524
+  ],
+  [
+   "2017-04-17 17:00:00",
+   "from_bd10",
+   0.001793
+  ],
+  [
+   "2021-08-18 17:00:00",
+   "from_bd10",
+   -0.00145
+  ]
+ ],
+ "best_cfg": "from_bd10",
+ "oos": {
+  "sharpe_ann": -0.203708,
+  "ret_ann": -0.005776,
+  "vol_ann": 0.028352,
+  "sortino_ann": -0.223803,
+  "max_dd": -0.139272,
+  "turnover_ann": 4.001477,
+  "hit": 0.467078,
+  "exposure": 0.089734,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -1.126247,
+  "T": 5416
+ },
+ "dsr": {
+  "dsr": 0.074411,
+  "sr": -0.012832,
+  "sr0": 0.007063,
+  "n_trials": 2,
+  "T": 5416,
+  "skew": 1.880274,
+  "kurt": 103.449117
+ },
+ "pbo": {
+  "pbo": 0.4815,
+  "n_comb": 2000,
+  "logit_median": 0.693147
+ },
+ "subperiods_sharpe": [
+  -0.40108,
+  0.532649,
+  -0.565122
+ ],
+ "boot_p": 0.863137,
+ "placebo": {
+  "obs": -0.005961,
+  "p": 0.687708,
+  "null_mean": -0.001661,
+  "null_p95": 0.013228
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.094621,
+  "ret_ann": -0.002911,
+  "vol_ann": 0.030768,
+  "sortino_ann": -0.10623,
+  "max_dd": -0.198962,
+  "turnover_ann": 4.020699,
+  "hit": 0.476019,
+  "exposure": 0.089909,
+  "cost_ann": 0.000402,
+  "carry_ann": 0.0,
+  "nw_t": -0.618198,
+  "T": 9276
+ },
+ "notes": "FRED H.10 noon rates; window from business day 10 or 15 to month end of March and September.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.07 < 0.95",
+  "PBO 0.48 > 0.3",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.863 > 0.05",
+  "placebo p 0.688 > 0.05"
+ ]
+}

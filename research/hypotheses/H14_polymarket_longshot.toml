@@ -1,0 +1,13 @@
+id = "H14_polymarket_longshot"
+title = "Long-shot buckets on Polymarket macro markets are overpriced"
+hypothesis = """The favourite-longshot bias (betting markets overprice small probabilities): buying No on every bucket whose Yes
+price is below a threshold, a day before the release, earns money net of costs."""
+rationale = """Bettors like lottery-ticket payoffs (Thaler & Ziemba 1988; Snowberg & Wolfers 2010). Disclosed: H10 already showed
+that Yes bets near 8.6 % won 8.6 %, so the prior is weak."""
+configs = "h 24 × threshold {0.05, 0.10, 0.15}: 3 configurations; 2 % of bankroll per bet, 15 % per release, 2-cent cost"
+data = ["pm_macro_markets", "pm_macro_prices"]
+universe = ["cpi_mom", "cpi_yoy", "core_mom", "core_yoy", "nfp", "ur"]
+costs = "2 cents per share on entry"
+benchmark = "zero"
+decision = "docs/RESEARCH.md gate, holdout 180 days"
+registered = "2026-12-24"

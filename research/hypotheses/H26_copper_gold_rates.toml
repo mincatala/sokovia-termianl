@@ -1,0 +1,16 @@
+id = "H26_copper_gold_rates"
+title = "Copper/gold momentum → 10-year Treasury direction (Simon White, Bloomberg, via ZeroHedge)"
+hypothesis = """When the copper/gold price ratio (HG=F / GC=F) rose over the past L days, a short IEF position for the next
+21 days (long when it fell) earns more than the same position taken from IEF's own L-day trend, net of costs, out of sample."""
+rationale = """Copper prices global growth, gold prices fear and real-rate hedging; the ratio leads nominal yields in the
+author's charts. Prior 6 %: the author concedes the 2023 break, and the ratio mostly tracks growth momentum that yields
+already price; IEF trend (part of H7) is the benchmark it must beat."""
+data = ["Yahoo HG=F daily close 2000-08+ (research-hist/hg_yahoo.csv, fetched 24 Dec 2026)", "hist_yahoo_daily GC=F, IEF"]
+configs = "L {63, 126}; rebalanced every 21 bars"
+bar = "1d"
+horizons_bars = [21]
+costs = "2 bp a side (IEF)"
+benchmark = "IEF position = sign of IEF's own L-day return, same rebalance; scored as the difference"
+placebo = "circular shift of the signal"
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-24"
