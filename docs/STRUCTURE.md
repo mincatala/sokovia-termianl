@@ -463,3 +463,5 @@ Pau: «el terminal debe quedar intacto, solo que en ANALYSIS vamos a tener scann
 
 ## (n) v67 · Sectors › BANKS (30 Dec 2026)
 Home: `sect/banks`, a tab of Sectors (banks are a sector; the index is the sector's stress read). No new view. Nothing duplicated: Macro › liq keeps plumbing (repo, TGA, net liquidity) and the BANKS funding table only repeats the few lines the index uses. Commands BANKS, BANK, BANCOS, KRE, FDIC, BSTRESS, SVB; search entry «Bank stress index and map of listed banks».
+
+(o) v68 · Sectors › BANKS deeper: no new screen. CRE × 10-year is a third mode of the existing map/matrix; presets and columns live in the same toolbar and table; H.8 deposits and bank options are one two-column row between the index and the map, inside BANKS. Options stay owned by ANALYSIS › Options; BANKS only reads `S.opt` and links there.
