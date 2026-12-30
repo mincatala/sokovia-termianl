@@ -385,3 +385,4 @@
 {"hid": "H56_range_fade", "run": "2026-12-31T00:40:00+00:00", "cfg": "R4_MID", "sr": -0.05, "T": 300}
 {"hid": "H57_candle_patterns_trend", "run": "2026-12-31T00:55:00+00:00", "cfg": "60-test scan", "sr": 0.0, "T": 60}
 {"hid": "H58_zones_crypto", "run": "2026-12-30T23:10:00+00:00", "cfg": "2 entries x 3 sides x daily/1h", "sr": 0.0, "T": 12}
+{"hid": "H59_hl_liq_pools", "run": "2026-12-30T23:20:00+00:00", "cfg": "magnet 6 dist + absorb 4 horizons", "sr": 0.0, "T": 10}
