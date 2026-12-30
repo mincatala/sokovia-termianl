@@ -2219,7 +2219,9 @@ function startOpt() {
   try { fs.mkdirSync(path.join(OPT.dir, 'days'), { recursive: true }); } catch {}
   try { const d = JSON.parse(fs.readFileSync(path.join(OPT.dir, 'last.json'), 'utf8')); if (d?.rows) { OPT.d = d; OPT.at = d.at; out({ t: 'opt', ...d, cached: true }); } } catch {}
   if (!CFG.tradierKey) { status('Options (Tradier)', 'off', 'add your Tradier token in Sources'); return; }
-  status('Options (Tradier)', 'ok', OPT.d ? 'last scan ' + OPT.d.asof : 'first scan at 14:00 New York');
+  // one request at start so a bad token shows in Sources at once, not at the first scan
+  setTimeout(() => tradier('markets/clock').then((j) => status('Options (Tradier)', 'ok', `token ✓ · market ${j?.clock?.state || '?'} · ` + (OPT.d ? 'last scan ' + OPT.d.asof : 'first scan at ' + (CFG.optRunET || '14:00') + ' New York')))
+    .catch((e) => { OPT.err = e.message; status('Options (Tradier)', 'error', e.message); }), 20000);
   const [h0, m0] = String(CFG.optRunET || '14:00').split(':').map(Number), mid = (h0 || 14) * 60 + (m0 || 0);
   const due = () => { if (OPT.busy) return null; const e = etNow(); if (!e.wk) return null; const d = OPT.d, age = Date.now() - OPT.at;
     if (e.hm >= 16 * 60 + 15 && (!d || d.asof < e.d || !d.final) && age > 20 * 60000) return 'close';
