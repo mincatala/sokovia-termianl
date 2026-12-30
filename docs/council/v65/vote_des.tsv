@@ -1,0 +1,24 @@
+id	impact	frequency	safety	effort	total	veto	note
+B1	3	3	2	1	12	0	Calendar truth underpins Today, TRIANGLE; removes fake 14:30 times
+B2	3	2	3	3	14	0	Grade without benchmark misleads; cheap honest fix
+B3	3	3	3	3	15	0	Rejected rules must not drive alerts or the note
+B4	2	1	3	2	10	0	Useful honesty, but EDGE is visited rarely
+B5	3	3	2	1	12	0	Empty states naming the failing source feel finished
+B6	3	3	3	3	15	0	Today is the first screen; must count correctly
+B7	2	3	1	0	8	0	Large build; scoring needs time before it is trustworthy
+B8	2	2	3	3	12	0	One home for recession removes contradictions
+B9	2	2	3	3	12	0	Fewer duplicate cards, calmer Macro
+B10	1	2	3	3	10	0	Small tidy; Monitor gets lighter
+B11	2	2	2	1	9	0	Good spine, but menu move needs organizer plan
+B12	2	2	2	3	11	0	Honest ordering; only with Pau's explicit OK
+B13	3	3	2	1	12	0	Biggest maintenance win; Pau picks the themes
+B14	3	3	2	1	12	0	Data at 10.5 px is unreadable; scale fixes it everywhere
+B15	2	3	2	2	11	0	Deferred since v47; one setting, after B14
+B16	2	3	3	3	13	0	Amber on 40 elements kills meaning; cheap CSS
+B17	1	3	3	2	10	0	Consistency and fixes the Ledger Fig bug
+B18	1	3	3	3	11	0	One date format, low risk
+B19	2	3	3	3	13	0	First visit understands where each label goes
+B20	1	2	3	3	10	0	Cheap synonyms, guarded by nav_check
+B21	1	2	3	3	10	0	Small clarity on Polymarket lists
+B22	1	2	3	3	10	0	Honest before the click, trivial
+B23	1	1	3	3	9	0	Accessibility basics, low traffic impact
