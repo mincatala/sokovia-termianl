@@ -14,3 +14,8 @@ Discovery 2000-2024 (official expiry windows, 259 trades on CL BZ HO RB NG GC HG
 
 Holdout 2025-01..2026-12, run once: 15 trades, -115 bp a trade, hit 40 %, PERF portfolio -3.8 %/yr (Sharpe -1.03).
 Rejected. Not re-tuned. With the DSR threshold at 0.70 (30 Dec) the research stage would pass (0.77); the holdout still fails. Nothing goes to the terminal or the bot.
+
+**Correction (30 Dec, later):** every daily-zone result in H45-H48 let the target count on the entry bar, where the
+high (or low) may have traded before the limit fill. Without that bar (`/mnt/project-files/oil-sesion/zonas/h45/fixcheck.py`)
+the H45 rule is -33 bp (2001-15), +5 bp (2016-24), -156 bp (2025-26); the "edge" was that look-ahead. The 1h/5m tests
+earlier the same day had the same flaw and were negative anyway.
