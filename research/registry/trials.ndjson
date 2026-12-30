@@ -387,3 +387,4 @@
 {"hid": "H58_zones_crypto", "run": "2026-12-30T23:10:00+00:00", "cfg": "2 entries x 3 sides x daily/1h", "sr": 0.0, "T": 12}
 {"hid": "H59_hl_liq_pools", "run": "2026-12-30T23:20:00+00:00", "cfg": "magnet 6 dist + absorb 4 horizons", "sr": 0.0, "T": 10}
 {"hid": "H60_altcoin_anomalies", "run": "2026-12-31T00:30:00+00:00", "cfg": "10-test family + survivorship pass", "sr": 0.71, "T": 20}
+{"hid": "H62_hype_fair_value", "run": "2026-12-31T00:00:00+00:00", "cfg": "24-variant grid", "sr": 1.55, "T": 24}
