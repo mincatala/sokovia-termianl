@@ -317,3 +317,10 @@
 {"hid":"H41_oil_direction","run":"2026-12-24T17:10:21+00:00","cfg":"mkt_cush_lgbm_thr0.60","sr":0.0002292182876499763,"T":4672}
 {"hid":"H41_oil_direction","run":"2026-12-24T17:10:21+00:00","cfg":"mkt_cush_logit_thr0.55","sr":-0.00695605988442345,"T":4672}
 {"hid":"H41_oil_direction","run":"2026-12-24T17:10:21+00:00","cfg":"mkt_cush_logit_thr0.60","sr":-0.008242003255320153,"T":4672}
+{"hid": "H45_daily_zones_portfolio", "run": "2026-12-30T22:00:00+00:00", "cfg": "EQ", "sr": 0.19629909152447278, "T": 228}
+{"hid": "H45_daily_zones_portfolio", "run": "2026-12-30T22:00:00+00:00", "cfg": "IVOL", "sr": 0.20207259421636903, "T": 228}
+{"hid": "H45_daily_zones_portfolio", "run": "2026-12-30T22:00:00+00:00", "cfg": "PERF", "sr": 0.22227985363800593, "T": 228}
+{"hid": "H45_daily_zones_portfolio", "run": "2026-12-30T22:00:00+00:00", "cfg": "TV", "sr": 0.2107328482542134, "T": 228}
+{"hid": "H45_daily_zones_portfolio", "run": "2026-12-30T22:00:00+00:00", "cfg": "ml_logit", "sr": 0.1414508159514583, "T": 204}
+{"hid": "H45_daily_zones_portfolio", "run": "2026-12-30T22:00:00+00:00", "cfg": "ml_lgbm", "sr": 0.12124355652982141, "T": 204}
+{"hid": "H45_daily_zones_portfolio", "run": "2026-12-30T22:00:00+00:00", "holdout": true, "cfg": "PERF", "sr": -0.2973353886326573, "T": 24, "note": "holdout 2025-26 run once: 15 trades, -115 bp, rejected"}
