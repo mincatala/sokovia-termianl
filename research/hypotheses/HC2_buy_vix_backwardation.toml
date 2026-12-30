@@ -1,0 +1,19 @@
+id = "HC2_buy_vix_backwardation"
+title = "Buy the panic: long SPY for 10-20 days after the VIX curve inverts"
+hypothesis = """House of Arbitrage «Guide to Volatility»: when VIX closes above VIX3M, forced de-risking overshoots and the
+S&P rebounds. The theory check (edge board 26) found 20-day S&P returns of +1.4 % with the curve inverted vs +0.7 %
+without. Rule: long SPY for N days after any day with VIX/VIX3M above the threshold, flat otherwise. It beats SPY
+held at the same average exposure, net of costs, out of sample."""
+rationale = """Liquidity provision to forced sellers (vol-target funds, CTAs, risk parity, short-vol ETPs rebalancing).
+Payer: the forced sellers. Prior ~15 %: a well-known pattern, and VIX closes 15 min after SPY, so the signal is used
+one day later (edge board 23 showed part of such effects sits in that gap)."""
+payer = "forced de-risking after vol spikes"
+data = ["hist_yahoo_daily SPY adjusted", "hist_yahoo_vol ^VIX ^VIX3M"]
+universe = ["SPY"]
+bar = "1d, 2006-07+"
+horizons_bars = [20]
+grid = "Hold 10 / 20 days x VIX/VIX3M threshold 1.00 / 1.05 (4 configs)."
+costs = "ETF 2 bp a side"
+benchmark = "SPY held with the rule's own past average exposure (timing skill only)"
+kill = "OOS net excess Sharpe <= 0 or any gate check failed: rejected, no variants."
+registered = "2026-12-30"

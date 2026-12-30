@@ -1,0 +1,21 @@
+id = "HC3_short_fragile_trend"
+title = "CTA-style short: fragile macro plus price below its 200-day average, with and without a stop"
+hypothesis = """How funds go short without knowing the top: macro says the backdrop is fragile, price confirms. Fragile =
+10y-3m curve inverted at any time in the last 24 months, or claims 4-week average up > 15 % in 13 weeks, or BAA-10y
+up 0.35 pp in 63 days. Confirmation = SPY below its 200-day average (previous close). Rule: long SPY 1 otherwise;
+flat (0) or short (-1) while both hold; optional stop: a short is closed when SPY closes 5 % above its entry and is
+not reopened until the confirmation resets. The macro filter adds to the plain 200-day rule, and the rule beats SPY
+held at the same average net exposure, net of costs, out of sample."""
+rationale = """Trend following pays in long bear markets (crisis alpha) and loses in V-shaped corrections; the macro
+filter is meant to keep it out of the false breaks that come without a recession. Payer: slow, benchmarked investors.
+Prior ~10 %: H7 (multi-asset trend) and H18 came close but failed."""
+payer = "slow investors in bear markets"
+data = ["hist_yahoo_daily SPY adjusted (1993+)", "hist_fred_daily DGS10 DTB3", "hist_fred_weekly ICSA", "hist_fred_extra BAA10Y"]
+universe = ["SPY"]
+bar = "1d, 1994+"
+horizons_bars = [1]
+grid = "Macro filter on / off (plain 200-day) x action flat / short x stop none / 5 % (6 configs: the stop applies only to the short)."
+costs = "ETF 2 bp a side; short borrow ignored (futures in practice)"
+benchmark = "SPY held with the rule's own past average net exposure (timing skill only)"
+kill = "OOS net excess Sharpe <= 0 or any gate check failed: rejected, no variants."
+registered = "2026-12-30"

@@ -1,0 +1,98 @@
+{
+ "hid": "HC2_buy_vix_backwardation",
+ "title": "Buy the panic: long SPY for 10-20 days after the VIX curve inverts",
+ "run": "2026-12-30T17:28:30+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2014-04-28 21:00:00",
+   "hold20_thr1.05",
+   0.009572
+  ],
+  [
+   "2016-08-23 21:00:00",
+   "hold20_thr1.05",
+   0.016097
+  ],
+  [
+   "2018-12-21 21:00:00",
+   "hold20_thr1.05",
+   0.016469
+  ],
+  [
+   "2021-04-23 21:00:00",
+   "hold20_thr1.05",
+   0.016089
+  ],
+  [
+   "2023-08-23 21:00:00",
+   "hold20_thr1.05",
+   0.01347
+  ]
+ ],
+ "best_cfg": "hold20_thr1.05",
+ "oos": {
+  "sharpe_ann": 0.306783,
+  "ret_ann": 0.029196,
+  "vol_ann": 0.095169,
+  "sortino_ann": 0.353241,
+  "max_dd": -0.243764,
+  "turnover_ann": 2.404908,
+  "hit": 0.589873,
+  "exposure": 0.134628,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 1.244605,
+  "T": 2934
+ },
+ "dsr": {
+  "dsr": 0.497839,
+  "sr": 0.019326,
+  "sr0": 0.019426,
+  "n_trials": 4,
+  "T": 2934,
+  "skew": 0.16123,
+  "kurt": 71.288559
+ },
+ "pbo": {
+  "pbo": 0.542,
+  "n_comb": 2000,
+  "logit_median": -0.405465
+ },
+ "subperiods_sharpe": [
+  0.847317,
+  0.17109,
+  0.258718
+ ],
+ "boot_p": 0.076923,
+ "placebo": {
+  "obs": 0.015212,
+  "p": 0.112957,
+  "null_mean": 0.001325,
+  "null_p95": 0.021612
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.241485,
+  "ret_ann": 0.025787,
+  "vol_ann": 0.106784,
+  "sortino_ann": 0.280711,
+  "max_dd": -0.264456,
+  "turnover_ann": 2.89317,
+  "hit": 0.565832,
+  "exposure": 0.178829,
+  "cost_ann": 0.000579,
+  "carry_ann": 0.0,
+  "nw_t": 1.312535,
+  "T": 5139
+ },
+ "notes": "Raw net results, full sample (holdout included): hold10_thr1.00: CAGR 3.6%, Sharpe 0.31, max DD -47%, avg exposure 0.27; hold10_thr1.05: CAGR 3.0%, Sharpe 0.29, max DD -39%, avg exposure 0.12; hold20_thr1.00: CAGR 6.0%, Sharpe 0.44, max DD -47%, avg exposure 0.38; hold20_thr1.05: CAGR 4.3%, Sharpe 0.37, max DD -39%, avg exposure 0.18; SPY held: CAGR 11.0%, Sharpe 0.64, max DD -55%, avg exposure 1.00. Bear markets (peak to trough): hold10_thr1.00: 2008 -46%, 2020 -28%, 2022 +2%, 2018Q4 -13%, 2025 -15%; hold10_thr1.05: 2008 -24%, 2020 -28%, 2022 +0%, 2018Q4 -7%, 2025 +1%; hold20_thr1.00: 2008 -46%, 2020 -33%, 2022 +1%, 2018Q4 -13%, 2025 -14%; hold20_thr1.05: 2008 -22%, 2020 -28%, 2022 +0%, 2018Q4 -6%, 2025 -10%; SPY: 2008 -55%, 2020 -33%, 2022 -24%, 2018Q4 -19%, 2025 -19%.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.50 < 0.95",
+  "PBO 0.54 > 0.3",
+  "bootstrap p 0.077 > 0.05",
+  "placebo p 0.113 > 0.05"
+ ]
+}

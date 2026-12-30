@@ -1,0 +1,18 @@
+id = "HC5_cta_book"
+title = "The terminal's CTA as a full book: 16 ETFs in four classes, with and without the crash-macro filter on equities"
+hypothesis = """Same signal as HC4 on the 16-ETF universe validated in edge board 15 (equities SPY QQQ IWM EFA EWJ EEM, bonds
+IEF TLT SHY, commodities GLD SLV USO DBC, FX UUP FXE FXY), each sized to 10 % vol, equal risk per class
+(flows.book). Arms: pure; macro (equity shorts only while the backdrop is fragile, as HC3). It beats the same
+assets held long at the same risk, scaled by the book's own past average net exposure, net of costs, out of sample."""
+rationale = """Diversified time-series momentum (Moskowitz, Ooi and Pedersen 2012; Hurst, Ooi and Pedersen 2017). This is
+the model that tracks DBMF. Prior ~10 %: H7 (same idea, other signal) was the closest failure (OOS 0.37)."""
+payer = "slow investors and hedgers; crisis alpha"
+data = ["hist_yahoo_daily adjusted closes of the 16 ETFs", "macro flags as HC3"]
+universe = ["SPY", "QQQ", "IWM", "EFA", "EWJ", "EEM", "IEF", "TLT", "SHY", "GLD", "SLV", "USO", "DBC", "UUP", "FXE", "FXY"]
+bar = "1d, 2003+"
+horizons_bars = [1]
+grid = "pure / macro (2 configs)."
+costs = "ETF 2 bp a side"
+benchmark = "long-only same-risk book scaled by the strategy's past average net exposure; raw Sharpe and DBMF correlation reported"
+kill = "OOS net excess Sharpe <= 0 or any gate check failed: rejected, no variants."
+registered = "2026-12-30"

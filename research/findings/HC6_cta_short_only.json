@@ -1,0 +1,100 @@
+{
+ "hid": "HC6_cta_short_only",
+ "title": "Use the terminal's CTA only for shorts: SPY long, the CTA switched on only when it says short",
+ "run": "2026-12-30T17:39:53+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2006-11-06 21:00:00",
+   "overlay_macro",
+   0.004195
+  ],
+  [
+   "2010-09-02 21:00:00",
+   "overlay_macro",
+   0.001866
+  ],
+  [
+   "2014-07-02 21:00:00",
+   "overlay_macro",
+   0.00293
+  ],
+  [
+   "2018-04-27 21:00:00",
+   "overlay_macro",
+   -0.000482
+  ],
+  [
+   "2022-02-23 21:00:00",
+   "overlay_macro",
+   -0.000672
+  ]
+ ],
+ "best_cfg": "overlay_macro",
+ "oos": {
+  "sharpe_ann": -0.166167,
+  "ret_ann": -0.003638,
+  "vol_ann": 0.021896,
+  "sortino_ann": -0.149319,
+  "max_dd": -0.114801,
+  "turnover_ann": 1.254308,
+  "hit": 0.540827,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.875986,
+  "T": 4813
+ },
+ "dsr": {
+  "dsr": 0.034433,
+  "sr": -0.010468,
+  "sr0": 0.015166,
+  "n_trials": 4,
+  "T": 4813,
+  "skew": -4.589375,
+  "kurt": 122.236293
+ },
+ "pbo": {
+  "pbo": 0.477,
+  "n_comb": 2000,
+  "logit_median": 0.405465
+ },
+ "subperiods_sharpe": [
+  -0.034147,
+  -0.307254,
+  -0.364756
+ ],
+ "boot_p": 0.794206,
+ "placebo": {
+  "obs": -0.004314,
+  "p": 0.385382,
+  "null_mean": -0.007341,
+  "null_p95": 0.011991
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.068479,
+  "ret_ann": -0.001678,
+  "vol_ann": 0.024507,
+  "sortino_ann": -0.061687,
+  "max_dd": -0.117384,
+  "turnover_ann": 1.316897,
+  "hit": 0.459437,
+  "exposure": 1.0,
+  "cost_ann": 0.000263,
+  "carry_ann": 0.0,
+  "nw_t": -0.42595,
+  "T": 8271
+ },
+ "notes": "Raw net results, full sample (holdout included): short_only: CAGR -0.7%, Sharpe -0.23, max DD -25%, avg exposure -0.04; overlay: CAGR 10.2%, Sharpe 0.66, max DD -50%, avg exposure 0.96; overlay_macro: CAGR 10.4%, Sharpe 0.66, max DD -50%, avg exposure 0.97; overlay_strong: CAGR 10.1%, Sharpe 0.64, max DD -53%, avg exposure 0.98; SPY held: CAGR 10.6%, Sharpe 0.63, max DD -55%, avg exposure 1.00. Bear markets (peak to trough): short_only: 2008 +7%, 2020 +1%, 2022 -0%, 2018Q4 +2%, 2025 +1%; overlay: 2008 -50%, 2020 -32%, 2022 -24%, 2018Q4 -17%, 2025 -18%; overlay_macro: 2008 -50%, 2020 -32%, 2022 -25%, 2018Q4 -16%, 2025 -18%; overlay_strong: 2008 -52%, 2020 -34%, 2022 -24%, 2018Q4 -17%, 2025 -19%; SPY: 2008 -55%, 2020 -33%, 2022 -24%, 2018Q4 -19%, 2025 -19%. Share of days the CTA is short: 20%; below -0.5: 7%.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.03 < 0.95",
+  "PBO 0.48 > 0.3",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.794 > 0.05",
+  "placebo p 0.385 > 0.05"
+ ]
+}
