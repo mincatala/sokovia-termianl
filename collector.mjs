@@ -2333,7 +2333,7 @@ async function llmChat(c) {
       url = 'http://127.0.0.1:11434/api/chat'; body = { model, messages: c.messages, stream: true, options: { num_ctx: 16384, temperature: 0.3 } }; kind = 'ollama';
     } else {
       const P = LLMP[c.prov]; if (!P) throw new Error('Unknown provider ' + c.prov);
-      const base = (P[0] || CFG.llmBase || '').replace(/\/$/, ''), key = CFG[P[1]], model = CFG[P[2]] || P[3];
+      const base = (P[0] || CFG.llmBase || '').replace(/\/$/, ''), key = CFG[P[1]], model = (c.prov === 'gemini' && /^[\w.-]{3,60}$/.test(c.model || '') && c.model) || CFG[P[2]] || P[3];
       if (!base || !key || !model) throw new Error('Missing ' + (!key ? 'API key' : !model ? 'model' : 'base URL') + ' for ' + c.prov + ': add it in Sources and keys, then save.');
       url = base + '/chat/completions'; headers.Authorization = 'Bearer ' + key; body = { model, messages: c.messages, stream: true, temperature: 0.3, max_tokens: c.maxTokens || 1400 }; if (/gpt-oss/.test(model)) body.reasoning_effort = 'low';
       // Gemini thinks before it answers and the thinking counts as output: give it room, medium effort (enough to reason, keeps the free quota)
@@ -2356,13 +2356,13 @@ async function llmChat(c) {
         if (r.ok) send({ note: 'Model changed to ' + pick + ' (the configured one is not available for this key). Available: ' + chat.slice(0, 12).join(', ') });
       } else { throw new Error('HTTP ' + r.status + ' · ' + t0.replace(/\s+/g, ' ').slice(0, 300)); }
     }
-    // Gemini free tier: when the model's quota (per minute or per day) runs out, go down the list of lighter free models instead of waiting
-    if (r.status === 429 && c.prov === 'gemini') {
+    // Gemini free tier: when the model's quota (per minute or per day) runs out or it is overloaded (503/500), go down the list of lighter free models instead of waiting
+    if ((r.status === 429 || r.status === 503 || r.status === 500) && c.prov === 'gemini') {
       for (const fb of (LLMP.gemini[4] || []).filter((m) => m !== body.model)) {
         const t0 = await r.text().catch(() => ''); body.model = fb;
         r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: ctl.signal });
-        if (r.ok) { send({ note: 'Free quota of the main model used up' + (/day/i.test(t0) ? ' for today' : '') + ': answering with ' + fb }); break; }
-        if (r.status !== 429 && r.status !== 404) break;
+        if (r.ok) { send({ note: (/high demand|overloaded|UNAVAILABLE/i.test(t0) ? 'The chosen model is overloaded' : 'Free quota of the chosen model used up' + (/day/i.test(t0) ? ' for today' : '')) + ': answering with ' + fb }); break; }
+        if (![429, 503, 500, 404].includes(r.status)) break;
       }
     }
     if (r.status === 429) { const t = await r.text().catch(() => ''); const w = Math.min(40, Math.ceil(+((/try again in ([\d.]+)s/i.exec(t) || [])[1] || 12)) + 1); send({ note: 'Free-tier rate limit: retrying in ' + w + ' s' }); send({ text: '⏳ Free-tier limit reached: retrying in ' + w + ' s…' }); await sleep(w * 1000); r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: ctl.signal }); }
