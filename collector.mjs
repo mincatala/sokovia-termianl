@@ -2189,6 +2189,25 @@ function optPickExp(dates, today) {
 const med = (a) => { const s = a.filter((x) => x > 0).sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
 function optDays() { try { return fs.readdirSync(path.join(OPT.dir, 'days')).filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f)).sort(); } catch { return []; } }
 function optReadDay(f) { try { return JSON.parse(fs.readFileSync(path.join(OPT.dir, 'days', f), 'utf8')); } catch { return null; } }
+// Nasdaq earnings calendar far enough out for the options' expiries (startEarnings only looks 17 business days ahead):
+// once a day, every weekday for the next 65 business days (~3 months), companies >= US$1 bn into SW.earn
+async function optEarn() {
+  const today = new Date().toISOString().slice(0, 10);
+  if (OPT.eDay === today) return;
+  let ok = 0, last = null;
+  for (const day of bizDays(0, 65)) {
+    try {
+      const j = await getJSON(`https://api.nasdaq.com/api/calendar/earnings?date=${day}`, { headers: NASDAQ_H });
+      for (const r of j?.data?.rows || []) {
+        const mc = +String(r.marketCap || '').replace(/[$,]/g, '') || 0;
+        if (mc >= 1e9 && r.symbol) { const k = String(r.symbol).replace(/[./]/, '-'), a = (SW.earn.get(k) || []).filter((x) => x.d !== day); a.push({ d: day, tm: String(r.time || '').replace('time-', '').replace('not-supplied', '') }); SW.earn.set(k, a.slice(-6)); }
+      }
+      ok++; last = day;
+    } catch {}
+    await sleep(400);
+  }
+  if (ok) { OPT.eDay = today; OPT.eTo = last; }
+}
 async function optScan(why) {
   if (OPT.busy) return;
   const src = CFG.alpacaKey && CFG.alpacaSecret && !OPT.aBad ? 'alpaca' : CFG.tradierKey && !OPT.tBad ? 'tradier' : 'cboe';
@@ -2274,9 +2293,10 @@ async function optScan(why) {
         if (ev[0]) r.er = ev[0].d;
       } catch (er) { if (er.fatal) break; }
     }
+    try { await optEarn(); } catch {}
     for (const r of rows) if (!r.er) { const a = (SW.earn.get(r.s) || []).filter((x) => x.d >= asof).sort((x, y) => (x.d < y.d ? -1 : 1)); if (a[0]) r.er = a[0].d; }
     conf.sort((a, b) => (b.prem || 0) - (a.prem || 0));
-    const d = { asof, at: Date.now(), final, why, n: done, bad, req: OPT.calls - c0, secs: Math.round((Date.now() - t0) / 1000), rule: { dte: [OPT_DTE0, OPT_DTE1], mny: 7, dl: 0.25, v: 200, prem: 5e4 }, rows, conf: conf.slice(0, 200), sum, src: src === 'alpaca' ? 'Alpaca (OPRA indicative)' : src === 'tradier' ? 'Tradier' : 'Cboe (15-min delayed)' };
+    const d = { asof, at: Date.now(), final, why, n: done, bad, req: OPT.calls - c0, secs: Math.round((Date.now() - t0) / 1000), rule: { dte: [OPT_DTE0, OPT_DTE1], mny: 7, dl: 0.25, v: 200, prem: 5e4 }, rows, conf: conf.slice(0, 200), sum, eTo: OPT.eTo || null, src: src === 'alpaca' ? 'Alpaca (OPRA indicative)' : src === 'tradier' ? 'Tradier' : 'Cboe (15-min delayed)' };
     try { fs.mkdirSync(path.join(OPT.dir, 'days'), { recursive: true }); } catch {}
     const iv = {}; for (const f of flags) if (f.iv != null) iv[f.o] = f.iv;
     try { fs.writeFileSync(path.join(OPT.dir, 'days', asof + '.json'), JSON.stringify({ asof, at: d.at, final, flag: flags.map(({ o, s, cp, k, e, v, oi, sd, prem }) => ({ o, s, cp, k, e, v, oi, sd, prem })), iv, base })); } catch {}

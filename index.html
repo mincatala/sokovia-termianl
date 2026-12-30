@@ -830,7 +830,7 @@ $('#sq').setAttribute('aria-pressed',squawk);
 $('#sq').onclick=()=>{squawk=!squawk;$('#sq').setAttribute('aria-pressed',squawk);try{localStorage.setItem('sq',squawk?'1':'0')}catch(e){};if(squawk)say('Voice on','en')};
 function say(t,lang){if(!squawk||!window.speechSynthesis)return;try{if(speechSynthesis.speaking&&speechSynthesis.pending)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith(lang));if(v)u.voice=v;u.lang=lang==='es'?'en-US':'en-US';u.rate=1.1;speechSynthesis.speak(u)}catch(e){}}
 function toast(head,body,fn,ms,neu){const t=$('#toast');t.innerHTML=`<small>${esc(head)}</small>${esc(body)}`;t.classList.toggle('neu',!!neu);t.classList.add('show');t.onclick=()=>{t.classList.remove('show');fn&&fn()};clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),ms||9000)}
-const COLLECTOR_SHA='7d612f75ca3a39a9ead676d30d0cb880107084dbd58f6907bd3bb0a62de88c75';let DK=null;const notify=b=>{try{DK?.notification?.show({body:String(b).slice(0,290)}).catch(()=>{})}catch(e){}};
+const COLLECTOR_SHA='d100690173629ed5411916994f13df31c8c9ea14af7821d20ec607f6127b25d2';let DK=null;const notify=b=>{try{DK?.notification?.show({body:String(b).slice(0,290)}).catch(()=>{})}catch(e){}};
 
 /* ---------- precios ---------- */
 const px=k=>S.px[k]||(S.px[k]={hist:[],px:null});
@@ -5300,7 +5300,7 @@ const opDir=d=>d>=.4?['bullish','up','calls bought or puts sold']:d<=-.4?['beari
 const opK=f=>`${f.cp==='C'?'Call':'Put'} ${nf(f.k,f.k<10?2:f.k%1?1:0)} · ${esc(perFmt('D',pd(f.e)))}`;
 const opQty=v=>v>=1e4?nf(v/1e3,0)+'k':v>=1e3?nf(v/1e3,1)+'k':nf(v,0);
 const opSide=s=>s==='buy'?'<span class="up">bought</span>':s==='sell'?'<span class="dn">sold</span>':'<span class="mu">mid</span>';
-function opCat(r){const e=r.top?.[0]?.e;if(!r.er)return{known:false,html:'<b>none known</b>',t:'No earnings date found before the expiry of the main contract (Tradier corporate calendar, Nasdaq calendar).'};
+function opCat(r){const e=r.top?.[0]?.e,to=S.opt?.eTo;if(!r.er)return to&&e&&e>to?{known:false,html:`<b>none known</b> <span class="mu">to ${esc(perFmt('D',pd(to)))}</span>`,t:`No earnings date in the Nasdaq calendar up to ${to}; the main contract expires ${e}, so a report after that date is not ruled out.`}:{known:false,html:'<b>none known</b>',t:'No earnings date found before the expiry of the main contract (Tradier corporate calendar, Nasdaq calendar).'};
   const before=e&&r.er<=e;return{known:before,html:before?`earnings ${esc(perFmt('D',pd(r.er)))}`:`<b>none before expiry</b> <span class="mu">(earnings ${esc(perFmt('D',pd(r.er)))})</span>`,t:before?'The main contract expires after the next earnings: the bet may simply be on the report.':'The next earnings come after the main contract expires.'}}
 function opConfOf(d,s){return(d.conf||[]).filter(c=>c.s===s)}
 function opRows(d){const q=OPV.q.trim().toLowerCase(),f=OPV.f,cf=new Set((d.conf||[]).filter(c=>c.r>=.5).map(c=>c.s));
