@@ -455,5 +455,13 @@ Pau: «el terminal debe quedar intacto, solo que en ANALYSIS vamos a tener scann
 
 - 26 Dec (Pau: «solo candidatos aptos según el régimen»): one opt-in chip «Fits the regime» in the scanner's filter row (`SWV.fit`, localStorage `swfit`, off by default), a line under Brain's read and one in the panel. No new screen. Evidence `scan/fit` = refuted (SW1). XGBoost ranking (SW2) rejected, so nothing else is added.
 
-## (n) Options positioning replaces the stock scanner (30 Dec 2026, Pau)
-Same place as (m): ANALYSIS › view `scan` (key S). No new screen: the stock scanner's setups are removed and the view now lists US companies with unusual far out-of-the-money option positioning 30+ days out (Tradier through the owner's engine, shared as `live/opt`). Brain › MOVES loses the scanner line. One screen, no sub-tabs: tiles · no-catalyst read · company panel · companies table · yesterday's flags vs today's open interest · method and source.
+## (n) 30 Dec · Brain › HEDGE TEAM (v66, Pau)
+- Placement by the owner: a Brain tab right after NETWORK (`hedge`), because the desk reads NETWORK. No new view, no new menu group; mnemonics HEDGE, DESK, AGENTS, TEAM.
+- Link, don't repeat: the desk reuses NETWORK (`BRN_E`, `brCorr`, `brRules`), REGIME (`S.xh` by `rgAt`), Machines' CTA signal (`ctaSig`), Moves & causes (`causes`) and the options scanner (`S.opt`, watch only, links to `#scan`). It shows only its own output: views, the paper book, the scoreboard and the record.
+- Evidence: `EVID['brain/hedge']` untested. Promotion of any agent's rule into another screen goes through the gate first.
+
+
+## (n) v67 · Sectors › BANKS (30 Dec 2026)
+Home: `sect/banks`, a tab of Sectors (banks are a sector; the index is the sector's stress read). No new view. Nothing duplicated: Macro › liq keeps plumbing (repo, TGA, net liquidity) and the BANKS funding table only repeats the few lines the index uses. Commands BANKS, BANK, BANCOS, KRE, FDIC, BSTRESS, SVB; search entry «Bank stress index and map of listed banks».
+
+(o) v68 · Sectors › BANKS deeper: no new screen. CRE × 10-year is a third mode of the existing map/matrix; presets and columns live in the same toolbar and table; H.8 deposits and bank options are one two-column row between the index and the map, inside BANKS. Options stay owned by ANALYSIS › Options; BANKS only reads `S.opt` and links there.

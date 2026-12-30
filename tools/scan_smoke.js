@@ -45,7 +45,7 @@ const mockFetch = async (u, o) => {
 };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'opt-'));
 const outs = [], sts = [];
-const env = { getJSON: async () => { throw new Error('no getJSON'); }, CFG: { tradierKey: 'test-token', optN: 30 }, DIR: tmp, path, fs, sleep: (ms) => new Promise((r) => setTimeout(r, ms)), nfetch: mockFetch, status: (a, b, c) => sts.push([a, b, c]), out: (m) => outs.push(m),
+const env = { getJSON: async () => { throw new Error('no getJSON'); }, CFG: { tradierKey: 'test-token', optN: 30, optBanks: false }, BK: { list: [] }, DIR: tmp, path, fs, sleep: (ms) => new Promise((r) => setTimeout(r, ms)), nfetch: mockFetch, status: (a, b, c) => sts.push([a, b, c]), out: (m) => outs.push(m),
   SW: { univ: SYMS.map((s) => ({ s, n: 'Company ' + s, sec: 'Technology', mc: 12.3 })), earn: new Map([['T03', [{ d: '2027-05-01' }]]]) }, etNow: () => ({ d: day ? '2026-12-30' : '2026-12-29', hm: 16 * 60 + 30, wk: true }) };
 const run = new Function(...Object.keys(env), blk + '\nreturn { optScan, OPT };')(...Object.values(env));
 (async () => {
@@ -72,7 +72,7 @@ const run = new Function(...Object.keys(env), blk + '\nreturn { optScan, OPT };'
     const s = /options\/(T\d\d)\.json/.exec(u)[1]; day = 0;
     const opts = EXP.flatMap((e) => chain(s, e).map((x) => ({ option: x.symbol, bid: x.bid, ask: x.ask, last_trade_price: x.last, volume: x.volume, open_interest: x.open_interest, iv: x.greeks.mid_iv, delta: x.greeks.delta })));
     return { data: { symbol: s, current_price: PX[s], price_change_percent: -0.8, options: opts } }; };
-  const env2 = { ...env, CFG: { optN: 30 }, DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'optc-')), out: (m) => cb.push(m), getJSON: cbJSON, nfetch: async () => { throw new Error('Tradier must not be called'); } };
+  const env2 = { ...env, CFG: { optN: 30, optBanks: false }, DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'optc-')), out: (m) => cb.push(m), getJSON: cbJSON, nfetch: async () => { throw new Error('Tradier must not be called'); } };
   const run2 = new Function(...Object.keys(env2), blk + '\nreturn { optScan, OPT };')(...Object.values(env2));
   await run2.optScan('close'); const dc = cb.filter((m) => m.t === 'opt').pop(), RC = new Map((dc?.rows || []).map((r) => [r.s, r]));
   ok(dc && /Cboe/.test(dc.src) && dc.n === 30 && cbCalls === 30, 'Cboe: 30 stocks, one request each (' + cbCalls + ')');
@@ -89,7 +89,7 @@ const run = new Function(...Object.keys(env), blk + '\nreturn { optScan, OPT };'
       j = { snapshots: Object.fromEntries(half.map((x) => [x.symbol, { latestTrade: { p: x.last }, latestQuote: { bp: x.bid, ap: x.ask }, dailyBar: { t: today + 'T05:00:00Z', v: x.volume }, greeks: { delta: x.greeks.delta }, impliedVolatility: x.greeks.mid_iv }])), next_page_token: pg ? null : 'p2' }; }
     else return { status: 404, ok: false, headers: H, text: async () => 'nf' };
     return { status: 200, ok: true, headers: H, json: async () => j, text: async () => JSON.stringify(j) }; };
-  const env3 = { ...env, CFG: { optN: 30, alpacaKey: 'PKTEST', alpacaSecret: 'sec' }, DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'opta-')), out: (m) => al.push(m), nfetch: alFetch, etNow: () => ({ d: today, hm: 16 * 60 + 30, wk: true }) };
+  const env3 = { ...env, CFG: { optN: 30, optBanks: false, alpacaKey: 'PKTEST', alpacaSecret: 'sec' }, DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'opta-')), out: (m) => al.push(m), nfetch: alFetch, etNow: () => ({ d: today, hm: 16 * 60 + 30, wk: true }) };
   const run3 = new Function(...Object.keys(env3), blk.replace(/ALP_GAP = \d+/, 'ALP_GAP = 20') + '\nreturn { optScan, OPT };')(...Object.values(env3));
   await run3.optScan('close'); const da = al.filter((m) => m.t === 'opt').pop(), RA = new Map((da?.rows || []).map((r) => [r.s, r]));
   ok(da && /Alpaca/.test(da.src) && da.n === 30, 'Alpaca: 30 stocks (' + da?.n + ', ' + alCalls + ' requests)');
