@@ -1,0 +1,17 @@
+id = "HB23_vix_settlement_bias"
+title = "VIX settlement bias: long the expiring VIX future into its Wednesday-morning settlement"
+hypothesis = """Monthly VIX futures settle to the Special Opening Quotation (VRO), computed from an opening auction of
+out-of-the-money S&P 500 options. Hedgers of VIX positions must trade those options in that auction, pushing the settlement
+value up (Griffin and Shams 2018). Buying the expiring VIX future at the settle of the day before expiry (or two days before)
+and holding to the final settlement earns a positive return net of costs."""
+payer = """Holders of short expiring VIX futures/options who settle at an auction price lifted by hedging demand, and the
+hedgers who must trade in the auction. Theory-first, registered 26 Dec 2026 before downloading any VIX futures data."""
+data = ["cboe_vx: Cboe CFE per-contract daily settles of monthly VIX futures (cdn.cboe.com), final settlement on the expiry row"]
+universe = ["front monthly VIX future (VX)"]
+bar = "1 trade per monthly expiry; entry at the daily settle 1 or 2 trading days before expiry; exit at the final settlement"
+configs = "entry {1 day before, 2 days before} = 2"
+costs = "0.03 VIX points per trade (half a 0.05 tick plus fees, settlement has no spread)"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the trade dates"
+kill = "rejected if the gate fails, or if 2013-2019 and 2020-2025 disagree in sign"
+registered = "2026-12-26"

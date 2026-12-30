@@ -1,0 +1,15 @@
+id = "HB46_muni_month_end_hedged"
+title = "Muni month-end extension: municipal bonds outperform Treasuries in the last days of the month"
+hypothesis = """Muni index funds and benchmarked SMAs extend duration at month end with the Bloomberg Municipal index; the muni
+market is narrow and slow, so that forced demand lifts munis relative to Treasuries in the last days of the month."""
+payer = """Passive and benchmarked muni portfolios that must match the index at month end. Registered 26 Dec 2026 before
+downloading muni prices."""
+data = ["yahoo VWITX, MUB, IEF"]
+universe = ["VWITX and MUB hedged with IEF by a rolling 252-day beta (known)"]
+bar = "hold from the close of trading day -k to the last close of the month. Caveat: VWITX is a mutual fund priced at NAV (stale pricing can shift effects by a day)"
+configs = "fund {VWITX, MUB} x window {last 3, last 5 trading days} = 4"
+costs = "2 bp per unit of change"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the position"
+kill = "rejected if the gate fails, or if the first and second halves of the sample disagree in sign"
+registered = "2026-12-26"

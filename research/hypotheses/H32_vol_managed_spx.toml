@@ -1,0 +1,22 @@
+id = "H32_vol_managed_spx"
+title = "Size the S&P by forecast variance: less exposure when the VIX-based model expects more volatility"
+hypothesis = """Uses the relationship validated in edge board 19 (F1: VIX added to a log-HAR forecasts SPY's next-5-day variance,
+QLIKE −20 % in both halves). Each Friday, exposure to SPY = target variance / forecast variance, capped, where the
+target is the expanding median of past forecasts (so average exposure is near 1). Held through the next week.
+The volatility-managed SPY beats SPY held at the same average exposure, net of costs, out of sample."""
+rationale = """Moreira and Muir (2017): volatility moves much more than expected returns, so cutting exposure when forecast
+variance is high raises the Sharpe ratio. Payer: none in the strict sense; it is a risk-timing rule. Its known
+weakness (Cederburg et al. 2020): it often fails out of sample once leverage costs and look-ahead in the target
+are removed, which is exactly what the gate checks here."""
+payer = "none: risk timing (judged against same-exposure SPY)"
+euro_value_if_true = "guess: higher Sharpe and smaller drawdowns of an index position"
+data = ["hist_yahoo_daily SPY adjusted (1993+)", "hist_yahoo_vol ^VIX"]
+universe = ["SPY (CME micro ES in practice)"]
+bar = "1d, exposure set every Friday close"
+horizons_bars = [5]
+grid = "Fixed: forecast log-HAR + VIX (F1 model) or VIX² alone x exposure cap 1.5 or 2.0 (4 configs)."
+costs = "CME futures 2 bp a side on every change of exposure"
+benchmark = "SPY held with the rule's own past average exposure (timing skill only)"
+kill = "OOS net Sharpe of the excess <= 0, or wrong sign in 2 of 3 subperiods: rejected, no variants."
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-24"

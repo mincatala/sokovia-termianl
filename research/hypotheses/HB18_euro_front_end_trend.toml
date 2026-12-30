@@ -1,0 +1,18 @@
+id = "HB18_euro_front_end_trend"
+title = "Euro front-end trend: the HB13 rule, unchanged, on the euro-area AAA 2-year yield"
+hypothesis = """HB13 passed the gate in US Treasuries: holding the 2-year bond only when its trailing excess return is
+positive (rates trending down) earns a positive excess return, because central-bank cycles are gradual and the market
+underprices their persistence. The same rule, with the same 4 configurations and no change, on the ECB's euro-area AAA
+2-year par yield earns a positive excess return over 3-month cash, net of costs."""
+payer = """Same as HB13: the market under-reacts to how long a policy cycle lasts (ECB gradualism, forward guidance), so
+2-year yields drift in the direction of the cycle; investors who fade the trend pay. This is an out-of-market replication:
+no scan of the euro data was made before registration."""
+data = ["ecb_aaa_yields: ECB Data Portal YC, euro-area AAA par yield 2y and 3-month spot rate, daily 2004-2026"]
+universe = ["euro-area AAA 2-year (Schatz futures in practice)"]
+bar = "1d; monthly signal known at month-end close, position from the next day"
+configs = "lookback {6, 12 months} x {long/short, long/flat} = 4, as HB13"
+costs = "1 bp per unit of change, as HB13"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the monthly signal"
+kill = "rejected if the gate fails"
+registered = "2026-12-25"

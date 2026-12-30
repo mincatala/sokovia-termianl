@@ -1,4 +1,4 @@
-# Council v52 · Liquidation heatmap and candles (30 Dec 2026)
+# Council v66 · Liquidation heatmap and candles (30 Dec 2026)
 
 Ask (Pau): reach the sharpness of the reference (discrete per-bar blocks, only significant zones, size tiers, zones end when hit, right-edge profile); group and mark zones with the size of each pool; today it is confusing.
 Members: charts-specialist, design-director, ux-inspector. Reference: /mnt/project-files/charts-v52/referencia-tradingdifferent.png.

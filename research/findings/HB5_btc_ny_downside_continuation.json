@@ -1,0 +1,98 @@
+{
+ "hid": "HB5_btc_ny_downside_continuation",
+ "title": "BTC in the New York session: a large drop from the 09:00 ET open keeps falling into the 16:00 close",
+ "run": "2026-12-25T20:49:51+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 23:00:00",
+ "chosen": [
+  [
+   "2022-05-23 14:00:00",
+   "th2.0_sym",
+   0.011587
+  ],
+  [
+   "2023-02-09 16:00:00",
+   "th2.0_sym",
+   0.006638
+  ],
+  [
+   "2023-10-29 18:00:00",
+   "th2.0_sym",
+   0.00781
+  ],
+  [
+   "2024-07-17 20:00:00",
+   "th2.0_sym",
+   0.006161
+  ],
+  [
+   "2025-04-05 22:00:00",
+   "th2.0_down",
+   0.005794
+  ]
+ ],
+ "best_cfg": "th2.0_down",
+ "oos": {
+  "sharpe_ann": 0.018318,
+  "ret_ann": 0.002411,
+  "vol_ann": 0.13159,
+  "sortino_ann": 0.019011,
+  "max_dd": -0.216179,
+  "turnover_ann": 89.131955,
+  "hit": 0.497059,
+  "exposure": 0.021622,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.032062,
+  "T": 31450
+ },
+ "dsr": {
+  "dsr": 0.154483,
+  "sr": 0.000196,
+  "sr0": 0.005933,
+  "n_trials": 4,
+  "T": 31450,
+  "skew": -0.004564,
+  "kurt": 262.587718
+ },
+ "pbo": {
+  "pbo": 0.7875,
+  "n_comb": 2000,
+  "logit_median": -0.405465
+ },
+ "subperiods_sharpe": [
+  -0.013768,
+  -0.112304,
+  0.194775
+ ],
+ "boot_p": 0.498501,
+ "placebo": {
+  "obs": 0.005949,
+  "p": 0.003322,
+  "null_mean": -0.007266,
+  "null_p95": -0.001346
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.556808,
+  "ret_ann": 0.052789,
+  "vol_ann": 0.094806,
+  "sortino_ann": 0.64634,
+  "max_dd": -0.18584,
+  "turnover_ann": 78.183601,
+  "hit": 0.491901,
+  "exposure": 0.019174,
+  "cost_ann": 0.054729,
+  "carry_ann": 0.0,
+  "nw_t": 1.485177,
+  "T": 61176
+ },
+ "notes": "Event rule fixed from the 25 Dec NY-session study; entry next open after the trigger, exit at the 16:00 ET open.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.15 < 0.95",
+  "PBO 0.79 > 0.3",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.499 > 0.05"
+ ]
+}

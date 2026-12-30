@@ -1,0 +1,98 @@
+{
+ "hid": "HB25_cme_btc_expiry_window",
+ "title": "CME bitcoin expiry: short BTC through the CF Benchmarks settlement hour on the last Friday of the month",
+ "run": "2026-12-26T08:43:25+00:00",
+ "configs": 2,
+ "trials_total": 2,
+ "research_end": "2025-12-24 00:00:00",
+ "chosen": [
+  [
+   "2022-05-23 15:00:00",
+   "short_window_long_next",
+   -0.00708
+  ],
+  [
+   "2023-02-09 17:00:00",
+   "short_window",
+   -0.007734
+  ],
+  [
+   "2023-10-29 19:00:00",
+   "short_window",
+   -0.005979
+  ],
+  [
+   "2024-07-17 21:00:00",
+   "short_window",
+   -0.002012
+  ],
+  [
+   "2025-04-05 23:00:00",
+   "short_window",
+   -0.002057
+  ]
+ ],
+ "best_cfg": "short_window",
+ "oos": {
+  "sharpe_ann": 0.099495,
+  "ret_ann": 0.004048,
+  "vol_ann": 0.040688,
+  "sortino_ann": 0.090218,
+  "max_dd": -0.076034,
+  "turnover_ann": 23.954213,
+  "hit": 0.604651,
+  "exposure": 0.001367,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.19328,
+  "T": 31450
+ },
+ "dsr": {
+  "dsr": 0.370229,
+  "sr": 0.001063,
+  "sr0": 0.002931,
+  "n_trials": 2,
+  "T": 31450,
+  "skew": 0.618991,
+  "kurt": 1965.912808
+ },
+ "pbo": {
+  "pbo": 0.1365,
+  "n_comb": 2000,
+  "logit_median": 0.693147
+ },
+ "subperiods_sharpe": [
+  -0.876961,
+  1.848618,
+  -0.185254
+ ],
+ "boot_p": 0.436563,
+ "placebo": {
+  "obs": -0.002076,
+  "p": 0.162791,
+  "null_mean": -0.006453,
+  "null_p95": 0.000193
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.194308,
+  "ret_ann": -0.006581,
+  "vol_ann": 0.033871,
+  "sortino_ann": -0.186877,
+  "max_dd": -0.090509,
+  "turnover_ann": 24.056493,
+  "hit": 0.52381,
+  "exposure": 0.001373,
+  "cost_ann": 0.010825,
+  "carry_ann": 0.0,
+  "nw_t": -0.513092,
+  "T": 61176
+ },
+ "notes": "Binance 1h bars; 15:00-16:00 London on the last Friday of each month (CME BRR window).",
+ "status": "rejected",
+ "why": [
+  "DSR 0.37 < 0.95",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.437 > 0.05",
+  "placebo p 0.163 > 0.05"
+ ]
+}

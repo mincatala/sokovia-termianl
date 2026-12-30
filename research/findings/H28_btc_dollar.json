@@ -1,0 +1,95 @@
+{
+ "hid": "H28_btc_dollar",
+ "title": "Bitcoin only when the dollar has been weakening over the last quarter",
+ "run": "2026-12-24T14:16:55+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-20 02:00:00",
+ "chosen": [
+  [
+   "2016-09-25 02:00:00",
+   "broad_thr+0.5",
+   0.192297
+  ],
+  [
+   "2018-07-29 02:00:00",
+   "broad_thr+0.5",
+   0.205944
+  ],
+  [
+   "2020-05-31 02:00:00",
+   "broad_thr+0.5",
+   0.187303
+  ],
+  [
+   "2022-04-10 02:00:00",
+   "broad_thr+0.5",
+   0.170756
+  ],
+  [
+   "2024-02-11 02:00:00",
+   "broad_thr+0.5",
+   0.161451
+  ]
+ ],
+ "best_cfg": "broad_thr+0.5",
+ "oos": {
+  "sharpe_ann": 0.83773,
+  "ret_ann": 0.309302,
+  "vol_ann": 0.369215,
+  "sortino_ann": 1.349385,
+  "max_dd": -0.563251,
+  "turnover_ann": 4.315353,
+  "hit": 0.552198,
+  "exposure": 0.755187,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 2.244866,
+  "T": 482
+ },
+ "dsr": {
+  "dsr": 0.936867,
+  "sr": 0.116172,
+  "sr0": 0.048084,
+  "n_trials": 4,
+  "T": 482,
+  "skew": 0.535193,
+  "kurt": 5.745463
+ },
+ "pbo": {
+  "pbo": 0.208,
+  "n_comb": 2000,
+  "logit_median": 1.386294
+ },
+ "subperiods_sharpe": [
+  1.209203,
+  0.48431,
+  0.794848
+ ],
+ "boot_p": 0.031968,
+ "placebo": {
+  "obs": 0.148235,
+  "p": 0.003322,
+  "null_mean": -0.010973,
+  "null_p95": 0.060801
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 1.068939,
+  "ret_ann": 0.451387,
+  "vol_ann": 0.422275,
+  "sortino_ann": 1.785917,
+  "max_dd": -0.563251,
+  "turnover_ann": 4.25731,
+  "hit": 0.566604,
+  "exposure": 0.623392,
+  "cost_ann": 0.004257,
+  "carry_ann": 0.0,
+  "nw_t": 3.262405,
+  "T": 855
+ },
+ "notes": "Raw (not excess) net metrics: uup_thr+0.0: Sharpe 0.93, max DD -66%, exposure 34%; uup_thr+0.5: Sharpe 0.96, max DD -75%, exposure 56%; broad_thr+0.0: Sharpe 0.91, max DD -66%, exposure 43%; broad_thr+0.5: Sharpe 1.13, max DD -79%, exposure 62%. Buy and hold BTC: Sharpe 1.22, max DD -88%. Weekly bars, ppy 52.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.94 < 0.95"
+ ]
+}

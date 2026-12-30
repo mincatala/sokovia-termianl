@@ -1,0 +1,100 @@
+{
+ "hid": "HB52_ecb_window_duration",
+ "title": "ECB window: euro-area AAA yields fall around ECB monetary policy meetings; hold euro duration only in those windows",
+ "run": "2026-12-26T09:42:51+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2013-03-05 21:00:00",
+   "5Y_B",
+   0.004809
+  ],
+  [
+   "2015-09-25 21:00:00",
+   "5Y_B",
+   0.006145
+  ],
+  [
+   "2018-04-19 21:00:00",
+   "5Y_B",
+   -0.001497
+  ],
+  [
+   "2020-11-13 21:00:00",
+   "5Y_B",
+   -0.005001
+  ],
+  [
+   "2023-06-05 21:00:00",
+   "5Y_A",
+   -0.007798
+  ]
+ ],
+ "best_cfg": "5Y_A",
+ "oos": {
+  "sharpe_ann": -0.521326,
+  "ret_ann": -0.005191,
+  "vol_ann": 0.009958,
+  "sortino_ann": -0.510111,
+  "max_dd": -0.074851,
+  "turnover_ann": 16.959315,
+  "hit": 0.463636,
+  "exposure": 0.100948,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -1.788148,
+  "T": 3269
+ },
+ "dsr": {
+  "dsr": 0.001335,
+  "sr": -0.03284,
+  "sr0": 0.018407,
+  "n_trials": 4,
+  "T": 3269,
+  "skew": -2.280535,
+  "kurt": 98.781132
+ },
+ "pbo": {
+  "pbo": 0.923,
+  "n_comb": 2000,
+  "logit_median": -1.386294
+ },
+ "subperiods_sharpe": [
+  -0.317636,
+  -0.22766,
+  -0.830647
+ ],
+ "boot_p": 0.962038,
+ "placebo": {
+  "obs": -0.017007,
+  "p": 0.664452,
+  "null_mean": -0.012284,
+  "null_p95": 0.010938
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.269971,
+  "ret_ann": -0.003068,
+  "vol_ann": 0.011362,
+  "sortino_ann": -0.295787,
+  "max_dd": -0.100119,
+  "turnover_ann": 19.354024,
+  "hit": 0.497717,
+  "exposure": 0.115203,
+  "cost_ann": 0.001935,
+  "carry_ann": 0.0,
+  "nw_t": -1.162408,
+  "T": 5703
+ },
+ "notes": "ECB AAA par yields; long euro duration around ECB monetary policy meetings.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.00 < 0.95",
+  "PBO 0.92 > 0.3",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.962 > 0.05",
+  "placebo p 0.664 > 0.05"
+ ]
+}

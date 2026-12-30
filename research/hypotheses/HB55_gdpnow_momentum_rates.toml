@@ -1,0 +1,19 @@
+id = "HB55_gdpnow_momentum_rates"
+title = "GDPNow momentum: when the Atlanta Fed nowcast rises, Treasury yields keep rising over the next days"
+hypothesis = """GDPNow aggregates dozens of small data releases into one growth estimate in real time. Each release on its own
+looks small, and rates investors with limited attention underreact to the cumulative change, so the information diffuses
+into yields with a lag. Hold 2y or 10y duration against the sign of the change in GDPNow (same quarter) over the last 10 or
+20 trading days: short duration after the nowcast rose, long after it fell."""
+payer = """Rates investors who react to headline releases one at a time and not to their running sum. Owner's request:
+relations between GDPNow, CPI, breakevens and bonds. Registered 26 Dec 2026 before looking."""
+data = ["Atlanta Fed GDPNow real-time archive (TrackingArchives 2014-05 to 2026-10 plus CurrentQtrEvolution to 2026-12-23); FRED DGS2, DGS10"]
+universe = ["2-year (duration 1.9) and 10-year (duration 8) constant-maturity returns, r = -D x dy"]
+bar = """daily: latest GDPNow known at the close (updates come out around midday ET). Change = latest value minus the value
+known L trading days earlier, only when both refer to the same quarter (otherwise flat). Position from the next day =
+-sign(change)."""
+configs = "{2y, 10y} x lookback L {10, 20} trading days = 4"
+costs = "1 bp per unit of change"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the position"
+kill = "rejected if the gate fails, or if 2014-2019 and 2020-2025 disagree in sign"
+registered = "2026-12-26"

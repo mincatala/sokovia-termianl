@@ -1,0 +1,99 @@
+{
+ "hid": "HB2_btc_intraday_model",
+ "title": "BTC intraday forecast model: combine every hourly feature, trade only when the forecast beats costs",
+ "run": "2026-12-25T20:33:29+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 23:00:00",
+ "chosen": [
+  [
+   "2022-12-29 04:00:00",
+   "ridge_H24",
+   -0.00924
+  ],
+  [
+   "2023-08-04 08:00:00",
+   "gbm_H4",
+   -0.009963
+  ],
+  [
+   "2024-03-09 12:00:00",
+   "gbm_H4",
+   -0.009698
+  ],
+  [
+   "2024-10-13 16:00:00",
+   "gbm_H4",
+   -0.008808
+  ],
+  [
+   "2025-05-19 20:00:00",
+   "gbm_H4",
+   -0.007957
+  ]
+ ],
+ "best_cfg": "gbm_H4",
+ "oos": {
+  "sharpe_ann": -1.478824,
+  "ret_ann": -0.328388,
+  "vol_ann": 0.22206,
+  "sortino_ann": -1.674619,
+  "max_dd": -0.664693,
+  "turnover_ann": 240.91673,
+  "hit": 0.473684,
+  "exposure": 0.040642,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -2.466073,
+  "T": 26180
+ },
+ "dsr": {
+  "dsr": 0.00021,
+  "sr": -0.0158,
+  "sr0": 0.006503,
+  "n_trials": 4,
+  "T": 26180,
+  "skew": 2.300045,
+  "kurt": 167.863317
+ },
+ "pbo": {
+  "pbo": 0.3375,
+  "n_comb": 2000,
+  "logit_median": 0.405465
+ },
+ "subperiods_sharpe": [
+  -2.309714,
+  -0.913515,
+  -0.686633
+ ],
+ "boot_p": 0.993007,
+ "placebo": {
+  "obs": -0.008879,
+  "p": 0.019934,
+  "null_mean": -0.0254,
+  "null_p95": -0.011835
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.831033,
+  "ret_ann": -0.281836,
+  "vol_ann": 0.33914,
+  "sortino_ann": -0.876422,
+  "max_dd": -0.888796,
+  "turnover_ann": 751.067339,
+  "hit": 0.496512,
+  "exposure": 0.145003,
+  "cost_ann": 0.525747,
+  "carry_ann": 0.0,
+  "nw_t": -2.139199,
+  "T": 52392
+ },
+ "notes": "Forecasts are out of sample by construction (monthly refits, purged labels); the gate's walk-forward then picks among the 4 model x horizon configs. Taker execution at the next open; flat when |forecast| < 14 bp.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.00 < 0.95",
+  "PBO 0.34 > 0.3",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.993 > 0.05"
+ ]
+}

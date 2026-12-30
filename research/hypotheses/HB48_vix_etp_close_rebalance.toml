@@ -1,0 +1,18 @@
+id = "HB48_vix_etp_close_rebalance"
+title = "VIX ETP close rebalancing: after a VIX futures rise, leveraged and inverse ETPs must buy at the close; the overshoot reverts the next day"
+hypothesis = """Leveraged long VIX ETPs (UVXY, UVIX) and inverse ones (SVXY, SVIX) rebalance daily at the close in the same
+direction as the day's move of the short-term VIX futures index: after a rise both must buy VIX futures in the last hour,
+after a fall both must sell (BIS 2018). The forced flow pushes the settlement away from fair value, and the excess reverts
+the next day. Hold the futures index against the sign of today's move over the next day."""
+payer = """The ETPs, which must rebalance at any price at the close; their holders pay. Forced, concentrated in the last hour,
+small market and capacity (flows memo of 26 Dec 2026, flow 5). Registered before looking at next-day VIX futures returns
+after up or down days."""
+data = ["cboe_vx: daily settlements of every monthly VX contract 2013-2026"]
+universe = ["(a) 1-month constant-maturity blend of the first two contracts, weighted by calendar days to the front expiry (like the ETPs' index); (b) the second contract alone"]
+bar = "1d settle to settle; signal = sign of the blend's return on day t; position -sign on day t+1"
+configs = "instrument {1M blend, 2nd month} x filter {every day, |blend return| > 1 x 60-day sd} = 4"
+costs = "12 bp per unit of change (half a 0.05 tick on a VX near 20)"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the position"
+kill = "rejected if the gate fails, or if 2013-2019 and 2020-2025 disagree in sign"
+registered = "2026-12-26"

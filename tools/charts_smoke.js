@@ -114,7 +114,7 @@ const ok = (c, m) => { if (!c) fail.push(m); };
       let wrong=0;for(let x=0;x<M.nl;x++){if(M.Le[x]<M.n)continue;const p=(M.Lk[x]+M.k0+.5)*M.bs,j=M.Lj[x];for(let k=j+1;k<M.n;k++){const c=GV.all[M.st+k];if(M.Ls[x]?c[2]>=p+M.bs:c[3]<=p-M.bs){wrong++;break}}if(x>4000)break}
       let ov=performance.now();for(let i=0;i<200;i++){GV.mx=300+i;GV.my=200+i%50;gcCross()}ov=(performance.now()-ov)/200;let base=performance.now();for(let i=0;i<10;i++)gcDraw();base=(performance.now()-base)/10;
       GV.mx=GV.q.PW-12;GV.my=GV.q.Y((GV.liqm||[])[0]?.p||GV.all.at(-1)[4]);gcCross();gcSide();
-      return JSON.stringify({build:Math.min(...ts),buildMax:Math.max(...ts),fallback:M.fallback,VN:M.VN,levels:M.nl,B:M.B,bad,chk,wrong,casc:R.casc.length,sweep:R.sweep.length,regOn:GV.regOn,ov,base,clusters:(GV.liqm||[]).length,read:!!GV.lmH,side:!!$('#gc-side section[data-k="lq"]'),sq:$('#gc-side section[data-k="lq"]')?.textContent.includes('fuel ±3')})})()`));
+      return JSON.stringify({build:Math.min(...ts),buildMax:Math.max(...ts),fallback:M.fallback,VN:M.VN,levels:M.nl,B:M.B,bad,chk,wrong,casc:R.casc.length,sweep:R.sweep.length,regOn:GV.regOn,ov,base,clusters:(GV.liqm||[]).length,read:!!GV.lmH,side:!!$('#gc-side section[data-k="lq"]'),sq:$('#gc-side section[data-k="lq"]')?.textContent.includes('forced orders ±3')})})()`));
     ok(st.build < 40, `liq grid build must be < 40 ms (dpr ${dpr}): ` + st.build.toFixed(1));
     ok(!st.fallback && st.VN.join() === 'Binance,Bybit,Hyperliquid', 'OI venues with data must be used, the empty one skipped: ' + st.VN);
     ok(st.bad === 0, `crosshair read-out must match the grid (${st.bad}/${st.chk})`);

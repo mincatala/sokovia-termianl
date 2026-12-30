@@ -1,0 +1,99 @@
+{
+ "hid": "HB26_equity_leads_credit",
+ "title": "Equity leads credit: yesterday's S&P move predicts today's duration-hedged corporate bond ETF return",
+ "run": "2026-12-26T08:47:00+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2012-07-12 21:00:00",
+   "HYG_t+1",
+   0.035601
+  ],
+  [
+   "2015-03-23 21:00:00",
+   "HYG_t+1",
+   0.006347
+  ],
+  [
+   "2017-11-27 21:00:00",
+   "HYG_t+1",
+   -0.010018
+  ],
+  [
+   "2020-08-05 21:00:00",
+   "HYG_t+1",
+   -0.013932
+  ],
+  [
+   "2023-04-14 21:00:00",
+   "HYG_t+1",
+   -0.032441
+  ]
+ ],
+ "best_cfg": "HYG_t+1",
+ "oos": {
+  "sharpe_ann": -1.715274,
+  "ret_ann": -0.12982,
+  "vol_ann": 0.075684,
+  "sortino_ann": -2.268759,
+  "max_dd": -0.833456,
+  "turnover_ann": 256.394916,
+  "hit": 0.423191,
+  "exposure": 0.996748,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -7.570371,
+  "T": 3383
+ },
+ "dsr": {
+  "dsr": 0.0,
+  "sr": -0.108052,
+  "sr0": 0.018142,
+  "n_trials": 4,
+  "T": 3383,
+  "skew": 0.505552,
+  "kurt": 25.777737
+ },
+ "pbo": {
+  "pbo": 0.2885,
+  "n_comb": 2000,
+  "logit_median": 0.405465
+ },
+ "subperiods_sharpe": [
+  -1.758085,
+  -1.103638,
+  -2.47403
+ ],
+ "boot_p": 1.0,
+ "placebo": {
+  "obs": -0.044588,
+  "p": 0.501661,
+  "null_mean": -0.044874,
+  "null_p95": -0.02038
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.707809,
+  "ret_ann": -0.074652,
+  "vol_ann": 0.105469,
+  "sortino_ann": -0.850004,
+  "max_dd": -0.847631,
+  "turnover_ann": 252.856961,
+  "hit": 0.451407,
+  "exposure": 0.997237,
+  "cost_ann": 0.075857,
+  "carry_ann": 0.0,
+  "nw_t": -3.405212,
+  "T": 4705
+ },
+ "notes": "Yahoo adjusted closes; credit = ETF minus rolling 252-day IEF beta (known); signal = sign of SPY's day-t return.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.00 < 0.95",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 1.000 > 0.05",
+  "placebo p 0.502 > 0.05"
+ ]
+}

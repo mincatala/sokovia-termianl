@@ -1,0 +1,18 @@
+id = "HB42_slope_predicts_bond_excess"
+title = "The curve slope predicts 2y and 5y excess returns: own duration next month when the slope over bills is steep"
+hypothesis = """Forward rates above the bill rate are not fully realised as future rate rises: a steep curve carries a term
+premium that is earned over the next months (Fama and Bliss 1987; Campbell and Shiller 1991; Cochrane and Piazzesi 2005).
+Hold 2y or 5y duration (excess over 3-month bills) next month only when the slope is steep relative to its own history,
+and stay out (or short) when it is flat or inverted."""
+payer = """Hedgers and liability investors who pay a premium to hold short duration (risk bearing: a premium, not alpha).
+The benchmark (average exposure) checks that the timing adds value beyond always holding duration. Registered 26 Dec 2026
+before looking."""
+data = ["fred_cmt_yields DGS2, DGS5 daily 1976/1962-2026; fred_daily DTB3"]
+universe = ["2y (duration 1.9) and 5y (duration 4.5) excess returns: y/252 - D x dy - bill/252"]
+bar = "monthly signal at month end: slope = yield - 3m bill; z vs its 60-month history; daily returns next month"
+configs = "{2y, 5y} x {long when z > 0 else flat, long when z > 0 else short} = 4"
+costs = "1 bp per unit of change"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the monthly signal"
+kill = "rejected if the gate fails, or if 1985-2005 and 2006-2025 disagree in sign"
+registered = "2026-12-26"

@@ -1,0 +1,17 @@
+id = "HB32_leveraged_etf_rebalance"
+title = "Leveraged ETF rebalancing: forced buying into the close after a big up day (selling after a down day) reverses the next day"
+hypothesis = """Leveraged and inverse ETFs must rebalance every day in the direction of the day's move, near the close
+(Cheng and Madhavan 2009). That forced flow pushes the close past fair value after a large move, and the excess unwinds the
+next day. So after a day with |return| above a threshold, holding the index against that day's sign over the next
+day earns a positive return."""
+payer = """The mandatory end-of-day rebalancing of leveraged ETFs (about $100bn+ in US equity products), which trade at
+any price to keep daily leverage. Registered 26 Dec 2026 before looking."""
+data = ["yahoo_daily: SPY, QQQ, IWM open and close 2003-2026 (adjusted closes for returns)"]
+universe = ["SPY, QQQ, IWM equal weight"]
+bar = "1d; signal at the close of day t = -sign(r_t) if |r_t| > k x 60-day sd (known); held close t to close t+1"
+configs = "k {1, 2} x window {close-to-close t+1, open-to-close t+1 (enter at the next open)} = 4"
+costs = "1 bp per unit of change"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the signal"
+kill = "rejected if the gate fails, or if 2004-2014 and 2015-2025 disagree in sign"
+registered = "2026-12-26"

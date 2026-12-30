@@ -48,6 +48,7 @@ const REC_T = {
   chain: [60 * 60e3, () => '', (o) => o],
   nowc: [0, () => '', (o) => o],
   ecal: [60 * 60e3, () => '', (o) => o],
+  opt: [0, () => '', (o) => (o.cached ? null : { asof: o.asof, final: o.final, n: o.n, flag: (o.rows || []).flatMap((r) => r.top.map((f) => [f.o, f.v, f.oi, f.px, f.bid, f.ask, f.sd, f.iv, f.dl, f.rel])), conf: (o.conf || []).map((c) => [c.o, c.d, c.v, c.oi0, c.oi1]), sum: o.sum })],
   dots: [0, () => '', (o) => o],
   mkt: [6 * 3600e3, () => '', (o) => o],
   macro: [0, () => '', (o) => (o.cached ? null : o)],
@@ -1638,9 +1639,10 @@ async function estatLoad(q) {
 }
 async function ecbLoad(key) {
   const t = await getText(`https://data-api.ecb.europa.eu/service/data/${key}?format=csvdata&detail=dataonly&startPeriod=1999-01-01`, { timeout: 90000, headers: { Accept: 'text/csv' } });
-  const L = t.trim().split('\n'), h = L[0].split(','), it = h.indexOf('TIME_PERIOD'), iv = h.indexOf('OBS_VALUE');
-  if (it < 0 || iv < 0) throw new Error('bad csv');
-  return { obs: L.slice(1).map((l) => l.split(',')).map((c) => [c[it], +c[iv]]).filter((x) => x[0] && x[1] !== '' && isFinite(x[1])).sort((a, b) => a[0] < b[0] ? -1 : 1), pub: null };
+  const cl = (s) => s.trim().replace(/^"|"$/g, ''); // tolerate BOM, CRLF line ends and quoted fields
+  const L = t.replace(/^\uFEFF/, '').trim().split(/\r?\n/), h = L[0].split(',').map(cl), it = h.indexOf('TIME_PERIOD'), iv = h.indexOf('OBS_VALUE');
+  if (it < 0 || iv < 0) throw new Error('bad csv: ' + L[0].slice(0, 50).replace(/[^\x20-\x7e]/g, '?'));
+  return { obs: L.slice(1).map((l) => l.split(',').map(cl)).map((c) => [c[it], +c[iv]]).filter((x) => x[0] && x[1] !== '' && isFinite(x[1])).sort((a, b) => a[0] < b[0] ? -1 : 1), pub: null };
 }
 const ffDaily = (obs) => { if (!obs.length) return obs; const out = [], m = new Map(obs); let v = obs[0][1]; const d = new Date(obs[0][0] + 'T00:00:00Z'), end = new Date();
   for (; d <= end; d.setUTCDate(d.getUTCDate() + 1)) { const k = d.toISOString().slice(0, 10); if (m.has(k)) v = m.get(k); const w = d.getUTCDay(); if (w > 0 && w < 6) out.push([k, v]); } return out; };
@@ -1931,11 +1933,20 @@ process.stdin.on('data', async (ch) => {
       if (c.cmd === 'hluniv') await hlUniverse();
       if (c.cmd === 'oih') oiHist(c).catch((e) => out({ t: 'oih', rid: c.rid, coin: c.coin, interval: c.interval, venues: {}, err: { engine: String(e.message || e) } }));
       if (c.cmd === 'yq') yqLoad().catch(() => {});
+      if (c.cmd === 'oil') oilEmit(true);
+      if (c.cmd === 'oilVes') { try { const j = JSON.parse(fs.readFileSync(path.join(OIL.dir, 'data', 'processed', 'vessels.json'), 'utf8')); out({ t: 'oilves', at: j.at, v: j.v }); } catch {} }
+      if (c.cmd === 'oilSer' || c.cmd === 'oilHist') { const X = path.join(OIL.dir, 'data', 'processed', 'export'), rd = (f) => { try { return fs.readFileSync(path.join(X, f), 'utf8'); } catch { return null; } };
+        if (c.cmd === 'oilSer') { let d = null; try { d = JSON.parse(rd('chart_1h.json')); } catch {} out({ t: 'oilser', tf: '1h', d }); }
+        else out({ t: 'oilhist', trades: rd('trades.csv'), preds: rd('predictions.csv'), sar: rd('sar_cushing.csv'), eia: rd('eia_cushing.csv') }); }
+      if (c.cmd === 'oilImg' && /^\d{4}-\d\d-\d\d$/.test(c.day || '')) { const f = (x) => { try { return fs.readFileSync(path.join(OIL.dir, 'data', 'processed', 'sar', c.day + x + '.jpg')).toString('base64'); } catch { return null; } }; out({ t: 'oilimg', day: c.day, g: f(''), m: f('_m') }); }
+      if (c.cmd === 'oilLogin') oilLogin().catch((e) => out({ t: 'oillogin', line: e.message, done: true, ok: false }));
       if (c.cmd === 'llm') llmChat(c);
       if (c.cmd === 'llmStop') LLMC.get(c.id)?.abort();
       if (c.cmd === 'hlsub') { hlLive(c.coin, c.interval); if (CF_COINS.includes(c.coin) && CF.sel !== c.coin) { CF.sel = c.coin; cfWalls(c.coin).then(cfEmit); } }
       if (c.cmd === 'mkt' && MKT.at) out({ t: 'mkt', at: MKT.at, d: MKT.d });
       if (c.cmd === 'xhist' && XH.d) out({ t: 'xhist', ...XH.d });
+      if (c.cmd === 'opt' && OPT.d) out({ t: 'opt', ...OPT.d, cached: true });
+      if (c.cmd === 'optRun') { if (OPT.busy) status('Options chains', 'ok', 'a scan is already running'); else if (Date.now() - OPT.at < 30 * 60000) status('Options chains', 'ok', 'last scan under 30 min ago: wait to spare the API'); else { const e = etNow(); if (OPT.d && (!e.wk || e.hm < 9 * 60 + 45)) status('Options chains', 'ok', 'US market not open yet: the last session\'s scan stands'); else optScan('manual'); } }
       if (c.cmd === 'mhist') { const L = MRAW[c.id]; if (L) out({ t: 'mhist', id: c.id, L0: L[0][0], L: L.map((x) => r42(x[1])) }); }
       if (c.cmd === 'pmhist') { const m = PM.markets.get(c.id) || [...PM.earn.values()].find((x) => x.id === c.id); if (m?.token) out({ t: 'pmhist', id: c.id, h: c.h, pts: await pmHistory(m.token, c.h) }); }
     } catch {}
@@ -2027,6 +2038,218 @@ async function mktLoad() {
   status('Mercado (Yahoo)', bad.length > MKT_SYMS.length / 2 ? 'error' : 'ok', `${ok}/${MKT_SYMS.length} daily series` + (bad.length ? ' · failing ' + bad.slice(0, 5).join(', ') : ''));
 }
 
+/* ---------- STOCK UNIVERSE (v63; the setups scanner was removed in v65): Nasdaq screener once a day, US common stocks
+   and ADRs ≥ US$1 bn, price ≥ $5, top SW_N by dollar volume → ~/.terminal-geomacro/swu/univ.json. The options scan below
+   takes its top optN; SW.earn keeps the Nasdaq earnings calendar for every company ≥ US$1 bn. */
+const SW_N = 2500;
+const SW = { dir: path.join(DIR, 'swu'), univ: null, uat: 0, busy: false, earn: new Map() };
+const etNow = (t = Date.now()) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short' }).formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+  return { d: `${p.year}-${p.month}-${p.day}`, hm: +p.hour * 60 + +p.minute, wk: p.weekday !== 'Sat' && p.weekday !== 'Sun' };
+};
+const swNum = (s) => +String(s ?? '').replace(/[$,%\s]/g, '') || 0;
+async function swUniverse() {
+  const j = await getJSON('https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=10000&offset=0&download=true', { headers: NASDAQ_H, timeout: 60000 });
+  const rows = j?.data?.rows || j?.data?.table?.rows || [];
+  const U = [];
+  for (const r of rows) {
+    const s = String(r.symbol || '').trim(), nm = String(r.name || '').trim();
+    if (!/^[A-Z]{1,5}([./][A-Z])?$/.test(s)) continue;
+    if (/warrant|\bunits?\b|\brights?\b|preferred|each representing|notes due|debentures?|subordinated|\d+(\.\d+)?\s?%/i.test(nm)) continue;
+    const mc = swNum(r.marketCap), px = swNum(r.lastsale), vol = swNum(r.volume);
+    if (mc < 1e9 || px < 5) continue;
+    U.push({ s: s.replace(/[./]/, '-'), n: nm.replace(/\s+(Common Stock|Ordinary Shares|Class [A-C] (Common|Ordinary) (Stock|Shares?)|Common Shares|American Depositary Shares?|Sponsored ADR)\b.*$/i, '').slice(0, 42), mc: Math.round(mc / 1e8) / 10, sec: String(r.sector || '').slice(0, 28), ind: String(r.industry || '').slice(0, 48), dv: px * vol });
+  }
+  U.sort((a, b) => b.dv - a.dv);
+  return U.slice(0, SW_N).map((u) => ({ ...u, dv: Math.round(u.dv) }));
+}
+async function swUniv() {
+  if (SW.busy) return; SW.busy = true;
+  try {
+    const U = await swUniverse(); if (U.length < 300) throw new Error('only ' + U.length + ' stocks');
+    SW.univ = U; SW.uat = Date.now(); fs.writeFileSync(path.join(SW.dir, 'univ.json'), JSON.stringify({ at: SW.uat, u: U }));
+    status('Stock universe (Nasdaq)', 'ok', U.length + ' US stocks ≥ $1 bn');
+  } catch (e) { status('Stock universe (Nasdaq)', 'error', e.message + (SW.univ ? ' · using the list of ' + new Date(SW.uat).toISOString().slice(0, 10) : '')); }
+  finally { SW.busy = false; }
+}
+function startSwu() {
+  try { fs.mkdirSync(SW.dir, { recursive: true }); } catch {}
+  try { const u = JSON.parse(fs.readFileSync(path.join(SW.dir, 'univ.json'), 'utf8')); if (u?.u?.length) { SW.univ = u.u; SW.uat = u.at; } } catch {}
+  const due = () => !SW.univ || Date.now() - SW.uat > 20 * 3600e3;
+  setTimeout(() => { if (due()) swUniv(); }, 60000);
+  setInterval(() => { if (due()) swUniv(); }, 60 * 60000);
+}
+/* ---------- OPTIONS POSITIONING (v65, Pau 30 Dec): unusual far-strike positioning, 30+ days, from Cboe or Tradier ----------
+   Source: Cboe's free 15-min delayed chain (no key, one request per stock) unless Pau's Tradier token works (then Tradier).
+   Replaces the stock scanner. Pau's own Tradier brokerage token (Sources › tradierKey, saved only in config.json on this PC)
+   is the only key that calls Tradier; the page shares the result as live/opt, so other readers never call Tradier themselves.
+   Gentle on the API (Pau: a ban is a real risk): one request at a time, ≥ OPT_GAP ms apart (≤ 60/min against Tradier's 120),
+   backs off on X-Ratelimit-Available and 429, stops on 401/403. Two scans per US weekday: ~14:00 New York (partial volume,
+   PC on in the afternoon in Madrid) and after 16:15 (final volume), plus at most one manual scan every 30 min.
+   Per stock (top optN by dollar volume of the Nasdaq universe + optExtra): expirations 30-400 days (≤ OPT_EXP, monthlies
+   first), chain with greeks (ORATS through Tradier). A contract is flagged when it is far out of the money (≥ 7 % away and
+   |delta| ≤ 0.25), traded ≥ 200 contracts and ≥ US$50k premium, and its volume is at least its open interest (Tradier's OI is
+   the prior day's, so volume above it is new positioning or churn). Side from the last trade against bid/ask (last trade only:
+   a hint, not the aggressor of every print). The next scan on a later session checks the open interest of yesterday's flags
+   (≥ 50 % of the volume added = opened, ≤ 10 % = closed or day trade). History in ~/.terminal-geomacro/opt/days/<day>.json;
+   REC_T 'opt' records every flag point in time for the research gate. Descriptive: no options-flow signal has passed it. */
+const OPT_GAP = 1000, OPT_DTE0 = 30, OPT_DTE1 = 400, OPT_EXP = 7, OPT_N = 250;
+const OPT_FALLBACK = 'AAPL MSFT NVDA AMZN GOOGL META TSLA AVGO AMD NFLX JPM BAC WFC GS MS C XOM CVX COP OXY SLB LLY UNH JNJ PFE MRK ABBV BMY GILD AMGN MRNA BA LMT RTX NOC GD CAT DE GE HON UPS FDX DIS NKE SBUX MCD WMT COST TGT HD LOW INTC MU QCOM ARM AMAT LRCX TSM ASML PLTR COIN MSTR SNOW CRM ORCL ADBE NOW SHOP UBER ABNB PYPL SQ SOFI RIVN F GM BABA PDD NIO SMCI DELL HPQ IBM CSCO T VZ KO PEP PM MO CVS WBA X CLF FCX NEM AAL DAL UAL CCL'.split(' ');
+const OPT = { dir: path.join(DIR, 'opt'), busy: false, at: 0, d: null, last: 0, used: 0, pause: 0, calls: 0, err: null };
+const optArr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
+async function tradier(p, body) {
+  if (!CFG.tradierKey) throw new Error('no Tradier token');
+  for (let a = 0; a < 4; a++) {
+    const w = Math.max(OPT.last + OPT_GAP - Date.now(), OPT.pause - Date.now(), 0); if (w) await sleep(w);
+    OPT.last = Date.now(); OPT.calls++;
+    let r;
+    try { r = await nfetch('https://api.tradier.com/' + (p.startsWith('beta/') ? '' : 'v1/') + p, { method: body ? 'POST' : 'GET', body, headers: { Authorization: 'Bearer ' + CFG.tradierKey, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) }, signal: AbortSignal.timeout(20000) }); }
+    catch (e) { await sleep(3000 * (a + 1)); if (a === 3) throw e; continue; }
+    const av = +r.headers.get('x-ratelimit-available'), ex = +r.headers.get('x-ratelimit-expiry');
+    if (isFinite(av) && av < 15 && ex > Date.now()) OPT.pause = ex + 1000;
+    if (r.status === 401 || r.status === 403) { const t = await r.text().catch(() => ''); const e = new Error('HTTP ' + r.status + ' (token rejected or no market-data access) ' + t.slice(0, 80)); e.fatal = true; throw e; }
+    if (r.status === 429) { OPT.pause = Date.now() + 65000; continue; }
+    if (r.status >= 500) { await sleep(5000 * (a + 1)); continue; }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const t = await r.text();
+    if (/^\s*</.test(t)) throw new Error('not JSON: ' + t.slice(0, 60)); // Tradier answers some errors as plain text
+    return JSON.parse(t);
+  }
+  throw new Error('Tradier kept refusing (429/5xx)');
+}
+// Cboe's free delayed chain (the same CDN the GEX screen reads from the PC): one request per stock, every expiry.
+// Normalised to Tradier's option shape so one detector serves both sources.
+async function optCboe(sym) {
+  const w = Math.max(OPT.last + OPT_GAP - Date.now(), 0); if (w) await sleep(w); OPT.last = Date.now(); OPT.calls++;
+  const j = await getJSON(`https://cdn.cboe.com/api/global/delayed_quotes/options/${encodeURIComponent(sym)}.json`, { timeout: 45000, headers: { Referer: 'https://www.cboe.com/', Origin: 'https://www.cboe.com' } });
+  const D = j?.data || j || {}, byE = new Map();
+  for (const o of D.options || []) {
+    const m = /(\d{2})(\d{2})(\d{2})([CP])(\d{8})$/.exec(o.option || ''); if (!m) continue;
+    const e = `20${m[1]}-${m[2]}-${m[3]}`; if (!byE.has(e)) byE.set(e, []);
+    byE.get(e).push({ symbol: o.option, option_type: m[4] === 'C' ? 'call' : 'put', strike: +m[5] / 1000, bid: +o.bid || 0, ask: +o.ask || 0, last: +o.last_trade_price || 0, volume: +o.volume || 0, open_interest: +o.open_interest || 0, greeks: { delta: o.delta != null && o.delta !== '' ? +o.delta : null, mid_iv: +o.iv > 0 ? +o.iv : null } });
+  }
+  if (!byE.size) throw new Error('empty chain');
+  return { q: { last: +(D.current_price ?? D.close ?? D.last), change_percentage: D.price_change_percent != null ? +D.price_change_percent : null, description: '' }, byE };
+}
+const optThirdFri = (d) => { const x = new Date(d + 'T12:00:00Z'), w = x.getUTCDay(), day = x.getUTCDate(); return w === 5 && day >= 15 && day <= 21; };
+function optPickExp(dates, today) {
+  const t0 = Date.parse(today + 'T00:00:00Z');
+  const L = dates.map((d) => ({ d, dte: Math.round((Date.parse(d + 'T00:00:00Z') - t0) / 864e5) })).filter((x) => x.dte >= OPT_DTE0 && x.dte <= OPT_DTE1);
+  if (L.length <= OPT_EXP) return L;
+  const m = L.filter((x) => optThirdFri(x.d)), o = L.filter((x) => !optThirdFri(x.d));
+  return [...m, ...o].slice(0, OPT_EXP).sort((a, b) => a.dte - b.dte);
+}
+const med = (a) => { const s = a.filter((x) => x > 0).sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
+function optDays() { try { return fs.readdirSync(path.join(OPT.dir, 'days')).filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f)).sort(); } catch { return []; } }
+function optReadDay(f) { try { return JSON.parse(fs.readFileSync(path.join(OPT.dir, 'days', f), 'utf8')); } catch { return null; } }
+async function optScan(why) {
+  if (OPT.busy) return;
+  const src = CFG.tradierKey && !OPT.tBad ? 'tradier' : 'cboe';
+  OPT.busy = true; const t0 = Date.now(), c0 = OPT.calls, e = etNow(), asof = e.d, final = !e.wk || e.hm >= 16 * 60 + 15 || e.hm < 9 * 60 + 30;
+  try {
+    const N = Math.max(20, Math.min(600, +CFG.optN || OPT_N));
+    const extra = String(CFG.optExtra || '').toUpperCase().split(/[\s,;]+/).filter((s) => /^[A-Z]{1,5}(-[A-Z])?$/.test(s));
+    const meta = new Map((SW.univ || []).map((u) => [u.s, u]));
+    const syms = [...new Set([...extra, ...(SW.univ ? SW.univ.slice(0, N).map((u) => u.s) : OPT_FALLBACK)])].slice(0, N + extra.length);
+    // underlying quotes, 150 per request (Tradier only; Cboe's chain carries its own underlying)
+    const Q = new Map();
+    for (let i = 0; src === 'tradier' && i < syms.length; i += 150) {
+      const j = await tradier('markets/quotes', 'symbols=' + encodeURIComponent(syms.slice(i, i + 150).map((s) => s.replace('-', '.')).join(',')) + '&greeks=false');
+      for (const q of optArr(j?.quotes?.quote)) if (q?.symbol && q.last > 0) Q.set(String(q.symbol).replace('.', '-'), q);
+    }
+    const days = optDays(), prevF = days.filter((f) => f.slice(0, 10) < asof).pop(), prev = prevF ? optReadDay(prevF) : null;
+    const hist = days.filter((f) => f.slice(0, 10) < asof).slice(-20).map(optReadDay).filter(Boolean);
+    const prevMap = new Map((prev?.flag || []).map((f) => [f.o, f]));
+    const flags = [], base = {}, sum = [], conf = []; let bad = 0, done = 0;
+    for (const s of syms) {
+      let q = Q.get(s); if (src === 'tradier' && !q) { bad++; continue; }
+      const ts = s.replace('-', '.');
+      try {
+        let E, byE = null;
+        if (src === 'tradier') E = optPickExp(optArr((await tradier(`markets/options/expirations?symbol=${encodeURIComponent(ts)}&includeAllRoots=true&strikes=false`))?.expirations?.date), asof);
+        else { const c = await optCboe(ts); q = c.q; byE = c.byE; E = optPickExp([...byE.keys()].sort(), asof); }
+        const S0 = +q.last; if (!(S0 > 0)) throw new Error('no price');
+        let cv = 0, pv = 0, far = 0, cp = 0, pp = 0; const local = [];
+        for (const x of E) {
+          const ch = byE ? byE.get(x.d) : optArr((await tradier(`markets/options/chains?symbol=${encodeURIComponent(ts)}&expiration=${x.d}&greeks=true`))?.options?.option);
+          const farVols = [];
+          for (const o of ch) {
+            const v = +o.volume || 0, oi = +o.open_interest || 0, K = +o.strike, call = o.option_type === 'call';
+            if (call) cv += v; else pv += v;
+            const bid = +o.bid || 0, ask = +o.ask || 0, last = +o.last || 0, mid = bid > 0 && ask > bid ? (bid + ask) / 2 : last, px = last > 0 ? last : mid;
+            if (call) cp += v * px * 100; else pp += v * px * 100;
+            if (prevMap.has(o.symbol)) { const p = prevMap.get(o.symbol); conf.push({ o: o.symbol, s, d: prev.asof, v: p.v, oi0: p.oi, oi1: oi, add: oi - p.oi, r: p.v ? Math.round((oi - p.oi) / p.v * 100) / 100 : null, sd: p.sd, cp: p.cp, k: p.k, e: p.e, prem: p.prem }); }
+            const mny = call ? K / S0 - 1 : 1 - K / S0, dl = o.greeks?.delta != null ? +o.greeks.delta : null;
+            if (!(mny >= 0.07) || (dl != null && Math.abs(dl) > 0.25)) continue;
+            if (v > 0) farVols.push(v);
+            far += v;
+            const prem = v * px * 100;
+            if (v < 200 || prem < 5e4 || v < oi) continue;
+            let sd = 'mid'; if (bid > 0 && ask > bid && last > 0) { const a = (last - bid) / (ask - bid); sd = a >= 0.6 ? 'buy' : a <= 0.4 ? 'sell' : 'mid'; }
+            local.push({ o: o.symbol, s, cp: call ? 'C' : 'P', k: K, e: x.d, dte: x.dte, v, oi, px: Math.round(px * 100) / 100, bid, ask, prem: Math.round(prem), mny: Math.round(mny * 1000) / 10, dl: dl == null ? null : Math.round(dl * 1000) / 1000, iv: o.greeks?.mid_iv != null ? Math.round(o.greeks.mid_iv * 1000) / 10 : null, sd, vo: Math.round(v / Math.max(oi, 1) * 10) / 10 });
+          }
+          const m = med(farVols); for (const f of local) if (f.e === x.d && f.rel == null) f.rel = m ? Math.round(f.v / m * 10) / 10 : null;
+        }
+        const hb = hist.map((h) => h.base?.[s]).filter((x) => x != null), hm = hb.length >= 5 ? med(hb) : 0;
+        base[s] = far;
+        for (const f of local) {
+          const ivp = prev?.iv?.[f.o]; f.div = ivp != null && f.iv != null ? Math.round((f.iv - ivp) * 10) / 10 : null;
+          f.sc = Math.round((1 + Math.log10(f.prem / 5e4)) * Math.sqrt(Math.min(f.vo, 20)) * (f.sd === 'buy' ? 1.25 : f.sd === 'sell' ? 0.8 : 1) * (1 + 0.15 * Math.log2(Math.max(f.rel || 1, 1))) * 100) / 100;
+          flags.push(f);
+        }
+        sum.push([s, Math.round(S0 * 100) / 100, q.change_percentage != null ? Math.round(q.change_percentage * 100) / 100 : null, cv, pv, Math.round(cp), Math.round(pp), far, hm ? Math.round(far / hm * 10) / 10 : null, q.average_volume ? Math.round(q.average_volume * S0) : meta.get(s)?.dv ?? null]);
+        done++;
+      } catch (er) { if (er.fatal) throw er; bad++; if (src === 'cboe' && /HTTP 403/.test(er.message) && !done && bad >= 5) throw new Error('Cboe refuses (403) · ' + er.message); }
+      if (done % 25 === 0) status('Options chains', 'ok', `scanning ${done}/${syms.length} · ${OPT.calls - c0} requests`);
+    }
+    // companies
+    const by = new Map(); for (const f of flags) { if (!by.has(f.s)) by.set(f.s, []); by.get(f.s).push(f); }
+    const sm = new Map(sum.map((r) => [r[0], r]));
+    const rows = [...by.entries()].map(([s, L]) => {
+      L.sort((a, b) => b.sc - a.sc); const g = (cp, sd) => L.filter((f) => f.cp === cp && f.sd === sd).reduce((a, f) => a + f.prem, 0);
+      const cb = g('C', 'buy'), pb = g('P', 'buy'), cs = g('C', 'sell'), ps = g('P', 'sell'), tot = L.reduce((a, f) => a + f.prem, 0), r = sm.get(s), u = meta.get(s) || {};
+      const net = cb + ps - pb - cs, dv = r?.[9];
+      return { s, n: u.n || Q.get(s)?.description || '', sec: u.sec || '', mc: u.mc ?? null, px: r?.[1], ch: r?.[2], k: L.length, tot, cb, pb, cs, ps, dir: tot ? Math.round(net / tot * 100) / 100 : 0, pdv: dv ? Math.round(tot / dv * 10000) / 100 : null, fx: r?.[8] ?? null, sc: Math.round(L.slice(0, 3).reduce((a, f) => a + f.sc, 0) * 100) / 100, top: L.slice(0, 8), er: null };
+    }).sort((a, b) => b.sc - a.sc);
+    // known catalysts for the flagged companies (Tradier corporate calendar, beta; one request each, top 40)
+    for (const r of rows.slice(0, src === 'tradier' ? 40 : 0)) {
+      try {
+        const j = await tradier(`beta/markets/fundamentals/calendars?symbols=${encodeURIComponent(r.s.replace('-', '.'))}`);
+        const ev = optArr(j).flatMap((x) => optArr(x?.results)).flatMap((x) => optArr(x?.tables?.corporate_calendars)).map((c) => ({ d: String(c.begin_date_time || '').slice(0, 10), ev: String(c.event || '').slice(0, 60), ty: c.event_type }))
+          .filter((c) => c.d >= asof && /earn|result|report/i.test(c.ev)).sort((a, b) => (a.d < b.d ? -1 : 1));
+        if (ev[0]) r.er = ev[0].d;
+      } catch (er) { if (er.fatal) break; }
+    }
+    for (const r of rows) if (!r.er) { const a = (SW.earn.get(r.s) || []).filter((x) => x.d >= asof).sort((x, y) => (x.d < y.d ? -1 : 1)); if (a[0]) r.er = a[0].d; }
+    conf.sort((a, b) => (b.prem || 0) - (a.prem || 0));
+    const d = { asof, at: Date.now(), final, why, n: done, bad, req: OPT.calls - c0, secs: Math.round((Date.now() - t0) / 1000), rule: { dte: [OPT_DTE0, OPT_DTE1], mny: 7, dl: 0.25, v: 200, prem: 5e4 }, rows, conf: conf.slice(0, 200), sum, src: src === 'tradier' ? 'Tradier' : 'Cboe (15-min delayed)' };
+    try { fs.mkdirSync(path.join(OPT.dir, 'days'), { recursive: true }); } catch {}
+    const iv = {}; for (const f of flags) if (f.iv != null) iv[f.o] = f.iv;
+    try { fs.writeFileSync(path.join(OPT.dir, 'days', asof + '.json'), JSON.stringify({ asof, at: d.at, final, flag: flags.map(({ o, s, cp, k, e, v, oi, sd, prem }) => ({ o, s, cp, k, e, v, oi, sd, prem })), iv, base })); } catch {}
+    for (const f of optDays().slice(0, -90)) try { fs.unlinkSync(path.join(OPT.dir, 'days', f)); } catch {}
+    try { fs.writeFileSync(path.join(OPT.dir, 'last.json'), JSON.stringify(d)); } catch {}
+    OPT.d = d; OPT.at = d.at; OPT.err = null;
+    out({ t: 'opt', ...d });
+    status('Options chains', bad > syms.length / 3 ? 'error' : 'ok', `${d.src} · ${done} stocks · ${rows.length} with unusual far strikes · ${d.req} requests in ${Math.round(d.secs / 60)} min${final ? '' : ' · partial session'}` + (bad ? ` · ${bad} failing` : ''));
+  } catch (er) { OPT.err = er.message; if (er.fatal && src === 'tradier') { OPT.tBad = true; status('Options chains', 'error', 'Tradier token rejected (' + er.message.slice(0, 60) + ') · next scan uses Cboe'); OPT.at = Date.now() - 15 * 60000; } else status('Options chains', 'error', er.message); }
+  finally { OPT.busy = false; }
+}
+function startOpt() {
+  try { fs.mkdirSync(path.join(OPT.dir, 'days'), { recursive: true }); } catch {}
+  try { const d = JSON.parse(fs.readFileSync(path.join(OPT.dir, 'last.json'), 'utf8')); if (d?.rows) { OPT.d = d; OPT.at = d.at; out({ t: 'opt', ...d, cached: true }); } } catch {}
+  const next = () => (OPT.d ? 'last scan ' + OPT.d.asof : 'first scan at ' + (CFG.optRunET || '14:00') + ' New York');
+  if (!CFG.tradierKey) status('Options chains', 'ok', 'Cboe (15-min delayed, no key) · ' + next());
+  // one request at start so a bad Tradier token shows in Sources at once; Cboe takes over when it is rejected
+  else setTimeout(() => tradier('markets/clock').then((j) => status('Options chains', 'ok', `Tradier token ✓ · market ${j?.clock?.state || '?'} · ` + next()))
+    .catch((e) => { if (e.fatal) OPT.tBad = true; status('Options chains', e.fatal ? 'ok' : 'error', (e.fatal ? 'Tradier token rejected · using Cboe (15-min delayed) · ' : e.message + ' · ') + next()); }), 20000);
+  const [h0, m0] = String(CFG.optRunET || '14:00').split(':').map(Number), mid = (h0 || 14) * 60 + (m0 || 0);
+  const due = () => { if (OPT.busy) return null; const e = etNow(); if (!e.wk) return null; const d = OPT.d, age = Date.now() - OPT.at;
+    if (e.hm >= 16 * 60 + 15 && (!d || d.asof < e.d || !d.final) && age > 20 * 60000) return 'close';
+    if (e.hm >= mid && e.hm < 16 * 60 && (!d || d.asof < e.d || (d.why === 'manual' && age > 60 * 60000)) && age > 20 * 60000) return 'session';
+    return null; };
+  const tick = () => { const w = due(); if (w) optScan(w); };
+  setTimeout(tick, 90000); setInterval(tick, 5 * 60000);
+}
 /* ---------- LIVE QUOTES for the Charts watchlist (Yahoo, on request, at most every 45 s): US yields, Treasury futures, dollar, volatility ---------- */
 const YQ_SYMS = ['^IRX', '2YY=F', '5YY=F', '10Y=F', '30Y=F', '^TNX', '^FVX', '^TYX', 'ZT=F', 'ZF=F', 'ZN=F', 'ZB=F', 'DX-Y.NYB', '^VIX', '^MOVE'];
 const YQ = { q: {}, at: 0, busy: false };
@@ -2508,6 +2731,71 @@ function startCmdty() {
   job('inv', 6 * 3600e3, 'EIA inventories', eiaLoad);
   job('cot', 12 * 3600e3, 'CFTC commodities (disaggregated)', ccotLoad);
 }
+/* ---------- OIL MODEL · PAPER (v53): Pau's oil-quant-satellite pipeline (Python, oil-quant-satellite/ in the repo).
+   The page writes the .py files into DIR/oil-quant-satellite (SHA-256 checked, OIL_SHA). Here: install its Python
+   packages once per requirements.txt, keep run_paper.py running 24/7 (paper mode, no keys, no orders), and relay its
+   oil_state.json as {t:'oil'} (the page shares it as live/oil). "oil": false in config.json turns it off. ---------- */
+const OIL = { dir: path.join(DIR, 'oil-quant-satellite'), proc: null, fails: 0, py: null, last: '' };
+const oilExec = (cmd, args, ms) => new Promise((res) => import('node:child_process').then(({ execFile }) => execFile(cmd, args, { cwd: OIL.dir, timeout: ms, maxBuffer: 2e7, windowsHide: true }, (e, so, se) => res({ ok: !e, out: String(so || '') + String(se || '') }))));
+async function oilPython() {
+  const c = CFG.python ? [CFG.python] : process.platform === 'win32' ? ['py', 'python', 'python3'] : ['python3', 'python'];
+  for (const p of c) { const r = await oilExec(p, ['-c', 'import sys;print(sys.version_info[:2]>=(3,10))'], 20000); if (r.ok && r.out.includes('True')) return p; }
+  return null;
+}
+async function oilDeps(py) {
+  const req = path.join(OIL.dir, 'requirements.txt');
+  const h = createHash('sha256').update(fs.readFileSync(req)).digest('hex').slice(0, 12), mark = path.join(OIL.dir, 'data', '.deps-' + h);
+  if (fs.existsSync(mark)) return true;
+  status('Oil model (Python)', 'warn', 'installing Python packages (first run, a few minutes)…');
+  const r = await oilExec(py, ['-m', 'pip', 'install', '--user', '--disable-pip-version-check', '-q', '-r', 'requirements.txt'], 30 * 60e3);
+  if (!r.ok) { status('Oil model (Python)', 'error', 'pip install failed: ' + r.out.slice(-150)); return false; }
+  fs.mkdirSync(path.dirname(mark), { recursive: true }); fs.writeFileSync(mark, new Date().toISOString());
+  return true;
+}
+async function oilSpawn() {
+  if (OIL.proc) return;
+  if (!fs.existsSync(path.join(OIL.dir, 'run_paper.py'))) { status('Oil model (Python)', 'off', 'not installed yet: reconnect the engine from the page'); return; }
+  OIL.py = OIL.py || await oilPython();
+  if (!OIL.py) { status('Oil model (Python)', 'error', 'Python 3.10+ not found (install it from python.org, or set "python" in config.json)'); return; }
+  if (!await oilDeps(OIL.py)) { setTimeout(oilSpawn, 6 * 3600e3); return; }
+  const { spawn } = await import('node:child_process');
+  const env = { ...process.env, OIL_WATCH_STDIN: '1', OIL_BOT_MODE: CFG.oilBotMode === 'testnet' ? 'testnet' : 'paper', HL_TESTNET_ADDR: CFG.hlTestAddr || '', HL_TESTNET_SECRET: CFG.hlTestSecret || '', PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8', EIA_API_KEY: CFG.eiaKey || '', BW_CLIENT_ID: CFG.bwClientId || '', BW_CLIENT_SECRET: CFG.bwSecret || '' };
+  const p = spawn(OIL.py, ['run_paper.py'], { cwd: OIL.dir, env, windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] }); // stdin stays open: when the engine dies the pipe closes and Python exits
+  OIL.proc = p; let err = '';
+  p.stderr.on('data', (d) => { err = (err + d).slice(-2000); });
+  p.on('exit', (code) => { OIL.proc = null; OIL.fails++; const tail = err.trim().split('\n').filter((l) => / ERROR |Traceback|Error:/.test(l)).slice(-1)[0] || ''; status('Oil model (Python)', 'error', `stopped (${code}) ${tail}`.slice(0, 180)); setTimeout(oilSpawn, Math.min(60e3 * 2 ** Math.min(OIL.fails, 6), 3600e3)); });
+  status('Oil model (Python)', 'ok', 'paper pipeline running · ' + OIL.py);
+  setTimeout(() => { if (OIL.proc === p) OIL.fails = 0; }, 30 * 60e3);
+}
+function oilEmit(force) {
+  try {
+    const txt = fs.readFileSync(path.join(OIL.dir, 'data', 'processed', 'oil_state.json'), 'utf8');
+    if (!force && txt === OIL.last) return; OIL.last = txt;
+    out({ t: 'oil', at: Date.now(), st: JSON.parse(txt) });
+  } catch {}
+}
+/* SIGN IN button (page → {cmd:'oilLogin'}): runs `03_satellite_sar.py --login` and relays its lines (the
+   Copernicus device link with the code) as {t:'oillogin'}. The account is created and signed in by the owner. */
+async function oilLogin() {
+  if (OIL.login) return;
+  OIL.py = OIL.py || await oilPython();
+  if (!OIL.py) { out({ t: 'oillogin', line: 'Python 3.10+ not found', done: true, ok: false }); return; }
+  const { spawn } = await import('node:child_process');
+  const p = spawn(OIL.py, ['03_satellite_sar.py', '--login'], { cwd: OIL.dir, windowsHide: true, env: { ...process.env, PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8' } });
+  OIL.login = p; let buf = '';
+  const on = (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (l && !/WARNING|DEBUG/.test(l)) out({ t: 'oillogin', line: l.slice(0, 400) }); } };
+  p.stdout.on('data', on); p.stderr.on('data', (d) => { if (/Error|LOGIN/.test(String(d))) on(d); });
+  p.on('exit', (code) => { OIL.login = null; out({ t: 'oillogin', done: true, ok: code === 0 }); setTimeout(() => oilEmit(true), 90e3); });
+  setTimeout(() => { try { p.kill(); } catch {} }, 6 * 60e3);
+}
+function startOil() {
+  if (CFG.oil === false) { status('Oil model (Python)', 'off', 'turned off in config.json'); return; }
+  setTimeout(oilSpawn, 15000);
+  setInterval(oilEmit, 60000); setTimeout(() => oilEmit(true), 20000);
+  const stop = () => { try { OIL.proc?.kill(); } catch {} };
+  process.on('exit', stop); process.on('SIGTERM', () => { stop(); process.exit(0); }); process.on('SIGINT', () => { stop(); process.exit(0); });
+}
+
 /* ---------- FLUJOS MECÁNICOS (ingeniería inversa de las notas de Nomura Cross-Asset) ----------
    1) ETF apalancados: reequilibrio al cierre = AUM · (L−1) · rentabilidad del ETF en el día  (≡ AUM · L(L−1) · r subyacente)
    2) Gamma de los dealers en opciones del S&P 500 con la cadena retrasada 15 min de Cboe (gratuita) */
@@ -2662,6 +2950,7 @@ function startEarnings() {
         const j = await getJSON(`https://api.nasdaq.com/api/calendar/earnings?date=${day}`, { headers: NASDAQ_H });
         for (const r of j?.data?.rows || []) {
           const mc = +String(r.marketCap || '').replace(/[$,]/g, '') || 0;
+          if (mc >= 1e9 && r.symbol) { const k = String(r.symbol).replace(/[./]/, '-'), a = (SW.earn.get(k) || []).filter((x) => x.d !== day); a.push({ d: day, tm: String(r.time || '').replace('time-', '').replace('not-supplied', '') }); SW.earn.set(k, a.slice(-6)); }
           if (mc < 2e10 && !FOCUS_ALL.has(r.symbol)) continue;
           rows.push({ d: day, tk: r.symbol, name: String(r.name || '').replace(/,? (Inc|Corporation|Corp|plc|Ltd|Limited|Company|Co)\.?$/, '').slice(0, 30), mc: Math.round(mc / 1e9), time: String(r.time || '').replace('time-', ''), est: r.epsForecast || '', n: +r.noOfEsts || 0, ly: r.lastYearEPS || '', eps: r.eps || '', sur: r.surprise || '', fq: r.fiscalQuarterEnding || '' });
         }
@@ -2790,7 +3079,7 @@ else {
     for (const l of lines) { try { const o = JSON.parse(l); if (o.t === 'news') recent.push({ ...o, tk: tokens(o.title || '') }); out({ ...o, old: true, replay: true }); } catch {} }
   } catch {}
   startHyperliquid(); startPolymarket(); startFeeds(); startTelegram(); startGdelt(); startFirms(); startAis(); startUsgs();
-  startMacro(); startNowcasts(); startPmHistory(); startMarket(); startCryptoFlow(); startChain(); startCmdty();
+  startMacro(); startNowcasts(); startPmHistory(); startMarket(); startCryptoFlow(); startChain(); startCmdty(); startOil(); startSwu(); startOpt();
   setTimeout(hlUniverse, 8000); setInterval(hlUniverse, 5 * 60000);
   setInterval(scan, 60000); setTimeout(scan, 25000);
   detectOllama().then(aiLoop);

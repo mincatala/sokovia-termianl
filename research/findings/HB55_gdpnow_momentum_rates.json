@@ -1,0 +1,100 @@
+{
+ "hid": "HB55_gdpnow_momentum_rates",
+ "title": "GDPNow momentum: when the Atlanta Fed nowcast rises, Treasury yields keep rising over the next days",
+ "run": "2026-12-26T09:54:00+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-22 21:00:00",
+ "chosen": [
+  [
+   "2018-12-26 21:00:00",
+   "10y_L10",
+   -0.019564
+  ],
+  [
+   "2020-05-19 21:00:00",
+   "10y_L10",
+   -0.026644
+  ],
+  [
+   "2021-10-08 21:00:00",
+   "10y_L10",
+   -0.021712
+  ],
+  [
+   "2023-03-07 21:00:00",
+   "10y_L10",
+   -0.034808
+  ],
+  [
+   "2024-07-29 21:00:00",
+   "10y_L10",
+   -0.025267
+  ]
+ ],
+ "best_cfg": "10y_L10",
+ "oos": {
+  "sharpe_ann": -0.434343,
+  "ret_ann": -0.029456,
+  "vol_ann": 0.067818,
+  "sortino_ann": -0.596136,
+  "max_dd": -0.225821,
+  "turnover_ann": 48.439359,
+  "hit": 0.456022,
+  "exposure": 0.845538,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -1.192486,
+  "T": 1748
+ },
+ "dsr": {
+  "dsr": 0.014016,
+  "sr": -0.027361,
+  "sr0": 0.02517,
+  "n_trials": 4,
+  "T": 1748,
+  "skew": -0.073908,
+  "kurt": 5.899929
+ },
+ "pbo": {
+  "pbo": 0.408,
+  "n_comb": 2000,
+  "logit_median": 0.405465
+ },
+ "subperiods_sharpe": [
+  -0.692087,
+  -0.28699,
+  -0.385064
+ ],
+ "boot_p": 0.902098,
+ "placebo": {
+  "obs": -0.020259,
+  "p": 0.817276,
+  "null_mean": -0.005176,
+  "null_p95": 0.023733
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.3216,
+  "ret_ann": -0.019315,
+  "vol_ann": 0.060058,
+  "sortino_ann": -0.439838,
+  "max_dd": -0.291575,
+  "turnover_ann": 53.476281,
+  "hit": 0.453037,
+  "exposure": 0.838393,
+  "cost_ann": 0.005348,
+  "carry_ann": 0.0,
+  "nw_t": -1.198434,
+  "T": 3162
+ },
+ "notes": "GDPNow real-time archive; duration against the sign of the nowcast change over L days.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.01 < 0.95",
+  "PBO 0.41 > 0.3",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.902 > 0.05",
+  "placebo p 0.817 > 0.05"
+ ]
+}

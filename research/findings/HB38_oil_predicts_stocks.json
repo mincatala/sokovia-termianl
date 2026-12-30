@@ -1,0 +1,97 @@
+{
+ "hid": "HB38_oil_predicts_stocks",
+ "title": "Oil predicts stocks with a lag: a rise in oil last month predicts lower equity returns next month",
+ "run": "2026-12-26T09:07:18+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2001-12-17 21:00:00",
+   "lb1_lf",
+   0.006904
+  ],
+  [
+   "2006-10-04 21:00:00",
+   "lb1_lf",
+   0.008039
+  ],
+  [
+   "2011-07-25 21:00:00",
+   "lb1_lf",
+   -0.003408
+  ],
+  [
+   "2016-05-13 21:00:00",
+   "lb1_lf",
+   0.002745
+  ],
+  [
+   "2021-03-04 21:00:00",
+   "lb1_lf",
+   0.00302
+  ]
+ ],
+ "best_cfg": "lb1_lf",
+ "oos": {
+  "sharpe_ann": 0.077986,
+  "ret_ann": 0.007556,
+  "vol_ann": 0.09689,
+  "sortino_ann": 0.098914,
+  "max_dd": -0.429492,
+  "turnover_ann": 5.587028,
+  "hit": 0.544407,
+  "exposure": 0.445235,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.436352,
+  "T": 6044
+ },
+ "dsr": {
+  "dsr": 0.25159,
+  "sr": 0.004913,
+  "sr0": 0.013533,
+  "n_trials": 4,
+  "T": 6044,
+  "skew": -0.380212,
+  "kurt": 16.889873
+ },
+ "pbo": {
+  "pbo": 0.159,
+  "n_comb": 2000,
+  "logit_median": 1.386294
+ },
+ "subperiods_sharpe": [
+  -0.281627,
+  0.450322,
+  0.214763
+ ],
+ "boot_p": 0.343656,
+ "placebo": {
+  "obs": 0.004997,
+  "p": 0.269103,
+  "null_mean": -0.000747,
+  "null_p95": 0.013275
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.079325,
+  "ret_ann": 0.00738,
+  "vol_ann": 0.09303,
+  "sortino_ann": 0.099107,
+  "max_dd": -0.429492,
+  "turnover_ann": 5.785527,
+  "hit": 0.536326,
+  "exposure": 0.464012,
+  "cost_ann": 0.000579,
+  "carry_ann": 0.0,
+  "nw_t": 0.565873,
+  "T": 10323
+ },
+ "notes": "WTI month-end log change; S&P 500 next month.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.25 < 0.95",
+  "bootstrap p 0.344 > 0.05",
+  "placebo p 0.269 > 0.05"
+ ]
+}
