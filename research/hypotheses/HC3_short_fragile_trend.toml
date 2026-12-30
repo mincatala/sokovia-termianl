@@ -14,7 +14,7 @@ data = ["hist_yahoo_daily SPY adjusted (1993+)", "hist_fred_daily DGS10 DTB3", "
 universe = ["SPY"]
 bar = "1d, 1994+"
 horizons_bars = [1]
-grid = "Macro filter on / off (plain 200-day) x action flat / short x stop none / 5 % (8 configs)."
+grid = "Macro filter on / off (plain 200-day) x action flat / short x stop none / 5 % (6 configs: the stop applies only to the short)."
 costs = "ETF 2 bp a side; short borrow ignored (futures in practice)"
 benchmark = "SPY held with the rule's own past average net exposure (timing skill only)"
 kill = "OOS net excess Sharpe <= 0 or any gate check failed: rejected, no variants."

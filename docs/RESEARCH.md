@@ -109,6 +109,9 @@ Nothing has passed. Every line is out of sample, net of costs; details in `resea
 | H7 | Trend across 20 ETFs vs same-risk long-only | 0.37 | 0.47 | 0.52 | 0.065 | rejected (closest overall) |
 | H8 | Screener: relative momentum / low vol, 26 country and sector ETFs | -0.23 | 0.00 | 0.45 | 0.87 | rejected |
 | H9 | Currency carry with OECD 3-month rates | 0.00 | 0.15 | 0.65 | 0.49 | rejected |
+| HC1 | Cut SPY while crash flags are on (VIX>VIX3M, claims +15 %, BAA +0.35 pp) | -0.47 | 0.00 | 0.78 | 0.97 | rejected; drawdowns smaller (-34 % vs -55 %) but it pays for it in return (30 Dec) |
+| HC2 | Buy SPY 10-20 days after VIX>VIX3M | 0.31 | 0.50 | 0.54 | 0.077 | rejected (closest of the three; placebo p 0.11) |
+| HC3 | CTA short: fragile macro + SPY below 200-day, flat/short, 5 % stop | -0.23 | 0.01 | 0.75 | 0.88 | rejected; the macro filter is worse than the plain 200-day rule |
 
 Reading: the textbook premia (trend, carry, momentum, positioning) are weak or gone in liquid ETFs and futures
 since 2000 once costs, out-of-sample selection and every trial are counted. H2 and H7 are the only ones near the

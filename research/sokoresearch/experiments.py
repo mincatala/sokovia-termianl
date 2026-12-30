@@ -634,3 +634,7 @@ def h9_fx_carry():
 
 EXPERIMENTS.update({"H7_trend_multiasset": h7_trend_multiasset, "H8_xs_momentum_screener": h8_xs_momentum_screener,
                     "H9_fx_carry": h9_fx_carry})
+
+
+from .exp_crash import CRASH  # noqa: E402  (HC1-HC3, edge board 26)
+EXPERIMENTS.update(CRASH)

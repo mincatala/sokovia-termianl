@@ -1,0 +1,100 @@
+{
+ "hid": "HC1_risk_off_flags",
+ "title": "Cut S&P exposure while the crash-size flags are on (VIX backwardation, claims spike, credit widening)",
+ "run": "2026-12-30T17:28:27+00:00",
+ "configs": 6,
+ "trials_total": 6,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2014-04-28 21:00:00",
+   "vix_claims_credit_cut1.0",
+   0.019722
+  ],
+  [
+   "2016-08-23 21:00:00",
+   "vix_claims_credit_cut1.0",
+   0.006038
+  ],
+  [
+   "2018-12-21 21:00:00",
+   "vix_claims_credit_cut1.0",
+   0.001108
+  ],
+  [
+   "2021-04-23 21:00:00",
+   "vix_claims_credit_cut1.0",
+   -0.000111
+  ],
+  [
+   "2023-08-23 21:00:00",
+   "vix_claims_credit_cut1.0",
+   -0.005748
+  ]
+ ],
+ "best_cfg": "vix_claims_cut1.0",
+ "oos": {
+  "sharpe_ann": -0.474605,
+  "ret_ann": -0.046893,
+  "vol_ann": 0.098804,
+  "sortino_ann": -0.498363,
+  "max_dd": -0.48407,
+  "turnover_ann": 11.680982,
+  "hit": 0.536933,
+  "exposure": 0.908998,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -2.0121,
+  "T": 2934
+ },
+ "dsr": {
+  "dsr": 0.001838,
+  "sr": -0.029897,
+  "sr0": 0.024008,
+  "n_trials": 6,
+  "T": 2934,
+  "skew": -0.085007,
+  "kurt": 57.714677
+ },
+ "pbo": {
+  "pbo": 0.7775,
+  "n_comb": 2000,
+  "logit_median": -0.916291
+ },
+ "subperiods_sharpe": [
+  -0.870901,
+  -0.154584,
+  -0.795287
+ ],
+ "boot_p": 0.973027,
+ "placebo": {
+  "obs": -0.007722,
+  "p": 0.574751,
+  "null_mean": -0.006216,
+  "null_p95": 0.014245
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.122579,
+  "ret_ann": -0.013661,
+  "vol_ann": 0.111449,
+  "sortino_ann": -0.127874,
+  "max_dd": -0.479979,
+  "turnover_ann": 14.073555,
+  "hit": 0.54692,
+  "exposure": 0.868846,
+  "cost_ann": 0.002815,
+  "carry_ann": 0.0,
+  "nw_t": -0.691953,
+  "T": 5139
+ },
+ "notes": "Raw net results, full sample (holdout included): vix_cut0.5: CAGR 9.6%, Sharpe 0.67, max DD -44%, avg exposure 0.95; vix_cut1.0: CAGR 7.7%, Sharpe 0.60, max DD -38%, avg exposure 0.89; vix_claims_cut0.5: CAGR 9.8%, Sharpe 0.70, max DD -39%, avg exposure 0.93; vix_claims_cut1.0: CAGR 8.1%, Sharpe 0.65, max DD -34%, avg exposure 0.87; vix_claims_credit_cut0.5: CAGR 9.4%, Sharpe 0.69, max DD -35%, avg exposure 0.91; vix_claims_credit_cut1.0: CAGR 7.3%, Sharpe 0.63, max DD -36%, avg exposure 0.81; SPY held: CAGR 11.0%, Sharpe 0.64, max DD -55%, avg exposure 1.00. Bear markets (peak to trough): vix_cut0.5: 2008 -44%, 2020 -21%, 2022 -29%, 2018Q4 -17%, 2025 -15%; vix_cut1.0: 2008 -33%, 2020 -7%, 2022 -34%, 2018Q4 -16%, 2025 -11%; vix_claims_cut0.5: 2008 -38%, 2020 -21%, 2022 -29%, 2018Q4 -17%, 2025 -15%; vix_claims_cut1.0: 2008 -19%, 2020 -7%, 2022 -34%, 2018Q4 -16%, 2025 -11%; vix_claims_credit_cut0.5: 2008 -34%, 2020 -21%, 2022 -30%, 2018Q4 -15%, 2025 -15%; vix_claims_credit_cut1.0: 2008 -7%, 2020 -7%, 2022 -35%, 2018Q4 -12%, 2025 -11%; SPY: 2008 -55%, 2020 -33%, 2022 -24%, 2018Q4 -19%, 2025 -19%.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.00 < 0.95",
+  "PBO 0.78 > 0.3",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.973 > 0.05",
+  "placebo p 0.575 > 0.05"
+ ]
+}
