@@ -1,0 +1,19 @@
+id = "HC4_cta_spx"
+title = "The terminal's CTA (Nomura-style trend) on the S&P, with and without the crash-macro filter"
+hypothesis = """Pau's CTA (index.html ctaSig, CTA_WX): signal = sum over 21/42/63/126/252 days of w_L x clip(ln(P/P_L) / (sd63 x sqrt L), -1, 1),
+weights .10/.12/.14/.18/.46. Position in SPY = signal x 10 % / 63-day vol, capped at 2, decided at the close, held from the
+next bar. Arms: pure (long and short); long-only (signal clipped at 0); macro (shorts only while the backdrop is fragile as
+in HC3: curve inverted in the last 24 months, claims +15 % in 13 weeks or BAA +0.35 pp in 63 days). It beats SPY held at
+the rule's own past average net exposure, net of costs, out of sample."""
+rationale = """Trend following on equity indices; crisis alpha in long bear markets. Edge board 15: this model tracks DBMF
+(daily corr 0.54). Prior ~10 %: H7, HC3 and H18 failed."""
+payer = "slow investors in bear markets"
+data = ["hist_yahoo_daily SPY adjusted (1993+)", "macro flags as HC3"]
+universe = ["SPY"]
+bar = "1d, 1994+"
+horizons_bars = [1]
+grid = "pure / long-only / macro (3 configs)."
+costs = "ETF 2 bp a side on every change of weight"
+benchmark = "SPY held with the rule's own past average net exposure (timing skill only)"
+kill = "OOS net excess Sharpe <= 0 or any gate check failed: rejected, no variants."
+registered = "2026-12-30"
