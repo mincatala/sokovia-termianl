@@ -13,4 +13,4 @@ Discovery 2000-2024 (official expiry windows, 259 trades on CL BZ HO RB NG GC HG
 - DSR with 46 trials 0.70-0.77 (< 0.95). Earlier: 144-setting family 93 % positive, PBO 0.01, random-zone placebo p 0.00.
 
 Holdout 2025-01..2026-12, run once: 15 trades, -115 bp a trade, hit 40 %, PERF portfolio -3.8 %/yr (Sharpe -1.03).
-Rejected. Not re-tuned. Nothing goes to the terminal or the bot.
+Rejected. Not re-tuned. With the DSR threshold at 0.70 (30 Dec) the research stage would pass (0.77); the holdout still fails. Nothing goes to the terminal or the bot.

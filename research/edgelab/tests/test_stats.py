@@ -39,7 +39,7 @@ def test_gatekeeper_rejects_leaky_control():
 
 
 def test_gatekeeper_quarantines_soft_fail():
-    ev = dict(sharpe=1.0, trades=500, shuffle_sharpe=0.0, sharpe_cost2=0.8, dsr=0.80, pbo=0.1, boot_p=0.01,
+    ev = dict(sharpe=1.0, trades=500, shuffle_sharpe=0.0, sharpe_cost2=0.8, dsr=0.60, pbo=0.1, boot_p=0.01,
               perm_p=0.01, spa_p=0.01, pos_sub=1.0, n_trials=30)
     assert st.gatekeeper(ev, GateCfg())[0] == "QUARANTINE"
 
