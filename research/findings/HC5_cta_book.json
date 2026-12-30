@@ -1,0 +1,98 @@
+{
+ "hid": "HC5_cta_book",
+ "title": "The terminal's CTA as a full book: 16 ETFs in four classes, with and without the crash-macro filter on equities",
+ "run": "2026-12-30T17:33:13+00:00",
+ "configs": 2,
+ "trials_total": 2,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2012-10-22 21:00:00",
+   "macro",
+   -0.024585
+  ],
+  [
+   "2015-06-12 21:00:00",
+   "macro",
+   0.002663
+  ],
+  [
+   "2018-01-29 21:00:00",
+   "macro",
+   -0.001984
+  ],
+  [
+   "2020-09-16 21:00:00",
+   "macro",
+   0.001315
+  ],
+  [
+   "2023-05-04 21:00:00",
+   "macro",
+   0.005149
+  ]
+ ],
+ "best_cfg": "macro",
+ "oos": {
+  "sharpe_ann": 0.328777,
+  "ret_ann": 0.021701,
+  "vol_ann": 0.066006,
+  "sortino_ann": 0.443088,
+  "max_dd": -0.184429,
+  "turnover_ann": 29.080612,
+  "hit": 0.514191,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 1.231914,
+  "T": 3312
+ },
+ "dsr": {
+  "dsr": 0.74954,
+  "sr": 0.020711,
+  "sr0": 0.009032,
+  "n_trials": 2,
+  "T": 3312,
+  "skew": 0.220032,
+  "kurt": 14.846267
+ },
+ "pbo": {
+  "pbo": 0.97,
+  "n_comb": 2000,
+  "logit_median": -0.693147
+ },
+ "subperiods_sharpe": [
+  0.563072,
+  0.062398,
+  0.350449
+ ],
+ "boot_p": 0.107892,
+ "placebo": {
+  "obs": 0.003968,
+  "p": 0.199336,
+  "null_mean": -0.008098,
+  "null_p95": 0.01622
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.062989,
+  "ret_ann": 0.003937,
+  "vol_ann": 0.062498,
+  "sortino_ann": 0.08004,
+  "max_dd": -0.243894,
+  "turnover_ann": 24.638783,
+  "hit": 0.512652,
+  "exposure": 1.0,
+  "cost_ann": 0.008723,
+  "carry_ann": 0.0,
+  "nw_t": 0.321293,
+  "T": 5770
+ },
+ "notes": "Raw net, full sample: pure: CAGR 3.8%, Sharpe 0.63, vol 6%, max DD -12% (2008 +18%, 2020 +7%, 2022 +19%); macro: CAGR 3.8%, Sharpe 0.65, vol 6%, max DD -11% (2008 +18%, 2020 +7%, 2022 +16%); long-only same-risk book: CAGR 7.7%, Sharpe 0.90, vol 9%, max DD -24% (2008 +2%, 2020 -10%, 2022 -20%).",
+ "status": "rejected",
+ "why": [
+  "DSR 0.75 < 0.95",
+  "PBO 0.97 > 0.3",
+  "bootstrap p 0.108 > 0.05",
+  "placebo p 0.199 > 0.05"
+ ]
+}

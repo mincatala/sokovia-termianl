@@ -636,5 +636,5 @@ EXPERIMENTS.update({"H7_trend_multiasset": h7_trend_multiasset, "H8_xs_momentum_
                     "H9_fx_carry": h9_fx_carry})
 
 
-from .exp_crash import CRASH  # noqa: E402  (HC1-HC3, edge board 26)
+from .exp_crash import CRASH  # noqa: E402  (HC1-HC5, edge board 26)
 EXPERIMENTS.update(CRASH)

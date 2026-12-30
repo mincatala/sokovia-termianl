@@ -172,5 +172,99 @@ def hc3_short_fragile_trend():
     return gate.evaluate("HC3_short_fragile_trend", results, ppy=252, placebo_fn=placebo, horizon=1, holdout_days=365, notes=notes)
 
 
-CRASH = {"HC1_risk_off_flags": hc1_risk_off_flags, "HC2_buy_vix_backwardation": hc2_buy_vix_backwardation,
+def _fragile(idx):
+    F = flags(idx)
+    return (F.curve24.fillna(False) | F.claims.fillna(False) | F.credit.fillna(False)).astype(bool)
+
+
+def _nomura(px):
+    from .flows import nomura_signal
+    return nomura_signal(px)
+
+
+def hc4_cta_spx():
+    px = _spy("1993-01-29")
+    sig = _nomura(px.to_frame("SPY"))["SPY"]
+    vol = px.pct_change().rolling(63, min_periods=40).std() * np.sqrt(252)
+    base = (sig * 0.10 / vol).clip(-2, 2)
+    fragile = _fragile(px.index)
+    start = px.index[260]
+    px, base, fragile = px[start:], base[start:], fragile[start:]
+    bh = px.pct_change()
+
+    def arm(b, mode):
+        if mode == "longonly":
+            return b.clip(lower=0)
+        if mode == "macro":
+            return b.where((b >= 0) | fragile, 0.0)
+        return b
+
+    results, raw = {}, {}
+    for mode in ("pure", "longonly", "macro"):
+        r = bt.backtest(arm(base, mode).fillna(0.0), px, COST, ppy=252)
+        raw[mode] = r
+        results[mode] = _net_excess(r, bh)
+
+    def placebo(name):
+        return (lambda s: stats.sharpe(_net_excess(bt.backtest(arm(s, name).fillna(0.0), px, COST, ppy=252), bh).pnl)), base
+    notes = _raw(raw, px) + f" Average SPY weight: pure {base.mean():.2f}, share of days short {(base < 0).mean():.0%}."
+    return gate.evaluate("HC4_cta_spx", results, ppy=252, placebo_fn=placebo, horizon=1, holdout_days=365, notes=notes)
+
+
+def hc5_cta_book():
+    from .experiments import _etf_px, _portfolio
+    from .flows import UNIVERSE
+    syms = [s for g in UNIVERSE.values() for s in g]
+    px = _etf_px(syms)
+    px = px[px.index >= pd.Timestamp("2003-01-01", tz="UTC")]
+    sig = _nomura(px)
+    vol = px.pct_change().rolling(63, min_periods=40).std() * np.sqrt(252)
+    lo = pd.DataFrame(0.0, index=px.index, columns=px.columns)
+    for g, ss in UNIVERSE.items():
+        ss = [x for x in ss if x in px]
+        lo[ss] = (0.10 / vol[ss]).div(len(UNIVERSE) * len(ss) ** 0.5)
+    lo = lo.clip(0, 3).fillna(0.0)
+    base = (sig * lo).clip(-3, 3).fillna(0.0)
+    fragile = _fragile(px.index)
+    eq = UNIVERSE["eq"]
+    start = px.index[260]
+    px, base, lo, fragile = px[start:], base[start:], lo[start:], fragile[start:]
+    lor = _portfolio(lo, px, COST)
+    gross_lo = lo.sum(axis=1).replace(0, np.nan)
+
+    def arm(B, mode):
+        if mode == "macro":
+            B = B.copy(); m = (B[eq] < 0) & ~fragile.to_numpy()[:, None]
+            B[eq] = B[eq].mask(m, 0.0)
+        return B
+
+    def excess(B):
+        r = _portfolio(B, px, COST)
+        e = (B.sum(axis=1) / gross_lo).fillna(0.0).expanding().mean().shift(1).fillna(0.0)
+        ex = r.pnl - e.reindex(r.pnl.index).fillna(0.0) * lor.pnl.reindex(r.pnl.index).fillna(0.0)
+        return bt.Result(ex, r.gross, r.cost, r.carry, r.held, 252, r.pos), r
+
+    results, raw = {}, {}
+    for mode in ("pure", "macro"):
+        results[mode], raw[mode] = excess(arm(base, mode))
+    from .experiments import _shift_rows
+
+    def placebo(name):
+        rows = pd.Series(np.arange(len(base)), index=base.index)
+        return (lambda s: stats.sharpe(excess(arm(_shift_rows(base, s), name))[0].pnl)), rows
+    def m(r):
+        x = r.pnl.dropna(); eqc = (1 + x).cumprod()
+        return f"CAGR {eqc.iloc[-1] ** (252 / len(x)) - 1:.1%}, Sharpe {stats.sharpe_ann(x, 252):.2f}, vol {x.std() * np.sqrt(252):.0%}, max DD {(eqc / eqc.cummax() - 1).min():.0%}"
+    eps = {"2008": ("2007-10-09", "2009-03-09"), "2020": ("2020-02-19", "2020-03-23"), "2022": ("2022-01-03", "2022-10-12")}
+    def ep(r):
+        out = []
+        for e, (a, b) in eps.items():
+            x = r.pnl[(r.pnl.index > pd.Timestamp(a, tz="UTC")) & (r.pnl.index <= pd.Timestamp(b, tz="UTC") + pd.Timedelta(days=1))]
+            out.append(f"{e} {(1 + x).prod() - 1:+.0%}")
+        return ", ".join(out)
+    notes = "Raw net, full sample: " + "; ".join(f"{k}: {m(r)} ({ep(r)})" for k, r in raw.items()) + f"; long-only same-risk book: {m(lor)} ({ep(lor)})."
+    return gate.evaluate("HC5_cta_book", results, ppy=252, placebo_fn=placebo, horizon=1, holdout_days=365, notes=notes)
+
+
+CRASH = {"HC4_cta_spx": hc4_cta_spx, "HC5_cta_book": hc5_cta_book, "HC1_risk_off_flags": hc1_risk_off_flags, "HC2_buy_vix_backwardation": hc2_buy_vix_backwardation,
          "HC3_short_fragile_trend": hc3_short_fragile_trend}

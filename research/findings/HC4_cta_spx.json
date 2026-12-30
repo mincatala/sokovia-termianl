@@ -1,0 +1,100 @@
+{
+ "hid": "HC4_cta_spx",
+ "title": "The terminal's CTA (Nomura-style trend) on the S&P, with and without the crash-macro filter",
+ "run": "2026-12-30T17:33:09+00:00",
+ "configs": 3,
+ "trials_total": 3,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2006-11-06 21:00:00",
+   "macro",
+   -0.012818
+  ],
+  [
+   "2010-09-02 21:00:00",
+   "macro",
+   -0.008513
+  ],
+  [
+   "2014-07-02 21:00:00",
+   "macro",
+   -0.008581
+  ],
+  [
+   "2018-04-27 21:00:00",
+   "macro",
+   -0.008168
+  ],
+  [
+   "2022-02-23 21:00:00",
+   "macro",
+   -0.011636
+  ]
+ ],
+ "best_cfg": "macro",
+ "oos": {
+  "sharpe_ann": -0.173974,
+  "ret_ann": -0.016304,
+  "vol_ann": 0.093716,
+  "sortino_ann": -0.18907,
+  "max_dd": -0.485947,
+  "turnover_ann": 9.630337,
+  "hit": 0.516101,
+  "exposure": 0.954914,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.908324,
+  "T": 4813
+ },
+ "dsr": {
+  "dsr": 0.052319,
+  "sr": -0.010959,
+  "sr0": 0.012293,
+  "n_trials": 3,
+  "T": 4813,
+  "skew": -1.203063,
+  "kurt": 38.931574
+ },
+ "pbo": {
+  "pbo": 0.86,
+  "n_comb": 2000,
+  "logit_median": -1.098612
+ },
+ "subperiods_sharpe": [
+  -0.092373,
+  -0.164047,
+  -0.300544
+ ],
+ "boot_p": 0.82018,
+ "placebo": {
+  "obs": -0.0131,
+  "p": 0.790698,
+  "null_mean": -0.003116,
+  "null_p95": 0.019165
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.207963,
+  "ret_ann": -0.018826,
+  "vol_ann": 0.090525,
+  "sortino_ann": -0.232302,
+  "max_dd": -0.593198,
+  "turnover_ann": 9.751948,
+  "hit": 0.50652,
+  "exposure": 0.955024,
+  "cost_ann": 0.001951,
+  "carry_ann": 0.0,
+  "nw_t": -1.386939,
+  "T": 8271
+ },
+ "notes": "Raw net results, full sample (holdout included): pure: CAGR 3.0%, Sharpe 0.43, max DD -17%, avg exposure 0.43; longonly: CAGR 3.7%, Sharpe 0.58, max DD -16%, avg exposure 0.47; macro: CAGR 3.2%, Sharpe 0.47, max DD -17%, avg exposure 0.44; SPY held: CAGR 10.6%, Sharpe 0.63, max DD -55%, avg exposure 1.00. Bear markets (peak to trough): pure: 2008 +4%, 2020 -7%, 2022 -5%, 2018Q4 -5%, 2025 -3%; longonly: 2008 -3%, 2020 -8%, 2022 -5%, 2018Q4 -8%, 2025 -4%; macro: 2008 +4%, 2020 -7%, 2022 -7%, 2018Q4 -5%, 2025 -3%; SPY: 2008 -55%, 2020 -33%, 2022 -24%, 2018Q4 -19%, 2025 -19%. Average SPY weight: pure 0.43, share of days short 20%.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.05 < 0.95",
+  "PBO 0.86 > 0.3",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.820 > 0.05",
+  "placebo p 0.791 > 0.05"
+ ]
+}
