@@ -1941,6 +1941,8 @@ process.stdin.on('data', async (ch) => {
       if (c.cmd === 'oilImg' && /^\d{4}-\d\d-\d\d$/.test(c.day || '')) { const f = (x) => { try { return fs.readFileSync(path.join(OIL.dir, 'data', 'processed', 'sar', c.day + x + '.jpg')).toString('base64'); } catch { return null; } }; out({ t: 'oilimg', day: c.day, g: f(''), m: f('_m') }); }
       if (c.cmd === 'oilLogin') oilLogin().catch((e) => out({ t: 'oillogin', line: e.message, done: true, ok: false }));
       if (c.cmd === 'llm') llmChat(c);
+      if (c.cmd === 'hedgeGet') out({ t: 'hedge', log: hedgeRead() });
+      if (c.cmd === 'hedgeAdd' && c.rec && typeof c.rec === 'object') out({ t: 'hedge', log: hedgeAdd(c.rec) });
       if (c.cmd === 'llmStop') LLMC.get(c.id)?.abort();
       if (c.cmd === 'hlsub') { hlLive(c.coin, c.interval); if (CF_COINS.includes(c.coin) && CF.sel !== c.coin) { CF.sel = c.coin; cfWalls(c.coin).then(cfEmit); } }
       if (c.cmd === 'mkt' && MKT.at) out({ t: 'mkt', at: MKT.at, d: MKT.d });
@@ -2318,6 +2320,23 @@ async function sectLoad() {
 }
 
 
+
+/* ---------- HEDGE TEAM (v66): append-only, hash-chained paper record of Brain's agent desk (decisions, fills, memos).
+   The page decides (it reads NETWORK); the engine only stores. One line per record in ~/.terminal-geomacro/hedge.ndjson,
+   h = sha256(prev h + JSON of the record without h). Never rewritten: a decision is added once per day, a fill or memo once per decision. */
+const HEDGE_F = path.join(DIR, 'hedge.ndjson');
+function hedgeRead() { try { return fs.readFileSync(HEDGE_F, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { return []; } }
+function hedgeAdd(rec) {
+  const L = hedgeRead(); const k = String(rec.k || '');
+  if (!/^(dec|fill|memo)$/.test(k)) return L;
+  if (L.some((x) => x.k === k && (k === 'dec' ? x.day === rec.day : x.ref === rec.ref))) return L;   // idempotent
+  const prev = L.length ? L[L.length - 1].h : '';
+  const { h: _h, n: _n, tk: _t, prev: _p, ...r } = rec;
+  const body = { ...r, n: L.length, tk: Date.now(), prev };
+  const h = createHash('sha256').update(prev + JSON.stringify(body)).digest('hex');
+  try { fs.mkdirSync(DIR, { recursive: true }); fs.appendFileSync(HEDGE_F, JSON.stringify({ ...body, h }) + '\n'); L.push({ ...body, h }); } catch (e) { status('Hedge team', 'error', e.message); }
+  return L;
+}
 
 /* ---------- CHAT: free models for the terminal's ASK panel (SOKO uses Gemini; Groq, local Ollama and custom OpenAI-compatible APIs stay available). Keys stay in config.json on this PC ---------- */
 const LLMC = new Map();

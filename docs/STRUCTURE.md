@@ -454,3 +454,8 @@ Pau: «el terminal debe quedar intacto, solo que en ANALYSIS vamos a tener scann
 - **Engine.** `{t:'swu'}` → `live/swu` < 235 KB (`slimSwu`, columns packed); `swu` in `DOCX` and `build_snap.py` `EXPECT`/`keep`, 84 h (Friday close → Monday). Earnings: `startEarnings` drops caps < $20 bn before `{t:'earn'}`; keep its unfiltered rows in the engine for `swu` (no second Nasdaq poll, `earn` unchanged). Run `tools/stamp.py`, `nav_check`, the QA sweep on `#scan`.
 
 - 26 Dec (Pau: «solo candidatos aptos según el régimen»): one opt-in chip «Fits the regime» in the scanner's filter row (`SWV.fit`, localStorage `swfit`, off by default), a line under Brain's read and one in the panel. No new screen. Evidence `scan/fit` = refuted (SW1). XGBoost ranking (SW2) rejected, so nothing else is added.
+
+## (n) 30 Dec · Brain › HEDGE TEAM (v66, Pau)
+- Placement by the owner: a Brain tab right after NETWORK (`hedge`), because the desk reads NETWORK. No new view, no new menu group; mnemonics HEDGE, DESK, AGENTS, TEAM.
+- Link, don't repeat: the desk reuses NETWORK (`BRN_E`, `brCorr`, `brRules`), REGIME (`S.xh` by `rgAt`), Machines' CTA signal (`ctaSig`), Moves & causes (`causes`) and the options scanner (`S.opt`, watch only, links to `#scan`). It shows only its own output: views, the paper book, the scoreboard and the record.
+- Evidence: `EVID['brain/hedge']` untested. Promotion of any agent's rule into another screen goes through the gate first.

@@ -55,6 +55,19 @@ const FEED = `(()=>{let seed=11;const rnd=()=>{seed=(seed*16807)%2147483647;retu
       await p.locator('#xa-sys').screenshot({ path: path.join(out, 'xasset-sys.png') });
     }
   }
+  // v66: HEDGE TEAM — preview desk, then a synthetic record (two decisions, fills) for the books and the scoreboard
+  await p.evaluate(() => { location.hash = '#brain/hedge'; }); await p.waitForTimeout(1500);
+  let ht = await p.locator('#br-hedge').innerText(); ok(/Macro strategist/.test(ht) && /Risk chief/.test(ht) && /Devil/.test(ht) && /preview/i.test(ht), 'hedge desk preview'); ok(!/NaN|undefined|Infinity/.test(ht), 'hedge preview shows NaN/undefined');
+  const hb = await E(`(()=>{const days=htSer('SPY').map(x=>x[0]);const d1=days.at(-60),d2=days.at(-30);const D=htDesk();if(!D)return 'no desk';
+    const mkD=(day,w)=>({...D,day,ts:htClose('SPY',day)-36e5,act:'trade',tgt:w,h:'h'+day});const a=mkD(d1,{SPY:.3,TLT:.2,'BTC-USD':.1}),b=mkD(d2,{GLD:.25,QQQ:.25});
+    const px=day=>Object.fromEntries(HT_U.map(([s])=>[s,htPx(s,day)]).filter(x=>x[1]));S.mkt.at=Date.now();
+    HT.log=[a,{k:'fill',ref:a.h,F:d1,px:px(d1)},b,{k:'fill',ref:b.h,F:d2,px:px(d2)}];HT.src='engine';const B=htBook('team'),SP=htBook('spy');brainRender();
+    return [B.started,B.n,Math.round(B.w.GLD*100),Math.round(SP.ret*1e4),B.trades].join(',')})()`);
+  ok(/^true,60,[1-3]\d,-?\d+,[5-9]$/.test(hb), 'hedge book from a synthetic record: ' + hb);
+  await p.waitForTimeout(800); ht = await p.locator('#br-hedge').innerText();
+  ok(/scoreboard/i.test(ht), 'hedge scoreboard'); ok(/bought and held/.test(ht), 'hedge spy row'); ok(!/NaN|undefined|Infinity/.test(ht), 'hedge record NaN: '+(ht.match(/.{40}(NaN|undefined|Infinity).{20}/)||[''])[0]); ok(await p.locator('#ht-eq path').count() > 0, 'hedge equity chart drawn');
+  await p.screenshot({ path: path.join(out, 'hedge.png'), fullPage: true });
+  await E(`HT.log=[];0`);
   // v48: NETWORK and TRACK RECORD with a synthetic forecast history
   await E(`(()=>{const d=[];for(let i=0;i<120;i++){const k=new Date(Date.UTC(2016,i,1)).toISOString().slice(0,7),a=.2+Math.sin(i/5)*.1;d.push([k,a,a+.03,a-.05])}
     S.macro.fcst={at:Date.now(),m:{cpi:{f:.2,se:.18,n:230,from:'2005-02',rmse:.18,rmseN:.3,skill:.4,p:.001,hit:.6,naive:'last print',target:'2026-12',unit:'%'}}};handle({t:'fchist',at:Date.now(),oos:{cpi:{cols:['actual','forecast','naive'],d}},log:[]});return 1})()`);
