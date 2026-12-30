@@ -454,3 +454,6 @@ Pau: «el terminal debe quedar intacto, solo que en ANALYSIS vamos a tener scann
 - **Engine.** `{t:'swu'}` → `live/swu` < 235 KB (`slimSwu`, columns packed); `swu` in `DOCX` and `build_snap.py` `EXPECT`/`keep`, 84 h (Friday close → Monday). Earnings: `startEarnings` drops caps < $20 bn before `{t:'earn'}`; keep its unfiltered rows in the engine for `swu` (no second Nasdaq poll, `earn` unchanged). Run `tools/stamp.py`, `nav_check`, the QA sweep on `#scan`.
 
 - 26 Dec (Pau: «solo candidatos aptos según el régimen»): one opt-in chip «Fits the regime» in the scanner's filter row (`SWV.fit`, localStorage `swfit`, off by default), a line under Brain's read and one in the panel. No new screen. Evidence `scan/fit` = refuted (SW1). XGBoost ranking (SW2) rejected, so nothing else is added.
+
+## (n) Options positioning replaces the stock scanner (30 Dec 2026, Pau)
+Same place as (m): ANALYSIS › view `scan` (key S). No new screen: the stock scanner's setups are removed and the view now lists US companies with unusual far out-of-the-money option positioning 30+ days out (Tradier through the owner's engine, shared as `live/opt`). Brain › MOVES loses the scanner line. One screen, no sub-tabs: tiles · no-catalyst read · company panel · companies table · yesterday's flags vs today's open interest · method and source.

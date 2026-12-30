@@ -48,7 +48,7 @@ const REC_T = {
   chain: [60 * 60e3, () => '', (o) => o],
   nowc: [0, () => '', (o) => o],
   ecal: [60 * 60e3, () => '', (o) => o],
-  swu: [0, () => '', (o) => ({ asof: o.asof, rg: o.rg, cnt: Object.fromEntries(Object.entries(o.cnt || {}).map(([k, a]) => [k, a[a.length - 1]])), sig: (o.rows || []).filter((r) => r.st?.length).map((r) => [r.s, r.st.join('+'), r.c, r.rs, r.rv, r.gap, r.er || null]) })],
+  opt: [0, () => '', (o) => (o.cached ? null : { asof: o.asof, final: o.final, n: o.n, flag: (o.rows || []).flatMap((r) => r.top.map((f) => [f.o, f.v, f.oi, f.px, f.bid, f.ask, f.sd, f.iv, f.dl, f.rel])), conf: (o.conf || []).map((c) => [c.o, c.d, c.v, c.oi0, c.oi1]), sum: o.sum })],
   dots: [0, () => '', (o) => o],
   mkt: [6 * 3600e3, () => '', (o) => o],
   macro: [0, () => '', (o) => (o.cached ? null : o)],
@@ -1945,8 +1945,8 @@ process.stdin.on('data', async (ch) => {
       if (c.cmd === 'hlsub') { hlLive(c.coin, c.interval); if (CF_COINS.includes(c.coin) && CF.sel !== c.coin) { CF.sel = c.coin; cfWalls(c.coin).then(cfEmit); } }
       if (c.cmd === 'mkt' && MKT.at) out({ t: 'mkt', at: MKT.at, d: MKT.d });
       if (c.cmd === 'xhist' && XH.d) out({ t: 'xhist', ...XH.d });
-      if (c.cmd === 'swu' && SW.d) out({ t: 'swu', ...SW.d, cached: true });
-      if (c.cmd === 'swbar' && SW.bars[c.s]) out({ t: 'swbar', s: c.s, b: SW.bars[c.s].slice(-130) });
+      if (c.cmd === 'opt' && OPT.d) out({ t: 'opt', ...OPT.d, cached: true });
+      if (c.cmd === 'optRun') { if (OPT.busy) status('Options (Tradier)', 'ok', 'a scan is already running'); else if (Date.now() - OPT.at < 30 * 60000) status('Options (Tradier)', 'ok', 'last scan under 30 min ago: wait to spare the API'); else { const e = etNow(); if (OPT.d && (!e.wk || e.hm < 9 * 60 + 45)) status('Options (Tradier)', 'ok', 'US market not open yet: the last session\'s scan stands'); else optScan('manual'); } }
       if (c.cmd === 'mhist') { const L = MRAW[c.id]; if (L) out({ t: 'mhist', id: c.id, L0: L[0][0], L: L.map((x) => r42(x[1])) }); }
       if (c.cmd === 'pmhist') { const m = PM.markets.get(c.id) || [...PM.earn.values()].find((x) => x.id === c.id); if (m?.token) out({ t: 'pmhist', id: c.id, h: c.h, pts: await pmHistory(m.token, c.h) }); }
     } catch {}
@@ -2038,14 +2038,11 @@ async function mktLoad() {
   status('Mercado (Yahoo)', bad.length > MKT_SYMS.length / 2 ? 'error' : 'ok', `${ok}/${MKT_SYMS.length} daily series` + (bad.length ? ' · failing ' + bad.slice(0, 5).join(', ') : ''));
 }
 
-/* ---------- STOCK SCANNER (v63): US stocks ≥ US$1 bn, daily OHLCV from Yahoo, setups after the US close ----------
-   Universe from the Nasdaq screener once a day (common stocks and ADRs ≥ US$1 bn, price ≥ $5, top SW_N by dollar volume).
-   Bars (split-adjusted OHLCV, last SW_KEEP sessions) are cached in ~/.terminal-geomacro/swu/bars.json.gz; after the first
-   2-year load only the last month is fetched. Setups use completed sessions only (a bar is final after 16:20 New York).
-   → {t:'swu'} with the full table (local); the page shares a slim copy as live/swu. Descriptive: no setup here has passed
-   the research gate; the forward point-in-time record of every day's signals goes to db/raw/swu. */
-const SW_N = 2500, SW_KEEP = 400, SW_H = 140, SW_FWD = 10;
-const SW = { dir: path.join(DIR, 'swu'), univ: null, uat: 0, bars: {}, at: 0, d: null, busy: false, earn: new Map() };
+/* ---------- STOCK UNIVERSE (v63; the setups scanner was removed in v65): Nasdaq screener once a day, US common stocks
+   and ADRs ≥ US$1 bn, price ≥ $5, top SW_N by dollar volume → ~/.terminal-geomacro/swu/univ.json. The options scan below
+   takes its top optN; SW.earn keeps the Nasdaq earnings calendar for every company ≥ US$1 bn. */
+const SW_N = 2500;
+const SW = { dir: path.join(DIR, 'swu'), univ: null, uat: 0, busy: false, earn: new Map() };
 const etNow = (t = Date.now()) => {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short' }).formatToParts(new Date(t)).map((x) => [x.type, x.value]));
   return { d: `${p.year}-${p.month}-${p.day}`, hm: +p.hour * 60 + +p.minute, wk: p.weekday !== 'Sat' && p.weekday !== 'Sun' };
@@ -2066,158 +2063,170 @@ async function swUniverse() {
   U.sort((a, b) => b.dv - a.dv);
   return U.slice(0, SW_N).map(({ dv, ...u }) => u);
 }
-async function swYahoo(sym, range) {
-  const j = await getJSON(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=1d&includePrePost=false`, { headers: UA, timeout: 20000 });
-  const r = j?.chart?.result?.[0]; if (!r?.timestamp) throw new Error(j?.chart?.error?.description || 'no data');
-  const q = r.indicators?.quote?.[0] || {}, B = [], p6 = (x) => +x.toPrecision(6);
-  r.timestamp.forEach((t, i) => {
-    const o = q.open?.[i], h = q.high?.[i], l = q.low?.[i], c = q.close?.[i];
-    if ([o, h, l, c].every((x) => x != null && isFinite(x) && x > 0)) B.push([new Date(t * 1000).toISOString().slice(0, 10), p6(o), p6(Math.max(h, o, c)), p6(Math.min(l, o, c)), p6(c), q.volume?.[i] || 0]);
-  });
-  return B;
-}
-async function swPool(items, n, fn) { let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const k = i++; await fn(items[k], k); } })); }
-// sliding max / min over the last w values ending at i (inclusive)
-function swSlide(a, w, mx) {
-  const out = new Array(a.length), dq = [];
-  for (let i = 0; i < a.length; i++) {
-    while (dq.length && (mx ? a[dq[dq.length - 1]] <= a[i] : a[dq[dq.length - 1]] >= a[i])) dq.pop();
-    dq.push(i); if (dq[0] <= i - w) dq.shift(); out[i] = a[dq[0]];
-  }
-  return out;
-}
-// indicators of one symbol, on its own bars
-function swInd(b) {
-  const n = b.length, o = b.map((x) => x[1]), h = b.map((x) => x[2]), l = b.map((x) => x[3]), c = b.map((x) => x[4]), v = b.map((x) => x[5]);
-  const P = (f) => { const p = [0]; for (let i = 0; i < n; i++) p.push(p[i] + f(i)); return p; };
-  const pc = P((i) => c[i]), pv = P((i) => v[i]), pdv = P((i) => c[i] * v[i]), padr = P((i) => h[i] / l[i] - 1);
-  const ptr = P((i) => (i ? Math.max(h[i] - l[i], Math.abs(h[i] - c[i - 1]), Math.abs(l[i] - c[i - 1])) : h[i] - l[i]));
-  const avg = (p, w, i) => (i + 1 >= w ? (p[i + 1] - p[i + 1 - w]) / w : null);
-  const rsi = new Array(n).fill(null); { let ag = 0, al = 0; for (let i = 1; i < n; i++) { const d = c[i] - c[i - 1], g = Math.max(d, 0), lo = Math.max(-d, 0); if (i <= 2) { ag += g / 2; al += lo / 2; } else { ag = (ag + g) / 2; al = (al + lo) / 2; } if (i >= 2) rsi[i] = al === 0 ? 100 : 100 - 100 / (1 + ag / al); } }
-  return { n, o, h, l, c, v, avg, pc, pv, pdv, padr, ptr, rsi, mxC: swSlide(c, 251, true), mnC: swSlide(c, 251, false), mxH: swSlide(h, 252, true), mnL: swSlide(l, 252, false), mxH10: swSlide(h, 10, true), mnL10: swSlide(l, 10, false), mnL20: swSlide(l, 20, false), ix: new Map(b.map((x, i) => [x[0], i])) };
-}
-const SW_R = (x, d = 2) => (x == null || !isFinite(x) ? null : Math.round(x * 10 ** d) / 10 ** d);
-const swPx = (x) => SW_R(x, x >= 1 ? 2 : 4);
-function swCompute() {
-  const e = etNow(), cut = e.wk && e.hm < 16 * 60 + 20 ? e.d : '9999-12-31';
-  const B = {}; for (const s in SW.bars) { const a = SW.bars[s].filter((x) => x[0] < cut); if (a.length >= 60) B[s] = a; }
-  if (!B.SPY) throw new Error('no SPY bars');
-  const days = B.SPY.map((x) => x[0]).slice(-(SW_H + 1)), D = days.length, asof = days[D - 1];
-  const meta = new Map(SW.univ.map((u) => [u.s, u])), syms = Object.keys(B).filter((s) => meta.has(s));
-  const I = {}; for (const s of [...syms, 'SPY']) I[s] = swInd(B[s]);
-  // regime per day: SPY vs 200-day; Kullamägi filter = 10-day average above the 20-day, both rising
-  const sp = I.SPY, rg = days.map((d) => { const i = sp.ix.get(d), a = (w, k) => sp.avg(sp.pc, w, k); const s200 = a(200, i), k10 = a(10, i), k20 = a(20, i);
-    const kf = k10 > k20 && k10 > a(10, i - 1) && k20 > a(20, i - 1); return { c: sp.c[i], s200, kf, up: sp.c[i] > s200 }; });
-  // RS composite per (symbol, day) → percentile across the universe that day
-  const rs = {}, rawRs = days.map(() => []);
-  for (const s of syms) { const X = I[s]; rs[s] = new Array(D).fill(null);
-    days.forEach((d, k) => { const i = X.ix.get(d); if (i == null || i < 126) return; const r = (m) => (i >= m ? X.c[i] / X.c[i - m] - 1 : null);
-      const r189 = r(189) ?? r(126), r252 = r(252) ?? r189; rawRs[k].push([s, 2 * r(63) + r(126) + r189 + r252]); }); }
-  rawRs.forEach((a, k) => { a.sort((x, y) => x[1] - y[1]); a.forEach(([s], j) => { rs[s][k] = Math.max(1, Math.min(99, Math.round((j + 0.5) / a.length * 100))); }); });
-  const SET = ['brk', 'ep', 'vcp', 'pb', 'bd'], cnt = Object.fromEntries(SET.map((k) => [k, new Array(D).fill(0)])), sig = Object.fromEntries(SET.map((k) => [k, []]));
-  const b50 = new Array(D).fill(0), b200 = new Array(D).fill(0), nb = new Array(D).fill(0), uf = days.map(() => []);
-  const rows = [], cand = Object.fromEntries(SET.map((k) => [k, []]));
-  const earnOf = (s) => { const a = (SW.earn.get(s) || []).filter((x) => x.d >= days[Math.max(0, D - 4)]).sort((x, y) => (x.d < y.d ? -1 : 1)); return a.find((x) => x.d >= asof) || a[a.length - 1] || null; };
-  for (const s of syms) {
-    const X = I[s], { o, h, l, c, v, avg } = X;
-    days.forEach((d, k) => {
-      const i = X.ix.get(d); if (i == null || i < 20) return;
-      const sma = (w) => avg(X.pc, w, i), s50 = sma(50), s150 = sma(150), s200 = sma(200), s200p = i >= 220 ? avg(X.pc, 200, i - 20) : null;
-      const atr = avg(X.ptr, 14, i), adr = avg(X.padr, 20, i), dv20 = avg(X.pdv, 20, i), vol50 = i >= 51 ? (X.pv[i] - X.pv[i - 50]) / 50 : null, v10 = avg(X.pv, 10, i);
-      const R = rs[s][k], rv = vol50 ? v[i] / vol50 : null, gap = o[i] / c[i - 1] - 1, rng10 = (X.mxH10[i] - X.mnL10[i]) / c[i];
-      nb[k]++; if (s50 != null && c[i] > s50) b50[k]++; if (s200 != null && c[i] > s200) b200[k]++;
-      const f = i + SW_FWD < X.n ? X.c[i + SW_FWD] / o[i + 1] - 1 : null; if (f != null) uf[k].push(f);
-      const liq = dv20 >= 10e6 && c[i] >= 5;
-      const tt = s200 != null && s200p != null && R != null && c[i] > s150 && c[i] > s200 && s150 > s200 && s200 > s200p && s50 > s150 && c[i] > s50 && c[i] >= 1.3 * X.mnL[i] && c[i] >= 0.75 * X.mxH[i] && R >= 70;
-      const st = [];
-      if (liq && i >= 120 && R != null && R >= 80 && c[i] > X.mxC[i - 1]) st.push('brk');
-      if (liq && vol50 && gap >= 0.04 && v[i] >= 3 * vol50) st.push('ep');
-      if (liq && tt && !st.includes('brk') && rng10 <= Math.min(0.12, 2.5 * adr) && c[i] >= 0.85 * X.mxH[i] && v10 < vol50) st.push('vcp');
-      if (liq && s200 != null && c[i] > s200 && X.rsi[i] != null && X.rsi[i] < 10 && R != null && R >= 60) st.push('pb');
-      if (liq && i >= 120 && R != null && R <= 20 && c[i] < X.mnC[i - 1] && c[i] < (s200 ?? s50)) st.push('bd');
-      for (const t of st) { cnt[t][k]++; if (f != null) sig[t].push([k, f, rg[k].up ? 1 : 0]); }
-      if (k !== D - 1) return;
-      // today's row
-      const r = (m) => (i >= m ? SW_R((c[i] / c[i - m] - 1) * 100, 1) : null), m = meta.get(s), er = earnOf(s);
-      const L = {}, lv = (t, trg, stp, tgt, x) => { L[t] = [swPx(trg), swPx(stp), swPx(tgt), ...(x != null ? [swPx(x)] : [])]; };
-      if (st.includes('brk')) { const stp = h[i] - 2 * atr; lv('brk', h[i], stp, h[i] + 2 * (h[i] - stp), X.mnL20[i]); }
-      if (st.includes('ep')) lv('ep', h[i], l[i], h[i] + 2 * (h[i] - l[i]));
-      if (st.includes('vcp')) lv('vcp', X.mxH10[i], X.mnL10[i], X.mxH10[i] + 2 * (X.mxH10[i] - X.mnL10[i]));
-      if (st.includes('pb')) lv('pb', c[i], c[i] - 2 * atr, avg(X.pc, 5, i));
-      if (st.includes('bd')) { const stp = l[i] + 2 * atr; lv('bd', l[i], stp, l[i] - 2 * (stp - l[i])); }
-      const row = { s, n: m.n, sec: m.sec, ind: m.ind, mc: m.mc, c: swPx(c[i]), ch: SW_R((c[i] / c[i - 1] - 1) * 100, 2), gap: SW_R(gap * 100, 1), rv: SW_R(rv, 1), rs: R,
-        h52: SW_R((c[i] / X.mxH[i] - 1) * 100, 1), atr: SW_R(atr / c[i] * 100, 1), adr: SW_R(adr * 100, 1), rsi2: SW_R(X.rsi[i], 0), rng: SW_R(rng10 * 100, 1), tt: tt ? 1 : 0,
-        a50: s50 != null && c[i] > s50 ? 1 : 0, a200: s200 != null && c[i] > s200 ? 1 : 0, dv: SW_R(dv20 / 1e6, 0), r1: r(21), r3: r(63), r6: r(126), st, L, nb: X.n };
-      if (er) { row.er = er.d; if (er.tm) row.et = er.tm; }
-      rows.push(row);
-      const sc = { brk: R + 10 * Math.min(rv || 0, 3), ep: gap * 100 * Math.min(rv || 0, 10) / 3 + (er && er.d <= asof && er.d >= days[D - 2] ? 10 : 0), vcp: (R || 0) + 30 * (1 - rng10 / 0.12), pb: (R || 0) + 10 - (X.rsi[i] || 0), bd: 100 - (R || 0) + 10 * Math.min(rv || 0, 3) };
-      for (const t of st) cand[t].push({ s, sc: SW_R(sc[t], 1) });
-    });
-  }
-  const uMean = uf.map((a) => (a.length ? mean(a) : null));
-  // forward stats of past signals: entry at the next open, exit at the close SW_FWD sessions later; excess vs the universe
-  // average of the same trade that day; t clustered by day (overlapping windows still flatter it: in-sample, survivors)
-  const stat = (A, sh) => { if (A.length < 5) return { n: A.length }; const g = sh ? -1 : 1, rr = A.map((x) => g * x[1]).sort((a, b) => a - b);
-    const byDay = new Map(); A.forEach(([k, f]) => { const e2 = g * (f - (uMean[k] ?? 0)); byDay.set(k, [...(byDay.get(k) || []), e2]); });
-    const dm = [...byDay.values()].map(mean), m = mean(A.map(([k, f]) => g * (f - (uMean[k] ?? 0))));
-    return { n: A.length, days: dm.length, mean: SW_R(mean(rr) * 100, 2), med: SW_R(rr[rr.length >> 1] * 100, 2), hit: SW_R(rr.filter((x) => x > 0).length / rr.length * 100, 0), ex: SW_R(m * 100, 2), t: dm.length > 2 ? SW_R(mean(dm) / (sd(dm) / Math.sqrt(dm.length)), 1) : null }; };
-  const todayUp = rg[D - 1].up ? 1 : 0;
-  const stats = Object.fromEntries(SET.map((t) => [t, { all: stat(sig[t], t === 'bd'), rg: stat(sig[t].filter((x) => x[2] === todayUp), t === 'bd') }]));
-  for (const t of SET) { cand[t].sort((a, b) => b.sc - a.sc); cand[t] = cand[t].slice(0, 12); cand[t].slice(0, 8).forEach((x) => { const X = I[x.s]; x.k = X.c.slice(-60).map(swPx); }); }
-  const norm = Object.fromEntries(SET.map((t) => { const a = cnt[t].slice(0, -1), srt = [...a].sort((x, y) => x - y); return [t, { med: srt[srt.length >> 1] ?? 0, mean: SW_R(mean(a), 1), sd: SW_R(sd(a), 1), p90: srt[Math.floor(srt.length * 0.9)] ?? 0 }]; }));
-  rows.sort((a, b) => (b.rs ?? 0) - (a.rs ?? 0));
-  const R0 = rg[D - 1];
-  return { asof, at: Date.now(), univ: SW.univ.length, n: rows.length, fwd: SW_FWD, days, spy: rg.map((x) => swPx(x.c)), b50: b50.map((x, k) => SW_R(x / (nb[k] || 1) * 100, 0)), b200: b200.map((x, k) => SW_R(x / (nb[k] || 1) * 100, 0)),
-    cnt, norm, stats, cand, rg: { c: swPx(R0.c), s200: swPx(R0.s200), up: R0.up ? 1 : 0, kf: R0.kf ? 1 : 0 }, rows };
-}
-async function swLoad() {
+async function swUniv() {
   if (SW.busy) return; SW.busy = true;
   try {
-    if (!SW.univ || Date.now() - SW.uat > 20 * 3600e3) {
-      try { const U = await swUniverse(); if (U.length < 300) throw new Error('only ' + U.length + ' stocks'); SW.univ = U; SW.uat = Date.now(); fs.writeFileSync(path.join(SW.dir, 'univ.json'), JSON.stringify({ at: SW.uat, u: U })); status('Stock universe (Nasdaq)', 'ok', U.length + ' US stocks ≥ $1 bn'); }
-      catch (e) { status('Stock universe (Nasdaq)', 'error', e.message + (SW.univ ? ' · using the list of ' + new Date(SW.uat).toISOString().slice(0, 10) : '')); }
-    }
-    if (!SW.univ) throw new Error('no stock universe (Nasdaq screener)');
-    const syms = ['SPY', ...SW.univ.map((u) => u.s)], keep = new Set(syms), bad = [];
-    for (const s in SW.bars) if (!keep.has(s)) delete SW.bars[s];
-    let ok = 0, pause = 0, t0 = Date.now();
-    await swPool(syms, 4, async (s) => {
-      const old = SW.bars[s], last = old?.[old.length - 1]?.[0], age = last ? (Date.now() - Date.parse(last)) / 864e5 : 1e9;
-      const range = !old || old.length < 60 || age > 80 ? '2y' : age > 25 ? '6mo' : '1mo';
-      let done = false;
-      for (let a = 0; a < 3 && !done; a++) {
-        if (pause > Date.now()) await sleep(pause - Date.now());
-        try {
-          let n = await swYahoo(s, range);
-          if (old && range !== '2y') {
-            const om = new Map(old.map((x) => [x[0], x[4]]));
-            if (n.some((x) => om.has(x[0]) && Math.abs(x[4] / om.get(x[0]) - 1) > 0.02)) n = await swYahoo(s, '2y'); // split or restatement since the cache
-            else { const m = new Map(old.map((x) => [x[0], x])); n.forEach((x) => m.set(x[0], x)); n = [...m.values()].sort((x, y) => (x[0] < y[0] ? -1 : 1)); }
-          }
-          SW.bars[s] = n.slice(-SW_KEEP); ok++; done = true;
-        } catch (e) { if (/429/.test(e.message)) pause = Date.now() + 60000; else if (/Not Found|no data|delisted|404/i.test(e.message)) break; else await sleep(1500); }
-      }
-      if (!done) bad.push(s);
-      await sleep(120);
-    });
-    try { fs.writeFileSync(path.join(SW.dir, 'bars.json.gz'), zlib.gzipSync(JSON.stringify({ at: Date.now(), b: SW.bars }))); } catch {}
-    SW.d = swCompute(); SW.at = SW.d.at;
-    try { fs.writeFileSync(path.join(SW.dir, 'last.json'), JSON.stringify(SW.d)); } catch {}
-    out({ t: 'swu', ...SW.d });
-    status('Stock scanner (Yahoo)', bad.length > syms.length / 3 ? 'error' : 'ok', `${SW.d.n} stocks · session ${SW.d.asof} · ${Math.round((Date.now() - t0) / 1000)} s` + (bad.length ? ` · ${bad.length} failing (${bad.slice(0, 4).join(', ')})` : ''));
-  } finally { SW.busy = false; }
+    const U = await swUniverse(); if (U.length < 300) throw new Error('only ' + U.length + ' stocks');
+    SW.univ = U; SW.uat = Date.now(); fs.writeFileSync(path.join(SW.dir, 'univ.json'), JSON.stringify({ at: SW.uat, u: U }));
+    status('Stock universe (Nasdaq)', 'ok', U.length + ' US stocks ≥ $1 bn');
+  } catch (e) { status('Stock universe (Nasdaq)', 'error', e.message + (SW.univ ? ' · using the list of ' + new Date(SW.uat).toISOString().slice(0, 10) : '')); }
+  finally { SW.busy = false; }
 }
 function startSwu() {
   try { fs.mkdirSync(SW.dir, { recursive: true }); } catch {}
   try { const u = JSON.parse(fs.readFileSync(path.join(SW.dir, 'univ.json'), 'utf8')); if (u?.u?.length) { SW.univ = u.u; SW.uat = u.at; } } catch {}
-  try { const b = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(SW.dir, 'bars.json.gz'))).toString()); if (b?.b) SW.bars = b.b; } catch {}
-  try { const d = JSON.parse(fs.readFileSync(path.join(SW.dir, 'last.json'), 'utf8')); if (d?.rows) { SW.d = d; SW.at = d.at; out({ t: 'swu', ...d, cached: true }); } } catch {}
-  // run when the last final session is missing (after 16:20 New York on a weekday), and at most every 20 h otherwise
-  const due = () => { if (SW.busy) return false; const e = etNow(), fin = e.wk && e.hm >= 16 * 60 + 20; const age = Date.now() - SW.at;
-    return !SW.d || (fin && SW.d.asof < e.d && age > 3 * 3600e3) || (e.wk && age > 20 * 3600e3); };
-  const run = () => swLoad().catch((e) => status('Stock scanner (Yahoo)', 'error', e.message));
-  setTimeout(() => { if (due()) run(); }, 120000);
-  setInterval(() => { if (due()) run(); }, 20 * 60000);
+  const due = () => !SW.univ || Date.now() - SW.uat > 20 * 3600e3;
+  setTimeout(() => { if (due()) swUniv(); }, 60000);
+  setInterval(() => { if (due()) swUniv(); }, 60 * 60000);
+}
+/* ---------- OPTIONS POSITIONING (v65, Pau 30 Dec): unusual far-strike positioning, 30+ days, from Tradier ----------
+   Replaces the stock scanner. Pau's own Tradier brokerage token (Sources › tradierKey, saved only in config.json on this PC)
+   is the only key that calls Tradier; the page shares the result as live/opt, so other readers never call Tradier themselves.
+   Gentle on the API (Pau: a ban is a real risk): one request at a time, ≥ OPT_GAP ms apart (≤ 60/min against Tradier's 120),
+   backs off on X-Ratelimit-Available and 429, stops on 401/403. Two scans per US weekday: ~14:00 New York (partial volume,
+   PC on in the afternoon in Madrid) and after 16:15 (final volume), plus at most one manual scan every 30 min.
+   Per stock (top optN by dollar volume of the Nasdaq universe + optExtra): expirations 30-400 days (≤ OPT_EXP, monthlies
+   first), chain with greeks (ORATS through Tradier). A contract is flagged when it is far out of the money (≥ 7 % away and
+   |delta| ≤ 0.25), traded ≥ 200 contracts and ≥ US$50k premium, and its volume is at least its open interest (Tradier's OI is
+   the prior day's, so volume above it is new positioning or churn). Side from the last trade against bid/ask (last trade only:
+   a hint, not the aggressor of every print). The next scan on a later session checks the open interest of yesterday's flags
+   (≥ 50 % of the volume added = opened, ≤ 10 % = closed or day trade). History in ~/.terminal-geomacro/opt/days/<day>.json;
+   REC_T 'opt' records every flag point in time for the research gate. Descriptive: no options-flow signal has passed it. */
+const OPT_GAP = 1000, OPT_DTE0 = 30, OPT_DTE1 = 400, OPT_EXP = 7, OPT_N = 250;
+const OPT_FALLBACK = 'AAPL MSFT NVDA AMZN GOOGL META TSLA AVGO AMD NFLX JPM BAC WFC GS MS C XOM CVX COP OXY SLB LLY UNH JNJ PFE MRK ABBV BMY GILD AMGN MRNA BA LMT RTX NOC GD CAT DE GE HON UPS FDX DIS NKE SBUX MCD WMT COST TGT HD LOW INTC MU QCOM ARM AMAT LRCX TSM ASML PLTR COIN MSTR SNOW CRM ORCL ADBE NOW SHOP UBER ABNB PYPL SQ SOFI RIVN F GM BABA PDD NIO SMCI DELL HPQ IBM CSCO T VZ KO PEP PM MO CVS WBA X CLF FCX NEM AAL DAL UAL CCL'.split(' ');
+const OPT = { dir: path.join(DIR, 'opt'), busy: false, at: 0, d: null, last: 0, used: 0, pause: 0, calls: 0, err: null };
+const optArr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
+async function tradier(p, body) {
+  if (!CFG.tradierKey) throw new Error('no Tradier token');
+  for (let a = 0; a < 4; a++) {
+    const w = Math.max(OPT.last + OPT_GAP - Date.now(), OPT.pause - Date.now(), 0); if (w) await sleep(w);
+    OPT.last = Date.now(); OPT.calls++;
+    let r;
+    try { r = await nfetch('https://api.tradier.com/' + (p.startsWith('beta/') ? '' : 'v1/') + p, { method: body ? 'POST' : 'GET', body, headers: { Authorization: 'Bearer ' + CFG.tradierKey, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) }, signal: AbortSignal.timeout(20000) }); }
+    catch (e) { await sleep(3000 * (a + 1)); if (a === 3) throw e; continue; }
+    const av = +r.headers.get('x-ratelimit-available'), ex = +r.headers.get('x-ratelimit-expiry');
+    if (isFinite(av) && av < 15 && ex > Date.now()) OPT.pause = ex + 1000;
+    if (r.status === 401 || r.status === 403) { const t = await r.text().catch(() => ''); const e = new Error('HTTP ' + r.status + ' (token rejected or no market-data access) ' + t.slice(0, 80)); e.fatal = true; throw e; }
+    if (r.status === 429) { OPT.pause = Date.now() + 65000; continue; }
+    if (r.status >= 500) { await sleep(5000 * (a + 1)); continue; }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const t = await r.text();
+    if (/^\s*</.test(t)) throw new Error('not JSON: ' + t.slice(0, 60)); // Tradier answers some errors as plain text
+    return JSON.parse(t);
+  }
+  throw new Error('Tradier kept refusing (429/5xx)');
+}
+const optThirdFri = (d) => { const x = new Date(d + 'T12:00:00Z'), w = x.getUTCDay(), day = x.getUTCDate(); return w === 5 && day >= 15 && day <= 21; };
+function optPickExp(dates, today) {
+  const t0 = Date.parse(today + 'T00:00:00Z');
+  const L = dates.map((d) => ({ d, dte: Math.round((Date.parse(d + 'T00:00:00Z') - t0) / 864e5) })).filter((x) => x.dte >= OPT_DTE0 && x.dte <= OPT_DTE1);
+  if (L.length <= OPT_EXP) return L;
+  const m = L.filter((x) => optThirdFri(x.d)), o = L.filter((x) => !optThirdFri(x.d));
+  return [...m, ...o].slice(0, OPT_EXP).sort((a, b) => a.dte - b.dte);
+}
+const med = (a) => { const s = a.filter((x) => x > 0).sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
+function optDays() { try { return fs.readdirSync(path.join(OPT.dir, 'days')).filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f)).sort(); } catch { return []; } }
+function optReadDay(f) { try { return JSON.parse(fs.readFileSync(path.join(OPT.dir, 'days', f), 'utf8')); } catch { return null; } }
+async function optScan(why) {
+  if (OPT.busy) return; if (!CFG.tradierKey) return status('Options (Tradier)', 'off', 'add your Tradier token in Sources');
+  OPT.busy = true; const t0 = Date.now(), c0 = OPT.calls, e = etNow(), asof = e.d, final = !e.wk || e.hm >= 16 * 60 + 15 || e.hm < 9 * 60 + 30;
+  try {
+    const N = Math.max(20, Math.min(600, +CFG.optN || OPT_N));
+    const extra = String(CFG.optExtra || '').toUpperCase().split(/[\s,;]+/).filter((s) => /^[A-Z]{1,5}(-[A-Z])?$/.test(s));
+    const meta = new Map((SW.univ || []).map((u) => [u.s, u]));
+    const syms = [...new Set([...extra, ...(SW.univ ? SW.univ.slice(0, N).map((u) => u.s) : OPT_FALLBACK)])].slice(0, N + extra.length);
+    // underlying quotes, 150 per request
+    const Q = new Map();
+    for (let i = 0; i < syms.length; i += 150) {
+      const j = await tradier('markets/quotes', 'symbols=' + encodeURIComponent(syms.slice(i, i + 150).map((s) => s.replace('-', '.')).join(',')) + '&greeks=false');
+      for (const q of optArr(j?.quotes?.quote)) if (q?.symbol && q.last > 0) Q.set(String(q.symbol).replace('.', '-'), q);
+    }
+    const days = optDays(), prevF = days.filter((f) => f.slice(0, 10) < asof).pop(), prev = prevF ? optReadDay(prevF) : null;
+    const hist = days.filter((f) => f.slice(0, 10) < asof).slice(-20).map(optReadDay).filter(Boolean);
+    const prevMap = new Map((prev?.flag || []).map((f) => [f.o, f]));
+    const flags = [], base = {}, sum = [], conf = []; let bad = 0, done = 0;
+    for (const s of syms) {
+      const q = Q.get(s); if (!q) { bad++; continue; }
+      const S0 = +q.last, ts = s.replace('-', '.');
+      try {
+        const ex = optArr((await tradier(`markets/options/expirations?symbol=${encodeURIComponent(ts)}&includeAllRoots=true&strikes=false`))?.expirations?.date);
+        const E = optPickExp(ex, asof); let cv = 0, pv = 0, far = 0, cp = 0, pp = 0; const local = [];
+        for (const x of E) {
+          const ch = optArr((await tradier(`markets/options/chains?symbol=${encodeURIComponent(ts)}&expiration=${x.d}&greeks=true`))?.options?.option);
+          const farVols = [];
+          for (const o of ch) {
+            const v = +o.volume || 0, oi = +o.open_interest || 0, K = +o.strike, call = o.option_type === 'call';
+            if (call) cv += v; else pv += v;
+            const bid = +o.bid || 0, ask = +o.ask || 0, last = +o.last || 0, mid = bid > 0 && ask > bid ? (bid + ask) / 2 : last, px = last > 0 ? last : mid;
+            if (call) cp += v * px * 100; else pp += v * px * 100;
+            if (prevMap.has(o.symbol)) { const p = prevMap.get(o.symbol); conf.push({ o: o.symbol, s, d: prev.asof, v: p.v, oi0: p.oi, oi1: oi, add: oi - p.oi, r: p.v ? Math.round((oi - p.oi) / p.v * 100) / 100 : null, sd: p.sd, cp: p.cp, k: p.k, e: p.e, prem: p.prem }); }
+            const mny = call ? K / S0 - 1 : 1 - K / S0, dl = o.greeks?.delta != null ? +o.greeks.delta : null;
+            if (!(mny >= 0.07) || (dl != null && Math.abs(dl) > 0.25)) continue;
+            if (v > 0) farVols.push(v);
+            far += v;
+            const prem = v * px * 100;
+            if (v < 200 || prem < 5e4 || v < oi) continue;
+            let sd = 'mid'; if (bid > 0 && ask > bid && last > 0) { const a = (last - bid) / (ask - bid); sd = a >= 0.6 ? 'buy' : a <= 0.4 ? 'sell' : 'mid'; }
+            local.push({ o: o.symbol, s, cp: call ? 'C' : 'P', k: K, e: x.d, dte: x.dte, v, oi, px: Math.round(px * 100) / 100, bid, ask, prem: Math.round(prem), mny: Math.round(mny * 1000) / 10, dl: dl == null ? null : Math.round(dl * 1000) / 1000, iv: o.greeks?.mid_iv != null ? Math.round(o.greeks.mid_iv * 1000) / 10 : null, sd, vo: Math.round(v / Math.max(oi, 1) * 10) / 10 });
+          }
+          const m = med(farVols); for (const f of local) if (f.e === x.d && f.rel == null) f.rel = m ? Math.round(f.v / m * 10) / 10 : null;
+        }
+        const hb = hist.map((h) => h.base?.[s]).filter((x) => x != null), hm = hb.length >= 5 ? med(hb) : 0;
+        base[s] = far;
+        for (const f of local) {
+          const ivp = prev?.iv?.[f.o]; f.div = ivp != null && f.iv != null ? Math.round((f.iv - ivp) * 10) / 10 : null;
+          f.sc = Math.round((1 + Math.log10(f.prem / 5e4)) * Math.sqrt(Math.min(f.vo, 20)) * (f.sd === 'buy' ? 1.25 : f.sd === 'sell' ? 0.8 : 1) * (1 + 0.15 * Math.log2(Math.max(f.rel || 1, 1))) * 100) / 100;
+          flags.push(f);
+        }
+        sum.push([s, Math.round(S0 * 100) / 100, q.change_percentage != null ? Math.round(q.change_percentage * 100) / 100 : null, cv, pv, Math.round(cp), Math.round(pp), far, hm ? Math.round(far / hm * 10) / 10 : null, q.average_volume ? Math.round(q.average_volume * S0) : null]);
+        done++;
+      } catch (er) { if (er.fatal) throw er; bad++; }
+      if (done % 25 === 0) status('Options (Tradier)', 'ok', `scanning ${done}/${syms.length} · ${OPT.calls - c0} requests`);
+    }
+    // companies
+    const by = new Map(); for (const f of flags) { if (!by.has(f.s)) by.set(f.s, []); by.get(f.s).push(f); }
+    const sm = new Map(sum.map((r) => [r[0], r]));
+    const rows = [...by.entries()].map(([s, L]) => {
+      L.sort((a, b) => b.sc - a.sc); const g = (cp, sd) => L.filter((f) => f.cp === cp && f.sd === sd).reduce((a, f) => a + f.prem, 0);
+      const cb = g('C', 'buy'), pb = g('P', 'buy'), cs = g('C', 'sell'), ps = g('P', 'sell'), tot = L.reduce((a, f) => a + f.prem, 0), r = sm.get(s), u = meta.get(s) || {};
+      const net = cb + ps - pb - cs, dv = r?.[9];
+      return { s, n: u.n || Q.get(s)?.description || '', sec: u.sec || '', mc: u.mc ?? null, px: r?.[1], ch: r?.[2], k: L.length, tot, cb, pb, cs, ps, dir: tot ? Math.round(net / tot * 100) / 100 : 0, pdv: dv ? Math.round(tot / dv * 10000) / 100 : null, fx: r?.[8] ?? null, sc: Math.round(L.slice(0, 3).reduce((a, f) => a + f.sc, 0) * 100) / 100, top: L.slice(0, 8), er: null };
+    }).sort((a, b) => b.sc - a.sc);
+    // known catalysts for the flagged companies (Tradier corporate calendar, beta; one request each, top 40)
+    for (const r of rows.slice(0, 40)) {
+      try {
+        const j = await tradier(`beta/markets/fundamentals/calendars?symbols=${encodeURIComponent(r.s.replace('-', '.'))}`);
+        const ev = optArr(j).flatMap((x) => optArr(x?.results)).flatMap((x) => optArr(x?.tables?.corporate_calendars)).map((c) => ({ d: String(c.begin_date_time || '').slice(0, 10), ev: String(c.event || '').slice(0, 60), ty: c.event_type }))
+          .filter((c) => c.d >= asof && /earn|result|report/i.test(c.ev)).sort((a, b) => (a.d < b.d ? -1 : 1));
+        if (ev[0]) r.er = ev[0].d;
+      } catch (er) { if (er.fatal) break; }
+      if (!r.er) { const a = (SW.earn.get(r.s) || []).filter((x) => x.d >= asof).sort((x, y) => (x.d < y.d ? -1 : 1)); if (a[0]) r.er = a[0].d; }
+    }
+    conf.sort((a, b) => (b.prem || 0) - (a.prem || 0));
+    const d = { asof, at: Date.now(), final, why, n: done, bad, req: OPT.calls - c0, secs: Math.round((Date.now() - t0) / 1000), rule: { dte: [OPT_DTE0, OPT_DTE1], mny: 7, dl: 0.25, v: 200, prem: 5e4 }, rows, conf: conf.slice(0, 200), sum, src: 'Tradier' };
+    try { fs.mkdirSync(path.join(OPT.dir, 'days'), { recursive: true }); } catch {}
+    const iv = {}; for (const f of flags) if (f.iv != null) iv[f.o] = f.iv;
+    try { fs.writeFileSync(path.join(OPT.dir, 'days', asof + '.json'), JSON.stringify({ asof, at: d.at, final, flag: flags.map(({ o, s, cp, k, e, v, oi, sd, prem }) => ({ o, s, cp, k, e, v, oi, sd, prem })), iv, base })); } catch {}
+    for (const f of optDays().slice(0, -90)) try { fs.unlinkSync(path.join(OPT.dir, 'days', f)); } catch {}
+    try { fs.writeFileSync(path.join(OPT.dir, 'last.json'), JSON.stringify(d)); } catch {}
+    OPT.d = d; OPT.at = d.at; OPT.err = null;
+    out({ t: 'opt', ...d });
+    status('Options (Tradier)', bad > syms.length / 3 ? 'error' : 'ok', `${done} stocks · ${rows.length} with unusual far strikes · ${d.req} requests in ${Math.round(d.secs / 60)} min${final ? '' : ' · partial session'}` + (bad ? ` · ${bad} failing` : ''));
+  } catch (er) { OPT.err = er.message; status('Options (Tradier)', 'error', er.message); if (er.fatal) OPT.at = Date.now(); }
+  finally { OPT.busy = false; }
+}
+function startOpt() {
+  try { fs.mkdirSync(path.join(OPT.dir, 'days'), { recursive: true }); } catch {}
+  try { const d = JSON.parse(fs.readFileSync(path.join(OPT.dir, 'last.json'), 'utf8')); if (d?.rows) { OPT.d = d; OPT.at = d.at; out({ t: 'opt', ...d, cached: true }); } } catch {}
+  if (!CFG.tradierKey) { status('Options (Tradier)', 'off', 'add your Tradier token in Sources'); return; }
+  status('Options (Tradier)', 'ok', OPT.d ? 'last scan ' + OPT.d.asof : 'first scan at 14:00 New York');
+  const [h0, m0] = String(CFG.optRunET || '14:00').split(':').map(Number), mid = (h0 || 14) * 60 + (m0 || 0);
+  const due = () => { if (OPT.busy) return null; const e = etNow(); if (!e.wk) return null; const d = OPT.d, age = Date.now() - OPT.at;
+    if (e.hm >= 16 * 60 + 15 && (!d || d.asof < e.d || !d.final) && age > 20 * 60000) return 'close';
+    if (e.hm >= mid && e.hm < 16 * 60 && (!d || d.asof < e.d || (d.why === 'manual' && age > 60 * 60000)) && age > 20 * 60000) return 'session';
+    return null; };
+  const tick = () => { const w = due(); if (w) optScan(w); };
+  setTimeout(tick, 90000); setInterval(tick, 5 * 60000);
 }
 /* ---------- LIVE QUOTES for the Charts watchlist (Yahoo, on request, at most every 45 s): US yields, Treasury futures, dollar, volatility ---------- */
 const YQ_SYMS = ['^IRX', '2YY=F', '5YY=F', '10Y=F', '30Y=F', '^TNX', '^FVX', '^TYX', 'ZT=F', 'ZF=F', 'ZN=F', 'ZB=F', 'DX-Y.NYB', '^VIX', '^MOVE'];
@@ -3048,7 +3057,7 @@ else {
     for (const l of lines) { try { const o = JSON.parse(l); if (o.t === 'news') recent.push({ ...o, tk: tokens(o.title || '') }); out({ ...o, old: true, replay: true }); } catch {} }
   } catch {}
   startHyperliquid(); startPolymarket(); startFeeds(); startTelegram(); startGdelt(); startFirms(); startAis(); startUsgs();
-  startMacro(); startNowcasts(); startPmHistory(); startMarket(); startCryptoFlow(); startChain(); startCmdty(); startOil(); startSwu();
+  startMacro(); startNowcasts(); startPmHistory(); startMarket(); startCryptoFlow(); startChain(); startCmdty(); startOil(); startSwu(); startOpt();
   setTimeout(hlUniverse, 8000); setInterval(hlUniverse, 5 * 60000);
   setInterval(scan, 60000); setTimeout(scan, 25000);
   detectOllama().then(aiLoop);
