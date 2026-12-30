@@ -266,5 +266,37 @@ def hc5_cta_book():
     return gate.evaluate("HC5_cta_book", results, ppy=252, placebo_fn=placebo, horizon=1, holdout_days=365, notes=notes)
 
 
-CRASH = {"HC4_cta_spx": hc4_cta_spx, "HC5_cta_book": hc5_cta_book, "HC1_risk_off_flags": hc1_risk_off_flags, "HC2_buy_vix_backwardation": hc2_buy_vix_backwardation,
+def hc6_cta_short_only():
+    px = _spy("1993-01-29")
+    sig = _nomura(px.to_frame("SPY"))["SPY"]
+    vol = px.pct_change().rolling(63, min_periods=40).std() * np.sqrt(252)
+    fragile = _fragile(px.index)
+    start = px.index[260]
+    px, sig, vol, fragile = px[start:], sig[start:], vol[start:], fragile[start:]
+    bh = px.pct_change()
+
+    def arm(sg, mode):
+        w = (sg * 0.10 / vol).clip(-2, 2)
+        sh = w.clip(upper=0)
+        if mode == "short_only":
+            return sh.fillna(0.0)
+        if mode == "overlay_macro":
+            sh = sh.where(fragile, 0.0)
+        if mode == "overlay_strong":
+            sh = sh.where(sg < -0.5, 0.0)
+        return (1.0 + sh).fillna(1.0)
+
+    results, raw = {}, {}
+    for mode in ("short_only", "overlay", "overlay_macro", "overlay_strong"):
+        r = bt.backtest(arm(sig, mode), px, COST, ppy=252)
+        raw[mode] = r
+        results[mode] = _net_excess(r, bh)
+
+    def placebo(name):
+        return (lambda s: stats.sharpe(_net_excess(bt.backtest(arm(s, name), px, COST, ppy=252), bh).pnl)), sig
+    notes = _raw(raw, px) + f" Share of days the CTA is short: {(sig < 0).mean():.0%}; below -0.5: {(sig < -0.5).mean():.0%}."
+    return gate.evaluate("HC6_cta_short_only", results, ppy=252, placebo_fn=placebo, horizon=1, holdout_days=365, notes=notes)
+
+
+CRASH = {"HC6_cta_short_only": hc6_cta_short_only, "HC4_cta_spx": hc4_cta_spx, "HC5_cta_book": hc5_cta_book, "HC1_risk_off_flags": hc1_risk_off_flags, "HC2_buy_vix_backwardation": hc2_buy_vix_backwardation,
          "HC3_short_fragile_trend": hc3_short_fragile_trend}
