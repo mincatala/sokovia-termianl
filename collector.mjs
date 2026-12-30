@@ -1946,7 +1946,7 @@ process.stdin.on('data', async (ch) => {
       if (c.cmd === 'mkt' && MKT.at) out({ t: 'mkt', at: MKT.at, d: MKT.d });
       if (c.cmd === 'xhist' && XH.d) out({ t: 'xhist', ...XH.d });
       if (c.cmd === 'opt' && OPT.d) out({ t: 'opt', ...OPT.d, cached: true });
-      if (c.cmd === 'optRun') { if (OPT.busy) status('Options (Tradier)', 'ok', 'a scan is already running'); else if (Date.now() - OPT.at < 30 * 60000) status('Options (Tradier)', 'ok', 'last scan under 30 min ago: wait to spare the API'); else { const e = etNow(); if (OPT.d && (!e.wk || e.hm < 9 * 60 + 45)) status('Options (Tradier)', 'ok', 'US market not open yet: the last session\'s scan stands'); else optScan('manual'); } }
+      if (c.cmd === 'optRun') { if (OPT.busy) status('Options chains', 'ok', 'a scan is already running'); else if (Date.now() - OPT.at < 30 * 60000) status('Options chains', 'ok', 'last scan under 30 min ago: wait to spare the API'); else { const e = etNow(); if (OPT.d && (!e.wk || e.hm < 9 * 60 + 45)) status('Options chains', 'ok', 'US market not open yet: the last session\'s scan stands'); else optScan('manual'); } }
       if (c.cmd === 'mhist') { const L = MRAW[c.id]; if (L) out({ t: 'mhist', id: c.id, L0: L[0][0], L: L.map((x) => r42(x[1])) }); }
       if (c.cmd === 'pmhist') { const m = PM.markets.get(c.id) || [...PM.earn.values()].find((x) => x.id === c.id); if (m?.token) out({ t: 'pmhist', id: c.id, h: c.h, pts: await pmHistory(m.token, c.h) }); }
     } catch {}
@@ -2061,7 +2061,7 @@ async function swUniverse() {
     U.push({ s: s.replace(/[./]/, '-'), n: nm.replace(/\s+(Common Stock|Ordinary Shares|Class [A-C] (Common|Ordinary) (Stock|Shares?)|Common Shares|American Depositary Shares?|Sponsored ADR)\b.*$/i, '').slice(0, 42), mc: Math.round(mc / 1e8) / 10, sec: String(r.sector || '').slice(0, 28), ind: String(r.industry || '').slice(0, 48), dv: px * vol });
   }
   U.sort((a, b) => b.dv - a.dv);
-  return U.slice(0, SW_N).map(({ dv, ...u }) => u);
+  return U.slice(0, SW_N).map((u) => ({ ...u, dv: Math.round(u.dv) }));
 }
 async function swUniv() {
   if (SW.busy) return; SW.busy = true;
@@ -2079,7 +2079,8 @@ function startSwu() {
   setTimeout(() => { if (due()) swUniv(); }, 60000);
   setInterval(() => { if (due()) swUniv(); }, 60 * 60000);
 }
-/* ---------- OPTIONS POSITIONING (v65, Pau 30 Dec): unusual far-strike positioning, 30+ days, from Tradier ----------
+/* ---------- OPTIONS POSITIONING (v65, Pau 30 Dec): unusual far-strike positioning, 30+ days, from Cboe or Tradier ----------
+   Source: Cboe's free 15-min delayed chain (no key, one request per stock) unless Pau's Tradier token works (then Tradier).
    Replaces the stock scanner. Pau's own Tradier brokerage token (Sources › tradierKey, saved only in config.json on this PC)
    is the only key that calls Tradier; the page shares the result as live/opt, so other readers never call Tradier themselves.
    Gentle on the API (Pau: a ban is a real risk): one request at a time, ≥ OPT_GAP ms apart (≤ 60/min against Tradier's 120),
@@ -2116,6 +2117,20 @@ async function tradier(p, body) {
   }
   throw new Error('Tradier kept refusing (429/5xx)');
 }
+// Cboe's free delayed chain (the same CDN the GEX screen reads from the PC): one request per stock, every expiry.
+// Normalised to Tradier's option shape so one detector serves both sources.
+async function optCboe(sym) {
+  const w = Math.max(OPT.last + OPT_GAP - Date.now(), 0); if (w) await sleep(w); OPT.last = Date.now(); OPT.calls++;
+  const j = await getJSON(`https://cdn.cboe.com/api/global/delayed_quotes/options/${encodeURIComponent(sym)}.json`, { timeout: 45000, headers: { Referer: 'https://www.cboe.com/', Origin: 'https://www.cboe.com' } });
+  const D = j?.data || j || {}, byE = new Map();
+  for (const o of D.options || []) {
+    const m = /(\d{2})(\d{2})(\d{2})([CP])(\d{8})$/.exec(o.option || ''); if (!m) continue;
+    const e = `20${m[1]}-${m[2]}-${m[3]}`; if (!byE.has(e)) byE.set(e, []);
+    byE.get(e).push({ symbol: o.option, option_type: m[4] === 'C' ? 'call' : 'put', strike: +m[5] / 1000, bid: +o.bid || 0, ask: +o.ask || 0, last: +o.last_trade_price || 0, volume: +o.volume || 0, open_interest: +o.open_interest || 0, greeks: { delta: o.delta != null && o.delta !== '' ? +o.delta : null, mid_iv: +o.iv > 0 ? +o.iv : null } });
+  }
+  if (!byE.size) throw new Error('empty chain');
+  return { q: { last: +(D.current_price ?? D.close ?? D.last), change_percentage: D.price_change_percent != null ? +D.price_change_percent : null, description: '' }, byE };
+}
 const optThirdFri = (d) => { const x = new Date(d + 'T12:00:00Z'), w = x.getUTCDay(), day = x.getUTCDate(); return w === 5 && day >= 15 && day <= 21; };
 function optPickExp(dates, today) {
   const t0 = Date.parse(today + 'T00:00:00Z');
@@ -2128,16 +2143,17 @@ const med = (a) => { const s = a.filter((x) => x > 0).sort((x, y) => x - y); ret
 function optDays() { try { return fs.readdirSync(path.join(OPT.dir, 'days')).filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f)).sort(); } catch { return []; } }
 function optReadDay(f) { try { return JSON.parse(fs.readFileSync(path.join(OPT.dir, 'days', f), 'utf8')); } catch { return null; } }
 async function optScan(why) {
-  if (OPT.busy) return; if (!CFG.tradierKey) return status('Options (Tradier)', 'off', 'add your Tradier token in Sources');
+  if (OPT.busy) return;
+  const src = CFG.tradierKey && !OPT.tBad ? 'tradier' : 'cboe';
   OPT.busy = true; const t0 = Date.now(), c0 = OPT.calls, e = etNow(), asof = e.d, final = !e.wk || e.hm >= 16 * 60 + 15 || e.hm < 9 * 60 + 30;
   try {
     const N = Math.max(20, Math.min(600, +CFG.optN || OPT_N));
     const extra = String(CFG.optExtra || '').toUpperCase().split(/[\s,;]+/).filter((s) => /^[A-Z]{1,5}(-[A-Z])?$/.test(s));
     const meta = new Map((SW.univ || []).map((u) => [u.s, u]));
     const syms = [...new Set([...extra, ...(SW.univ ? SW.univ.slice(0, N).map((u) => u.s) : OPT_FALLBACK)])].slice(0, N + extra.length);
-    // underlying quotes, 150 per request
+    // underlying quotes, 150 per request (Tradier only; Cboe's chain carries its own underlying)
     const Q = new Map();
-    for (let i = 0; i < syms.length; i += 150) {
+    for (let i = 0; src === 'tradier' && i < syms.length; i += 150) {
       const j = await tradier('markets/quotes', 'symbols=' + encodeURIComponent(syms.slice(i, i + 150).map((s) => s.replace('-', '.')).join(',')) + '&greeks=false');
       for (const q of optArr(j?.quotes?.quote)) if (q?.symbol && q.last > 0) Q.set(String(q.symbol).replace('.', '-'), q);
     }
@@ -2146,13 +2162,16 @@ async function optScan(why) {
     const prevMap = new Map((prev?.flag || []).map((f) => [f.o, f]));
     const flags = [], base = {}, sum = [], conf = []; let bad = 0, done = 0;
     for (const s of syms) {
-      const q = Q.get(s); if (!q) { bad++; continue; }
-      const S0 = +q.last, ts = s.replace('-', '.');
+      let q = Q.get(s); if (src === 'tradier' && !q) { bad++; continue; }
+      const ts = s.replace('-', '.');
       try {
-        const ex = optArr((await tradier(`markets/options/expirations?symbol=${encodeURIComponent(ts)}&includeAllRoots=true&strikes=false`))?.expirations?.date);
-        const E = optPickExp(ex, asof); let cv = 0, pv = 0, far = 0, cp = 0, pp = 0; const local = [];
+        let E, byE = null;
+        if (src === 'tradier') E = optPickExp(optArr((await tradier(`markets/options/expirations?symbol=${encodeURIComponent(ts)}&includeAllRoots=true&strikes=false`))?.expirations?.date), asof);
+        else { const c = await optCboe(ts); q = c.q; byE = c.byE; E = optPickExp([...byE.keys()].sort(), asof); }
+        const S0 = +q.last; if (!(S0 > 0)) throw new Error('no price');
+        let cv = 0, pv = 0, far = 0, cp = 0, pp = 0; const local = [];
         for (const x of E) {
-          const ch = optArr((await tradier(`markets/options/chains?symbol=${encodeURIComponent(ts)}&expiration=${x.d}&greeks=true`))?.options?.option);
+          const ch = byE ? byE.get(x.d) : optArr((await tradier(`markets/options/chains?symbol=${encodeURIComponent(ts)}&expiration=${x.d}&greeks=true`))?.options?.option);
           const farVols = [];
           for (const o of ch) {
             const v = +o.volume || 0, oi = +o.open_interest || 0, K = +o.strike, call = o.option_type === 'call';
@@ -2178,10 +2197,10 @@ async function optScan(why) {
           f.sc = Math.round((1 + Math.log10(f.prem / 5e4)) * Math.sqrt(Math.min(f.vo, 20)) * (f.sd === 'buy' ? 1.25 : f.sd === 'sell' ? 0.8 : 1) * (1 + 0.15 * Math.log2(Math.max(f.rel || 1, 1))) * 100) / 100;
           flags.push(f);
         }
-        sum.push([s, Math.round(S0 * 100) / 100, q.change_percentage != null ? Math.round(q.change_percentage * 100) / 100 : null, cv, pv, Math.round(cp), Math.round(pp), far, hm ? Math.round(far / hm * 10) / 10 : null, q.average_volume ? Math.round(q.average_volume * S0) : null]);
+        sum.push([s, Math.round(S0 * 100) / 100, q.change_percentage != null ? Math.round(q.change_percentage * 100) / 100 : null, cv, pv, Math.round(cp), Math.round(pp), far, hm ? Math.round(far / hm * 10) / 10 : null, q.average_volume ? Math.round(q.average_volume * S0) : meta.get(s)?.dv ?? null]);
         done++;
-      } catch (er) { if (er.fatal) throw er; bad++; }
-      if (done % 25 === 0) status('Options (Tradier)', 'ok', `scanning ${done}/${syms.length} · ${OPT.calls - c0} requests`);
+      } catch (er) { if (er.fatal) throw er; bad++; if (src === 'cboe' && /HTTP 403/.test(er.message) && !done && bad >= 5) throw new Error('Cboe refuses (403) · ' + er.message); }
+      if (done % 25 === 0) status('Options chains', 'ok', `scanning ${done}/${syms.length} · ${OPT.calls - c0} requests`);
     }
     // companies
     const by = new Map(); for (const f of flags) { if (!by.has(f.s)) by.set(f.s, []); by.get(f.s).push(f); }
@@ -2193,17 +2212,17 @@ async function optScan(why) {
       return { s, n: u.n || Q.get(s)?.description || '', sec: u.sec || '', mc: u.mc ?? null, px: r?.[1], ch: r?.[2], k: L.length, tot, cb, pb, cs, ps, dir: tot ? Math.round(net / tot * 100) / 100 : 0, pdv: dv ? Math.round(tot / dv * 10000) / 100 : null, fx: r?.[8] ?? null, sc: Math.round(L.slice(0, 3).reduce((a, f) => a + f.sc, 0) * 100) / 100, top: L.slice(0, 8), er: null };
     }).sort((a, b) => b.sc - a.sc);
     // known catalysts for the flagged companies (Tradier corporate calendar, beta; one request each, top 40)
-    for (const r of rows.slice(0, 40)) {
+    for (const r of rows.slice(0, src === 'tradier' ? 40 : 0)) {
       try {
         const j = await tradier(`beta/markets/fundamentals/calendars?symbols=${encodeURIComponent(r.s.replace('-', '.'))}`);
         const ev = optArr(j).flatMap((x) => optArr(x?.results)).flatMap((x) => optArr(x?.tables?.corporate_calendars)).map((c) => ({ d: String(c.begin_date_time || '').slice(0, 10), ev: String(c.event || '').slice(0, 60), ty: c.event_type }))
           .filter((c) => c.d >= asof && /earn|result|report/i.test(c.ev)).sort((a, b) => (a.d < b.d ? -1 : 1));
         if (ev[0]) r.er = ev[0].d;
       } catch (er) { if (er.fatal) break; }
-      if (!r.er) { const a = (SW.earn.get(r.s) || []).filter((x) => x.d >= asof).sort((x, y) => (x.d < y.d ? -1 : 1)); if (a[0]) r.er = a[0].d; }
     }
+    for (const r of rows) if (!r.er) { const a = (SW.earn.get(r.s) || []).filter((x) => x.d >= asof).sort((x, y) => (x.d < y.d ? -1 : 1)); if (a[0]) r.er = a[0].d; }
     conf.sort((a, b) => (b.prem || 0) - (a.prem || 0));
-    const d = { asof, at: Date.now(), final, why, n: done, bad, req: OPT.calls - c0, secs: Math.round((Date.now() - t0) / 1000), rule: { dte: [OPT_DTE0, OPT_DTE1], mny: 7, dl: 0.25, v: 200, prem: 5e4 }, rows, conf: conf.slice(0, 200), sum, src: 'Tradier' };
+    const d = { asof, at: Date.now(), final, why, n: done, bad, req: OPT.calls - c0, secs: Math.round((Date.now() - t0) / 1000), rule: { dte: [OPT_DTE0, OPT_DTE1], mny: 7, dl: 0.25, v: 200, prem: 5e4 }, rows, conf: conf.slice(0, 200), sum, src: src === 'tradier' ? 'Tradier' : 'Cboe (15-min delayed)' };
     try { fs.mkdirSync(path.join(OPT.dir, 'days'), { recursive: true }); } catch {}
     const iv = {}; for (const f of flags) if (f.iv != null) iv[f.o] = f.iv;
     try { fs.writeFileSync(path.join(OPT.dir, 'days', asof + '.json'), JSON.stringify({ asof, at: d.at, final, flag: flags.map(({ o, s, cp, k, e, v, oi, sd, prem }) => ({ o, s, cp, k, e, v, oi, sd, prem })), iv, base })); } catch {}
@@ -2211,17 +2230,18 @@ async function optScan(why) {
     try { fs.writeFileSync(path.join(OPT.dir, 'last.json'), JSON.stringify(d)); } catch {}
     OPT.d = d; OPT.at = d.at; OPT.err = null;
     out({ t: 'opt', ...d });
-    status('Options (Tradier)', bad > syms.length / 3 ? 'error' : 'ok', `${done} stocks · ${rows.length} with unusual far strikes · ${d.req} requests in ${Math.round(d.secs / 60)} min${final ? '' : ' · partial session'}` + (bad ? ` · ${bad} failing` : ''));
-  } catch (er) { OPT.err = er.message; status('Options (Tradier)', 'error', er.message); if (er.fatal) OPT.at = Date.now(); }
+    status('Options chains', bad > syms.length / 3 ? 'error' : 'ok', `${d.src} · ${done} stocks · ${rows.length} with unusual far strikes · ${d.req} requests in ${Math.round(d.secs / 60)} min${final ? '' : ' · partial session'}` + (bad ? ` · ${bad} failing` : ''));
+  } catch (er) { OPT.err = er.message; if (er.fatal && src === 'tradier') { OPT.tBad = true; status('Options chains', 'error', 'Tradier token rejected (' + er.message.slice(0, 60) + ') · next scan uses Cboe'); OPT.at = Date.now() - 15 * 60000; } else status('Options chains', 'error', er.message); }
   finally { OPT.busy = false; }
 }
 function startOpt() {
   try { fs.mkdirSync(path.join(OPT.dir, 'days'), { recursive: true }); } catch {}
   try { const d = JSON.parse(fs.readFileSync(path.join(OPT.dir, 'last.json'), 'utf8')); if (d?.rows) { OPT.d = d; OPT.at = d.at; out({ t: 'opt', ...d, cached: true }); } } catch {}
-  if (!CFG.tradierKey) { status('Options (Tradier)', 'off', 'add your Tradier token in Sources'); return; }
-  // one request at start so a bad token shows in Sources at once, not at the first scan
-  setTimeout(() => tradier('markets/clock').then((j) => status('Options (Tradier)', 'ok', `token ✓ · market ${j?.clock?.state || '?'} · ` + (OPT.d ? 'last scan ' + OPT.d.asof : 'first scan at ' + (CFG.optRunET || '14:00') + ' New York')))
-    .catch((e) => { OPT.err = e.message; status('Options (Tradier)', 'error', e.message); }), 20000);
+  const next = () => (OPT.d ? 'last scan ' + OPT.d.asof : 'first scan at ' + (CFG.optRunET || '14:00') + ' New York');
+  if (!CFG.tradierKey) status('Options chains', 'ok', 'Cboe (15-min delayed, no key) · ' + next());
+  // one request at start so a bad Tradier token shows in Sources at once; Cboe takes over when it is rejected
+  else setTimeout(() => tradier('markets/clock').then((j) => status('Options chains', 'ok', `Tradier token ✓ · market ${j?.clock?.state || '?'} · ` + next()))
+    .catch((e) => { if (e.fatal) OPT.tBad = true; status('Options chains', e.fatal ? 'ok' : 'error', (e.fatal ? 'Tradier token rejected · using Cboe (15-min delayed) · ' : e.message + ' · ') + next()); }), 20000);
   const [h0, m0] = String(CFG.optRunET || '14:00').split(':').map(Number), mid = (h0 || 14) * 60 + (m0 || 0);
   const due = () => { if (OPT.busy) return null; const e = etNow(); if (!e.wk) return null; const d = OPT.d, age = Date.now() - OPT.at;
     if (e.hm >= 16 * 60 + 15 && (!d || d.asof < e.d || !d.final) && age > 20 * 60000) return 'close';

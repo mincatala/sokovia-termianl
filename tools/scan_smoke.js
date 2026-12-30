@@ -45,7 +45,7 @@ const mockFetch = async (u, o) => {
 };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'opt-'));
 const outs = [], sts = [];
-const env = { CFG: { tradierKey: 'test-token', optN: 30 }, DIR: tmp, path, fs, sleep: (ms) => new Promise((r) => setTimeout(r, ms)), nfetch: mockFetch, status: (a, b, c) => sts.push([a, b, c]), out: (m) => outs.push(m),
+const env = { getJSON: async () => { throw new Error('no getJSON'); }, CFG: { tradierKey: 'test-token', optN: 30 }, DIR: tmp, path, fs, sleep: (ms) => new Promise((r) => setTimeout(r, ms)), nfetch: mockFetch, status: (a, b, c) => sts.push([a, b, c]), out: (m) => outs.push(m),
   SW: { univ: SYMS.map((s) => ({ s, n: 'Company ' + s, sec: 'Technology', mc: 12.3 })), earn: new Map([['T03', [{ d: '2027-05-01' }]]]) }, etNow: () => ({ d: day ? '2026-12-30' : '2026-12-29', hm: 16 * 60 + 30, wk: true }) };
 const run = new Function(...Object.keys(env), blk + '\nreturn { optScan, OPT };')(...Object.values(env));
 (async () => {
@@ -66,6 +66,18 @@ const run = new Function(...Object.keys(env), blk + '\nreturn { optScan, OPT };'
   day = 1; await run.optScan('close');
   const d1 = outs.filter((m) => m.t === 'opt').pop(), C = new Map((d1.conf || []).map((c) => [c.s, c]));
   ok(C.get('T03')?.r >= 0.5 && C.get('T07')?.r <= 0.1, 'day 2: T03 opened (OI +3,600 on 4,000), T07 closed or day trade');
+  // the same detector on Cboe's delayed chain (no token): one request per stock, every expiry in one answer
+  const cb = []; let cbCalls = 0;
+  const cbJSON = async (u, o) => { cbCalls++; ok(/cdn\.cboe\.com\/api\/global\/delayed_quotes\/options\/T\d\d\.json$/.test(u) && o.headers.Referer, 'Cboe URL and headers');
+    const s = /options\/(T\d\d)\.json/.exec(u)[1]; day = 0;
+    const opts = EXP.flatMap((e) => chain(s, e).map((x) => ({ option: x.symbol, bid: x.bid, ask: x.ask, last_trade_price: x.last, volume: x.volume, open_interest: x.open_interest, iv: x.greeks.mid_iv, delta: x.greeks.delta })));
+    return { data: { symbol: s, current_price: PX[s], price_change_percent: -0.8, options: opts } }; };
+  const env2 = { ...env, CFG: { optN: 30 }, DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'optc-')), out: (m) => cb.push(m), getJSON: cbJSON, nfetch: async () => { throw new Error('Tradier must not be called'); } };
+  const run2 = new Function(...Object.keys(env2), blk + '\nreturn { optScan, OPT };')(...Object.values(env2));
+  await run2.optScan('close'); const dc = cb.filter((m) => m.t === 'opt').pop(), RC = new Map((dc?.rows || []).map((r) => [r.s, r]));
+  ok(dc && /Cboe/.test(dc.src) && dc.n === 30 && cbCalls === 30, 'Cboe: 30 stocks, one request each (' + cbCalls + ')');
+  ok(RC.get('T03')?.dir > 0.4 && RC.get('T07')?.dir < -0.4 && RC.get('T11')?.top[0].sd === 'sell' && !RC.has('T12'), 'Cboe: same flags as Tradier');
+  ok(RC.get('T03')?.er === '2027-05-01', 'Cboe: catalyst from the Nasdaq calendar');
   console.log('engine: ' + calls + ' mock requests in ' + Math.round((Date.now() - t0) / 1000) + ' s');
   // ---------- 2) page ----------
   const site = fs.mkdtempSync(path.join(os.tmpdir(), 'site-'));
