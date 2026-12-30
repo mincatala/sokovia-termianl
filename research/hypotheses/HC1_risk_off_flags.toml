@@ -1,0 +1,19 @@
+id = "HC1_risk_off_flags"
+title = "Cut S&P exposure while the crash-size flags are on (VIX backwardation, claims spike, credit widening)"
+hypothesis = """House of Arbitrage library, tested as a theory check on 30 Dec 2026 (edge board 26): VIX above VIX3M,
+the 4-week average of initial claims up more than 15 % in 13 weeks, and the BAA-10y spread up 0.35 pp in 63 days
+mark larger S&P drawdowns ahead. Rule: hold SPY at 1, cut to 0.5 or 0 while any flag of the set is on, back to 1
+when all are off. It beats SPY held at the rule's own past average exposure, net of costs, out of sample."""
+rationale = """What CTAs and risk-parity funds do: cut gross when risk jumps. Payer: none, a risk-timing rule. The theory
+check found the flags predict the size of moves, not lower returns (forward returns were higher with them on), so
+the prior is low (~10 %). H32 (variance-scaled SPY) was already rejected."""
+payer = "none: risk timing (judged against same-exposure SPY)"
+data = ["hist_yahoo_daily SPY adjusted", "hist_yahoo_vol ^VIX ^VIX3M (known 15 min after the SPY close: used one day later)", "hist_fred_weekly ICSA (tk = release)", "hist_fred_extra BAA10Y"]
+universe = ["SPY"]
+bar = "1d, 2006-07+"
+horizons_bars = [1]
+grid = "Flag set {vix} / {vix, claims} / {vix, claims, credit} x cut 0.5 / 1.0 (6 configs)."
+costs = "ETF 2 bp a side on every change"
+benchmark = "SPY held with the rule's own past average exposure (timing skill only)"
+kill = "OOS net excess Sharpe <= 0 or any gate check failed: rejected, no variants."
+registered = "2026-12-30"
