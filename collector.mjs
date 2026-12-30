@@ -2319,9 +2319,9 @@ async function sectLoad() {
 
 
 
-/* ---------- CHAT: free models for the terminal's ASK panel (local Ollama or OpenAI-compatible APIs: Groq, Gemini, custom). Keys stay in config.json on this PC ---------- */
+/* ---------- CHAT: free models for the terminal's ASK panel (SOKO uses Gemini; Groq, local Ollama and custom OpenAI-compatible APIs stay available). Keys stay in config.json on this PC ---------- */
 const LLMC = new Map();
-const LLMP = { groq: ['https://api.groq.com/openai/v1', 'groqKey', 'groqModel', 'openai/gpt-oss-120b'], gemini: ['https://generativelanguage.googleapis.com/v1beta/openai', 'geminiKey', 'geminiModel', 'gemini-3.8-flash'], custom: [null, 'llmKey', 'llmModel', ''] };
+const LLMP = { groq: ['https://api.groq.com/openai/v1', 'groqKey', 'groqModel', 'openai/gpt-oss-120b'], gemini: ['https://generativelanguage.googleapis.com/v1beta/openai', 'geminiKey', 'geminiModel', 'gemini-4-hydrogen', ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']], custom: [null, 'llmKey', 'llmModel', ''] };
 async function llmChat(c) {
   const send = (o) => out({ t: 'llm', id: c.id, ...o });
   try {
@@ -2335,7 +2335,10 @@ async function llmChat(c) {
       const P = LLMP[c.prov]; if (!P) throw new Error('Unknown provider ' + c.prov);
       const base = (P[0] || CFG.llmBase || '').replace(/\/$/, ''), key = CFG[P[1]], model = CFG[P[2]] || P[3];
       if (!base || !key || !model) throw new Error('Missing ' + (!key ? 'API key' : !model ? 'model' : 'base URL') + ' for ' + c.prov + ': add it in Sources and keys, then save.');
-      url = base + '/chat/completions'; headers.Authorization = 'Bearer ' + key; body = { model, messages: c.messages, stream: true, temperature: 0.3, max_tokens: c.maxTokens || 1400 }; if (/gpt-oss/.test(model)) body.reasoning_effort = 'low'; kind = 'oai';
+      url = base + '/chat/completions'; headers.Authorization = 'Bearer ' + key; body = { model, messages: c.messages, stream: true, temperature: 0.3, max_tokens: c.maxTokens || 1400 }; if (/gpt-oss/.test(model)) body.reasoning_effort = 'low';
+      // Gemini thinks before it answers and the thinking counts as output: give it room, medium effort (enough to reason, keeps the free quota)
+      if (c.prov === 'gemini') { body.max_tokens = Math.max(body.max_tokens, 12000); body.reasoning_effort = 'medium'; delete body.temperature; }
+      kind = 'oai';
     }
     const ctl = new AbortController(); LLMC.set(c.id, ctl); const to = setTimeout(() => ctl.abort(), 180000);
     let r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: ctl.signal });
@@ -2346,12 +2349,21 @@ async function llmChat(c) {
         let ids = [];
         try { const lr = await fetch(url.replace(/\/chat\/completions$/, '/models'), { headers }); const lj = await lr.json(); ids = (lj.data || lj.models || []).map((m) => String(m.id || m.name || '').replace(/^models\//, '')).filter(Boolean); } catch {}
         const chat = ids.filter((m) => !/whisper|tts|guard|embed|vision-preview|audio|image|moderation|distil/i.test(m));
-        const pref = [/gpt-oss-120b/, /llama-4-maverick/, /llama-3\.3-70b/, /qwen3-32b|qwen-?3/, /kimi|deepseek/, /llama-4-scout/, /gemini-.*flash(?!-lite)/, /gemini/, /gpt-oss-20b/, /70b/, /.*/];
+        const pref = [/gpt-oss-120b/, /llama-4-maverick/, /llama-3\.3-70b/, /qwen3-32b|qwen-?3/, /kimi|deepseek/, /llama-4-scout/, /gemini-4/, /gemini-.*flash(?!-lite)/, /gemini/, /gpt-oss-20b/, /70b/, /.*/];
         const pick = pref.map((rx) => chat.find((m) => rx.test(m))).find(Boolean);
         if (!pick) throw new Error('HTTP ' + r.status + ' · model not available and the model list could not be read · ' + t0.replace(/\s+/g, ' ').slice(0, 200));
         body.model = pick; r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: ctl.signal });
         if (r.ok) send({ note: 'Model changed to ' + pick + ' (the configured one is not available for this key). Available: ' + chat.slice(0, 12).join(', ') });
       } else { throw new Error('HTTP ' + r.status + ' · ' + t0.replace(/\s+/g, ' ').slice(0, 300)); }
+    }
+    // Gemini free tier: when the model's quota (per minute or per day) runs out, go down the list of lighter free models instead of waiting
+    if (r.status === 429 && c.prov === 'gemini') {
+      for (const fb of (LLMP.gemini[4] || []).filter((m) => m !== body.model)) {
+        const t0 = await r.text().catch(() => ''); body.model = fb;
+        r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: ctl.signal });
+        if (r.ok) { send({ note: 'Free quota of the main model used up' + (/day/i.test(t0) ? ' for today' : '') + ': answering with ' + fb }); break; }
+        if (r.status !== 429 && r.status !== 404) break;
+      }
     }
     if (r.status === 429) { const t = await r.text().catch(() => ''); const w = Math.min(40, Math.ceil(+((/try again in ([\d.]+)s/i.exec(t) || [])[1] || 12)) + 1); send({ note: 'Free-tier rate limit: retrying in ' + w + ' s' }); send({ text: '⏳ Free-tier limit reached: retrying in ' + w + ' s…' }); await sleep(w * 1000); r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: ctl.signal }); }
     if (!r.ok) { const t = await r.text().catch(() => ''); throw new Error('HTTP ' + r.status + ' · ' + t.replace(/\s+/g, ' ').slice(0, 300)); }
@@ -3083,6 +3095,6 @@ else {
   setTimeout(hlUniverse, 8000); setInterval(hlUniverse, 5 * 60000);
   setInterval(scan, 60000); setTimeout(scan, 25000);
   detectOllama().then(aiLoop);
-  { const k = (x) => (x ? 'key ✓' : 'no key'); status('SOKO (Groq)', CFG.groqKey ? 'ok' : 'off', CFG.groqKey ? 'key ✓ · model ' + (CFG.groqModel || 'automatic') : 'add the free Groq key in Sources'); }
+  { const k = (x) => (x ? 'key ✓' : 'no key'); status('SOKO (Gemini)', CFG.geminiKey ? 'ok' : 'off', CFG.geminiKey ? 'key ✓ · model ' + (CFG.geminiModel || LLMP.gemini[3]) : 'add the free Gemini key (aistudio.google.com/apikey) in Sources'); }
 }
 process.stdin.on('end', () => process.exit(0));
