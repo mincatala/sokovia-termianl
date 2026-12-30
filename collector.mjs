@@ -2082,7 +2082,7 @@ function startSwu() {
   setInterval(() => { if (due()) swUniv(); }, 60 * 60000);
 }
 /* ---------- OPTIONS POSITIONING (v65, Pau 30 Dec): unusual far-strike positioning, 30+ days, from Cboe or Tradier ----------
-   Source: Cboe's free 15-min delayed chain (no key, one request per stock) unless Pau's Tradier token works (then Tradier).
+   Source, first that works: Alpaca (Pau's keys), Tradier (his token), Cboe's free 15-min delayed chain (no key).
    Replaces the stock scanner. Pau's own Tradier brokerage token (Sources › tradierKey, saved only in config.json on this PC)
    is the only key that calls Tradier; the page shares the result as live/opt, so other readers never call Tradier themselves.
    Gentle on the API (Pau: a ban is a real risk): one request at a time, ≥ OPT_GAP ms apart (≤ 60/min against Tradier's 120),
@@ -2119,6 +2119,51 @@ async function tradier(p, body) {
   }
   throw new Error('Tradier kept refusing (429/5xx)');
 }
+// Alpaca (Pau's own keys in Sources: alpacaKey + alpacaSecret, saved only in config.json). Open interest from the contracts
+// endpoint (trading API: paper-api for PK… keys, api for live keys; OI = prior close, `open_interest_date`), volume, last
+// trade, quote, greeks and IV from the options snapshots (market-data API, feed=indicative on the free plan). Same shape as
+// Tradier's options so one detector serves every source. Gap ALP_GAP (≤ 150 a minute against Alpaca's 200).
+const ALP_DATA = 'https://data.alpaca.markets', ALP_GAP = 400;
+const alpTrade = () => (/^PK/.test(String(CFG.alpacaKey || '')) ? 'https://paper-api.alpaca.markets' : 'https://api.alpaca.markets');
+async function alpaca(u) {
+  for (let a = 0; a < 4; a++) {
+    const w = Math.max(OPT.last + ALP_GAP - Date.now(), OPT.pause - Date.now(), 0); if (w) await sleep(w);
+    OPT.last = Date.now(); OPT.calls++;
+    let r;
+    try { r = await nfetch(u, { headers: { 'APCA-API-KEY-ID': String(CFG.alpacaKey).trim(), 'APCA-API-SECRET-KEY': String(CFG.alpacaSecret).trim(), Accept: 'application/json' }, signal: AbortSignal.timeout(30000) }); }
+    catch (e) { await sleep(3000 * (a + 1)); if (a === 3) throw e; continue; }
+    const rem = +r.headers.get('x-ratelimit-remaining'), rs = +r.headers.get('x-ratelimit-reset');
+    if (isFinite(rem) && rem < 10 && rs > 0) OPT.pause = rs * 1000 + 1000;
+    if (r.status === 401 || r.status === 403) { const t = await r.text().catch(() => ''); const e = new Error('HTTP ' + r.status + ' (Alpaca keys rejected or no options data) ' + t.slice(0, 80)); e.fatal = true; throw e; }
+    if (r.status === 429) { OPT.pause = Date.now() + 61000; continue; }
+    if (r.status >= 500) { await sleep(5000 * (a + 1)); continue; }
+    if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text().catch(() => '')).slice(0, 80));
+    return r.json();
+  }
+  throw new Error('Alpaca kept refusing (429/5xx)');
+}
+async function optAlpaca(sym, asof) {
+  const d0 = new Date(Date.parse(asof + 'T00:00:00Z') + OPT_DTE0 * 864e5).toISOString().slice(0, 10), d1 = new Date(Date.parse(asof + 'T00:00:00Z') + OPT_DTE1 * 864e5).toISOString().slice(0, 10);
+  const C = new Map(); let tok = null, n = 0;
+  do {
+    const j = await alpaca(`${alpTrade()}/v2/options/contracts?underlying_symbols=${encodeURIComponent(sym)}&expiration_date_gte=${d0}&expiration_date_lte=${d1}&status=active&limit=10000${tok ? '&page_token=' + encodeURIComponent(tok) : ''}`);
+    for (const c of j?.option_contracts || []) C.set(c.symbol, c); tok = j?.next_page_token; n++;
+  } while (tok && n < 5);
+  const byE = new Map(); tok = null; n = 0;
+  do {
+    const j = await alpaca(`${ALP_DATA}/v1beta1/options/snapshots/${encodeURIComponent(sym)}?feed=indicative&limit=1000&expiration_date_gte=${d0}&expiration_date_lte=${d1}${tok ? '&page_token=' + encodeURIComponent(tok) : ''}`);
+    for (const [k, v] of Object.entries(j?.snapshots || {})) {
+      const m = /(\d{2})(\d{2})(\d{2})([CP])(\d{8})$/.exec(k); if (!m) continue;
+      const e = `20${m[1]}-${m[2]}-${m[3]}`, c = C.get(k); if (!byE.has(e)) byE.set(e, []);
+      // dailyBar is today's session; before the first trade of the day it is yesterday's, so volume counts only on its own date
+      const bar = v?.dailyBar, today = bar?.t && String(bar.t).slice(0, 10) === asof;
+      byE.get(e).push({ symbol: k, option_type: m[4] === 'C' ? 'call' : 'put', strike: c ? +c.strike_price : +m[5] / 1000, bid: +(v?.latestQuote?.bp || 0), ask: +(v?.latestQuote?.ap || 0), last: +(v?.latestTrade?.p || 0), volume: today ? +(bar.v || 0) : 0, open_interest: +(c?.open_interest || 0), greeks: { delta: v?.greeks?.delta != null ? +v.greeks.delta : null, mid_iv: v?.impliedVolatility > 0 ? +v.impliedVolatility : null } });
+    }
+    tok = j?.next_page_token; n++;
+  } while (tok && n < 8);
+  if (!byE.size) throw new Error('empty chain');
+  return byE;
+}
 // Cboe's free delayed chain (the same CDN the GEX screen reads from the PC): one request per stock, every expiry.
 // Normalised to Tradier's option shape so one detector serves both sources.
 async function optCboe(sym) {
@@ -2146,7 +2191,7 @@ function optDays() { try { return fs.readdirSync(path.join(OPT.dir, 'days')).fil
 function optReadDay(f) { try { return JSON.parse(fs.readFileSync(path.join(OPT.dir, 'days', f), 'utf8')); } catch { return null; } }
 async function optScan(why) {
   if (OPT.busy) return;
-  const src = CFG.tradierKey && !OPT.tBad ? 'tradier' : 'cboe';
+  const src = CFG.alpacaKey && CFG.alpacaSecret && !OPT.aBad ? 'alpaca' : CFG.tradierKey && !OPT.tBad ? 'tradier' : 'cboe';
   OPT.busy = true; const t0 = Date.now(), c0 = OPT.calls, e = etNow(), asof = e.d, final = !e.wk || e.hm >= 16 * 60 + 15 || e.hm < 9 * 60 + 30;
   try {
     const N = Math.max(20, Math.min(600, +CFG.optN || OPT_N));
@@ -2157,6 +2202,10 @@ async function optScan(why) {
     const syms = [...new Set([...extra, ...(SW.univ ? SW.univ.slice(0, N).map((u) => u.s) : OPT_FALLBACK)])].slice(0, N + extra.length);
     // underlying quotes, 150 per request (Tradier only; Cboe's chain carries its own underlying)
     const Q = new Map();
+    if (src === 'alpaca') for (let i = 0; i < syms.length; i += 100) {
+      const j = await alpaca(`${ALP_DATA}/v2/stocks/snapshots?symbols=${encodeURIComponent(syms.slice(i, i + 100).map((s) => s.replace('-', '.')).join(','))}&feed=iex`);
+      for (const [k, v] of Object.entries(j || {})) { const last = +(v?.latestTrade?.p || v?.dailyBar?.c || 0), pc = +(v?.prevDailyBar?.c || 0); if (last > 0) Q.set(k.replace('.', '-'), { last, change_percentage: pc ? (last / pc - 1) * 100 : null, average_volume: null, description: '' }); }
+    }
     for (let i = 0; src === 'tradier' && i < syms.length; i += 150) {
       const j = await tradier('markets/quotes', 'symbols=' + encodeURIComponent(syms.slice(i, i + 150).map((s) => s.replace('-', '.')).join(',')) + '&greeks=false');
       for (const q of optArr(j?.quotes?.quote)) if (q?.symbol && q.last > 0) Q.set(String(q.symbol).replace('.', '-'), q);
@@ -2166,11 +2215,12 @@ async function optScan(why) {
     const prevMap = new Map((prev?.flag || []).map((f) => [f.o, f]));
     const flags = [], base = {}, sum = [], conf = []; let bad = 0, done = 0;
     for (const s of syms) {
-      let q = Q.get(s); if (src === 'tradier' && !q) { bad++; continue; }
+      let q = Q.get(s); if (src !== 'cboe' && !q) { bad++; continue; }
       const ts = s.replace('-', '.');
       try {
         let E, byE = null;
         if (src === 'tradier') E = optPickExp(optArr((await tradier(`markets/options/expirations?symbol=${encodeURIComponent(ts)}&includeAllRoots=true&strikes=false`))?.expirations?.date), asof);
+        else if (src === 'alpaca') { byE = await optAlpaca(ts, asof); E = optPickExp([...byE.keys()].sort(), asof); }
         else { const c = await optCboe(ts); q = c.q; byE = c.byE; E = optPickExp([...byE.keys()].sort(), asof); }
         const S0 = +q.last; if (!(S0 > 0)) throw new Error('no price');
         let cv = 0, pv = 0, far = 0, cp = 0, pp = 0; const local = [];
@@ -2226,7 +2276,7 @@ async function optScan(why) {
     }
     for (const r of rows) if (!r.er) { const a = (SW.earn.get(r.s) || []).filter((x) => x.d >= asof).sort((x, y) => (x.d < y.d ? -1 : 1)); if (a[0]) r.er = a[0].d; }
     conf.sort((a, b) => (b.prem || 0) - (a.prem || 0));
-    const d = { asof, at: Date.now(), final, why, n: done, bad, req: OPT.calls - c0, secs: Math.round((Date.now() - t0) / 1000), rule: { dte: [OPT_DTE0, OPT_DTE1], mny: 7, dl: 0.25, v: 200, prem: 5e4 }, rows, conf: conf.slice(0, 200), sum, src: src === 'tradier' ? 'Tradier' : 'Cboe (15-min delayed)' };
+    const d = { asof, at: Date.now(), final, why, n: done, bad, req: OPT.calls - c0, secs: Math.round((Date.now() - t0) / 1000), rule: { dte: [OPT_DTE0, OPT_DTE1], mny: 7, dl: 0.25, v: 200, prem: 5e4 }, rows, conf: conf.slice(0, 200), sum, src: src === 'alpaca' ? 'Alpaca (OPRA indicative)' : src === 'tradier' ? 'Tradier' : 'Cboe (15-min delayed)' };
     try { fs.mkdirSync(path.join(OPT.dir, 'days'), { recursive: true }); } catch {}
     const iv = {}; for (const f of flags) if (f.iv != null) iv[f.o] = f.iv;
     try { fs.writeFileSync(path.join(OPT.dir, 'days', asof + '.json'), JSON.stringify({ asof, at: d.at, final, flag: flags.map(({ o, s, cp, k, e, v, oi, sd, prem }) => ({ o, s, cp, k, e, v, oi, sd, prem })), iv, base })); } catch {}
@@ -2235,14 +2285,16 @@ async function optScan(why) {
     OPT.d = d; OPT.at = d.at; OPT.err = null;
     out({ t: 'opt', ...d });
     status('Options chains', bad > syms.length / 3 ? 'error' : 'ok', `${d.src} · ${done} stocks · ${rows.length} with unusual far strikes · ${d.req} requests in ${Math.round(d.secs / 60)} min${final ? '' : ' · partial session'}` + (bad ? ` · ${bad} failing` : ''));
-  } catch (er) { OPT.err = er.message; if (er.fatal && src === 'tradier') { OPT.tBad = true; status('Options chains', 'error', 'Tradier token rejected (' + er.message.slice(0, 60) + ') · next scan uses Cboe'); OPT.at = Date.now() - 15 * 60000; } else status('Options chains', 'error', er.message); }
+  } catch (er) { OPT.err = er.message; if (er.fatal && src !== 'cboe') { OPT[src === 'alpaca' ? 'aBad' : 'tBad'] = true; status('Options chains', 'error', (src === 'alpaca' ? 'Alpaca keys' : 'Tradier token') + ' rejected (' + er.message.slice(0, 60) + ') · next scan uses the next source'); OPT.at = Date.now() - 15 * 60000; } else status('Options chains', 'error', er.message); }
   finally { OPT.busy = false; }
 }
 function startOpt() {
   try { fs.mkdirSync(path.join(OPT.dir, 'days'), { recursive: true }); } catch {}
   try { const d = JSON.parse(fs.readFileSync(path.join(OPT.dir, 'last.json'), 'utf8')); if (d?.rows) { OPT.d = d; OPT.at = d.at; out({ t: 'opt', ...d, cached: true }); } } catch {}
   const next = () => (OPT.d ? 'last scan ' + OPT.d.asof : 'first scan at ' + (CFG.optRunET || '14:00') + ' New York');
-  if (!CFG.tradierKey) status('Options chains', 'ok', 'Cboe (15-min delayed, no key) · ' + next());
+  if (CFG.alpacaKey && CFG.alpacaSecret) setTimeout(() => alpaca(`${ALP_DATA}/v2/stocks/snapshots?symbols=SPY&feed=iex`).then(() => status('Options chains', 'ok', 'Alpaca keys ✓ · ' + next()))
+    .catch((e) => { if (e.fatal) OPT.aBad = true; status('Options chains', e.fatal ? 'error' : 'error', (e.fatal ? 'Alpaca keys rejected · falls back to ' + (CFG.tradierKey ? 'Tradier' : 'Cboe') + ' · ' : e.message + ' · ') + next()); }), 15000);
+  else if (!CFG.tradierKey) status('Options chains', 'ok', 'Cboe (15-min delayed, no key) · ' + next());
   // one request at start so a bad Tradier token shows in Sources at once; Cboe takes over when it is rejected
   else setTimeout(() => tradier('markets/clock').then((j) => status('Options chains', 'ok', `Tradier token ✓ · market ${j?.clock?.state || '?'} · ` + next()))
     .catch((e) => { if (e.fatal) OPT.tBad = true; status('Options chains', e.fatal ? 'ok' : 'error', (e.fatal ? 'Tradier token rejected · using Cboe (15-min delayed) · ' : e.message + ' · ') + next()); }), 20000);

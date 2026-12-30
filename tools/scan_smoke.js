@@ -1,99 +1,143 @@
-// Smoke test for ANALYSIS › Stock scanner (#scan) without the desktop engine.
-// Copies the site to a temp folder, exposes an eval hook in the main script's block scope, feeds a synthetic {t:'swu'}
-// table (600 stocks, five setups, 141 sessions of counts) and a {t:'swbar'} candle set, then checks the Brain read,
-// the filters, sorting, the detail panel, the Brain › MOVES line and the slim shared copy, with no console errors.
+// Smoke test for ANALYSIS › Options positioning (#scan) without the desktop engine.
+// 1) Engine: runs collector.mjs's optScan against a mock Tradier (quotes, expirations, chains with greeks, calendars) in a
+//    sandbox, twice on two sessions, and checks the flag rule, the side, the companies, the next-day open-interest check
+//    and that it stays under one request a second. 2) Page: feeds the engine's {t:'opt'} to the page and checks the tiles,
+//    filters, sort, the company panel, #scan/<ticker>, the S key and the slim shared copy, with no console errors.
 // Usage: node tools/scan_smoke.js [outDir]   (needs Playwright + Chromium; serves on port 8799)
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http');
 const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '..'), out = path.resolve(process.argv[2] || path.join(os.tmpdir(), 'scan-smoke'));
-const site = fs.mkdtempSync(path.join(os.tmpdir(), 'site-'));
-for (const f of fs.readdirSync(root)) if (/\.(html|js|json|png)$/.test(f)) fs.copyFileSync(path.join(root, f), path.join(site, f));
-const ip = path.join(site, 'index.html'); const html = fs.readFileSync(ip, 'utf8');
-const hook = 'window.__term={handle,S};';
-if (!html.includes(hook)) { console.error('hook anchor not found'); process.exit(1); }
-fs.writeFileSync(ip, html.replace(hook, hook + 'window.__ev=x=>eval(x);'));
-fs.mkdirSync(out, { recursive: true });
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png' };
-const srv = http.createServer((q, r) => { const f = path.join(site, decodeURIComponent(q.url.split('?')[0]).replace(/^\/+/, '') || 'index.html'); if (!f.startsWith(site) || !fs.existsSync(f)) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(8799);
 const fail = [], ok = (c, m) => { if (!c) fail.push(m); };
-// synthetic table in the engine's shape (collector.mjs swCompute)
+// ---------- 1) engine in a sandbox ----------
+const src = fs.readFileSync(path.join(root, 'collector.mjs'), 'utf8');
+// the real code, with the 1 s gap shortened to 50 ms so the test runs in seconds
+const blk = src.slice(src.indexOf('const OPT_GAP'), src.indexOf('function startOpt')).replace(/^const OPT_GAP = \d+/, 'const OPT_GAP = 50');
+ok(blk.length > 2000, 'optScan block found in collector.mjs');
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-const SET = ['brk', 'ep', 'vcp', 'pb', 'bd'], D = 141, days = [];
-for (let t = Date.UTC(2026, 5, 1); days.length < D; t += 864e5) { const w = new Date(t).getUTCDay(); if (w > 0 && w < 6) days.push(new Date(t).toISOString().slice(0, 10)); }
-const asof = days[D - 1], secs = ['Technology', 'Health Care', 'Industrials', 'Finance', 'Energy', 'Consumer Discretionary'];
-const cnt = Object.fromEntries(SET.map((k, j) => [k, days.map((_, i) => Math.round(4 + 6 * rnd() + (k === 'brk' && i === D - 1 ? 30 : 0) + (j === 3 ? 10 : 0)))]));
-const norm = Object.fromEntries(SET.map((k) => { const a = cnt[k].slice(0, -1).sort((x, y) => x - y); return [k, { med: a[a.length >> 1], mean: 7, sd: 2, p90: a[Math.floor(a.length * 0.9)] }]; }));
-const st = (m) => ({ n: 300, days: 120, mean: m, med: m - 0.2, hit: 52, ex: m / 2, t: 1.1 });
-const stats = Object.fromEntries(SET.map((k, j) => [k, { all: st(0.4 * (j - 1)), rg: st(0.3 * (j - 1)) }]));
-const rows = [], cand = Object.fromEntries(SET.map((k) => [k, []]));
-for (let i = 0; i < 600; i++) {
-  const s = 'T' + String(i).padStart(3, '0'), c = Math.round((10 + rnd() * 300) * 100) / 100, rs = 1 + Math.floor(rnd() * 99), sts = [];
-  if (i < 34) sts.push('brk'); else if (i < 40) sts.push('ep'); else if (i < 48) sts.push('vcp'); else if (i < 60) sts.push('pb'); else if (i < 66) sts.push('bd');
-  const L = {}; sts.forEach((k) => { L[k] = k === 'bd' ? [c * 0.99, c * 1.05, c * 0.87] : [c * 1.01, c * 0.95, c * 1.13, c * 0.9]; });
-  const er = i % 9 === 0 ? days[D - 3] : i % 7 === 0 ? '2027-01-04' : null;
-  rows.push({ s, n: 'Synthetic company ' + i, sec: secs[i % secs.length], ind: 'Industry ' + (i % 13), mc: Math.round(10 + rnd() * 900) / 10, c, ch: Math.round((rnd() - 0.5) * 600) / 100, gap: Math.round((rnd() - 0.4) * 80) / 10, rv: Math.round(rnd() * 40) / 10, rs, h52: -Math.round(rnd() * 400) / 10, atr: Math.round(rnd() * 60) / 10, adr: 3.2, rsi2: Math.round(rnd() * 100), rng: 9.5, tt: i % 3 ? 0 : 1, a50: i % 2, a200: i % 4 ? 1 : 0, dv: Math.round(5 + rnd() * 900), r1: 2.1, r3: -4.2, r6: 12.5, st: sts, L, nb: 400, ...(er ? { er, et: 'amc' } : {}) });
-  sts.forEach((k) => cand[k].push({ s, sc: Math.round(rnd() * 1000) / 10, k: Array.from({ length: 60 }, (_, j) => Math.round((c * (0.85 + 0.15 * j / 59 + (rnd() - 0.5) * 0.04)) * 100) / 100) }));
+const SYMS = Array.from({ length: 30 }, (_, i) => 'T' + String(i).padStart(2, '0'));
+const PX = Object.fromEntries(SYMS.map((s, i) => [s, 50 + i * 10]));
+const EXP = ['2027-01-08', '2027-01-15', '2027-02-19', '2027-03-19', '2027-04-16', '2027-06-18', '2027-09-17', '2027-12-17', '2028-01-21', '2028-06-16'];
+let day = 0, calls = 0; const tms = [];
+function chain(s, e) {
+  const S0 = PX[s], L = [];
+  for (let k = 0.6; k <= 1.41; k += 0.05) for (const t of ['call', 'put']) {
+    const K = Math.round(S0 * k * 100) / 100, otm = t === 'call' ? K / S0 - 1 : 1 - K / S0, dl = t === 'call' ? Math.max(0.02, 0.5 - otm * 2) : -Math.max(0.02, 0.5 - otm * 2);
+    const px = Math.max(0.2, S0 * 0.06 * (1 - Math.max(otm, 0) * 2.5)), bid = Math.round(px * 0.95 * 100) / 100, ask = Math.round(px * 1.05 * 100) / 100;
+    const o = { symbol: `${s}${e.replace(/-/g, '').slice(2)}${t[0].toUpperCase()}${String(Math.round(K * 1000)).padStart(8, '0')}`, option_type: t, strike: K, bid, ask, last: Math.round(px * 100) / 100, volume: Math.round(rnd() * 40), open_interest: 500 + Math.round(rnd() * 3000), greeks: { delta: dl, mid_iv: 0.35 + rnd() * 0.1 } };
+    // the planted bets: T03 far calls bought (Mar), T07 far puts bought (Jun), T11 big far calls sold (Apr); T03 opens for real next day
+    if (s === 'T03' && t === 'call' && e === '2027-03-19' && Math.abs(k - 1.25) < 0.01) { if (day === 0) { o.volume = 4000; o.open_interest = 300; o.last = ask; } else { o.volume = 50; o.open_interest = 3900; } }
+    if (s === 'T07' && t === 'put' && e === '2027-06-18' && Math.abs(k - 0.8) < 0.01) { o.volume = day ? 20 : 2500; o.open_interest = day ? 700 : 600; o.last = ask; }
+    if (s === 'T11' && t === 'call' && e === '2027-04-16' && Math.abs(k - 1.15) < 0.01) { o.volume = day ? 10 : 6000; o.open_interest = 1000; o.last = bid; }
+    if (s === 'T12' && t === 'call' && e === '2027-03-19' && Math.abs(k - 1.05) < 0.01) { o.volume = 9000; o.open_interest = 100; } // near the money: never a flag
+    L.push(o);
+  }
+  return L;
 }
-SET.forEach((k) => { cand[k].sort((a, b) => b.sc - a.sc); cand[k] = cand[k].slice(0, 12); cand[k].slice(8).forEach((x) => delete x.k); });
-const SWU = { t: 'swu', asof, at: Date.now(), univ: 600, n: rows.length, fwd: 10, days, spy: days.map((_, i) => 600 + i), b50: days.map(() => 55), b200: days.map(() => 61), cnt, norm, stats, cand, rg: { c: 740.2, s200: 700.1, up: 1, kf: 1 }, rows };
-const bars = []; { let p = 100; for (let i = 0; i < 130; i++) { const o = p, cl = p * (1 + (rnd() - 0.48) * 0.04); bars.push([days[Math.max(0, D - 130 + i)], o, Math.max(o, cl) * 1.01, Math.min(o, cl) * 0.99, cl, 1e6]); p = cl; } }
+const mockFetch = async (u, o) => {
+  calls++; tms.push(Date.now()); const U = new URL(u), q = Object.fromEntries(U.searchParams); let j;
+  ok(/^Bearer test-token$/.test(o.headers.Authorization), 'token sent as a Bearer header');
+  if (U.pathname === '/v1/markets/quotes') { const sy = decodeURIComponent(new URLSearchParams(o.body).get('symbols')).split(','); j = { quotes: { quote: sy.map((s) => ({ symbol: s, last: PX[s], change_percentage: 1.2, average_volume: 2e6, description: s + ' Inc' })) } }; }
+  else if (U.pathname === '/v1/markets/options/expirations') j = { expirations: { date: EXP } };
+  else if (U.pathname === '/v1/markets/options/chains') j = { options: { option: chain(q.symbol, q.expiration) } };
+  else if (U.pathname === '/beta/markets/fundamentals/calendars') j = [{ request: q.symbols, results: [{ tables: { corporate_calendars: q.symbols === 'T07' ? [{ begin_date_time: '2027-02-04', event: 'Q4 2026 Earnings Release', event_type: 8 }] : null } }] }];
+  else return { status: 404, ok: false, headers: new Map(), text: async () => 'nf' };
+  return { status: 200, ok: true, headers: { get: (h) => (h === 'x-ratelimit-available' ? '100' : null) }, text: async () => JSON.stringify(j) };
+};
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'opt-'));
+const outs = [], sts = [];
+const env = { getJSON: async () => { throw new Error('no getJSON'); }, CFG: { tradierKey: 'test-token', optN: 30, optBanks: false }, BK: { list: [] }, DIR: tmp, path, fs, sleep: (ms) => new Promise((r) => setTimeout(r, ms)), nfetch: mockFetch, status: (a, b, c) => sts.push([a, b, c]), out: (m) => outs.push(m),
+  SW: { univ: SYMS.map((s) => ({ s, n: 'Company ' + s, sec: 'Technology', mc: 12.3 })), earn: new Map([['T03', [{ d: '2027-05-01' }]]]) }, etNow: () => ({ d: day ? '2026-12-30' : '2026-12-29', hm: 16 * 60 + 30, wk: true }) };
+const run = new Function(...Object.keys(env), blk + '\nreturn { optScan, OPT };')(...Object.values(env));
 (async () => {
+  const t0 = Date.now();
+  run.OPT.last = 0; await run.optScan('close');
+  const d0 = outs.filter((m) => m.t === 'opt').pop();
+  ok(d0 && d0.n === 30, 'day 1: 30 stocks scanned (' + d0?.n + ')');
+  const R = new Map((d0?.rows || []).map((r) => [r.s, r]));
+  ok(R.has('T03') && R.get('T03').dir > 0.4 && R.get('T03').top[0].sd === 'buy' && R.get('T03').top[0].cp === 'C', 'T03: far calls bought, bullish');
+  ok(R.has('T07') && R.get('T07').dir < -0.4 && R.get('T07').top[0].cp === 'P', 'T07: far puts bought, bearish');
+  ok(R.has('T11') && R.get('T11').top[0].sd === 'sell' && R.get('T11').dir < 0, 'T11: far calls sold read as bearish');
+  ok(!R.has('T12'), 'near-the-money volume is not a flag');
+  ok(R.get('T07')?.er === '2027-02-04' && R.get('T03')?.er === '2027-05-01', 'catalyst dates from the Tradier calendar, then Nasdaq');
+  ok(d0.rows.every((r) => r.top.every((f) => f.dte >= 30 && f.mny >= 7 && f.v >= f.oi && f.prem >= 5e4)), 'every flag follows the rule');
+  ok(calls === d0.req && calls < 30 * 9, 'requests counted, ≤ 7 expiries per stock (' + calls + ')');
+  const gaps = tms.slice(1).map((t, i) => t - tms[i]); ok(Math.min(...gaps) >= 48 && /^const OPT_GAP = 1000,/m.test(src), 'requests spaced by OPT_GAP (1 s in the engine) (min gap ' + Math.min(...gaps) + ' ms)');
+  ok(fs.existsSync(path.join(tmp, 'opt', 'days', '2026-12-29.json')), 'day file written');
+  day = 1; await run.optScan('close');
+  const d1 = outs.filter((m) => m.t === 'opt').pop(), C = new Map((d1.conf || []).map((c) => [c.s, c]));
+  ok(C.get('T03')?.r >= 0.5 && C.get('T07')?.r <= 0.1, 'day 2: T03 opened (OI +3,600 on 4,000), T07 closed or day trade');
+  // the same detector on Cboe's delayed chain (no token): one request per stock, every expiry in one answer
+  const cb = []; let cbCalls = 0;
+  const cbJSON = async (u, o) => { cbCalls++; ok(/cdn\.cboe\.com\/api\/global\/delayed_quotes\/options\/T\d\d\.json$/.test(u) && o.headers.Referer, 'Cboe URL and headers');
+    const s = /options\/(T\d\d)\.json/.exec(u)[1]; day = 0;
+    const opts = EXP.flatMap((e) => chain(s, e).map((x) => ({ option: x.symbol, bid: x.bid, ask: x.ask, last_trade_price: x.last, volume: x.volume, open_interest: x.open_interest, iv: x.greeks.mid_iv, delta: x.greeks.delta })));
+    return { data: { symbol: s, current_price: PX[s], price_change_percent: -0.8, options: opts } }; };
+  const env2 = { ...env, CFG: { optN: 30, optBanks: false }, DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'optc-')), out: (m) => cb.push(m), getJSON: cbJSON, nfetch: async () => { throw new Error('Tradier must not be called'); } };
+  const run2 = new Function(...Object.keys(env2), blk + '\nreturn { optScan, OPT };')(...Object.values(env2));
+  await run2.optScan('close'); const dc = cb.filter((m) => m.t === 'opt').pop(), RC = new Map((dc?.rows || []).map((r) => [r.s, r]));
+  ok(dc && /Cboe/.test(dc.src) && dc.n === 30 && cbCalls === 30, 'Cboe: 30 stocks, one request each (' + cbCalls + ')');
+  ok(RC.get('T03')?.dir > 0.4 && RC.get('T07')?.dir < -0.4 && RC.get('T11')?.top[0].sd === 'sell' && !RC.has('T12'), 'Cboe: same flags as Tradier');
+  ok(RC.get('T03')?.er === '2027-05-01', 'Cboe: catalyst from the Nasdaq calendar');
+  // Alpaca: OI from the contracts endpoint, volume/quotes/greeks from the snapshots (two pages), stock price from the stock snapshots
+  const al = []; let alCalls = 0; const today = '2026-12-29';
+  const alFetch = async (u, o) => { alCalls++; const U = new URL(u); ok(o.headers['APCA-API-KEY-ID'] === 'PKTEST' && o.headers['APCA-API-SECRET-KEY'] === 'sec', 'Alpaca key headers');
+    const H = { get: () => null }; let j; day = 0;
+    if (U.pathname === '/v2/stocks/snapshots') { ok(U.host === 'data.alpaca.markets', 'stock snapshots host'); j = Object.fromEntries(U.searchParams.get('symbols').split(',').map((s) => [s, { latestTrade: { p: PX[s] }, prevDailyBar: { c: PX[s] / 1.01 } }])); }
+    else if (U.pathname === '/v2/options/contracts') { ok(U.host === 'paper-api.alpaca.markets', 'PK keys use the paper trading host'); const s = U.searchParams.get('underlying_symbols');
+      j = { option_contracts: EXP.flatMap((e) => chain(s, e).map((x) => ({ symbol: x.symbol, strike_price: String(x.strike), type: x.option_type, open_interest: String(x.open_interest), expiration_date: e }))), next_page_token: null }; }
+    else if (/^\/v1beta1\/options\/snapshots\//.test(U.pathname)) { const s = U.pathname.split('/').pop(), all = EXP.flatMap((e) => chain(s, e)), pg = U.searchParams.get('page_token') ? 1 : 0, half = all.slice(pg ? all.length / 2 : 0, pg ? all.length : all.length / 2);
+      j = { snapshots: Object.fromEntries(half.map((x) => [x.symbol, { latestTrade: { p: x.last }, latestQuote: { bp: x.bid, ap: x.ask }, dailyBar: { t: today + 'T05:00:00Z', v: x.volume }, greeks: { delta: x.greeks.delta }, impliedVolatility: x.greeks.mid_iv }])), next_page_token: pg ? null : 'p2' }; }
+    else return { status: 404, ok: false, headers: H, text: async () => 'nf' };
+    return { status: 200, ok: true, headers: H, json: async () => j, text: async () => JSON.stringify(j) }; };
+  const env3 = { ...env, CFG: { optN: 30, optBanks: false, alpacaKey: 'PKTEST', alpacaSecret: 'sec' }, DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'opta-')), out: (m) => al.push(m), nfetch: alFetch, etNow: () => ({ d: today, hm: 16 * 60 + 30, wk: true }) };
+  const run3 = new Function(...Object.keys(env3), blk.replace(/ALP_GAP = \d+/, 'ALP_GAP = 20') + '\nreturn { optScan, OPT };')(...Object.values(env3));
+  await run3.optScan('close'); const da = al.filter((m) => m.t === 'opt').pop(), RA = new Map((da?.rows || []).map((r) => [r.s, r]));
+  ok(da && /Alpaca/.test(da.src) && da.n === 30, 'Alpaca: 30 stocks (' + da?.n + ', ' + alCalls + ' requests)');
+  ok(RA.get('T03')?.dir > 0.4 && RA.get('T07')?.dir < -0.4 && RA.get('T11')?.top[0].sd === 'sell' && !RA.has('T12'), 'Alpaca: same flags as Tradier');
+  console.log('engine: ' + calls + ' mock requests in ' + Math.round((Date.now() - t0) / 1000) + ' s');
+  // ---------- 2) page ----------
+  const site = fs.mkdtempSync(path.join(os.tmpdir(), 'site-'));
+  for (const f of fs.readdirSync(root)) if (/\.(html|js|json|png)$/.test(f)) fs.copyFileSync(path.join(root, f), path.join(site, f));
+  const ip = path.join(site, 'index.html'); const html = fs.readFileSync(ip, 'utf8'), hook = 'window.__term={handle,S};';
+  if (!html.includes(hook)) { console.error('hook anchor not found'); process.exit(1); }
+  fs.writeFileSync(ip, html.replace(hook, hook + 'window.__ev=x=>eval(x);'));
+  fs.mkdirSync(out, { recursive: true });
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png' };
+  const srv = http.createServer((q, r) => { const f = path.join(site, decodeURIComponent(q.url.split('?')[0]).replace(/^\/+/, '') || 'index.html'); if (!f.startsWith(site) || !fs.existsSync(f)) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(8799);
+  // a bigger synthetic day for the page (engine shape), plus day 2's checks
+  const big = JSON.parse(JSON.stringify(d1)); big.rows = d0.rows.slice();
+  for (let i = 0; i < 140; i++) { const r = JSON.parse(JSON.stringify(d0.rows[i % d0.rows.length])); r.s = 'X' + String(i).padStart(3, '0'); r.n = 'Synthetic ' + i; r.sc = Math.round(rnd() * 900) / 100; r.tot = Math.round(rnd() * 5e6); r.dir = Math.round((rnd() * 2 - 1) * 100) / 100; r.er = i % 3 ? null : '2027-02-01'; big.rows.push(r); }
+  big.rows.sort((a, b) => b.sc - a.sc);
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1500, height: 1000 }, deviceScaleFactor: 1 }); const errs = [];
   p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); }); p.on('pageerror', (e) => errs.push('PAGEERR ' + e.message));
   const E = (c) => p.evaluate((c) => __ev(c), c);
   await p.goto('http://localhost:8799/index.html#scan'); await p.waitForTimeout(2500);
-  ok(/Stock scanner/.test(await p.locator('#sw-brain').innerText()), 'empty state before data');
-  await p.evaluate((m) => __term.handle(m), SWU); await p.waitForTimeout(500);
-  const br = await p.locator('#sw-brain').innerText();
-  ok(/setup of the day/i.test(br) && /Breakout to a 52-week high/.test(br), 'Brain picks the breakout (34 stocks, far above its median)');
-  ok(/Risk-on tape/.test(br), 'tape line');
-  ok(!/NaN|undefined|Infinity/.test(br), 'Brain block shows NaN/undefined');
-  ok(await p.locator('#sw-brain table').first().locator('tbody tr').count() === 5, 'five setups in the Brain table');
-  ok(await p.locator('#sw-brain table').nth(1).locator('tbody tr').count() === 8, 'eight candidates of the setup of the day');
-  ok(await p.locator('#sw-tbl tbody tr').count() === 120, 'scanner shows 120 rows first');
-  await p.screenshot({ path: path.join(out, 'scan.png'), fullPage: true });
-  // filters, search, sort, more
-  await p.locator('#sw-list [data-swf="ep"]').click(); await p.waitForTimeout(200);
-  ok(await p.locator('#sw-tbl tbody tr').count() === 6, 'filter: earnings or news gap = 6 rows');
-  await p.locator('#sw-list [data-swf="all"]').click(); await p.waitForTimeout(200);
-  await p.fill('#sw-q', 'T01'); await p.waitForTimeout(400);
-  ok(await p.locator('#sw-tbl tbody tr').count() === 10, 'search T01 = 10 rows');
-  await p.fill('#sw-q', ''); await p.waitForTimeout(400);
-  await p.locator('#sw-tbl th[data-swk="c"]').click(); await p.waitForTimeout(200);
-  const px = await p.locator('#sw-tbl tbody tr td:nth-child(4)').allInnerTexts(); const v = px.slice(0, 20).map((x) => +x.replace(/,/g, ''));
-  ok(v.every((x, i) => !i || v[i - 1] >= x), 'sort by price, descending');
-  await p.locator('#sw-tb [data-swmore]').click(); await p.waitForTimeout(200);
-  ok(await p.locator('#sw-tbl tbody tr').count() === 320, 'show more adds 200');
-  // detail panel, then candles from the engine
-  await p.locator('#sw-brain [data-sws]').first().click(); await p.waitForTimeout(300);
-  const pan = await p.locator('#sw-pan').innerText();
-  ok(/Trigger/.test(pan) && /Stop/.test(pan) && /2R target/.test(pan), 'panel shows the scenario levels');
-  const sel = await E('SWV.sel');
-  await p.evaluate(([s, b]) => __term.handle({ t: 'swbar', s, b }), [sel, bars]); await p.waitForTimeout(300);
-  ok(await p.locator('#sw-pan svg rect').count() >= 100, 'panel draws the daily candles');
-  ok(!/NaN|undefined/.test(await p.locator('#sw-pan').innerText()), 'panel shows NaN/undefined');
-  await p.locator('#sw-pan').screenshot({ path: path.join(out, 'scan-panel.png') });
-  // the shared copy stays under the database limit, and the Brain › MOVES line links here
-  const slim = await E('JSON.stringify(slimSwu(S.swu)).length'); ok(slim < 235e3, 'slim copy < 235 KB (' + slim + ')');
-  await p.evaluate(() => { location.hash = '#brain/moves'; }); await p.waitForTimeout(1500);
-  ok(/Stock scanner ›/.test(await p.locator('#br-mvq').innerText()), 'Brain › MOVES line to the scanner');
-  await p.evaluate(() => { location.hash = '#scan/T005'; }); await p.waitForTimeout(800);
-  ok(/T005/.test(await p.locator('#sw-pan').innerText()), '#scan/<ticker> opens its panel');
-  await p.keyboard.press('Escape'); await p.evaluate(() => { location.hash = '#today'; }); await p.waitForTimeout(600); await p.keyboard.press('s'); await p.waitForTimeout(600);
-  ok(await p.evaluate(() => location.hash) === '#scan', 'letter S opens the scanner');
-  // «Fits the regime» (SW1): risk-on tape, sector scores stubbed → the 24 long signals in XLK / XLI / XLE sectors
-  await E("(SWV._ssk = (S.sect?.at || 0) + '|' + (S.macro?.at || 0) + '|' + (S.mkt?.at || 0), SWV._ss = { XLK: 0.3, XLV: -0.2, XLI: 0.1, XLF: -0.4, XLE: 0, XLY: -0.1 }, swRender(), 1)");
-  await p.locator('#sw-list [data-swfit]').click(); await p.waitForTimeout(300);
-  ok(await p.locator('#sw-tbl tbody tr').count() === 24, 'fit filter: 24 rows');
-  ok(/Fits the regime: 24 of 54 stocks/.test(await p.locator('#sw-brain').innerText()), 'fit line in the Brain block');
-  const cs = await p.locator('#sw-brain table').nth(1).locator('tbody tr td:first-child b').allInnerTexts();
-  ok(cs.length > 0 && cs.every((t) => [0, 2, 4].includes(+t.slice(1) % 6)), 'fit filter: candidates only from fitting sectors');
-  ok(await p.evaluate(() => localStorage.getItem('swfit')) === '1', 'fit filter remembered');
-  await p.locator('#sw-tbl tbody tr').first().click(); await p.waitForTimeout(300);
-  ok(/Regime: fits/.test(await p.locator('#sw-pan').innerText()), 'panel says the stock fits');
-  await p.screenshot({ path: path.join(out, 'scan-fit.png'), fullPage: true });
-  await p.locator('#sw-list [data-swfit]').click(); await p.waitForTimeout(300);
-  ok(await p.locator('#sw-tbl tbody tr').count() === 120, 'fit filter off: back to 120 rows');
+  ok(/Options positioning/.test(await p.locator('#op-head').innerText()), 'empty state before data');
+  await p.evaluate((m) => __term.handle(m), { ...big, t: 'opt' }); await p.waitForTimeout(500);
+  const hd = await p.locator('#op-head').innerText();
+  ok(/Companies flagged/.test(hd) && /Without a known catalyst/.test(hd), 'tiles and the no-catalyst read');
+  ok(!/NaN|undefined|Infinity/.test(await p.locator('#v-scan').innerText()), 'screen shows NaN/undefined');
+  ok(await p.locator('#op-tb tbody tr').count() === 80, 'table shows 80 companies first');
+  ok(/opened/.test(await p.locator('#op-conf').innerText()), 'yesterday\'s flags table');
+  await p.screenshot({ path: path.join(out, 'options.png'), fullPage: true });
+  await p.locator('#op-list [data-opf="bull"]').click(); await p.waitForTimeout(200);
+  const nb = big.rows.filter((r) => r.dir >= 0.4).length; ok(await p.locator('#op-tb tbody tr').count() === Math.min(80, nb), 'filter bullish');
+  await p.locator('#op-list [data-opf="all"]').click(); await p.fill('#op-q', 'T0'); await p.waitForTimeout(400);
+  ok(await p.locator('#op-tb tbody tr').count() === d0.rows.filter((r) => /^T0/.test(r.s)).length, 'search');
+  await p.fill('#op-q', ''); await p.waitForTimeout(400);
+  await p.locator('#op-tb th[data-opk="tot"]').click(); await p.waitForTimeout(200);
+  const v = (await p.locator('#op-tb tbody tr td:nth-child(6)').allInnerTexts()).slice(0, 20).map((x) => parseFloat(x.replace(/,/g, '')) * (/M\$/.test(x) ? 1e6 : /k\$/.test(x) ? 1e3 : 1));
+  ok(v.every((x, i) => !i || v[i - 1] >= x), 'sort by premium, descending');
+  await p.locator('#op-tb [data-opmore]').click(); await p.waitForTimeout(200);
+  ok(await p.locator('#op-tb tbody tr').count() > 80, 'show more');
+  await p.evaluate(() => { location.hash = '#scan/T03'; }); await p.waitForTimeout(800);
+  const pan = await p.locator('#op-pan').innerText();
+  ok(/T03/.test(pan) && /bullish/.test(pan) && /opened/.test(pan), '#scan/T03 opens its panel with the next-day check');
+  ok(await p.locator('#op-pan svg rect').count() >= 1, 'strike chart drawn');
+  await p.locator('#op-pan').screenshot({ path: path.join(out, 'options-panel.png') });
+  const slim = await E('JSON.stringify(slimOpt(S.opt)).length'); ok(slim < 235e3, 'slim copy < 235 KB (' + slim + ')');
+  await p.evaluate(() => { location.hash = '#today'; }); await p.waitForTimeout(600); await p.keyboard.press('s'); await p.waitForTimeout(600);
+  ok(/^#scan/.test(await p.evaluate(() => location.hash)), 'letter S opens the options screen');
   ok(!errs.length, 'console errors: ' + errs.slice(0, 5).join(' | '));
   await b.close(); srv.close();
   fail.forEach((f) => console.log('FAIL ' + f));
