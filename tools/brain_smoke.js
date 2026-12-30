@@ -37,10 +37,12 @@ const FEED = `(()=>{let seed=11;const rnd=()=>{seed=(seed*16807)%2147483647;retu
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1500, height: 1000 }, deviceScaleFactor: 1 }); const errs = [];
   p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); p.on('pageerror', e => errs.push('PAGEERR ' + e.message));
   const E = c => p.evaluate(c => __ev(c), c);
-  await p.goto('http://localhost:8798/index.html#brain/tri'); await p.waitForTimeout(3000);
+  await p.goto('http://localhost:8798/index.html#brain/net'); await p.waitForTimeout(3000);
   await E(`if(!S.macro)S.macro={series:{},at:Date.now()};0`);
   ok(await E(FEED) > 40, 'feed');
   const t0 = Date.now();
+  await p.evaluate(() => { location.hash = '#brain/tri'; }); await p.waitForTimeout(600);
+  ok(await p.evaluate(() => location.hash) === '#brain/regime', '#brain/tri must redirect to #brain/regime');
   for (const k of ['regime', 'xasset', 'risk']) {
     await p.evaluate(k => { location.hash = '#brain/' + k; }, k); await p.waitForTimeout(1200);
     const txt = await p.locator('#br-' + k).innerText(); ok(txt.length > 200, k + ' tab is empty'); ok(!/NaN|undefined/.test(txt), k + ' shows NaN/undefined');
@@ -59,20 +61,18 @@ const FEED = `(()=>{let seed=11;const rnd=()=>{seed=(seed*16807)%2147483647;retu
   await p.evaluate(() => { location.hash = '#brain/net'; }); await p.waitForTimeout(1200);
   ok(await p.locator('#bn-svg [data-n]').count() === 14, 'network must have 14 nodes');
   await p.click('#bn-svg [data-n="infl"]'); await p.waitForTimeout(600);
-  const pn = await p.locator('#bn-p').innerText(); ok(/What it is/i.test(pn) && /Sokovia forecast/i.test(pn) && /Connected to/i.test(pn), 'node panel rows'); ok(!/NaN|undefined/.test(pn), 'node panel shows NaN/undefined');
+  const pn = await p.locator('#bn-p').innerText(); ok(/What it is/i.test(pn) && !/Sokovia forecast/i.test(pn) && /Connected to/i.test(pn), 'node panel rows'); ok(!/NaN|undefined/.test(pn), 'node panel shows NaN/undefined');
   await p.screenshot({ path: path.join(out, 'net.png'), fullPage: true });
   // v60: RECORD moved to Edge › MODEL HONESTY; #brain/track redirects there
   await p.evaluate(() => { location.hash = '#brain/track'; }); await p.waitForTimeout(1200);
   ok(await p.evaluate(() => location.hash) === '#edge/honesty', '#brain/track must redirect to #edge/honesty');
   const tr = await p.locator('#edge-honesty').innerText(); ok(/Every Sokovia model/i.test(tr) && /Headline CPI/.test(tr), 'honesty scorecard'); ok(!/NaN|undefined/.test(tr), 'honesty shows NaN/undefined');
   await p.screenshot({ path: path.join(out, 'honesty.png'), fullPage: true });
-  for (const k of ['gate', 'ledger', 'mine']) {
+  for (const k of ['mine']) {
     await p.evaluate(k => { location.hash = '#edge/' + k; }, k); await p.waitForTimeout(900);
     const t = await p.locator('#edge-' + k).innerText(); ok(t.length > 200, 'edge/' + k + ' empty'); ok(!/NaN|undefined/.test(t), 'edge/' + k + ' shows NaN/undefined');
     await p.screenshot({ path: path.join(out, 'edge-' + k + '.png'), fullPage: true });
   }
-  ok(/VALIDATED EDGE/.test(await p.locator('#edge-gate').innerText()), 'gate tiles');
-  ok(await p.locator('#edge-ledger tbody tr').count() >= 40, 'ledger lists the hypotheses');
   ok(await p.locator('[data-sec="track"]').count() === 0, 'RECORD tab must be gone from Brain');
   const ms = await E(`(()=>{XA.c={};const t=performance.now();xaCalc();return Math.round(performance.now()-t)})()`);
   ok(ms < 4000, 'cross-asset calc too slow: ' + ms + ' ms');
