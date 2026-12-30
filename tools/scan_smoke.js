@@ -78,6 +78,22 @@ const run = new Function(...Object.keys(env), blk + '\nreturn { optScan, OPT };'
   ok(dc && /Cboe/.test(dc.src) && dc.n === 30 && cbCalls === 30, 'Cboe: 30 stocks, one request each (' + cbCalls + ')');
   ok(RC.get('T03')?.dir > 0.4 && RC.get('T07')?.dir < -0.4 && RC.get('T11')?.top[0].sd === 'sell' && !RC.has('T12'), 'Cboe: same flags as Tradier');
   ok(RC.get('T03')?.er === '2027-05-01', 'Cboe: catalyst from the Nasdaq calendar');
+  // Alpaca: OI from the contracts endpoint, volume/quotes/greeks from the snapshots (two pages), stock price from the stock snapshots
+  const al = []; let alCalls = 0; const today = '2026-12-29';
+  const alFetch = async (u, o) => { alCalls++; const U = new URL(u); ok(o.headers['APCA-API-KEY-ID'] === 'PKTEST' && o.headers['APCA-API-SECRET-KEY'] === 'sec', 'Alpaca key headers');
+    const H = { get: () => null }; let j; day = 0;
+    if (U.pathname === '/v2/stocks/snapshots') { ok(U.host === 'data.alpaca.markets', 'stock snapshots host'); j = Object.fromEntries(U.searchParams.get('symbols').split(',').map((s) => [s, { latestTrade: { p: PX[s] }, prevDailyBar: { c: PX[s] / 1.01 } }])); }
+    else if (U.pathname === '/v2/options/contracts') { ok(U.host === 'paper-api.alpaca.markets', 'PK keys use the paper trading host'); const s = U.searchParams.get('underlying_symbols');
+      j = { option_contracts: EXP.flatMap((e) => chain(s, e).map((x) => ({ symbol: x.symbol, strike_price: String(x.strike), type: x.option_type, open_interest: String(x.open_interest), expiration_date: e }))), next_page_token: null }; }
+    else if (/^\/v1beta1\/options\/snapshots\//.test(U.pathname)) { const s = U.pathname.split('/').pop(), all = EXP.flatMap((e) => chain(s, e)), pg = U.searchParams.get('page_token') ? 1 : 0, half = all.slice(pg ? all.length / 2 : 0, pg ? all.length : all.length / 2);
+      j = { snapshots: Object.fromEntries(half.map((x) => [x.symbol, { latestTrade: { p: x.last }, latestQuote: { bp: x.bid, ap: x.ask }, dailyBar: { t: today + 'T05:00:00Z', v: x.volume }, greeks: { delta: x.greeks.delta }, impliedVolatility: x.greeks.mid_iv }])), next_page_token: pg ? null : 'p2' }; }
+    else return { status: 404, ok: false, headers: H, text: async () => 'nf' };
+    return { status: 200, ok: true, headers: H, json: async () => j, text: async () => JSON.stringify(j) }; };
+  const env3 = { ...env, CFG: { optN: 30, alpacaKey: 'PKTEST', alpacaSecret: 'sec' }, DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'opta-')), out: (m) => al.push(m), nfetch: alFetch, etNow: () => ({ d: today, hm: 16 * 60 + 30, wk: true }) };
+  const run3 = new Function(...Object.keys(env3), blk.replace(/ALP_GAP = \d+/, 'ALP_GAP = 20') + '\nreturn { optScan, OPT };')(...Object.values(env3));
+  await run3.optScan('close'); const da = al.filter((m) => m.t === 'opt').pop(), RA = new Map((da?.rows || []).map((r) => [r.s, r]));
+  ok(da && /Alpaca/.test(da.src) && da.n === 30, 'Alpaca: 30 stocks (' + da?.n + ', ' + alCalls + ' requests)');
+  ok(RA.get('T03')?.dir > 0.4 && RA.get('T07')?.dir < -0.4 && RA.get('T11')?.top[0].sd === 'sell' && !RA.has('T12'), 'Alpaca: same flags as Tradier');
   console.log('engine: ' + calls + ' mock requests in ' + Math.round((Date.now() - t0) / 1000) + ' s');
   // ---------- 2) page ----------
   const site = fs.mkdtempSync(path.join(os.tmpdir(), 'site-'));
