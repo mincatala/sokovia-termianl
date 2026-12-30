@@ -119,6 +119,14 @@ CLOCK[0] = dt.datetime(2026, 12, 30, 15, 30, tzinfo=dt.timezone.utc)      # Wedn
 st = M5.tick_v3(con, {"xyz:CL": 80.4})
 check("no retail entry in the EIA hour", st.get("why") == "EIA hour")
 
+# a stop jumped over fills at the price seen (market order), not at the stop level; catch-up on 5m bars does the same
+class _T: pass
+t = _T(); t.side, t.sl, t.tp, t.day, t.entry_t = "LONG", 79.9, 80.2, "2026-12-28", pd.Timestamp("2026-12-28 15:01")
+bars = pd.DataFrame({"t": [pd.Timestamp("2026-12-28 15:00"), pd.Timestamp("2026-12-28 15:05")], "open": [80.0, 79.7],
+                     "high": [80.1, 79.8], "low": [79.95, 79.6], "close": [80.0, 79.7]})
+x = M5._walk(t, bars, pd.Timedelta(minutes=5))
+check("catch-up: 5m bar opening past the stop fills at its open", x and x[2] == "stop" and abs(x[1] - 79.7) < 1e-9)
+
 # forward record: a v1.2 prediction is scored on its session (open of the 09:00 ET bar → close of the 14:00 ET bar)
 RP = importlib.import_module("run_paper")
 RP.now_utc = lambda: CLOCK[0]

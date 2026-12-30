@@ -177,8 +177,8 @@ def tick(con, mids, funding=None):
             hit = "stop" if px <= t.sl else "target" if px >= t.tp else None
         else:
             hit = "stop" if px >= t.sl else "target" if px <= t.tp else None
-        if hit:
-            _close(con, t, t.sl if hit == "stop" else t.tp, hit)
+        if hit:   # stop = market order: past the level (a jump between ticks) it fills at the price seen; target = limit at its level
+            _close(con, t, (min(px, t.sl) if t.side == "LONG" else max(px, t.sl)) if hit == "stop" else t.tp, hit)
         elif nown >= session_end(t.day):
             _close(con, t, px, "session end")
         elif funding and funding.get(t.coin) is not None and now.minute == 0:
@@ -420,10 +420,11 @@ def summary_book(con, mode, mids=None, extra=None):
 REPLAY = " · replayed"      # suffix on the reason of every exit rebuilt from 1h candles
 
 
-def _bars(con, coin, since):
-    d = con.execute("select t, open, high, low, close from hl_candles where coin=? and interval='1h' and t >= ? order by t",
-                    [coin, since]).df()
-    return d[d.t + pd.Timedelta(hours=1) <= pd.Timestamp(now_utc().replace(tzinfo=None))].reset_index(drop=True)   # finished bars
+def _bars(con, coin, since, interval="1h"):
+    d = con.execute("select t, open, high, low, close from hl_candles where coin=? and interval=? and t >= ? order by t",
+                    [coin, interval, since]).df()
+    step = pd.Timedelta(minutes=5) if interval == "5m" else pd.Timedelta(hours=1)
+    return d[d.t + step <= pd.Timestamp(now_utc().replace(tzinfo=None))].reset_index(drop=True)   # finished bars
 
 
 def _fund(con, coin, side, size, px, t0, t1):
@@ -432,22 +433,24 @@ def _fund(con, coin, side, size, px, t0, t1):
     return -(1 if side == "LONG" else -1) * float(r) * px * size
 
 
-def _walk(t, bars):
-    """First exit of an open trade on finished 1h bars after its entry: stop / target touched by the bar's low-high
-    (both in one bar → the stop, the conservative reading), or session end at the open of the 15:00 ET bar."""
+def _walk(t, bars, step=pd.Timedelta(hours=1)):
+    """First exit of an open trade on finished bars (1h, or 5m for the retail book) after its entry: stop / target
+    touched by the bar's low-high (both in one bar → the stop, the conservative reading; a bar that opens past the stop
+    fills at its open), or session end at the open of the 15:00 ET bar."""
     L = t.side == "LONG"
     end = pd.Timestamp(session_end(t.day))
     for b in bars.itertuples():
-        if b.t + pd.Timedelta(hours=1) <= pd.Timestamp(t.entry_t):
+        if b.t + step <= pd.Timestamp(t.entry_t):
             continue
         if b.t >= end:
             return b.t, float(b.open), "session end"
         st = b.low <= t.sl if L else b.high >= t.sl
         tg = b.high >= t.tp if L else b.low <= t.tp
         if st:
-            return b.t + pd.Timedelta(minutes=59), float(t.sl), "stop"
+            gap = (b.open < t.sl) if L else (b.open > t.sl)
+            return b.t + step - pd.Timedelta(minutes=1), float(b.open if gap and b.t > pd.Timestamp(t.entry_t) else t.sl), "stop"
         if tg:
-            return b.t + pd.Timedelta(minutes=59), float(t.tp), "target"
+            return b.t + step - pd.Timedelta(minutes=1), float(t.tp), "target"
     return None
 
 
@@ -465,7 +468,9 @@ def catch_up(con, since=None):
     n, msgs = 0, []
     # 1) open trades of every book
     for t in open_trades(con, "*").itertuples():
-        x = _walk(t, _bars(con, t.coin, pd.Timestamp(t.entry_t) - pd.Timedelta(hours=1)))
+        b5 = _bars(con, t.coin, pd.Timestamp(t.entry_t) - pd.Timedelta(minutes=5), "5m") if t.mode == V3 else None
+        x = _walk(t, b5, pd.Timedelta(minutes=5)) if b5 is not None and len(b5) and b5.t.iloc[0] <= pd.Timestamp(t.entry_t) else \
+            _walk(t, _bars(con, t.coin, pd.Timestamp(t.entry_t) - pd.Timedelta(hours=1)))   # retail: 5m bars when they cover the trade
         if x:
             at, px, why = x
             _close(con, t, px, why + REPLAY, at=at.to_pydatetime(), funding=t.funding_usd + _fund(con, t.coin, t.side, t.size_bbl, px, max(pd.Timestamp(t.entry_t), since), at))
