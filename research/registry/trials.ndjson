@@ -326,3 +326,10 @@
 {"hid": "H45_daily_zones_portfolio", "run": "2026-12-30T22:00:00+00:00", "holdout": true, "cfg": "PERF", "sr": -0.2973353886326573, "T": 24, "note": "holdout 2025-26 run once: 15 trades, -115 bp, rejected"}
 {"hid": "H48_zone_bounce_break", "run": "2026-12-30T23:20:00+00:00", "cfg": "wf_48mgmt_fixed", "sr": 0.04330127018922193, "T": 228}
 {"hid": "H48_zone_bounce_break", "run": "2026-12-30T23:20:00+00:00", "cfg": "wf_48mgmt_lookahead", "void_run": true, "sr": 0.41569219381653055, "T": 228, "note": "target counted on the entry bar; void"}
+{"hid": "H49_trend_7_futures", "run": "2026-12-30T23:45:00+00:00", "cfg": "L20", "sr": 0.001259881576697424, "T": 6000}
+{"hid": "H49_trend_7_futures", "run": "2026-12-30T23:45:00+00:00", "cfg": "L60", "sr": 0.005039526306789696, "T": 6000}
+{"hid": "H49_trend_7_futures", "run": "2026-12-30T23:45:00+00:00", "cfg": "L120", "sr": 0.019528164438810072, "T": 6000}
+{"hid": "H49_trend_7_futures", "run": "2026-12-30T23:45:00+00:00", "cfg": "L250", "sr": 0.020158105227158784, "T": 6000}
+{"hid": "H49_trend_7_futures", "run": "2026-12-30T23:45:00+00:00", "cfg": "Lavg", "sr": 0.0157485197087178, "T": 6000}
+{"hid": "H49_trend_7_futures", "run": "2026-12-30T23:45:00+00:00", "holdout": true, "cfg": "L250", "sr": -0.006929348671835832, "T": 500}
+{"hid": "_scan_oil_30dec", "run": "2026-12-30T23:45:00+00:00", "cfg": "46 clean-method tests (scan.py), none passes BH-FDR", "sr": 0.0, "T": 46, "note": "family recorded for the trial count"}
