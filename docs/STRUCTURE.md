@@ -459,3 +459,7 @@ Pau: «el terminal debe quedar intacto, solo que en ANALYSIS vamos a tener scann
 - Placement by the owner: a Brain tab right after NETWORK (`hedge`), because the desk reads NETWORK. No new view, no new menu group; mnemonics HEDGE, DESK, AGENTS, TEAM.
 - Link, don't repeat: the desk reuses NETWORK (`BRN_E`, `brCorr`, `brRules`), REGIME (`S.xh` by `rgAt`), Machines' CTA signal (`ctaSig`), Moves & causes (`causes`) and the options scanner (`S.opt`, watch only, links to `#scan`). It shows only its own output: views, the paper book, the scoreboard and the record.
 - Evidence: `EVID['brain/hedge']` untested. Promotion of any agent's rule into another screen goes through the gate first.
+
+
+## (n) v67 · Sectors › BANKS (30 Dec 2026)
+Home: `sect/banks`, a tab of Sectors (banks are a sector; the index is the sector's stress read). No new view. Nothing duplicated: Macro › liq keeps plumbing (repo, TGA, net liquidity) and the BANKS funding table only repeats the few lines the index uses. Commands BANKS, BANK, BANCOS, KRE, FDIC, BSTRESS, SVB; search entry «Bank stress index and map of listed banks».
