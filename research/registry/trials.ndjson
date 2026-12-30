@@ -383,3 +383,4 @@
 {"hid": "H56_range_fade", "run": "2026-12-31T00:40:00+00:00", "cfg": "R4_RANGE", "sr": -0.05, "T": 300}
 {"hid": "H56_range_fade", "run": "2026-12-31T00:40:00+00:00", "cfg": "R4_TREND", "sr": -0.05, "T": 300}
 {"hid": "H56_range_fade", "run": "2026-12-31T00:40:00+00:00", "cfg": "R4_MID", "sr": -0.05, "T": 300}
+{"hid": "H57_candle_patterns_trend", "run": "2026-12-31T00:55:00+00:00", "cfg": "60-test scan", "sr": 0.0, "T": 60}
