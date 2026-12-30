@@ -659,10 +659,10 @@ body.nomura .stx{color:#1a1a1a}
     <label>Tradier API access token (optional; production, dash.tradier.com › Settings › API Access) <input name="tradierKey" type="password" autocomplete="off"></label>
     <label>Stocks to scan (top by dollar volume, default 250; one request each on Cboe, about 9 on Tradier, one a second) <input name="optN" inputmode="numeric" placeholder="250"></label>
     <label>Extra tickers to always scan, comma-separated <input name="optExtra" placeholder="e.g. RKLB, ASTS"></label>
-    <h4 class="cfg-h">◆ SOKO · analyst (Groq free tier; the key stays in config.json on this PC)</h4>
-    <label>Groq API key (free: console.groq.com/keys) <input name="groqKey" type="password" autocomplete="off"></label>
-    <label>Groq model (empty = automatic) <input name="groqModel" placeholder="openai/gpt-oss-120b"></label>
-    <div class="ctl"><button type="button" class="llm-t" data-p="groq">TEST SOKO</button><span class="sm" id="llmmsg"></span></div>
+    <h4 class="cfg-h">◆ SOKO · analyst (Google Gemini free tier, thinks before it answers; the key stays in config.json on this PC)</h4>
+    <label>Gemini API key (free: aistudio.google.com/apikey) <input name="geminiKey" type="password" autocomplete="off"></label>
+    <label>Gemini model (empty = gemini-4-hydrogen; when its free quota runs out SOKO moves to 3.8 Flash on its own) <input name="geminiModel" placeholder="gemini-4-hydrogen"></label>
+    <div class="ctl"><button type="button" class="llm-t" data-p="gemini">TEST SOKO</button><span class="sm" id="llmmsg"></span></div>
     <div class="ctl"><button type="submit">SAVE AND RESTART THE ENGINE</button><span class="mu sm" id="cfgmsg"></span></div>
   </form>
   <h3>What it listens to</h3><div class="scroll"><table class="q" id="why"></table></div>
@@ -809,7 +809,7 @@ $('#sq').setAttribute('aria-pressed',squawk);
 $('#sq').onclick=()=>{squawk=!squawk;$('#sq').setAttribute('aria-pressed',squawk);try{localStorage.setItem('sq',squawk?'1':'0')}catch(e){};if(squawk)say('Voice on','en')};
 function say(t,lang){if(!squawk||!window.speechSynthesis)return;try{if(speechSynthesis.speaking&&speechSynthesis.pending)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith(lang));if(v)u.voice=v;u.lang=lang==='es'?'en-US':'en-US';u.rate=1.1;speechSynthesis.speak(u)}catch(e){}}
 function toast(head,body,fn,ms,neu){const t=$('#toast');t.innerHTML=`<small>${esc(head)}</small>${esc(body)}`;t.classList.toggle('neu',!!neu);t.classList.add('show');t.onclick=()=>{t.classList.remove('show');fn&&fn()};clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),ms||9000)}
-const COLLECTOR_SHA='d6863f26bc31e6fe84a66952b407bbfdf09b508906a17969a28ae34467e2ef29';let DK=null;const notify=b=>{try{DK?.notification?.show({body:String(b).slice(0,290)}).catch(()=>{})}catch(e){}};
+const COLLECTOR_SHA='4b3106dd54ea0f2d2001a4f92df31275809857be8b78ffc2a8ad8dc2d9d927b5';let DK=null;const notify=b=>{try{DK?.notification?.show({body:String(b).slice(0,290)}).catch(()=>{})}catch(e){}};
 
 /* ---------- precios ---------- */
 const px=k=>S.px[k]||(S.px[k]={hist:[],px:null});
@@ -4421,8 +4421,8 @@ function gcLiveBtn(){const b=$('#gc-golive');if(!b)return;if(GV.q){b.style.right
 document.addEventListener('click',e=>{if(e.target.closest('#gc-golive')){GV.right=null;gcDraw()}});
 
 /* ================= ASK CLAUDE inside the terminal (v32): chat drawer with tools that read the terminal's own data ================= */
-const AK={open:false,busy:false,msgs:[],ctl:null,web:false,sample:null,prov:'claude',pend:{}};AK.prov='groq';
-const AKP={groq:'Groq'};const SOKO='SOKO';
+const AK={open:false,busy:false,msgs:[],ctl:null,web:false,sample:null,prov:'claude',pend:{}};AK.prov='gemini';
+const AKP={gemini:'Gemini'};const SOKO='SOKO';
 try{AK.msgs=JSON.parse(localStorage.getItem('askmsgs')||'[]').slice(-24)}catch(e){}
 const akSave=()=>{try{localStorage.setItem('askmsgs',JSON.stringify(AK.msgs.slice(-24)))}catch(e){}};
 const AK_SYS=`You are SOKO, the macro and markets analyst of Sokovia Partners, built into the "Sokovia Partners · Terminal macro". If asked who you are, say you are SOKO, Sokovia's analyst; do not talk about the underlying model unless asked directly. Voice: calm, precise, institutional, a little dry; no emojis. The user is Pau, a macro trader and the author of the Sokovia newsletter.
@@ -4461,7 +4461,7 @@ function akMd(t){let h=esc(t);h=h.replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replac
 function akRender(){const el=$('#ak');if(!el)return;el.hidden=!AK.open;document.body.classList.toggle('ak-on',AK.open);if(!AK.open)return;const L=$('#ak-log');
   L.innerHTML=AK.msgs.length?AK.msgs.map(m=>`<div class="ak-m ${m.role}">${m.role==='user'?esc(m.content):akMd(m.content||'')}${m.src?.length?`<div class="ak-src">${m.src.filter(s=>/^https:\/\//.test(s.url)).slice(0,6).map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title||s.url)}</a>`).join('')}</div>`:''}${m.tools?.length?`<div class="ak-tl">read: ${esc(m.tools.join(', '))}</div>`:''}${m.model?`<div class="ak-tl">model: ${esc(m.model)}</div>`:''}</div>`).join('')
     :`<div class="ak-empty"><div class="soko-hi"><span class="soko-av big">S</span><div><b>Hi, I'm SOKO.</b><br>Sokovia's macro analyst. I read the terminal: macro series, Today, the chart, flows and Monte Carlo.</div></div>${['What changed today and what matters for rates?','Read the BTC chart: flow, walls, liquidations and Monte Carlo','¿Qué descuenta el mercado de la Fed frente a los dots?','Is liquidity helping or hurting the S&P right now?'].map(q=>`<button class="ak-q">${esc(q)}</button>`).join('')}</div>`;
-  L.scrollTop=L.scrollHeight;$('#ak-web').setAttribute('aria-pressed',AK.web);$('#ak-web').hidden=true;const ft=$('#ak').querySelector('.ak-ft');if(ft)ft.textContent='SOKO reads the terminal through the desktop app (free tier, about 1–2 questions a minute). Check the numbers. Not investment advice.';$('#ak-send').textContent=AK.busy?'■ STOP':'SEND'}
+  L.scrollTop=L.scrollHeight;$('#ak-web').setAttribute('aria-pressed',AK.web);$('#ak-web').hidden=true;const ft=$('#ak').querySelector('.ak-ft');if(ft)ft.textContent='SOKO reads the terminal through the desktop app (Gemini free tier: it thinks before answering, so give it up to a minute; when the daily quota runs out it moves to a lighter model). Check the numbers. Not investment advice.';$('#ak-send').textContent=AK.busy?'■ STOP':'SEND'}
 async function akAsk(q){q=String(q||'').trim();if(!q||AK.busy)return;if(AK.prov!=='claude')return akAskFree(q);if(!AK.sample){AK.sample=await claude?.use?.('sample').catch(()=>null);if(!AK.sample){AK.msgs.push({role:'user',content:q},{role:'assistant',content:'Asking Claude is not available in this view. Open the terminal in claude.ai or the Claude desktop app.'});akRender();return}}
   AK.msgs.push({role:'user',content:q});const ans={role:'assistant',content:'',tools:[]};AK.msgs.push(ans);AK.busy=true;AK.ctl=new AbortController();akRender();
   const hist=AK.msgs.slice(-13,-1).filter(m=>m.content).map(m=>({role:m.role,content:m.content}));
@@ -4481,11 +4481,11 @@ function akSnap(q,budget){budget=budget||14000;const ql=q.toLowerCase();const M=
   const o={context:akCtx(),series:ser,today:td};if(wantChart){const c=akChart();if(small&&c&&!c.error){delete c.last30closes;c.candle=undefined;if(c.netTakerFlowUSD){const f=c.netTakerFlowUSD;c.netTakerFlowUSD={'15m':f['15m'],'1h':f['1h']}}}o.chart=c}let j=akClip(o,budget);return j}
 async function akAskFree(q){if(!proc?.stdin?.write){AK.msgs.push({role:'user',content:q},{role:'assistant',content:'SOKO works through the desktop app: open the installed app and press CONNECT LIVE.'});akRender();return}
   AK.msgs.push({role:'user',content:q});const ans={role:'assistant',content:'',tools:[]};AK.msgs.push(ans);AK.busy=true;akRender();
-  const BUD={groq:6500,gemini:30000,local:14000,custom:9000}[AK.prov]||9000;const tight=AK.prov==='groq';
+  const BUD={groq:6500,gemini:30000,local:14000,custom:9000}[AK.prov]||9000;const tight=AK.prov==='groq';const WD=AK.prov==='gemini'?90000:25000;
   const hist=AK.msgs.slice(tight?-5:-11,-2).filter(m=>m.content&&!/^Error:|^⏳/.test(m.content)).map(m=>({role:m.role,content:m.content.slice(0,tight?700:3000)}));
   const mkSys=b=>AK_SYS.replace('Prefer the terminal\'s own data: call the tools to read it before answering anything about current values, the chart, flows, regimes, surprises or the calendar.','Use ONLY the TERMINAL DATA below for current values; if something is not there, say it is not in the data.')+'\n\nTERMINAL DATA (JSON, read just now):\n'+akSnap(q,b);const sys=mkSys(BUD);AK.retry={q,hist,mkSys,bud:BUD};
   const id='k'+Date.now();AK.cur=id;AK.pend[id]=ans;ans.tools=['terminal snapshot'];
-  clearTimeout(AK.wd);AK.wd=setTimeout(()=>{if(AK.pend[id]&&!ans.content){ans.content='No answer from the engine after 25 s. If you just saved keys, wait for the restart; if the app was open before the last update, press CONNECT LIVE again so it loads the new engine.';delete AK.pend[id];AK.busy=false;akRender()}},25000);
+  clearTimeout(AK.wd);AK.wd=setTimeout(()=>{if(AK.pend[id]&&!ans.content){ans.content='No answer from the engine after '+Math.round(WD/1000)+' s. If you just saved keys, wait for the restart; if the app was open before the last update, press CONNECT LIVE again so it loads the new engine.';delete AK.pend[id];AK.busy=false;akRender()}},WD);
   try{proc.stdin.write(JSON.stringify({cmd:'llm',id,prov:AK.prov,maxTokens:tight?1100:2000,messages:[{role:'system',content:sys},...hist,{role:'user',content:q}]})+'\n')}catch(e){ans.content='Could not reach the desktop app: '+e.message;AK.busy=false;akRender()}}
 function akOnLlm(m){if(m.done&&m.err&&/HTTP 413|too large|context|maximum/i.test(m.err)&&AK.pend[m.id]&&AK.retry&&AK.retry.bud>2500){const ans=AK.pend[m.id];delete AK.pend[m.id];const R=AK.retry;R.bud=Math.round(R.bud*.55);const id='k'+Date.now();AK.cur=id;AK.pend[id]=ans;ans.content='⏳ Request too large for the free tier: retrying with a smaller snapshot…';akRender();try{proc.stdin.write(JSON.stringify({cmd:'llm',id,prov:AK.prov,maxTokens:900,messages:[{role:'system',content:R.mkSys(R.bud)},...R.hist.slice(-2),{role:'user',content:R.q}]})+'\n')}catch(e){}return}
 if(String(m.id).startsWith('t-')){if(m.done){const el=$('#llmmsg');if(el){el.className='sm '+(m.err?'dn':'up');el.textContent=m.err?'✗ '+m.err:'✓ '+(m.model||'')+' answered: '+String(m.text||'').slice(0,80)+(el.dataset.note?' · '+el.dataset.note:'');el.dataset.note=''}}else if(m.note){const el=$('#llmmsg');if(el)el.dataset.note=m.note}return}const ans=AK.pend[m.id];if(!ans)return;clearTimeout(AK.wd);if(m.note){ans.note=m.note;return}if(m.text!=null)ans.content=m.text;if(m.err)ans.content=(ans.content?ans.content+'\n\n':'')+(m.err==='stopped'?'(stopped)':'Error: '+m.err);if(m.model)ans.model='SOKO · '+m.model+(ans.note?' · '+ans.note:'');
