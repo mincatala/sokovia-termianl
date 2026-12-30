@@ -1,0 +1,19 @@
+id = "HC6_cta_short_only"
+title = "Use the terminal's CTA only for shorts: SPY long, the CTA switched on only when it says short"
+hypothesis = """Pau: «solo activar CTAs para cortos». Same signal and sizing as HC4 (ctaSig, 10 % vol target, cap 2), negative side
+only. Arms: (a) short-only: SPY weight = min(0, CTA weight), flat otherwise; (b) overlay: SPY weight = 1 + min(0, CTA weight)
+(long SPY, the CTA's shorts subtract from it, can go net short); (c) overlay with the macro filter (CTA shorts only while
+the backdrop is fragile, as HC3); (d) strong-only overlay: shorts only when the signal is below -0.5. Each beats SPY held at
+the rule's own past average net exposure, net of costs, out of sample."""
+rationale = """Trend shorts are where CTAs earn crisis alpha; their longs in equities mostly duplicate beta. Prior ~10 %: HC4's
+pure and long-only arms failed, and the short side was not judged on its own."""
+payer = "slow investors in bear markets"
+data = ["hist_yahoo_daily SPY adjusted (1993+)", "macro flags as HC3"]
+universe = ["SPY"]
+bar = "1d, 1994+"
+horizons_bars = [1]
+grid = "short-only / overlay / overlay macro / overlay strong (4 configs)."
+costs = "ETF 2 bp a side"
+benchmark = "SPY held with the rule's own past average net exposure (timing skill only)"
+kill = "OOS net excess Sharpe <= 0 or any gate check failed: rejected, no variants."
+registered = "2026-12-30"
