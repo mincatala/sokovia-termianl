@@ -394,3 +394,4 @@
 {"hid": "H66_sector_rotation", "run": "2026-12-31T08:50:00+00:00", "cfg": "K 3/5 x composite/momentum", "sr": 0.47, "T": 4}
 {"hid": "H67_hoa_cycle_rotation", "run": "2026-12-31T09:10:00+00:00", "cfg": "L 63/126", "sr": 0.68, "T": 2}
 {"hid": "H68_hoa_cycle_momentum", "run": "2026-12-31T09:25:00+00:00", "cfg": "S1-S3", "sr": 0.68, "T": 3}
+{"hid": "H69_hoa_map_tsmom", "run": "2026-12-31T09:40:00+00:00", "cfg": "V0-V3", "sr": 0.29, "T": 3}
