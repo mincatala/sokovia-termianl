@@ -1,0 +1,65 @@
+Cartera,Política,CAGR %,Vol %,Sharpe,MaxDD %,Rotación/año
+SPY 50/50 efectivo,nunca,7.8348,11.902,0.572,-25.1164,0.0
+SPY 50/50 efectivo,diario,6.5602,9.8795,0.5464,-28.5181,0.502
+SPY 50/50 efectivo,semanal,6.51,9.8458,0.5431,-28.8614,0.2277
+SPY 50/50 efectivo,mensual,6.3776,9.6477,0.5394,-29.375,0.1066
+SPY 50/50 efectivo,trimestral,6.4457,9.5496,0.5507,-28.8429,0.0704
+SPY 50/50 efectivo,banda 5pp,6.6308,9.915,0.5515,-28.6166,0.0522
+SPY 50/50 efectivo,"cond: diario si vol prevista alta, si no mensual",6.566,9.8879,0.5466,-28.5259,0.3455
+SPY 50/50 efectivo,cond: solo con vol prevista alta (semanal),6.6626,9.9762,0.5517,-28.879,0.1456
+QQQ 50/50 efectivo,nunca,11.7966,16.1165,0.6831,-31.1801,0.0
+QQQ 50/50 efectivo,diario,8.915,11.287,0.6852,-27.6712,0.6129
+QQQ 50/50 efectivo,semanal,8.83,11.2628,0.6795,-27.7871,0.277
+QQQ 50/50 efectivo,mensual,8.7339,11.1068,0.6795,-27.4965,0.1334
+QQQ 50/50 efectivo,trimestral,8.84,11.0775,0.6898,-27.4503,0.0848
+QQQ 50/50 efectivo,banda 5pp,9.1082,11.3592,0.6972,-27.7862,0.0753
+QQQ 50/50 efectivo,"cond: diario si vol prevista alta, si no mensual",8.9359,11.3001,0.6862,-27.6712,0.4443
+QQQ 50/50 efectivo,cond: solo con vol prevista alta (semanal),8.9954,11.4013,0.6859,-27.7871,0.1865
+IWM 50/50 efectivo,nunca,5.761,14.693,0.3566,-29.1564,0.0
+IWM 50/50 efectivo,diario,5.5827,12.3615,0.3845,-30.2902,0.6855
+IWM 50/50 efectivo,semanal,5.5096,12.3168,0.3799,-30.6762,0.3004
+IWM 50/50 efectivo,mensual,5.3505,12.116,0.3717,-31.0275,0.1402
+IWM 50/50 efectivo,trimestral,5.4483,11.9929,0.382,-30.2948,0.0837
+IWM 50/50 efectivo,banda 5pp,5.5695,12.3712,0.3833,-29.9006,0.07
+IWM 50/50 efectivo,"cond: diario si vol prevista alta, si no mensual",5.5844,12.3772,0.3843,-30.3227,0.4486
+IWM 50/50 efectivo,cond: solo con vol prevista alta (semanal),5.6183,12.586,0.3826,-30.693,0.1813
+GLD 50/50 efectivo,nunca,5.1919,11.7126,0.3676,-31.2514,0.0
+GLD 50/50 efectivo,diario,4.8469,9.1773,0.4043,-24.857,0.5109
+GLD 50/50 efectivo,semanal,4.8017,9.1852,0.3993,-24.9919,0.2299
+GLD 50/50 efectivo,mensual,4.8164,9.1984,0.4004,-24.9651,0.1197
+GLD 50/50 efectivo,trimestral,4.7364,9.2537,0.3903,-25.3954,0.0634
+GLD 50/50 efectivo,banda 5pp,4.7805,9.3054,0.3932,-25.5631,0.0328
+GLD 50/50 efectivo,"cond: diario si vol prevista alta, si no mensual",4.8455,9.1717,0.4043,-24.789,0.2728
+GLD 50/50 efectivo,cond: solo con vol prevista alta (semanal),4.7896,9.2775,0.395,-25.1368,0.1007
+TLT 50/50 efectivo,nunca,1.8743,9.1652,0.0908,-32.7158,0.0
+TLT 50/50 efectivo,diario,2.1487,7.5975,0.1276,-25.0495,0.4546
+TLT 50/50 efectivo,semanal,2.1177,7.6033,0.1236,-25.1986,0.195
+TLT 50/50 efectivo,mensual,2.1125,7.6004,0.123,-25.1581,0.0933
+TLT 50/50 efectivo,trimestral,2.1877,7.6324,0.1324,-24.913,0.0598
+TLT 50/50 efectivo,banda 5pp,2.1378,7.6039,0.1262,-24.6912,0.0249
+TLT 50/50 efectivo,"cond: diario si vol prevista alta, si no mensual",2.155,7.5967,0.1285,-25.0515,0.3188
+TLT 50/50 efectivo,cond: solo con vol prevista alta (semanal),2.1467,7.6235,0.1272,-25.1939,0.1281
+BTC 50/50 efectivo,nunca,44.9464,61.0655,0.877,-81.143,0.0
+BTC 50/50 efectivo,diario,32.366,32.6612,0.9511,-55.0448,1.7172
+BTC 50/50 efectivo,semanal,32.946,32.6168,0.9652,-54.5319,0.8317
+BTC 50/50 efectivo,mensual,33.5876,32.9916,0.9725,-55.9141,0.4779
+BTC 50/50 efectivo,trimestral,39.6022,34.99,1.0616,-56.293,0.3388
+BTC 50/50 efectivo,banda 5pp,33.6159,32.6216,0.9805,-53.9156,0.476
+BTC 50/50 efectivo,"cond: diario si vol prevista alta, si no mensual",33.0488,32.7434,0.9652,-54.8067,1.1484
+BTC 50/50 efectivo,cond: solo con vol prevista alta (semanal),33.0746,33.1865,0.9573,-54.148,0.5083
+5 ETF a partes iguales,nunca,10.3221,14.0502,0.6668,-28.6574,0.0
+5 ETF a partes iguales,diario,10.0635,13.2231,0.6822,-30.936,0.8375
+5 ETF a partes iguales,semanal,9.8861,13.1836,0.6716,-31.1923,0.3664
+5 ETF a partes iguales,mensual,9.7046,12.9888,0.667,-31.0862,0.1715
+5 ETF a partes iguales,trimestral,9.9023,12.8645,0.6862,-30.6977,0.1049
+5 ETF a partes iguales,banda 5pp,10.1223,13.2719,0.6842,-30.5899,0.0612
+5 ETF a partes iguales,"cond: diario si vol prevista alta, si no mensual",9.9158,13.1046,0.6769,-31.0862,0.4114
+5 ETF a partes iguales,cond: solo con vol prevista alta (semanal),9.6741,12.728,0.6758,-28.493,0.1443
+5 ETF + BTC a partes iguales,nunca,32.6885,50.8336,0.7664,-72.9555,0.0
+5 ETF + BTC a partes iguales,diario,20.7492,17.3182,1.042,-36.0243,1.294
+5 ETF + BTC a partes iguales,semanal,21.0006,17.2878,1.0555,-36.1503,0.6083
+5 ETF + BTC a partes iguales,mensual,21.0749,17.3834,1.0542,-36.1745,0.317
+5 ETF + BTC a partes iguales,trimestral,24.6764,18.5693,1.1561,-36.6421,0.2372
+5 ETF + BTC a partes iguales,banda 5pp,21.3305,17.3981,1.0656,-36.1737,0.1886
+5 ETF + BTC a partes iguales,"cond: diario si vol prevista alta, si no mensual",21.4952,17.5214,1.0671,-35.9639,0.7146
+5 ETF + BTC a partes iguales,cond: solo con vol prevista alta (semanal),26.8863,24.3775,1.0035,-52.2513,0.3103
