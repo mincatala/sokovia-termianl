@@ -1,0 +1,102 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>SOKOVIA · Noise Area Nasdaq-100</title>
+<style>
+@page{size:A4;margin:14mm 15mm 14mm 15mm}
+body{font-family:'DejaVu Sans',Arial,sans-serif;color:#1d2b3a;font-size:9.6pt;line-height:1.38;margin:0}
+h1{font-size:19pt;color:#142e49;margin:0 0 2px}
+.kick{color:#08786d;font-weight:700;letter-spacing:.08em;font-size:8.5pt}
+h2{font-size:12pt;color:#142e49;margin:12px 0 4px;border-bottom:1.5px solid #08786d;padding-bottom:2px}
+p{margin:4px 0}
+.kpis{display:flex;gap:8px;margin:8px 0}
+.k{flex:1;background:#f2f6f8;border-left:3px solid #08786d;padding:6px 8px}
+.k b{display:block;font-size:14pt;color:#142e49}.k span{font-size:7.8pt;color:#526573}
+table{border-collapse:collapse;width:100%;font-size:8.6pt;margin:5px 0}
+th,td{padding:3px 5px;border-bottom:1px solid #dde3e8;text-align:right}th{background:#eef2f5;color:#142e49}
+td:first-child,th:first-child{text-align:left}td{white-space:nowrap}td:first-child{white-space:normal}
+img{width:100%;margin:4px 0}
+.pb{page-break-before:always}
+.note{font-size:7.8pt;color:#526573}
+.warn{background:#fff6ec;border-left:3px solid #e67e22;padding:6px 8px;margin:6px 0}
+ol,ul{margin:3px 0 3px 18px;padding:0}li{margin:2px 0}
+.step{display:flex;gap:8px;margin:6px 0}.step div{flex:1;background:#f2f6f8;padding:4px 6px;border-radius:3px;font-size:8.4pt;line-height:1.3}
+.step b{color:#08786d}
+</style></head><body>
+</head><body>
+<div class="kick">SOKOVIA PARTNERS · ESTRATEGIA INTRADÍA · 31 DIC 2026</div>
+<h1>Noise Area Momentum sobre el Nasdaq-100</h1>
+<p>Una regla sistemática intradía que opera el Nasdaq-100 cuando rompe su «zona de ruido» diaria a favor del VWAP, y que siempre termina el día sin posición. Se basa en Zarattini, Aziz y Barbon (2024) y aquí se prueba con datos de 1 minuto del futuro NQ (feb 2015 – 24 jul 2025). Se dan costes reales de dos vehículos: CFD NAS100 con 1.000 USD y micro futuro MNQ en IBKR con 50.000 USD. La versión recomendada suma a los largos un libro de cortos a medio peso.</p>
+<div class="kpis">
+<div class="k"><b>1,18</b><span>Sharpe MNQ IBKR, largos + cortos ½, 2015–25 (0,93 en CFD)</span></div>
+<div class="k"><b>9,8 %</b><span>rentabilidad anual MNQ 50.000 $ (8,2 % en CFD 1.000 $)</span></div>
+<div class="k"><b>t = 3,3</b><span>p = 0,001 · DSR 0,97 con 60 pruebas contadas</span></div>
+<div class="k"><b>3,7 años</b><span>sin nuevo máximo en 2015–2018: el riesgo principal</span></div>
+</div>
+<h2>1 · Cómo decide el motor</h2>
+<div class="step">
+<div><b>1. Zona de ruido.</b> En cada revisión (10:00, 10:30 … 15:30) se mide cuánto se movió el índice de media desde la apertura hasta esa hora en las 14 sesiones previas. Banda superior = máx(apertura, cierre de ayer) × (1 + ese movimiento). Banda inferior = mín(apertura, cierre de ayer) × (1 − ese movimiento).</div>
+<div><b>2. Entrada.</b> Si el último precio está por encima de la banda superior <i>y</i> del VWAP, compra al minuto siguiente. Si está por debajo de la banda inferior <i>y</i> del VWAP, vende en corto. Fuera de la banda el movimiento ya no es ruido.</div>
+<div><b>3. Salida.</b> El largo se cierra en la primera revisión en que el precio cae al VWAP o por debajo; el corto, cuando sube al VWAP. Si no, cierre a las 15:59. Puede volver a entrar más tarde el mismo día.</div>
+<div><b>4. Tamaño.</b> Exposición = objetivo × mín(1, 1 % / volatilidad diaria de 20 sesiones). Largos con objetivo 2x y cortos 1x (medio peso). En días nerviosos la posición es más pequeña.</div>
+</div>
+<img src="f_ex.png">
+<p class="note">A y D: días de tendencia donde la regla deja correr la ganancia. B: ruptura que fracasa, con una pérdida pequeña porque sale en el VWAP. C: el corto del discurso de Powell en Jackson Hole, −2,4 % en el día. En D (9 abr 2025, pausa arancelaria) dos entradas salen con poca pérdida y la tercera captura el +12 %.</p>
+
+<h2 class="pb">2 · Resultados con costes reales</h2>
+<p>Supuestos. <b>CFD NAS100:</b> diferencial 1,5 pt + 0,5 pt de deslizamiento por operación completa, tamaño mínimo 0,01 $/pt, sin financiación nocturna porque cierra cada día. <b>MNQ en IBKR:</b> 2 $/pt, 0,62 $ por contrato y lado (0,25 de comisión, 0,353 de CME y 0,021 regulatoria) más 1 tick (0,50 $) de deslizamiento por lado. Contratos enteros. El MNQ existe desde mayo de 2019; antes se simula con precios de NQ. Ganancias reinvertidas.</p>
+<img src="f_equity.png">
+<table><tr><th>Vehículo · libro</th><th>Final</th><th>Anual</th><th>Sharpe 15–25</th><th>Sharpe 15–23</th><th>Sharpe 24–25*</th><th>Peor caída</th><th>Operaciones</th><th>Costes</th></tr>
+<tr><td>CFD 1.000 $ · solo largos</td><td>1.874 $</td><td>6,2 %</td><td>0,83</td><td>0,82</td><td>0,85</td><td>−11,7 %</td><td>931</td><td>427 $</td></tr>
+<tr><td><b>CFD 1.000 $ · largos + cortos ½</b></td><td>2.280 $</td><td>8,2 %</td><td>0,93</td><td>0,92</td><td>0,97</td><td>−20,6 %</td><td>1.847</td><td>655 $</td></tr>
+<tr><td>MNQ 50.000 $ IBKR · solo largos</td><td>106.122 $</td><td>7,5 %</td><td>1,05</td><td>1,07</td><td>0,92</td><td>−7,1 %</td><td>931</td><td>12.221 $</td></tr>
+<tr><td><b>MNQ 50.000 $ IBKR · largos + cortos ½</b></td><td>132.759 $</td><td>9,8 %</td><td>1,18</td><td>1,20</td><td>1,08</td><td>−11,1 %</td><td>1.840</td><td>19.172 $</td></tr>
+<tr><td>MNQ conservador (1,36 $/lado) · L + S ½</td><td>111.674 $</td><td>8,0 %</td><td>1,00</td><td>1,01</td><td>0,89</td><td>−17,9 %</td><td>1.837</td><td>28.179 $</td></tr></table>
+<p class="note">* 2024 – 24 jul 2025: el periodo posterior al diseño original sobre QQQ. Aciertos: largos 47,6 % (profit factor 1,30), cortos 38,6 % (1,14). La estrategia gana poco a menudo y mucho de vez en cuando: sin los 10 mejores días, el Sharpe de la combinación baja de 0,94 a 0,64.</p>
+<p>El MNQ sale mejor que el CFD por coste: 2,24 $ por contrato y operación equivalen a 1,1 puntos de NQ, frente a 2 puntos del CFD. Con 1.000 $ el MNQ no es viable (un contrato son unos 40.000 $ de nocional), y por eso el CFD es la puerta de entrada. A partir de unos 25.000 $ conviene pasar al futuro.</p>
+
+<h2 class="pb">3 · Por qué se estancó en 2015–2018</h2>
+<img src="f_why.png">
+<p>Se juntaron tres causas medibles, sin cambiar ninguna regla:</p>
+<ul>
+<li><b>Mercado sin recorrido.</b> La volatilidad media del NQ fue del 14 % en 2015–17 (10 % en 2017), frente al 22 % en 2018–25. Las rupturas no llegaban lejos: la ganancia bruta media fue de 1,5 pb por operación, frente a 8,8 pb después.</li>
+<li><b>Más rupturas falsas.</b> Acertó el 39 % de las operaciones, frente al 46 % de 2018–25.</li>
+<li><b>Coste fijo caro.</b> El diferencial se paga en puntos y el índice cotizaba en 4.900 frente a 13.300 después, así que el mismo coste pesaba 2,4 veces más: 4,1 pb por operación, más que lo que ganaba. Hoy, con el índice por encima de 20.000, el coste es menos de 1 pb.</li>
+</ul>
+<p><b>Qué aporta cada pieza.</b> La banda de ruido es el núcleo: sin ella, la regla de solo VWAP opera 7.851 veces y pierde (Sharpe −0,42). La salida por VWAP casi duplica el Sharpe (0,48 → 0,94) porque corta las rupturas falsas. La condición VWAP en la entrada añade 0,10. La revisión de las 10:00 y el peso por volatilidad aportan poco. El peso por volatilidad sube algo el Sharpe en 2015–23, pero lo baja en 2024–25, y se mantiene porque controla el riesgo en los picos de volatilidad.</p>
+<h2>4 · ¿Añadir los cortos?</h2>
+<table><tr><th></th><th>Sharpe cortos solos</th><th>t (Newey-West)</th><th>Correlación con largos</th><th>Mejora del Sharpe</th><th>Probabilidad de que mejore (bootstrap)</th><th>IC 90 % de la mejora</th></tr>
+<tr><td>Cortos a medio peso</td><td>0,44</td><td>1,56</td><td>−0,01</td><td>+0,10</td><td>76 %</td><td>−0,14 a +0,34</td></tr></table>
+<p>Los cortos no se mueven con los largos y ganan justo cuando el mercado cae: +33,9 % en 2018, +13,1 % en 2020 y +12,2 % en 2022 a 2x. Mejoran el Sharpe en las dos mitades (2015–23 y 2024–25) y con cualquier peso entre 0,25 y 0,75. El coste es una caída más profunda en 2016–17 (−20,6 % frente a −11,7 % en CFD). La mejora no es estadísticamente segura. <b>Recomendación:</b> incluirlos a medio peso, sobre todo en MNQ, donde la peor caída se queda en −11,1 %. Con CFD y poco capital, empezar solo con largos es la opción prudente.</p>
+
+<h2 class="pb">5 · Validación: walk-forward, significación y Montecarlo</h2>
+<img src="f_wfmc.png">
+<p><b>Walk-forward.</b> Cada enero de 2018 a 2025 se eligen los dos parámetros (sesiones 10/14/20 × banda 0,8/1,0/1,2) con los tres años previos. Resultado: Sharpe 1,11 frente a 1,46 de la regla fija 14/1,0, y 0,17 frente a 0,94 en 2024–25. Reoptimizar empeora, así que la regla se deja fija con los parámetros del paper original. Las 9 combinaciones son positivas en 2015–23 (0,53 a 1,02), y la banda estrecha (0,8) es siempre la peor.</p>
+<table><tr><th>CFD 1.000 $, rendimientos diarios</th><th>t (Newey-West, 5 retardos)</th><th>p-valor</th><th>PSR (Sharpe &gt; 0)</th><th>DSR</th><th>Sharpe exigido por el número de pruebas</th></tr>
+<tr><td>Solo largos 2015–25</td><td>2,84</td><td>0,005</td><td>0,997</td><td>0,93</td><td>0,39</td></tr>
+<tr><td>Largos + cortos ½ 2015–25</td><td>3,30</td><td>0,001</td><td>0,999</td><td>0,97</td><td>0,39</td></tr>
+<tr><td>Solo largos 2024–25</td><td>1,18</td><td>0,24</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>Largos + cortos ½ 2024–25</td><td>1,36</td><td>0,17</td><td>–</td><td>–</td><td>–</td></tr></table>
+<p class="note">El DSR (Bailey y López de Prado, 2014) descuenta el sesgo de selección. Aquí cuenta 60 pruebas: rejilla de parámetros, variantes de salida y filtro, pesos de cortos, piezas quitadas y 20 reglas de régimen sobre el S&amp;P 500 y el VIX. La varianza entre pruebas es la de sus Sharpes. Las selecciones previas de los autores originales no se pueden contar. Año y medio fuera de muestra no basta para un t significativo.</p>
+<table><tr><th>Montecarlo (bloques de 5 días, 5.000 caminos, CFD 1.000 $, L + S ½)</th><th>Pesimista p5</th><th>Mediana</th><th>Optimista p95</th><th>P(perder)</th><th>Caída típica</th><th>Caída p95</th><th>Racha plana más larga (mediana / p95)</th></tr>
+<tr><td>1 año</td><td>952 $</td><td>1.082 $</td><td>1.235 $</td><td>15,9 %</td><td>−5,8 %</td><td>−11,2 %</td><td>0,4 / 1,0 años</td></tr>
+<tr><td>5 años</td><td>1.100 $</td><td>1.482 $</td><td>2.023 $</td><td>1,4 %</td><td>−10,2 %</td><td>−17,5 %</td><td>1,2 / 2,9 años</td></tr></table>
+<p><b>Filtros de régimen rechazados.</b> Se probaron seis variables del S&amp;P 500 y el VIX, conocidas el día anterior. Ninguna mejora fuera de muestra. «VIX bajo → medio tamaño» solo habría ayudado en 2016–17; elegido cada año con el pasado, el Sharpe baja de 1,46 a 1,36, y a 0,72 en 2024–25. Tampoco funcionan otros mercados: con la misma regla en S&amp;P, Dow, Russell, oro, bonos y petróleo (2010–26), fuera del Nasdaq-100 no hay ventaja neta de costes.</p>
+
+<h2 class="pb">6 · Riesgos y estado actual</h2>
+<ul>
+<li><b>Es pública.</b> El paper es de mayo de 2024 y circula mucho. Las anomalías publicadas rinden de media un 58 % menos después de publicarse (McLean y Pontiff, 2016). En QQQ de 1 minuto, la combinación no marca máximo desde el 13 may 2025: −4,6 % a 1x (≈ −9 % a 2x) hasta el 20 ene 2026, y −1,9 % desde el final de los datos de NQ.</li>
+<li><b>Estancamientos largos.</b> El 88 % de los días la curva está por debajo de un máximo anterior. Hay una probabilidad del 63 % de una racha plana de más de un año en cinco años, y del 18 % de más de dos.</li>
+<li><b>Depende del coste.</b> Sharpe 1,25 / 0,94 / 0,63 / 0,33 con 1 / 2 / 3 / 4 puntos por operación. Un CFD con diferencial ancho en horario de EE. UU. la anula.</li>
+<li><b>Depende de pocos días.</b> Los 10 mejores días son el 38 % del resultado.</li>
+<li><b>Ejecución.</b> Entrar dos minutos tarde casi no cambia nada (Sharpe 0,92 en 2015–23, 0,81 en 2024–25).</li>
+<li><b>Datos.</b> Una sola fuente (futuro NQ continuo), ejecución simulada al precio de apertura del minuto siguiente y ejemplos dibujados con QQQ.</li>
+</ul>
+<h2>7 · Puesta en marcha propuesta</h2>
+<ol>
+<li><b>Demo:</b> 3 meses en cuenta demo de CFD NAS100, registrando cada señal frente al motor (hora, precio y diferencial).</li>
+<li><b>CFD a 1x:</b> pasar a capital real a 1x solo si el diferencial medio es de 2 puntos o menos y la ejecución coincide con la simulación.</li>
+<li><b>2x y cortos:</b> subir a 2x y añadir los cortos a medio peso tras unas 100 operaciones dentro de la banda del Montecarlo.</li>
+<li><b>MNQ:</b> pasar a MNQ en un bróker de futuros (IBKR u otro) a partir de unos 25.000 $.</li>
+<li><b>Parada:</b> fijar de antemano la regla de parada, con una caída mayor que el p95 del Montecarlo (−11 % a un año) o 18 meses sin nuevo máximo.</li>
+</ol>
+<div class="warn"><b>Aviso.</b> Resultados históricos simulados, no reales. Rentabilidades pasadas no garantizan resultados futuros. Los CFD y los futuros son productos complejos y apalancados; la mayoría de las cuentas minoristas pierden dinero con CFD. Este documento describe una metodología y sus resultados. No es una recomendación de inversión ni una oferta de servicios, y los brókeres se citan solo como información. <b>Not investment advice.</b></div>
+<p class="note">Datos: NQ continuo de 1 minuto (2015–jul 2025), QQQ y ETF de 1 minuto (2010–ene 2026), S&amp;P 500 y VIX diarios (Yahoo). Comisiones: tarifas publicadas de IBKR y CME. Referencias: Zarattini, Aziz y Barbon (2024), «Beat the Market: An Effective Intraday Momentum Strategy for S&amp;P500 ETF (SPY)», Swiss Finance Institute RP 24-97. McLean y Pontiff (2016), J. of Finance 71(1). Bailey y López de Prado (2014), «The Deflated Sharpe Ratio», J. of Portfolio Management. Código: Sokovia research, research/studies/noise_area_paper.</p>
+</body></html>
