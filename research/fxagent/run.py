@@ -6,8 +6,9 @@
 
 Clean test: weeks after the model's knowledge cutoff (from 2026-07-01). Earlier weeks are an approximate backtest whose
 weight depends on the probe. Every decision, its prompt hash and the fill are appended to research/fxagent/out/*.ndjson
-with a hash chain. The agent needs Claude API credentials on the machine that runs it (`ant auth login`, or the
-ANTHROPIC_API_KEY environment variable). No key is ever written to a file by this script. Paper only.
+with a hash chain. By default the agent runs through Claude Code (`claude -p`, no tools) signed in with the owner's subscription
+(FXAGENT_BACKEND=cli); FXAGENT_BACKEND=api uses the Anthropic API with `ant auth login` or ANTHROPIC_API_KEY. No key is
+ever written to a file by this script. Paper only.
 """
 import hashlib
 import json
@@ -170,12 +171,44 @@ PROBE = {"type": "object", "additionalProperties": False, "required": ["year_gue
                         "recognised": {"type": "string"}}}
 
 
+BACKEND = os.environ.get("FXAGENT_BACKEND", "cli")  # cli = Claude Code signed in with Pau's subscription · api = Anthropic API
+
+
 def _client():
+    if BACKEND == "cli":
+        return None
     import anthropic
     return anthropic.Anthropic()
 
 
+def ask_cli(system, user, schema, effort):
+    """One headless Claude Code call with no tools: the subscription's model sees only the playbook and the dossier."""
+    import subprocess
+    import tempfile
+    with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as f:
+        f.write(system)
+    cmd = [os.environ.get("CLAUDE_BIN", "claude"), "-p", "--model", MODEL, "--output-format", "json", "--tools", "",
+           "--system-prompt-file", f.name, "--json-schema", json.dumps(schema), "--effort", effort, "--setting-sources", ""]
+    clean = Path(tempfile.gettempdir()) / "fxagent_clean"  # no CLAUDE.md here: the agent must not read the research notes
+    clean.mkdir(exist_ok=True)
+    for attempt in range(3):
+        try:
+            p = subprocess.run(cmd, input=user, capture_output=True, text=True, encoding="utf-8", timeout=900,
+                               cwd=clean, shell=(os.name == "nt"))
+            r = json.loads(p.stdout)
+            if not r.get("is_error"):
+                out = r.get("structured_output") or json.loads(r["result"])
+                return out, MODEL, None
+            print("claude:", r.get("result", "")[:200])
+        except Exception as e:  # noqa: BLE001
+            print("claude call failed:", e)
+        time.sleep(20 * (attempt + 1))
+    return None, MODEL, None
+
+
 def ask(client, system, user, schema, effort):
+    if BACKEND == "cli":
+        return ask_cli(system, user, schema, effort)
     for attempt in range(3):
         resp = client.beta.messages.create(
             model=MODEL, max_tokens=16000, betas=["server-side-fallback-2026-07-01"], fallbacks="default",
