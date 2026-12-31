@@ -403,3 +403,4 @@
 {"hid": "H75_sector_momentum_ddcontrol", "run": "2026-12-31T11:25:00+00:00", "cfg": "B1-B5", "sr": 0.86, "T": 5}
 {"id":"H76","date":"2026-12-31","name":"forced flows: auctions, month-end extension, pension rebalancing","trials":15,"oos_sharpe":1.22,"dsr_family":0.75,"dsr_registry":0.08,"verdict":"candidate"}
 {"id":"H77","date":"2026-12-31","name":"regime positioning: Fed cycle duration, curve turn, defensive vs high beta","trials":12,"verdict":"rejected"}
+{"id":"H78","date":"2026-12-31","name":"anticipate regime change: cross-asset clues vs SMA distance","trials":33,"verdict":"rejected"}
