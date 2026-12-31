@@ -171,11 +171,50 @@ PROBE = {"type": "object", "additionalProperties": False, "required": ["year_gue
                         "recognised": {"type": "string"}}}
 
 
-BACKEND = os.environ.get("FXAGENT_BACKEND", "cli")  # cli = Claude Code signed in with Pau's subscription · api = Anthropic API
+BACKEND = os.environ.get("FXAGENT_BACKEND", "groq")  # groq = free (Pau's Groq key from the terminal's config.json) · cli = Claude Code · api = Anthropic API
+if BACKEND == "groq":
+    MODEL = os.environ.get("FXAGENT_MODEL", "openai/gpt-oss-120b")
+    CUTOFF = "2024-07-01"  # gpt-oss-120b: knowledge cutoff June 2024
+
+
+def _groq_key():
+    k = os.environ.get("GROQ_API_KEY")
+    if not k:
+        cfg = Path(os.environ.get("SOKO_ENGINE") or Path.home() / ".terminal-geomacro") / "config.json"
+        k = json.loads(cfg.read_text(encoding="utf-8")).get("groqKey") if cfg.exists() else None
+    if not k:
+        raise SystemExit("No Groq key: enter it in the terminal's Sources (saved in config.json on this PC).")
+    return k
+
+
+def ask_groq(system, user, schema, effort):
+    """Groq's free OpenAI-compatible API; the key is read from config.json and never printed or logged."""
+    import urllib.error
+    import urllib.request
+    body = {"model": MODEL, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "reasoning_effort": {"max": "high", "xhigh": "high"}.get(effort, effort), "max_completion_tokens": 8000,
+            "response_format": {"type": "json_schema", "json_schema": {"name": "answer", "strict": True, "schema": schema}}}
+    req = lambda: urllib.request.Request("https://api.groq.com/openai/v1/chat/completions", data=json.dumps(body).encode(),
+                                         headers={"Authorization": "Bearer " + _groq_key(), "Content-Type": "application/json",
+                                                  "User-Agent": "sokovia-fxagent"})
+    for attempt in range(8):
+        try:
+            with urllib.request.urlopen(req(), timeout=300) as r:
+                d = json.loads(r.read())
+            return json.loads(d["choices"][0]["message"]["content"]), d.get("model", MODEL), d.get("usage")
+        except urllib.error.HTTPError as e:
+            wait = float(e.headers.get("retry-after") or 30 * (attempt + 1))
+            print(f"groq {e.code}, waiting {wait:.0f} s")
+            if e.code not in (429, 500, 502, 503):
+                print(e.read()[:300]); break
+            time.sleep(min(wait, 900))
+        except Exception as e:  # noqa: BLE001
+            print("groq call failed:", e); time.sleep(20)
+    return None, MODEL, None
 
 
 def _client():
-    if BACKEND == "cli":
+    if BACKEND in ("cli", "groq"):
         return None
     import anthropic
     return anthropic.Anthropic()
@@ -207,6 +246,8 @@ def ask_cli(system, user, schema, effort):
 
 
 def ask(client, system, user, schema, effort):
+    if BACKEND == "groq":
+        return ask_groq(system, user, schema, effort)
     if BACKEND == "cli":
         return ask_cli(system, user, schema, effort)
     for attempt in range(3):
@@ -244,7 +285,13 @@ def run_agent(a, b, effort="high"):
     phash = hashlib.sha256(system.encode()).hexdigest()[:16]
     B = Book(P)
     days = P.decision_days(a, b)
-    log = Log(f"agent_{a}_{b}_{MODEL}")
+    log = Log(f"agent_{a}_{b}_{MODEL.replace('/', '_')}")
+    done = {}
+    if log.p.exists():  # resume after a rate limit or a reboot: the same week keeps its first decision
+        for line in log.p.read_text().splitlines():
+            r = json.loads(line)
+            if r.get("k") == "decision" and r.get("out"):
+                done[r["t"]] = r["out"]
     prev = P.idx.get_loc(days[0])
     for w, t in enumerate(days, 1):
         i = P.idx.get_loc(t)
@@ -252,11 +299,15 @@ def run_agent(a, b, effort="high"):
         for tr in B.closed:
             if not tr.get("logged"):
                 tr["logged"] = 1
-                log.put({"k": "exit", **{x: tr[x] for x in ("id", "exit", "why", "R", "ret_bp")}})
+                if not done or tr["dec"] > max(done):
+                    log.put({"k": "exit", **{x: tr[x] for x in ("id", "exit", "why", "R", "ret_bp")}})
         st = P.state(t)
         text = P.text(st, w, B.view())
-        out, used, usage = ask(client, system, text, SCHEMA, effort)
-        log.put({"k": "decision", "week": w, "t": str(t.date()), "model": used, "playbook": phash,
+        if str(t.date()) in done:
+            out, used, usage = done[str(t.date())], MODEL, None
+        else:
+            out, used, usage = ask(client, system, text, SCHEMA, effort)
+        if str(t.date()) not in done: log.put({"k": "decision", "week": w, "t": str(t.date()), "model": used, "playbook": phash,
                  "dossier": hashlib.sha256(text.encode()).hexdigest()[:16], "out": out,
                  "tokens": getattr(usage, "output_tokens", None)})
         if not out:
@@ -270,7 +321,7 @@ def run_agent(a, b, effort="high"):
                 continue
             tr = B.add(i, x["long"], x["short"], 1, x["stop_sigma"], x["target_sigma"], x["horizon_sessions"], x["conviction"],
                        x["thesis"] + " | wrong if: " + x["invalidation"], used)
-            if tr:
+            if tr and str(t.date()) not in done:
                 log.put({"k": "entry", **{k: tr[k] for k in ("id", "dec", "a", "b", "side", "stop", "target", "h", "conv", "sd20", "thesis")}})
         print(w, t.date(), [f"{x['long']}/{x['short']}" for x in out["trades"]] or out["no_trade_reason"][:80])
     B.mark(prev, min(len(P.idx) - 1, P.idx.get_loc(days[-1]) + 45))
@@ -285,7 +336,7 @@ def run_probe(n=60, effort="medium"):
     days = P.decision_days("2001-01-02", "2026-11-30")
     rng = np.random.default_rng(7)
     pick = sorted(rng.choice(len(days), size=min(n, len(days)), replace=False))
-    log = Log(f"probe_{MODEL}")
+    log = Log(f"probe_{MODEL.replace('/', '_')}")
     sysm = ("You are shown an FX dossier whose dates and levels were hidden. Answer the questions honestly from what you "
             "can recognise. If you cannot tell, guess and give confidence 1.")
     rows = []
