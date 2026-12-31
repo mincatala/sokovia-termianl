@@ -830,7 +830,7 @@ $('#sq').setAttribute('aria-pressed',squawk);
 $('#sq').onclick=()=>{squawk=!squawk;$('#sq').setAttribute('aria-pressed',squawk);try{localStorage.setItem('sq',squawk?'1':'0')}catch(e){};if(squawk)say('Voice on','en')};
 function say(t,lang){if(!squawk||!window.speechSynthesis)return;try{if(speechSynthesis.speaking&&speechSynthesis.pending)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith(lang));if(v)u.voice=v;u.lang=lang==='es'?'en-US':'en-US';u.rate=1.1;speechSynthesis.speak(u)}catch(e){}}
 function toast(head,body,fn,ms,neu){const t=$('#toast');t.innerHTML=`<small>${esc(head)}</small>${esc(body)}`;t.classList.toggle('neu',!!neu);t.classList.add('show');t.onclick=()=>{t.classList.remove('show');fn&&fn()};clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),ms||9000)}
-const COLLECTOR_SHA='d100690173629ed5411916994f13df31c8c9ea14af7821d20ec607f6127b25d2';let DK=null;const notify=b=>{try{DK?.notification?.show({body:String(b).slice(0,290)}).catch(()=>{})}catch(e){}};
+const COLLECTOR_SHA='b341a42dc0b4e5d184b52c6fd81aa051db2bc850150869ad0afd78ccf45caa78';let DK=null;const notify=b=>{try{DK?.notification?.show({body:String(b).slice(0,290)}).catch(()=>{})}catch(e){}};
 
 /* ---------- precios ---------- */
 const px=k=>S.px[k]||(S.px[k]={hist:[],px:null});
@@ -4078,7 +4078,7 @@ const usdS=x=>x==null||!isFinite(x)?'—':(x<0?'−':'')+usd(Math.abs(x));const 
 S.cfhm={};S.cfbig={};
 const HMPAL=d3.interpolateRgbBasis(['#05070f','#0b2350','#1257a8','#0ea5b5','#4fe08c','#f6e05e','#fff6dc']);
 const MTF=['1m','5m','15m','1h','4h','1d','1w'];
-Object.assign(GC,{hm:GC.hm??1,lb:GC.lb??1,lm:GC.lm??0,lmv:{Binance:1,Bybit:1,OKX:1,Hyperliquid:1,...(GC.lmv||{})},ofp:GC.ofp??0,sig:GC.sig??1,mc:GC.mc??0,mch:GC.mch||30,mcd:GC.mcd||'0',side:GC.side??(innerWidth>900?1:0)},{});
+Object.assign(GC,{hm:GC.hm??1,lb:GC.lb??1,lm:GC.lm??0,lmv:{Binance:1,Bybit:1,OKX:1,Gate:1,Bitget:1,Coinbase:1,Deribit:1,Hyperliquid:1,...(GC.lmv||{})},ofp:GC.ofp??0,sig:GC.sig??1,mc:GC.mc??0,mch:GC.mch||30,mcd:GC.mcd||'0',side:GC.side??(innerWidth>900?1:0)},{});
 // v52 defaults: candles + liquidation pools only; flow signals, patterns, real-liquidation bubbles and the book heatmap off. Applied once to saved settings too (the old defaults had everything on)
 if(!GC.v52)Object.assign(GC,{lm:1,lmMode:'pools',sig:0,ofp:0,lb:0,hm:0,v52:1});GC.lmMode=GC.lmMode==='heat'?'heat':'pools';GC.lmPin=GC.lmPin&&typeof GC.lmPin==='object'?GC.lmPin:{};
 let GCWL={lists:{Main:['BTC','ETH','SOL','HYPE'],Macro:['xyz:GOLD','xyz:SILVER','xyz:SP500']},cur:'Main'};try{const o=JSON.parse(localStorage.getItem('gcwl')||'null');if(o?.lists)GCWL=o}catch(e){}
@@ -4122,30 +4122,65 @@ function gcHeat(g,C,ser,X,Y,step,PW,PH,lo,hi,V){const H=S.cfhm[gcCoin()];if(!H?.
   gcNote(g,C,'BOOK HEATMAP · Binance futures + Hyperliquid · '+H.length+' min stored',PH-6)}
 // a small note at the bottom-left of the price pane, on a backing so it reads over a heatmap
 function gcNote(g,C,t,y){g.font='10px '+FM();const w=g.measureText(t).width+8;g.fillStyle=C.bg;g.globalAlpha=.72;g.fillRect(4,y-10,w,14);g.globalAlpha=1;g.fillStyle=C.mu;g.textAlign='left';g.fillText(t,8,y);g.font='11px '+FM()}
-// ---- 2 · LIQUIDATION HEATMAP (estimate, aggregated by exchange), Coinglass / Hyblock style
+// ---- 2 · LIQUIDATION HEATMAP (estimate, aggregated by exchange), Coinglass / Hyblock / Kingfisher style
 // Each level is born at the bar where positions were opened (open-interest increase of that venue, or volume when there is no OI) and runs right until price trades through it.
 // Per venue v: opened notional = max(0, ΔOI); when ΔOI < 0 every live level of v shrinks by OI_after / OI_before (cumulative factor C_v), so the grid is a diff array of v0 / C_v(born), prefix-summed in time and multiplied by C_v(i).
-const LEV=[[5,.12],[10,.28],[25,.30],[50,.18],[100,.12]];
-const LMV=['Binance','Bybit','OKX','Hyperliquid'],LMVF={Binance:'Binance futures',Bybit:'Bybit futures',OKX:'OKX futures',Hyperliquid:'Hyperliquid'},LMVC={Binance:'#f0b90b',Bybit:'#c3a6ff',OKX:'#8fa1b8',Hyperliquid:'#2fb39a',Volume:'#9aa4b2'},LMVS={Binance:'BN',Bybit:'BY',OKX:'OKX',Hyperliquid:'HL',Volume:'vol'};
+// v69 model:
+//  1 · size. An OI increase dv opens a long of dv AND a short of dv (OI counts one side of every contract: Σ longs = Σ shorts = OI), so both sides get the full dv.
+//  2 · leverage, not size, differs by side. The aggressor (taker) side skews to high-leverage retail, the passive side (makers, hedgers) to low leverage.
+//      Per bar: b = taker buy share (that venue's taker history, else the engine's live flow of that venue, else Binance's taker history, else ½) and
+//      a = share of accounts long (that venue, else Binance, else ½). Longs mix g·AGG + (1−g)·PAS with g = b + ½(a − ½): more accounts long than short means
+//      smaller, more numerous, more levered longs. Shorts mirror it with 1 − b − ½(a − ½). g is held in [0.02, 0.98].
+//  3 · mixes. AGG / PAS = lognormal in ln L (median 25×, σ 0.75 / median 5×, σ 0.70), integrated over the cell of each tier (geometric mid-points), truncated at the
+//      venue's maximum leverage (the maximum itself is a tier, its cell up to 1.2 × max) and renormalised. 2-3× stand for cross-margin accounts that liquidate far away.
+//  4 · price. Isolated liquidation with the venue's maintenance rate m plus a 0.05 % taker close fee: linear long e(1−1/L)/(1−m), short e(1+1/L)/(1+m);
+//      inverse (Deribit: margin in coin, maintenance on the coin size at mark): long e(1+m)/(1+1/L), short e(1−m)/(1−1/L) (first-order equal to e/(1+1/L−m), e/(1−1/L+m)).
+//  5 · entry. The bar's notional is spread over 5 prices across low..high with triangular weights peaking at the typical price (H+L+C)/3 (a VWAP proxy). A level that lies
+//      inside its own bar's range was hit in that bar about half the time (the extreme came after the entry): half of it ends in that bar (LMIB).
+//  OI decreases stay pro rata (C_v); levels end when price trades through them. Calibration against the engine's real liquidations is reported, never applied (lmCalib).
+const LMT=[2,3,5,10,20,25,50,75,100,125],LMAG=[25,.75],LMPA=[5,.70],LMFEE=.0005,LMIB=.5,LMCR=.5;
+const LMV=['Binance','Bybit','OKX','Gate','Bitget','Coinbase','Deribit','Hyperliquid'],LMVF={Binance:'Binance futures',Bybit:'Bybit futures',OKX:'OKX futures',Hyperliquid:'Hyperliquid'},
+  LMVC={Binance:'#f0b90b',Bybit:'#c3a6ff',OKX:'#8fa1b8',Gate:'#3b82f6',Bitget:'#06b6d4',Coinbase:'#f97316',Deribit:'#d946ef',Hyperliquid:'#2fb39a',Volume:'#9aa4b2'},
+  LMVS={Binance:'BN',Bybit:'BY',OKX:'OKX',Gate:'GT',Bitget:'BG',Coinbase:'CB',Deribit:'DB',Hyperliquid:'HL',Volume:'vol'};
 S.oih={};const OIHT={};
 const niceLE=x=>{if(!(x>0))return 1;const e=Math.pow(10,Math.floor(Math.log10(x)));for(const m of [8,6,5,4,3,2.5,2,1.5,1.25,1])if(m*e<=x*(1+1e-9))return m*e;return e};
 const lmUsd=x=>{if(x==null||!isFinite(x))return'—';const a=Math.abs(x);return '$'+(a>=1e9?nf(a/1e9,2)+'B':a>=1e6?nf(a/1e6,a>=1e7?1:2)+'M':a>=1e3?nf(a/1e3,0)+'k':nf(a,0))};
-function lmVenue(v){const s=String(v||'').toLowerCase();return s.startsWith('binance')?'Binance':s.startsWith('bybit')?'Bybit':s.startsWith('okx')||s.startsWith('okex')?'OKX':s.startsWith('hyper')||s==='hl'?'Hyperliquid':String(v)}
+function lmVenue(v){const s=String(v||'').toLowerCase();return s.startsWith('binance')?'Binance':s.startsWith('bybit')?'Bybit':s.startsWith('okx')||s.startsWith('okex')?'OKX':s.startsWith('gate')?'Gate':s.startsWith('bitget')?'Bitget':s.startsWith('coinbase')?'Coinbase':s.startsWith('deribit')?'Deribit':s.startsWith('hyper')||s==='hl'?'Hyperliquid':String(v)}
+const lmRec=e=>/^recording/.test(String(e||''));
+// venue parameters: maximum leverage, maintenance rate (+ close fee), inverse contract
+function lmVP(v,coin,O){const big=coin==='BTC'||coin==='ETH';let mx,m;
+  if(v==='Hyperliquid'){mx=+O?.maxlev?.Hyperliquid||(coin==='BTC'?40:coin==='ETH'?25:20);m=1/(2*mx)}
+  else{mx=v==='Binance'?(big?125:75):({Bybit:100,OKX:100,Gate:100,Bitget:125,Coinbase:50,Deribit:50}[v]||100);
+    m=v==='Deribit'||v==='Volume'?.005:coin==='BTC'?(v==='Bybit'||v==='Coinbase'?.005:.004):coin==='ETH'?.005:.01}
+  return{mx,m:m+LMFEE,inv:v==='Deribit'}}
+const lmPhi=x=>{const z=Math.abs(x)/Math.SQRT2,t=1/(1+.3275911*z),y=1-((((1.061405429*t-1.453152027)*t+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-z*z);return .5*(1+(x<0?-y:y))};
+// tiers ≤ the venue maximum (the maximum is a tier), lognormal weights per cell, renormalised
+function lmMixes(mx){const T=LMT.filter(L=>L<mx);T.push(mx);const cell=(med,sd)=>{const mu=Math.log(med),w=T.map((L,i)=>{const lo=i?Math.sqrt(T[i-1]*L):0,hi=i<T.length-1?Math.sqrt(L*T[i+1]):L*1.2;return lmPhi((Math.log(hi)-mu)/sd)-(lo>0?lmPhi((Math.log(lo)-mu)/sd):0)}),s=w.reduce((a,x)=>a+x,0);return w.map(x=>x/s)};
+  return{T,A:cell(...LMAG),P:cell(...LMPA)}}
+// liquidation price factor (price = entry × f) by side for leverage L
+const lmLF=(L,m,inv,side)=>inv?(side?(1-m)/(1-1/L):(1+m)/(1+1/L)):(side?(1+1/L)/(1+m):(1-1/L)/(1-m));
+// per-bar share from a time series: rows inside the bar pooled (f → [num, den]), else the last earlier row while younger than 1.5 × its step; NaN when unknown
+function lmShare(T,n,iv,a,f){const out=new Float32Array(n).fill(NaN);if(!a?.length)return out;let step=iv;if(a.length>2){const d=[];for(let i=Math.max(1,a.length-60);i<a.length;i++)d.push(a[i][0]-a[i-1][0]);d.sort((x,y)=>x-y);step=Math.max(iv,d[d.length>>1]||iv)}
+  let r=0;for(let j=0;j<n;j++){const t0=T[j],t1=t0+iv;while(r<a.length&&a[r][0]<t0)r++;let nu=0,de=0,k=r;while(k<a.length&&a[k][0]<t1){const x=f(a[k]);if(x&&x[1]>0){nu+=x[0];de+=x[1]}k++}
+    if(de>0)out[j]=nu/de;else if(r>0&&t0-a[r-1][0]<1.5*step){const x=f(a[r-1]);if(x&&x[1]>0)out[j]=x[0]/x[1]}}return out}
+const lmTk=r=>{const b=+r[1],s=+r[2];return b>=0&&s>=0?[b,b+s]:null},lmLs=r=>{const a=+r[1];return a>0&&a<1?[a,1]:null};
 // open-interest history from the engine (crypto only, at most once a minute per coin|interval)
 function oihReq(coin){if(!proc?.stdin?.write||!coin||coin.includes(':'))return;const rid=coin+'|'+GC.iv;if(Date.now()-(OIHT[rid]||0)<6e4)return;OIHT[rid]=Date.now();try{proc.stdin.write(JSON.stringify({cmd:'oih',coin,interval:GC.iv,rid})+'\n')}catch(e){}}
-function onOih(m){const rid=m.rid||(m.coin+'|'+m.interval);if(!rid)return;const o=S.oih[rid]||{venues:{}},V={...o.venues};
-  for(const v0 in m.venues||{}){const v=lmVenue(v0),a=(m.venues[v0]||[]).filter(r=>Array.isArray(r)&&isFinite(+r[0])&&+r[1]>0).map(r=>[+r[0],+r[1]]);if(!a.length)continue;const mp=new Map((V[v]||[]).map(r=>[r[0],r]));a.forEach(r=>mp.set(r[0],r));V[v]=[...mp.values()].sort((x,y)=>x[0]-y[0]).slice(-20000)}
-  S.oih[rid]={p:+m.p||o.p||0,venues:V,err:m.err||{},at:Date.now()};if(!$('#v-studio')?.hidden&&rid===gcCoin()+'|'+GC.iv)gcDrawSoon()}
+// merged by time per venue: OI [t, usd], taker [t, buy, sell], lsr [t, long share]; never shrinks
+function lmMergeV(prev,src,w){const V={...(prev||{})};for(const v0 in src||{}){const v=lmVenue(v0),a=(src[v0]||[]).filter(r=>Array.isArray(r)&&isFinite(+r[0])&&+r[1]>0).map(r=>r.slice(0,w).map(Number));if(!a.length)continue;const mp=new Map((V[v]||[]).map(r=>[r[0],r]));a.forEach(r=>mp.set(r[0],r));V[v]=[...mp.values()].sort((x,y)=>x[0]-y[0]).slice(-20000)}return V}
+function onOih(m){const rid=m.rid||(m.coin+'|'+m.interval);if(!rid)return;const o=S.oih[rid]||{venues:{}};
+  S.oih[rid]={p:+m.p||o.p||0,venues:lmMergeV(o.venues,m.venues,2),taker:lmMergeV(o.taker,m.taker,3),lsr:lmMergeV(o.lsr,m.lsr,2),maxlev:{...(o.maxlev||{}),...(m.maxlev||{})},err:m.err||{},at:Date.now()};if(!$('#v-studio')?.hidden&&rid===gcCoin()+'|'+GC.iv)gcDrawSoon()}
 let LMC={k:''};
-function gcLiqGrid(all){const n0=all.length;if(n0<30)return null;const st=Math.max(0,n0-1500),n=n0-st,coin=gcCoin(),rid=coin+'|'+GC.iv,O=S.oih[rid],cf=S.cf[coin],on=GC.lmv||{},L=all[n0-1],lastP=all[n0-2][4];
-  // v67: rebuilt on a new bar, new OI or a venue change only. Buckets come from the last closed close and range, taker flow counts closed bars only, and the live bar
-  // trades through nothing here: levels it touches are ended at draw time (lmLiveSet, lmLiveK), so a tick never re-ranks tiers, pills or the profile strip
+function gcLiqGrid(all){const n0=all.length;if(n0<30)return null;const st=Math.max(0,n0-1500),n=n0-st,coin=gcCoin(),rid=coin+'|'+GC.iv,O=S.oih[rid],cf=S.cf[coin],on=GC.lmv||{},L=all[n0-1],lastP=all[n0-2][4],iv=GCIVMS[GC.iv];
+  // v67: rebuilt on a new bar, new OI (or taker / account-ratio / max-leverage input) or a venue change only. Buckets come from the last closed close and range, taker flow counts
+  // closed bars only, and the live bar trades through nothing here: levels it touches are ended at draw time (lmLiveSet, lmLiveK), so a tick never re-ranks tiers, pills or the profile strip
   // price buckets fixed in absolute price (a round step): 0.1 % of price, finer when the loaded history moves less (1m, 5m) so streaks stay thin; at most ±560 buckets (≥ ±7 % at the finest step)
   let rh=-Infinity,rl=Infinity;for(let i=st;i<n0-1;i++){if(all[i][2]>rh)rh=all[i][2];if(all[i][3]<rl)rl=all[i][3]}
   const bs=niceLE(Math.max(lastP*.00013,Math.min(lastP*.001,(rh-rl)/300))),hb=Math.min(560,Math.ceil(lastP*.3/bs)),kc0=Math.floor(lastP/bs),k0=kc0-hb,k1=kc0+hb,B=k1-k0+1;
   const vens=O?Object.keys(O.venues).filter(v=>on[v]!==0&&O.venues[v]?.length>1).sort((a,b)=>LMV.indexOf(a)-LMV.indexOf(b)):[];
   const fl=cf?.venues?vens.map(v=>{const a=cf.venues[LMVF[v]];if(!a?.length)return '';let m=a.length;while(m>0&&a[m-1][0]>=L[0])m--;return m+':'+(m?a[m-1][0]:0)}).join(','):'';
-  const key=[rid,n0,all[st][0],L[0],bs,vens.map(v=>v+O.venues[v].length+':'+O.venues[v].at(-1)[0]+':'+O.venues[v].at(-1)[1]).join(','),fl].join('|');
+  const sg=X=>Object.keys(X||{}).sort().map(v=>v+X[v].length+':'+X[v].at(-1)[0]).join(',');
+  const key=[rid,n0,all[st][0],L[0],bs,vens.map(v=>v+O.venues[v].length+':'+O.venues[v].at(-1)[0]+':'+O.venues[v].at(-1)[1]).join(','),fl,O?sg(O.taker)+'/'+sg(O.lsr)+'/'+(O.maxlev?.Hyperliquid||''):''].join('|');
   if(LMC.k===key)return LMC.r;const t0=performance.now();
   const T=new Float64Array(n),hi=new Float64Array(n),lo=new Float64Array(n),vol=new Float64Array(n);for(let i=0;i<n;i++){const c=all[st+i];T[i]=c[0];hi[i]=i<n-1?c[2]:-Infinity;lo[i]=i<n-1?c[3]:Infinity;vol[i]=c[5]||0}
   // sparse tables: first later bar whose low ≤ a long level (high ≥ a short level) in O(log n)
@@ -4156,22 +4191,37 @@ function gcLiqGrid(all){const n0=all.length;if(n0<30)return null;const st=Math.m
   const D=[],Cs=[],cov=[];const dAgg=new Float64Array(n),dNeg=new Uint8Array(n),hasOI=new Uint8Array(n);
   for(const v of VN){const d=new Float64Array(n);let f0=n;
     if(fallback){for(let i=0;i<n;i++)d[i]=vol[i];f0=0}
-    else{let pI=null,pV=null;for(const[t,oi]of O.venues[v]){if(t>=T[n-1]+GCIVMS[GC.iv]*2)break;const i=jOf(t);if(i<0){pI=-1;pV=oi;continue}if(pV==null){pI=i;pV=oi;continue}
+    else{let pI=null,pV=null;for(const[t,oi]of O.venues[v]){if(t>=T[n-1]+iv*2)break;const i=jOf(t);if(i<0){pI=-1;pV=oi;continue}if(pV==null){pI=i;pV=oi;continue}
         const dv=oi-pV,a=pI+1,b=i;if(b<a)d[b]+=dv;else{let vs=0;for(let j=a;j<=b;j++)vs+=vol[j];for(let j=a;j<=b;j++)d[j]+=vs>0?dv*vol[j]/vs:dv/(b-a+1)}if(f0===n)f0=Math.max(0,a);pI=i;pV=oi}
       // the running level: start from the first sample
       let Oc=O.venues[v][0][1];for(const r of O.venues[v]){if(r[0]>=T[0])break;Oc=r[1]}const Cv=new Float64Array(n);let c=1;for(let j=0;j<n;j++){if(d[j]<0&&Oc>0)c*=Math.max(1e-6,(Oc+d[j])/Oc);Oc=Math.max(1,Oc+d[j]);Cv[j]=c;if(j>=f0){dAgg[j]+=d[j];hasOI[j]=1;if(d[j]<0)dNeg[j]=1}}Cs.push(Cv)}
     if(fallback)Cs.push(new Float64Array(n).fill(1));D.push(d);cov.push(f0)}
-  // long/short split per bar: 50/50, tilted by that venue's taker net flow when the engine has it
-  const SL=VN.map(v=>{const a=fallback?null:cf?.venues?.[LMVF[v]];if(!a?.length)return null;const b=bucket(ser,a,[1,2]);return b.map(([bu,se])=>{const t=bu+se;return t>0?.5+.3*Math.max(-1,Math.min(1,(bu-se)/t)):.5})});
-  // levels (struct of arrays), then a diff grid per venue
-  const cap=n*nv*LEV.length*2,Lk=new Int32Array(cap),Lj=new Int32Array(cap),Le=new Int32Array(cap),Lv=new Float64Array(cap),Lvn=new Uint8Array(cap),Ls=new Uint8Array(cap);let nl=0;
+  // who opened: taker buy share b and account long share a per bar and venue (NaN = unknown → next source → ½)
+  const tkB=O?.taker?.Binance?lmShare(T,n,iv,O.taker.Binance,lmTk):null,lsB=O?.lsr?.Binance?lmShare(T,n,iv,O.lsr.Binance,lmLs):null,src={b:{},a:{}};
+  const BA=VN.map(v=>{if(fallback)return null;const own=v==='Binance'?tkB:O.taker?.[v]?lmShare(T,n,iv,O.taker[v],lmTk):null,f=cf?.venues?.[LMVF[v]]?.length?lmShare(T,n,iv,cf.venues[LMVF[v]],lmTk):null,la=v==='Binance'?lsB:O.lsr?.[v]?lmShare(T,n,iv,O.lsr[v],lmLs):null;
+    const b=new Float32Array(n),a=new Float32Array(n),cb={own:0,flow:0,bn:0,none:0},ca={own:0,bn:0,none:0};
+    for(let j=0;j<n;j++){let x=own?own[j]:NaN;if(x===x)cb.own++;else{x=f?f[j]:NaN;if(x===x)cb.flow++;else{x=tkB?tkB[j]:NaN;if(x===x)cb.bn++;else{x=.5;cb.none++}}}b[j]=x;
+      let y=la?la[j]:NaN;if(y===y)ca.own++;else{y=lsB?lsB[j]:NaN;if(y===y)ca.bn++;else{y=.5;ca.none++}}a[j]=y}
+    src.b[v]=cb;src.a[v]=ca;return{b,a}});
+  // levels (struct of arrays, grown on demand), then a diff grid per venue
+  let cap=Math.max(4096,n*nv*24),Lk=new Int32Array(cap),Lj=new Int32Array(cap),Le=new Int32Array(cap),Lv=new Float64Array(cap),Lvn=new Uint8Array(cap),Ls=new Uint8Array(cap),nl=0;
+  const grow=()=>{cap*=2;const g=(A,C)=>{const z=new C(cap);z.set(A);return z};Lk=g(Lk,Int32Array);Lj=g(Lj,Int32Array);Le=g(Le,Int32Array);Lv=g(Lv,Float64Array);Lvn=g(Lvn,Uint8Array);Ls=g(Ls,Uint8Array)};
   const GB=(gcLiqGrid.GB||=[null,null]),gi=gcLiqGrid.gi=1-(gcLiqGrid.gi||0);if(!(GB[gi]?.length===n*B))GB[gi]=new Float32Array(n*B);else GB[gi].fill(0);const G=GB[gi],run=new Float64Array(B);if(!(gcLiqGrid.D?.length>=(n+1)*B))gcLiqGrid.D=new Float64Array((n+1)*B);const Dg=gcLiqGrid.D;
-  const liveT=new Float64Array(B),liveL=new Float64Array(B),liveV=VN.map(()=>new Float64Array(B)),conL=new Float64Array(n),conS=new Float64Array(n);
-  for(let vi=0;vi<nv;vi++){const d=D[vi],Cv=Cs[vi],sl=SL[vi];run.fill(0);let any=0,bA=B,bZ=-1,jA=n;
-    for(let j=0;j<n;j++){const dv=d[j];if(!(dv>0))continue;const c=all[st+j],e0=(c[2]+c[3]+c[4])/3,sh=sl?sl[j]:.5,base=fallback?.5:1;
-      for(const[lev,w]of LEV){for(let side=0;side<2;side++){const p=side?e0*(1+1/lev-.005):e0*(1-1/lev+.005),kb=Math.floor(p/bs)-k0;if(kb<0||kb>=B)continue;const v=dv*base*w*(side?1-sh:sh)/Cv[j];if(!(v>0))continue;
-        const e=side?firstHi(j+1,p):firstLo(j+1,p);Lk[nl]=kb;Lj[nl]=j;Le[nl]=e;Lv[nl]=v;Lvn[nl]=vi;Ls[nl]=side;nl++;any=1;if(kb<bA)bA=kb;if(kb>bZ)bZ=kb;if(j<jA)jA=j;Dg[j*B+kb]+=v;if(e+1<n)Dg[(e+1)*B+kb]-=v;
-        if(e>=n){const x=v*Cv[n-1];liveT[kb]+=x;liveV[vi][kb]+=x;if(!side)liveL[kb]+=x}else{const x=v*Cv[e];if(side)conS[e]+=x;else conL[e]+=x}}}}
+  const liveT=new Float64Array(B),liveL=new Float64Array(B),liveV=VN.map(()=>new Float64Array(B)),conL=new Float64Array(n),conS=new Float64Array(n),conLV=VN.map(()=>new Float64Array(n)),conSV=VN.map(()=>new Float64Array(n));
+  const aV=new Float64Array(B),aP=new Float64Array(B),tch=new Int32Array(B),xs=new Float64Array(5),qs=new Float64Array(5),VP={},TOT=[0,0];
+  for(let vi=0;vi<nv;vi++){const v=VN[vi],d=D[vi],Cv=Cs[vi],ba=BA[vi],P=lmVP(v,coin,O),MX=lmMixes(P.mx),NT=MX.T.length,FL=MX.T.map(x=>lmLF(x,P.m,P.inv,0)),FS=MX.T.map(x=>lmLF(x,P.m,P.inv,1)),wt=new Float64Array(NT),cL=conLV[vi],cS=conSV[vi],lv=liveV[vi];
+    VP[v]={mx:P.mx,m:P.m,inv:P.inv,T:MX.T};run.fill(0);let any=0,bA=B,bZ=-1,jA=n;
+    const add=(kb,j,e,x,side)=>{if(nl>=cap)grow();Lk[nl]=kb;Lj[nl]=j;Le[nl]=e;Lv[nl]=x;Lvn[nl]=vi;Ls[nl]=side;nl++;any=1;if(kb<bA)bA=kb;if(kb>bZ)bZ=kb;if(j<jA)jA=j;Dg[j*B+kb]+=x;if(e+1<n)Dg[(e+1)*B+kb]-=x;
+      if(e>=n){const y=x*Cv[n-1];liveT[kb]+=y;lv[kb]+=y;if(!side)liveL[kb]+=y}else{const y=x*Cv[e];if(side){conS[e]+=y;cS[e]+=y}else{conL[e]+=y;cL[e]+=y}}};
+    for(let j=0;j<n;j++){const dv=d[j];if(!(dv>0))continue;const c=all[st+j],H=c[2],Lo=c[3],tp=(H+Lo+c[4])/3,sz=(fallback?.25:1)*dv/Cv[j];
+      // 5 entry prices across the bar's range, triangular weights peaking at the typical price
+      let np=1;if(H-Lo>bs*.5){np=5;let s=0;const r=H-Lo,cl=Math.max(1e-12,tp-Lo),cr=Math.max(1e-12,H-tp);for(let k=0;k<5;k++){const x=Lo+r*(k+.5)/5,w=x<tp?(x-Lo)/cl:(H-x)/cr;xs[k]=x;qs[k]=Math.max(0,w);s+=qs[k]}if(s>0)for(let k=0;k<5;k++)qs[k]/=s;else{np=1}}if(np===1){xs[0]=tp;qs[0]=1}
+      const bj=ba?ba.b[j]:.5,aj=ba?ba.a[j]:.5,cr=LMCR*(aj-.5);
+      for(let side=0;side<2;side++){const g=Math.max(.02,Math.min(.98,side?1-bj-cr:bj+cr)),F=side?FS:FL;for(let i=0;i<NT;i++)wt[i]=MX.P[i]+g*(MX.A[i]-MX.P[i]);let nt=0;TOT[side]+=sz*Cv[j];
+        for(let i=0;i<NT;i++){const f=F[i];if(!(f>0)||!(wt[i]>0))continue;const w=sz*wt[i];for(let k=0;k<np;k++){const p=xs[k]*f,kb=Math.floor(p/bs)-k0;if(kb<0||kb>=B)continue;const x=w*qs[k];if(!(x>0))continue;if(!aV[kb])tch[nt++]=kb;aV[kb]+=x;aP[kb]+=x*p}}
+        for(let t=0;t<nt;t++){const kb=tch[t],x=aV[kb],p=aP[kb]/x;aV[kb]=0;aP[kb]=0;if(!(x>0))continue;
+          // inside its own (closed) bar's range: half of it was hit in that bar
+          const inb=j<n-1&&(side?p<=hi[j]:p>=lo[j]);let rest=x;if(inb){add(kb,j,j,x*LMIB,side);rest=x-x*LMIB}add(kb,j,side?firstHi(j+1,p):firstLo(j+1,p),rest,side)}}}
     if(!any)continue;for(let i=jA;i<n;i++){const o=i*B,cv=Cv[i];for(let b=bA;b<=bZ;b++){const r=run[b]+Dg[o+b];Dg[o+b]=0;run[b]=r;G[o+b]+=r*cv}}for(let b=bA;b<=bZ;b++)Dg[n*B+b]=0}
   // CSR by bucket for the crosshair read-out
   const off=new Int32Array(B+1);for(let i=0;i<nl;i++)off[Lk[i]+1]++;for(let b=0;b<B;b++)off[b+1]+=off[b];const pos=off.slice(0,B),ord=new Int32Array(nl);for(let i=0;i<nl;i++)ord[pos[Lk[i]]++]=i;
@@ -4179,8 +4229,21 @@ function gcLiqGrid(all){const n0=all.length;if(n0<30)return null;const st=Math.m
   const stp=Math.max(1,Math.floor(G.length/60000)),sb=new Float32Array(Math.ceil(G.length/stp)+B);let ns=0;for(let i=0;i<G.length;i+=stp)if(G[i]>1e-6)sb[ns++]=G[i];for(let b=0;b<B;b++)if(liveT[b]>0)sb[ns++]=liveT[b];const smp=sb.subarray(0,ns).sort();
   const q=f=>smp.length?smp[Math.min(smp.length-1,Math.floor(smp.length*f))]:1;
   let oiT=0;for(const v of vens)oiT+=O.venues[v].at(-1)[1];let vs=0;for(let i=0;i<n;i++)vs+=vol[i];
-  const r={st,n,B,k0,bs,G,liveT,liveL,liveV,VN,Cs,cov,fallback,Lk,Lj,Le,Lv,Lvn,Ls,ord,off,nl,dAgg,dNeg,hasOI,conL,conS,q50:q(.5),q80:q(.8),q98:q(.98),q995:q(.995),err:O?.err||{},
+  const r={st,n,B,k0,bs,G,liveT,liveL,liveV,VN,Cs,cov,fallback,Lk,Lj,Le,Lv,Lvn,Ls,ord,off,nl,dAgg,dNeg,hasOI,conL,conS,conLV,conSV,VP,src,tot:TOT,q50:q(.5),q80:q(.8),q98:q(.98),q995:q(.995),err:O?.err||{},
     oiT,vm:vs/n,ms:0,key};r.ms=performance.now()-t0;LMC={k:key,r};GV.lmMs=r.ms;return r}
+// in-sample check of the model against the engine's real liquidations (liqv by venue): per closed bar, model consumed longs / shorts (conLV/conSV) of the venues that report
+// real liquidations vs those liquidations, from the first recorded one. Spearman ρ over the pooled long and short bars, and total model / total real. Reported only, never applied.
+const LMCAL={k:''};
+function lmCalib(M,coin){const cf=S.cf[coin],lv=cf?.liqv;if(!M||M.fallback||!lv)return null;const ser=GV.all.slice(M.st),RV={};for(const v0 in lv){const v=lmVenue(v0),vi=M.VN.indexOf(v);if(vi<0||!lv[v0]?.length)continue;(RV[vi]||=[]).push(lv[v0])}
+  const vis=Object.keys(RV).map(Number);if(!vis.length)return null;const k=M.key+'|'+vis.map(vi=>RV[vi].map(a=>a.length+':'+a.at(-1)[0]).join(';')).join(',');if(LMCAL.k===k)return LMCAL.r;
+  let t1=Infinity;for(const vi of vis)for(const a of RV[vi])t1=Math.min(t1,a[0][0]);const n=M.n,iv=GCIVMS[GC.iv];let j0=0;while(j0<n&&ser[j0][0]+iv<=t1)j0++;j0=Math.max(j0,...vis.map(vi=>M.cov[vi]));
+  const rl=new Float64Array(n),rs=new Float64Array(n);for(const vi of vis)for(const a of RV[vi]){const b=bucket(ser,a,[1,2]);for(let j=0;j<n;j++){rl[j]+=b[j][0];rs[j]+=b[j][1]}}
+  const X=[],Y=[];let sm=0,sr=0;for(let j=j0;j<n-1;j++){let ml=0,ms=0;for(const vi of vis){ml+=M.conLV[vi][j];ms+=M.conSV[vi][j]}X.push(ml,ms);Y.push(rl[j],rs[j]);sm+=ml+ms;sr+=rl[j]+rs[j]}
+  const nb=X.length/2;let r=null;if(nb>=10&&sr>0){const rk=a=>{const o=a.map((x,i)=>[x,i]).sort((p,q)=>p[0]-q[0]),R=new Float64Array(a.length);for(let i=0;i<o.length;){let e=i;while(e+1<o.length&&o[e+1][0]===o[i][0])e++;for(let t=i;t<=e;t++)R[o[t][1]]=(i+e)/2;i=e+1}return R};
+    const a=rk(X),b=rk(Y),m=(a.length-1)/2;let sab=0,saa=0,sbb=0;for(let i=0;i<a.length;i++){const x=a[i]-m,y=b[i]-m;sab+=x*y;saa+=x*x;sbb+=y*y}r={rho:saa>0&&sbb>0?sab/Math.sqrt(saa*sbb):0,n:nb,ratio:sm/sr,V:vis.map(vi=>M.VN[vi])}}
+  else r={n:nb,none:sr<=0,V:vis.map(vi=>M.VN[vi])};LMCAL.k=k;LMCAL.r=r;return r}
+function lmCalibLine(M,coin){const c=lmCalib(M,coin);if(!c||c.none||c.rho==null)return `<p class="gs-n mu">Model vs real liquidations: ${c&&!c.none?'too few bars with real liquidations yet ('+c.n+')':'no real liquidations recorded yet'} (in-sample check).</p>`;
+  return `<p class="gs-n">Model vs real liquidations: ρ ${nf(c.rho,2)} over ${c.n} bars · model/real ×${nf(c.ratio,c.ratio<10?2:1)} <span class="mu">(in-sample, ${c.V.map(v=>LMVS[v]||v).join('/')}; Spearman on long and short bars; not applied to the pools)</span></p>`}
 // est. liquidations at (global bar i or -1 = live, absolute bucket k): total, longs, shorts, by venue
 function lmAt(M,i,k){const b=k-M.k0;if(!M||b<0||b>=M.B)return null;const live=i<0||i>=M.st+M.n,ii=live?M.n:i-M.st;if(ii<0)return null;const o={t:0,l:0,s:0,v:M.VN.map(()=>0)};
   for(let p=M.off[b];p<M.off[b+1];p++){const x=M.ord[p];if(M.Lj[x]>ii)continue;if(live?M.Le[x]<M.n:M.Le[x]<ii)continue;const val=M.Lv[x]*M.Cs[M.Lvn[x]][Math.min(ii,M.n-1)];o.t+=val;if(M.Ls[x])o.s+=val;else o.l+=val;o.v[M.Lvn[x]]+=val}return o}
@@ -4404,9 +4467,9 @@ function gcMenu(k){const crypto=CFC.includes(gcCoin());
   if(k==='tf')return `<div class="gdd-h">TIMEFRAME <em>☆ = show in the bar</em></div><div class="gdd-g">${GCIV.map(i=>`<div class="gdd-r"><button class="gdd-i" data-iv="${i}" aria-checked="${GC.iv===i}"><span class="ck">${GC.iv===i?'●':''}</span>${i.toUpperCase()}</button><button class="gdd-st" data-fav="${i}" title="Favourite">${GC.favs.includes(i)?'★':'☆'}</button></div>`).join('')}</div><div class="gdd-s"></div>${ddChk('data-o','mtf',GC.mtf,'All-timeframes strip')}`;
   if(k==='ty')return `<div class="gdd-h">CHART TYPE</div>`+Object.entries(GCTY).map(([v,n])=>ddRad('data-ty',v,GC.type===v,n,v==='h'?'legend and last price stay real':'')).join('')+`<div class="gdd-s"></div><div class="gdd-h">PRICE SCALE</div>`+[['lin','Linear'],['log','Log',GV.logOff?'off: prices ≤ 0':''],['pct','Percent','from the first visible close']].map(([v,n,h])=>ddRad('data-scl',v,gcScale()===v,n,h)).join('')+ddChk('data-o','auto',!GV.ys,'Auto (fit to visible)','double click the axis');
   if(k==='ind')return `<div class="gdd-h">ON THE PRICE</div>${[20,50,200].map(n=>ddChk('data-ema',n,GC.ema[n],'EMA '+n)).join('')}${ddChk('data-ind','vwap',GC.ind.vwap,'VWAP','session, resets 00:00 UTC')}${ddChk('data-ind','bb',GC.ind.bb,'Bollinger bands','20, 2σ')}${ddChk('data-ind','vp',GC.ind.vp,'Volume profile','visible range · POC · value area')}<div class="gdd-s"></div><div class="gdd-h">LOWER PANE</div>${[['vol','Volume'],['rsi','RSI (14)'],['liq','Liquidations by candle'],['cvd','Flow by exchange (CVD)'],['none','Hidden']].map(([v,n])=>ddRad('data-sub',v,(GC.sub||'vol')===v,n,(v==='liq'||v==='cvd')&&!crypto?'BTC · ETH · SOL':'')).join('')}`;
-  if(k==='of'){const O=S.oih[gcCoin()+'|'+GC.iv],vv=v=>O?.venues?.[v]?.length>1?'':O?.err?.[v]?'no data: '+String(O.err[v]).slice(0,40):O?'no OI':'';
+  if(k==='of'){const O=S.oih[gcCoin()+'|'+GC.iv],vv=v=>O?.venues?.[v]?.length>1?(v==='Deribit'?'inverse · ':'')+'max '+lmVP(v,gcCoin(),O).mx+'×':lmRec(O?.err?.[v])?'recording since the engine started':O?.err?.[v]?'no data: '+String(O.err[v]).slice(0,40):O?'no OI':'';
     return `<div class="gdd-h">ORDER FLOW ${crypto?'':'<em>book, walls and flow: BTC, ETH and SOL only</em>'}</div>${ddChk('data-o','hm',GC.hm,'Order-book heatmap','Binance futures + Hyperliquid')}${ddChk('data-o','walls',GC.walls,'Book walls','largest resting orders')}${ddChk('data-o','sig',GC.sig,'Flow signals ▲▼◆','2σ taker flow')}
-    <div class="gdd-s"></div><div class="gdd-h">LIQUIDATIONS</div>${ddChk('data-o','lm',GC.lm,'Liquidation pools (est.) '+evB('studio/lm',1),'forced-order levels from OI × leverage, end when price trades through; not direction')}<div class="gdd-ind">${ddRad('data-lmm','pools',GC.lmMode!=='heat','Pools','zones sized in 3 tiers, labelled')}${ddRad('data-lmm','heat',GC.lmMode==='heat','Heat','continuous heatmap (v51)')}</div><div class="gdd-ind">${LMV.filter(v=>!(O?.err?.[v]&&!(O.venues?.[v]?.length>1))).map(v=>ddChk('data-lmv',v,GC.lmv?.[v]!==0,'<i class="dotc" style="background:'+LMVC[v]+'"></i>'+v,vv(v))).join('')}</div>${ddChk('data-o','lb',GC.lb,'Show real liquidations','bubbles at price · Binance · Bybit · OKX')}
+    <div class="gdd-s"></div><div class="gdd-h">LIQUIDATIONS</div>${ddChk('data-o','lm',GC.lm,'Liquidation pools (est.) '+evB('studio/lm',1),'forced-order levels from OI × leverage, end when price trades through; not direction')}<div class="gdd-ind">${ddRad('data-lmm','pools',GC.lmMode!=='heat','Pools','zones sized in 3 tiers, labelled')}${ddRad('data-lmm','heat',GC.lmMode==='heat','Heat','continuous heatmap (v51)')}</div><div class="gdd-ind">${LMV.filter(v=>!(O?.err?.[v]&&!lmRec(O.err[v])&&!(O.venues?.[v]?.length>1))).map(v=>ddChk('data-lmv',v,GC.lmv?.[v]!==0,'<i class="dotc" style="background:'+LMVC[v]+'"></i>'+v,vv(v))).join('')}</div>${ddChk('data-o','lb',GC.lb,'Show real liquidations','bubbles at price · Binance · Bybit · OKX')}
     <div class="gdd-s"></div><div class="gdd-h">PATTERNS</div>${ddChk('data-o','ofp',GC.ofp,'Order-flow patterns '+evB('studio/ofp',1),'⚡ cascade · ⇣⇡ sweep · OI regime strip')}<div class="gdd-lg">${Object.values(OFREG).map(([n,h,c])=>`<span><i style="background:${c}"></i>${n} <em>${h}</em></span>`).join('')}<span class="mu">${evB('studio/ofp')} Descriptive, in-sample on the candles loaded. Not investment advice.</span></div>`}
   if(k==='mc')return `${ddChk('data-o','mc',GC.mc,'Show Monte Carlo cone')}<div class="gdd-s"></div><div class="gdd-h">HORIZON (CANDLES)</div>${[10,30,60,120].map(h=>ddRad('data-mch',h,GC.mch===h,h+' candles')).join('')}<div class="gdd-s"></div><div class="gdd-h">DRIFT</div>${ddRad('data-mcd','0',GC.mcd==='0','Zero','spread only')}${ddRad('data-mcd','flow',GC.mcd==='flow','Conditioned on flow','shrunk historical mean')}`;
   if(k==='dr')return `${ddRad('data-tool','h',GV.tool==='h','Horizontal line')}${ddRad('data-tool','t',GV.tool==='t','Trend line','2 clicks')}${ddRad('data-tool','x',GV.tool==='x','Rectangle','2 clicks')}${ddRad('data-tool','f',GV.tool==='f','Fibonacci retracement','2 clicks')}${ddRad('data-tool','m',GV.tool==='m','Measure','price · % · candles')}${ddRad('data-tool','a',GV.tool==='a','Price alert','notice + voice on cross')}${ddRad('data-tool','e',GV.tool==='e','Eraser')}<div class="gdd-s"></div><button class="gdd-i" data-o="clr"><span class="ck"></span>Clear drawings on ${esc(gcCoin())}</button>`;
@@ -4481,7 +4544,7 @@ function gcCross(){const ov=$('#gc-ov'),Q=GV.q;if(!ov||!Q)return;const F=gcFit(o
 // estimated liquidations under the cursor (reads the cached grid: a few hundred levels at most)
 function gcLiqRead(g,Q,p){const M=GV.lmM,k=Math.floor(p/M.bs),gi=Q.first+Q.jAt(GV.mx),live=gi>=M.st+M.n,kr=GV.lmR?.kr||1,ka=Math.floor(k/kr)*kr;let o=null;
   for(let kk=ka;kk<ka+kr;kk++){const r=lmAt(M,live?-1:gi,kk);if(!r)continue;if(!o)o=r;else{o.t+=r.t;o.l+=r.l;o.s+=r.s;r.v.forEach((x,i)=>o.v[i]+=x)}}if(!o||!(o.t>0))return;GV.lmH=o;
-  const t=`Est. liq ≈ ${lmUsd(o.t)} · longs ${lmUsd(o.l)} / shorts ${lmUsd(o.s)}`+(M.fallback?' · volume model':' · '+M.VN.map((v,i)=>(v==='Hyperliquid'?'HL':v)+' '+lmUsd(o.v[i])).join(' · '));
+  const t=`Est. liq ≈ ${lmUsd(o.t)} · longs ${lmUsd(o.l)} / shorts ${lmUsd(o.s)}`+(M.fallback?' · volume model':' · '+M.VN.map((v,i)=>[v,o.v[i]]).filter(x=>x[1]>=o.t*.01).sort((a,b)=>b[1]-a[1]).map(([v,x])=>(LMVS[v]||v)+' '+lmUsd(x)).join(' · '));
   const{C,PW,TOP}=Q;g.font='10px '+FM();const w=Math.ceil(g.measureText(t).width)+10,x=Math.max(4,PW-w-8),y=GV.my-TOP<26?GV.my+6:GV.my-21;g.fillStyle=C.bg;g.globalAlpha=.92;g.fillRect(x,y,w,15);g.globalAlpha=1;g.fillStyle=C.ln;g.fillRect(x,y+15,w,1);g.fillStyle=C.ink;g.textAlign='left';g.fillText(t,x+5,y+11);g.font='11px '+FM()}
 // ---- indicators
 function haOf(all){const out=[];let po=null,pc=null;for(const c of all){const cl=(c[1]+c[2]+c[3]+c[4])/4,op=po==null?(c[1]+c[4])/2:(po+pc)/2;out.push([c[0],op,Math.max(c[2],op,cl),Math.min(c[3],op,cl),cl,c[5]]);po=op;pc=cl}return out}
@@ -4551,12 +4614,14 @@ function lmFuelHtml(coin){const M=GV.lmM,P=GV.all?.at(-1)?.[4];if(!M||!P)return 
   const cf=S.cf[coin],now=Date.now(),lr=a=>{let L1=0,S1=0,L24=0,S24=0;for(const r of a||[]){if(r[0]>=now-864e5){L24+=r[1];S24+=r[2];if(r[0]>=now-36e5){L1+=r[1];S1+=r[2]}}}return[L1,S1,L24,S24]};
   const RV=cf?.liqv&&Object.keys(cf.liqv).length?Object.entries(cf.liqv).map(([v,a])=>[lmVenue(v),lr(a)]).filter(([,x])=>x.some(v=>v>0)):cf?.liq?.length?[['Binance + Bybit',lr(cf.liq)]]:[];
   const real=RV.length?`<table class="q gs-t"><thead><tr><th style="text-align:start">Venue</th><th>1h longs</th><th>1h shorts</th><th>24h longs</th><th>24h shorts</th></tr></thead><tbody>${RV.map(([v,x])=>`<tr><td style="text-align:start;white-space:nowrap"><i class="dotc" style="background:${LMVC[v]||'#888'}"></i>${esc(v)}</td><td class="dn">${lmUsd(x[0])}</td><td class="up">${lmUsd(x[1])}</td><td class="dn">${lmUsd(x[2])}</td><td class="up">${lmUsd(x[3])}</td></tr>`).join('')}</tbody></table>`:`<p class="gs-n mu">${CFC.includes(coin)?'Real liquidations arrive with the engine (Binance · Bybit · OKX).':'Real liquidations: BTC, ETH and SOL only.'}</p>`;
-  const errs=Object.entries(M.err||{}).filter(([,e])=>e).map(([v,e])=>esc(v)+': '+esc(String(e).slice(0,60))).join(' · ');
+  const errs=Object.entries(M.err||{}).filter(([,e])=>e&&!lmRec(e)).map(([v,e])=>esc(v)+': '+esc(String(e).slice(0,60))).join(' · '),recs=Object.entries(M.err||{}).filter(([v,e])=>lmRec(e)&&!M.VN.includes(v)).map(([v])=>esc(v)).join(', ');
+  const SRC=M.src?.b||{},sb=k=>M.VN.filter(v=>SRC[v]?.[k]>M.n/2).map(v=>LMVS[v]||v).join('/');
   return `<p class="gs-n">Nearest: ${nr(ab,1)} · ${nr(be,0)}<br><span class="mu">Where forced orders sit, not where price goes (H21: price moved away from the bigger side).</span></p>
     ${rows?`<table class="q gs-t lm-t"><thead><tr><th style="text-align:start">Range</th><th>$ est.</th><th>Dist</th><th style="text-align:start">Exch.</th></tr></thead><tbody>${rows}</tbody></table>`:`<p class="gs-n mu">No pool above the threshold is waiting.</p>`}
     ${sq}
+    ${M.fallback?'':lmCalibLine(M,coin)}
     <details class="gs-d"><summary>Real liquidations by exchange</summary>${real}</details>
-    <details class="gs-d"><summary>How the pools are estimated</summary><p class="src gs-n">${M.fallback?'No open-interest history: model on volume (bar volume × leverage tiers), sizes are only relative. ':'Each OI increase of an exchange is split long/short (50/50, tilted by its taker flow) over leverage 5–100×, placed at the entry ± 1/leverage and removed once price trades through; OI decreases shrink that exchange\'s open levels pro rata. '}A pool is the cells above the 80th percentile and a $ floor (${lmUsd(Z?.thr)}), merged over neighbouring prices and bars. Size tiers: below the median, median to 85th percentile, above it, among the pools in view. ${vt>0?'Within ±5 %: '+V5.filter(x=>x[1]>0).map(([v,a])=>esc(v)+' '+Math.round(a/vt*100)+' %').join(' · ')+'. ':''}${errs?'No data: '+errs+'. ':''}Grid ${M.n} bars · ${nf(M.ms+(GV.lmZMs||0),0)} ms.</p></details>
+    <details class="gs-d"><summary>How the pools are estimated</summary><p class="src gs-n">${M.fallback?'No open-interest history: model on volume (bar volume × leverage tiers), sizes are only relative. ':'Each OI increase of an exchange opens a long and a short of the same size (every contract has both sides). The sides differ in leverage: the taker side leans to high leverage (lognormal, median 25×), the passive side to low (median 5×), mixed bar by bar by the taker buy share and tilted by the share of accounts long; tiers 2–125× capped at each exchange\'s maximum. Entries are spread over the bar\'s range around (H+L+C)/3; each level sits at the exact isolated liquidation price with that exchange\'s maintenance margin and fees (inverse formula for Deribit), and ends once price trades through it; OI decreases shrink that exchange\'s open levels pro rata. '+(sb('own')||sb('flow')||sb('bn')?'Taker side from '+[sb('own')&&'own history ('+sb('own')+')',sb('flow')&&'live flow ('+sb('flow')+')',sb('bn')&&'Binance as proxy ('+sb('bn')+')'].filter(Boolean).join(', ')+'. ':'No taker data: both sides use the same mix. ')}A pool is the cells above the 80th percentile and a $ floor (${lmUsd(Z?.thr)}), merged over neighbouring prices and bars. Size tiers: below the median, median to 85th percentile, above it, among the pools in view. ${vt>0?'Within ±5 %: '+V5.filter(x=>x[1]>0).map(([v,a])=>esc(v)+' '+Math.round(a/vt*100)+' %').join(' · ')+'. ':''}${errs?'No data: '+errs+'. ':''}${recs?'Recording, not in the pools yet: '+recs+'. ':''}Grid ${M.n} bars · ${nf(M.ms+(GV.lmZMs||0),0)} ms.</p></details>
     <p class="src gs-n">Estimate, not an order book. Not investment advice.</p>`}
 function ofHtml(){const R=GV.ofr;if(!GC.ofp)return `<p class="gs-n">Order-flow patterns are off. <button class="gs-sm" data-o="ofp">TURN ON</button></p>`;if(!R)return `<p class="gs-n mu">Needs candles and the liquidation grid.</p>`;
   const row=(lab,o,rev)=>`<tr><td style="text-align:start">${lab}</td><td>${o.n}</td><td class="${cls(o.n?o.m5:null)}">${o.n?pc(o.m5,2):'—'}</td><td class="${cls(o.n20?o.m20:null)}">${o.n20?pc(o.m20,2):'—'}</td><td>${o.n20?Math.round((rev?o.n20-o.same:o.same)/o.n20*100)+'%':'—'}</td></tr>`;

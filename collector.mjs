@@ -2478,7 +2478,7 @@ async function llmChat(c) {
 
 /* ---------- CRIPTO: flujo por exchange (CVD), liquidaciones agregadas, muros del libro y carteras buenas de Hyperliquid ---------- */
 const CF_COINS = ['BTC', 'ETH', 'SOL'];
-const CF = { m: {}, liq: {}, liqv: {}, walls: {}, hm: {}, big: {}, hloi: {}, sel: 'BTC' };   // liqv[coin][venue] = Map(minute -> [longUSD, shortUSD, long px·usd, short px·usd]); hloi[coin] = [[minute, oiUSD]] Hyperliquid, own 1-minute record
+const CF = { m: {}, liq: {}, liqv: {}, walls: {}, hm: {}, big: {}, hloi: {}, xoi: {}, hlml: {}, sel: 'BTC' };   // liqv[coin][venue] = Map(minute -> [longUSD, shortUSD, long px·usd, short px·usd]); hloi[coin] = [[minute, oiUSD]] Hyperliquid, own 1-minute record
    // hm[coin] = [[minute, mid, [[px, bidUSD, askUSD]...]]] book heatmap, 24 h; big[coin] = large liquidations with price   // m[coin][venue] = Map(minuto -> [compraUSD, ventaUSD]); liq[coin] = Map(minuto -> [largosUSD, cortosUSD])
 const cfMin = (t) => Math.floor(t / 60000) * 60000;
 function cfAdd(coin, venue, t, usd, buy) {
@@ -2488,7 +2488,7 @@ function cfAdd(coin, venue, t, usd, buy) {
 function cfLiq(coin, t, usd, longLiq, px, venue) { if (!CF_COINS.includes(coin) || !(usd > 0)) return; const k = cfMin(t);
   for (const v of [(CF.liq[coin] ||= new Map()), ((CF.liqv[coin] ||= {})[venue || '?'] ||= new Map())]) { const a = v.get(k) || [0, 0, 0, 0]; a[longLiq ? 0 : 1] += usd; if (px > 0) a[longLiq ? 2 : 3] += usd * px; v.set(k, a); }
   if (usd >= 50000 && px > 0) { const b = (CF.big[coin] ||= []); b.push([t, Math.round(usd), +px, longLiq ? 1 : 0, venue || '']); if (b.length > 400) b.splice(0, b.length - 400); } }
-function cfPrune() { const lim = Date.now() - 3 * 864e5; for (const c in CF.m) for (const v in CF.m[c]) for (const k of CF.m[c][v].keys()) if (k < lim) CF.m[c][v].delete(k); for (const c in CF.liq) for (const k of CF.liq[c].keys()) if (k < lim) CF.liq[c].delete(k); for (const c in CF.liqv) for (const v in CF.liqv[c]) for (const k of CF.liqv[c][v].keys()) if (k < lim) CF.liqv[c][v].delete(k); for (const c in CF.hloi) { const h = CF.hloi[c]; while (h.length && h[0][0] < lim) h.shift(); } const lh = Date.now() - 864e5; for (const c in CF.hm) { const h = CF.hm[c]; while (h.length && h[0][0] < lh) h.shift(); } }
+function cfPrune() { const lim = Date.now() - 3 * 864e5; for (const c in CF.m) for (const v in CF.m[c]) for (const k of CF.m[c][v].keys()) if (k < lim) CF.m[c][v].delete(k); for (const c in CF.liq) for (const k of CF.liq[c].keys()) if (k < lim) CF.liq[c].delete(k); for (const c in CF.liqv) for (const v in CF.liqv[c]) for (const k of CF.liqv[c][v].keys()) if (k < lim) CF.liqv[c][v].delete(k); const l7 = Date.now() - 7 * 864e5; for (const c in CF.hloi) { const h = CF.hloi[c]; while (h.length && h[0][0] < l7) h.shift(); } for (const v in CF.xoi) for (const c in CF.xoi[v]) { const h = CF.xoi[v][c]; while (h.length && h[0][0] < l7) h.shift(); } const lh = Date.now() - 864e5; for (const c in CF.hm) { const h = CF.hm[c]; while (h.length && h[0][0] < lh) h.shift(); } }
 function wsKeep(name, url, onopen, onmsg, ping) {
   if (typeof WebSocket === 'undefined') return;
   let ws, alive = 0, pt = null, wait = 5000;
@@ -2526,19 +2526,36 @@ function startCryptoFlow() {
       else if (ch === 'liquidation-orders') for (const d of x.data) { if (!/-USDT-SWAP$/.test(d.instId || '')) continue; const c = d.instId.split('-')[0]; if (!CF_COINS.includes(c)) continue;
         for (const l of d.details || []) cfLiq(c, +l.ts, +l.bkPx * +l.sz * okxCt(d.instId), l.posSide === 'long' || (l.posSide !== 'short' && l.side === 'sell'), +l.bkPx, 'OKX'); } }, 'ping'));
   // Hyperliquid open interest: no public history, so the engine keeps its own 1-minute record
-  setInterval(hlOiSample, 60000); setTimeout(hlOiSample, 3000);
+  oiRecLoad(); setInterval(hlOiSample, 60000); setTimeout(hlOiSample, 3000); setInterval(oiRecSave, 600000);
   setInterval(cfEmit, 5000); setInterval(cfPrune, 600000); setInterval(cfWallsAll, 20000); setTimeout(cfWallsAll, 4000);
 }
 const OKXCT = { 'BTC-USDT-SWAP': 0.01, 'ETH-USDT-SWAP': 0.1, 'SOL-USDT-SWAP': 1 };
 const okxCt = (id) => OKXCT[id] || 1;
 async function okxCtVal() { try { const j = await getJSON('https://www.okx.com/api/v5/public/instruments?instType=SWAP'); for (const r of j.data || []) if (r.ctVal && /-USDT-SWAP$/.test(r.instId)) OKXCT[r.instId] = +r.ctVal; status('OKX', 'ok', Object.keys(OKXCT).length + ' perpetuals'); } catch (e) { status('OKX', 'error', 'instruments ' + e.message); } }
 async function hlOiSample() {
-  try { const [meta, ctx] = await hl({ type: 'metaAndAssetCtxs' }); const mk = cfMin(Date.now()); const want = new Set([...CF_COINS, CF.sel, ...(OIH.want || [])]);
-    meta.universe.forEach((u, i) => { if (!want.has(u.name) || !ctx[i]) return; const h = (CF.hloi[u.name] ||= []); const v = Math.round(+ctx[i].openInterest * +ctx[i].markPx); if (!(v > 0)) return; if (h.length && h[h.length - 1][0] === mk) h[h.length - 1][1] = v; else h.push([mk, v]); });
+  try { const [meta, ctx] = await hl({ type: 'metaAndAssetCtxs' }); const mk = cfMin(Date.now()); const want = new Set([...CF_COINS, CF.sel, ...(OIH.want || [])]), px = {};
+    meta.universe.forEach((u, i) => { if (!want.has(u.name) || !ctx[i]) return; px[u.name] = +ctx[i].markPx; if (u.maxLeverage) CF.hlml[u.name] = +u.maxLeverage; const h = (CF.hloi[u.name] ||= []); const v = Math.round(+ctx[i].openInterest * +ctx[i].markPx); if (!(v > 0)) return; if (h.length && h[h.length - 1][0] === mk) h[h.length - 1][1] = v; else h.push([mk, v]); });
+    xoiSample(mk, px);
   } catch {}
 }
+// v69: venues without a public open-interest history (Bitget, Coinbase International, Deribit): the engine keeps its own 1-minute record, like Hyperliquid's,
+// saved to oirec.json every 10 minutes so a restart keeps the last 7 days. Values in USD: coins × Hyperliquid mark (Bitget, Coinbase), USD contracts (Deribit inverse).
+const XOI_ERR = {};
+function xoiPush(v, c, mk, x) { if (!(x > 0)) return; const h = ((CF.xoi[v] ||= {})[c] ||= []); x = Math.round(x); if (h.length && h[h.length - 1][0] === mk) h[h.length - 1][1] = x; else h.push([mk, x]); }
+async function xoiSample(mk, px) {
+  const coins = Object.keys(px), jobs = [];
+  for (const c of coins) {
+    jobs.push(['Bitget', async () => { const j = await getJSON(`https://api.bitget.com/api/v2/mix/market/open-interest?symbol=${c}USDT&productType=usdt-futures`); const r = j?.data?.openInterestList?.[0]; if (!r) throw new Error(j?.msg || 'no data'); xoiPush('Bitget', c, mk, +r.size * px[c]); }]);
+    jobs.push(['Coinbase', async () => { const j = await getJSON(`https://api.international.coinbase.com/api/v1/instruments/${c}-PERP`); const oi = +j?.open_interest, m = +j?.quote?.mark_price || px[c]; if (!(oi > 0)) throw new Error('no data'); xoiPush('Coinbase', c, mk, oi * m); }]);
+  }
+  for (const c of coins.filter((c) => c === 'BTC' || c === 'ETH')) jobs.push(['Deribit', async () => { const j = await getJSON(`https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency=${c}&kind=future`); const a = j?.result; if (!Array.isArray(a)) throw new Error('no data'); xoiPush('Deribit', c, mk, a.reduce((s, r) => s + (+r.open_interest || 0), 0)); }]);
+  await Promise.all(jobs.map(async ([v, f]) => { try { await f(); delete XOI_ERR[v]; } catch (e) { XOI_ERR[v] = String(e.message || e).slice(0, 80); } }));
+}
+function oiRecSave() { try { fs.writeFileSync(path.join(DIR, 'oirec.json'), JSON.stringify({ at: Date.now(), hl: CF.hloi, x: CF.xoi })); } catch {} }
+function oiRecLoad() { try { const j = JSON.parse(fs.readFileSync(path.join(DIR, 'oirec.json'), 'utf8')); const lim = Date.now() - 7 * 864e5, ok = (a) => Array.isArray(a) ? a.filter((r) => Array.isArray(r) && r[0] > lim && r[1] > 0) : [];
+  for (const c in j.hl || {}) CF.hloi[c] = ok(j.hl[c]); for (const v in j.x || {}) for (const c in j.x[v] || {}) (CF.xoi[v] ||= {})[c] = ok(j.x[v][c]); } catch {} }
 // v51: open-interest history by exchange for the Charts liquidation heatmap. {cmd:'oih',coin,interval,rid} → {t:'oih',…}
-// Binance (30 days max, 500 rows), Bybit (200 per page), OKX (5m/1H/1D, 100 per page), Hyperliquid (own record). Cached 60 s.
+// Binance (30 days max, 500 rows), Bybit (200 per page), OKX (5m/1H/1D, 100 per page), Gate (100 per page, 5 pages); Hyperliquid, Bitget, Coinbase International and Deribit (own record). Cached 60 s.
 const OIH = { c: new Map(), want: new Set() };
 const OIH_P = (iv) => { const m = { '1m': 3e5, '3m': 3e5, '5m': 3e5, '15m': 9e5, '30m': 18e5, '1h': 36e5, '2h': 36e5, '4h': 144e5, '8h': 144e5, '12h': 144e5 }; return m[iv] || 864e5; };
 async function oiHist(c) {
@@ -2554,10 +2571,24 @@ async function oiHist(c) {
       // Bybit reports OI in coins: value it at the Hyperliquid candle close of the same time when we have it, else at the latest mark
       const px = (await hlPxAt(coin, rows.map((r) => +r.timestamp))); return rows.map((r) => [+r.timestamp, Math.round(+r.openInterest * (px.get(+r.timestamp) || px.last || 0))]).filter((r) => r[1] > 0); }],
     ['OKX', async () => { let rows = [], end = ''; for (let pg = 0; pg < 5; pg++) { const j = await getJSON(`https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-history?instId=${coin}-USDT-SWAP&period=${oP}&limit=100${end ? '&end=' + end : ''}`); if (j.code !== '0') throw new Error(j.msg || 'error ' + j.code); const d = j.data || []; if (!d.length) break; rows = rows.concat(d); end = d[d.length - 1][0]; if (d.length < 100) break; await sleep(250); } return rows.map((r) => [+r[0], Math.round(+r[3])]); }],
+    ['Gate', async () => { const gP = { 3e5: '5m', 9e5: '15m', 18e5: '30m', 36e5: '1h', 144e5: '4h', 864e5: '1d' }[p]; let rows = []; const now = Math.floor(Date.now() / 1000);
+      for (let pg = 4; pg >= 0; pg--) { const j = await getJSON(`https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract=${coin}_USDT&interval=${gP}&limit=100&from=${now - (pg + 1) * 100 * p / 1000}`); if (!Array.isArray(j)) throw new Error(j?.message || j?.label || 'no data'); rows = rows.concat(j); }
+      return rows.map((r) => [+r.time * 1000, Math.round(+r.open_interest_usd)]); }],
   ];
+  // v69: who opened the new positions. Taker buy/sell volume (Binance, history) and the share of accounts long (Binance, Bybit, OKX), used by the page
+  // to tilt the leverage of each side; the venue maximum leverage (Hyperliquid meta) caps the tiers.
+  const side = { taker: {}, lsr: {} };
+  const sj = [
+    async () => { const j = await getJSON(`https://fapi.binance.com/futures/data/takerlongshortRatio?symbol=${coin}USDT&period=${bP}&limit=500`); if (Array.isArray(j)) side.taker.Binance = j.map((r) => [+r.timestamp, Math.round(+r.buyVol), Math.round(+r.sellVol)]); },
+    async () => { const j = await getJSON(`https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol=${coin}USDT&period=${bP}&limit=500`); if (Array.isArray(j)) side.lsr.Binance = j.map((r) => [+r.timestamp, +(+r.longAccount).toFixed(4)]); },
+    async () => { const j = await getJSON(`https://api.bybit.com/v5/market/account-ratio?category=linear&symbol=${coin}USDT&period=${yP}&limit=500`); if (Array.isArray(j?.result?.list)) side.lsr.Bybit = j.result.list.map((r) => [+r.timestamp, +(+r.buyRatio).toFixed(4)]).reverse(); },
+    async () => { const j = await getJSON(`https://www.okx.com/api/v5/rubik/stat/contracts/long-short-account-ratio-contract?instId=${coin}-USDT-SWAP&period=${oP}&limit=100`); if (Array.isArray(j?.data)) side.lsr.OKX = j.data.map((r) => [+r[0], +(+r[1] / (1 + +r[1])).toFixed(4)]).reverse(); },
+  ];
+  await Promise.all(sj.map((f) => f().catch(() => {})));
   await Promise.all(jobs.map(async ([v, f]) => { try { const r = await f(); const m = new Map(); r.forEach(([t, x]) => { if (t > 0 && x > 0) m.set(t, x); }); if (m.size) venues[v] = [...m.entries()].sort((a, b) => a[0] - b[0]); else err[v] = 'no data'; } catch (e) { err[v] = String(e.message || e).slice(0, 80); } }));
   const h = CF.hloi[coin]; if (h?.length) { const b = new Map(); for (const [t, x] of h) b.set(Math.floor(t / p) * p, x); venues.Hyperliquid = p <= 6e4 ? h.slice() : [...b.entries()]; } else err.Hyperliquid = 'recording since the engine started';
-  const m = { t: 'oih', coin, interval: iv, p, venues, err }; OIH.c.set(key, { at: Date.now(), m }); out({ ...m, rid: c.rid });
+  for (const v of ['Bitget', 'Coinbase', 'Deribit']) { const x = CF.xoi[v]?.[coin]; if (x?.length > 1) { const b = new Map(); for (const [t, y] of x) b.set(Math.floor(t / p) * p, y); venues[v] = p <= 6e4 ? x.slice() : [...b.entries()]; } else if (v !== 'Deribit' || coin === 'BTC' || coin === 'ETH') err[v] = XOI_ERR[v] || 'recording since the engine started'; }
+  const m = { t: 'oih', coin, interval: iv, p, venues, err, taker: side.taker, lsr: side.lsr, maxlev: CF.hlml[coin] ? { Hyperliquid: CF.hlml[coin] } : {} }; OIH.c.set(key, { at: Date.now(), m }); out({ ...m, rid: c.rid });
   status('OI by exchange', Object.keys(venues).length ? 'ok' : 'error', coin + ' ' + iv + ': ' + (Object.keys(venues).join(', ') || Object.values(err).join(' · ')));
 }
 // closes of the Hyperliquid 5-minute/1-hour candles to value Bybit's OI (given in coins)

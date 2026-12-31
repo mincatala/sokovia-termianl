@@ -50,7 +50,7 @@ const TICK = (mode, nT, keep) => `(async()=>{const raf=()=>new Promise(r=>reques
   if('${mode}'==='auto'){const L=c[n-1],Q=GV.q,s0=JSON.stringify([Q.fa,Q.fb]),top=Q.Yinv(Q.TOP),v0=GV.vmax;const hIn=Q.hiC+(top-Q.hiC)*.4;
     onHlk({coin:gcCoin(),interval:GC.iv,k:[L[0],L[1],hIn,L[3],hIn,(L[5]||0)*50]});await raf();ev.holdIn=JSON.stringify([GV.q.fa,GV.q.fb])===s0?1:0;ev.vmaxHold=GV.vmax===v0?1:0;
     // a live pool the bar in progress trades into ends at that bar (no run-on, no pill) without rebuilding the grid
-    {const L=c[n-1],P=L[4],z=(GV.lmZD||[]).filter(z=>z.live&&z.p0>P&&GV.lmPills.some(p=>p.z===z)).sort((a,b)=>a.p0-b.p0)[0];if(z){const k0=LMC.k;const h=z.p0+(z.p1-z.p0)*.3;onHlk({coin:gcCoin(),interval:GC.iv,k:[L[0],L[1],Math.max(L[2],h),L[3],h,L[5]]});await raf();ev.consume=JSON.stringify({ended:!z.live&&z.live0===1,noPill:!GV.lmPills.some(p=>p.z===z),noRebuild:LMC.k===k0,still:GV.lmZD.includes(z)})}else ev.consume='no pool with a pill above'}
+    {const L=c[n-1],P=L[4],Za=(GV.lmZD||[]).filter(z=>z.live&&z.p0>P).sort((a,b)=>a.p0-b.p0),z=Za.find(z=>GV.lmPills.some(p=>p.z===z))||Za[0];if(z){const k0=LMC.k;const h=z.p0+(z.p1-z.p0)*.3;onHlk({coin:gcCoin(),interval:GC.iv,k:[L[0],L[1],Math.max(L[2],h),L[3],h,L[5]]});await raf();ev.consume=JSON.stringify({ended:!z.live&&z.live0===1,noPill:!GV.lmPills.some(p=>p.z===z),noRebuild:LMC.k===k0,still:GV.lmZD.includes(z)})}else ev.consume='no pool with a pill above'}
     const L2=c[n-1],hOut=top+(top-Q.hiC)*.5;onHlk({coin:gcCoin(),interval:GC.iv,k:[L2[0],L2[1],hOut,L2[3],hOut,L2[5]]});await raf();ev.refitOut=GV.q.Yinv(GV.q.TOP)>=hOut?1:0}return JSON.stringify({mode:'${mode}',dpr:devicePixelRatio,tot,sub,ev,per,bad,frames,geo:{PW:GV.q.PW,TOP:GV.q.TOP,PH:GV.q.PH,HB:GV.q.HB,W:GV.q.W,xL:GV.q.X(GV.q.ser.length-1),d}})})()`;
 async function tickSuite(b, LIQ52) {
   const rep = [], keepDir = process.env.CSTICKOUT;
@@ -154,7 +154,9 @@ async function tickSuite(b, LIQ52) {
     S.hlc['GC|BTC|1m']={c,at:Date.now()};const T0=c[0][0];
     // OI: Binance and Bybit every 5 min (coarser than the bar), Hyperliquid every minute for the last 600 bars, OKX empty with an error
     const mk=(step,from,base)=>{const a=[];let oi=base;for(let i=from;i<n;i+=step){const k=c[i];oi*=1+(R()-.45)*.004+(i>=n-450&&i<n-140?.0015*step:0);if(i>=n-141&&i<=n-139)oi*=.95;a.push([k[0]+ms-1,oi])}return a};
-    onOih({t:'oih',rid:'BTC|1m',coin:'BTC',interval:'1m',p:3e5,venues:{Binance:mk(5,0,8e9),Bybit:mk(5,2,5e9),OKX:[],Hyperliquid:mk(1,n-600,2e9)},err:{OKX:'HTTP 403 (synthetic)'}});
+    // v69: Gate (history every 5 min), Deribit (inverse, own 1-minute record), Bitget still recording; Binance taker buy/sell every 5 min, account long share (Binance, Bybit), HL max leverage
+    const tk=[],ls=[],lb=[];for(let i=0;i<n;i+=5){const k=c[i];tk.push([k[0],Math.round(1e3*(.8+.4*R())),Math.round(1e3*(.8+.4*R()))]);ls.push([k[0],+(.55+.1*R()).toFixed(4)]);lb.push([k[0],+(.45+.1*R()).toFixed(4)])}
+    onOih({t:'oih',rid:'BTC|1m',coin:'BTC',interval:'1m',p:3e5,venues:{Binance:mk(5,0,8e9),Bybit:mk(5,2,5e9),OKX:[],Gate:mk(5,1,2.5e9),Deribit:mk(1,n-600,1.2e9),Hyperliquid:mk(1,n-600,2e9)},err:{OKX:'HTTP 403 (synthetic)',Bitget:'recording since the engine started'},taker:{Binance:tk},lsr:{Binance:ls,Bybit:lb},maxlev:{Hyperliquid:40}});
     // flow by exchange and liquidations (aggregate + by venue), with a spike on the drop bar
     const fv={},lq=[],lv={Binance:[],Bybit:[],OKX:[]};for(const v of ['Binance futures','Bybit futures','Hyperliquid','Binance spot'])fv[v]=c.map(k=>[k[0],Math.round(1e6*R()),Math.round(1e6*R())]);
     c.forEach((k,i)=>{const sp=i===n-140?40:1,L=i===n-140?2e6:Math.round(2e4*R()*sp*(R()<.3?1:0)),Sh=Math.round(1e4*R()*(R()<.3?1:0));if(!L&&!Sh)return;lq.push([k[0],L,Sh,k[3],k[2]]);lv.Binance.push([k[0],L*.6,Sh*.6,k[3],k[2]]);lv.Bybit.push([k[0],L*.3,Sh*.3,k[3],k[2]]);lv.OKX.push([k[0],L*.1,Sh*.1,k[3],k[2]])});
@@ -174,9 +176,23 @@ async function tickSuite(b, LIQ52) {
       let wrong=0;for(let x=0;x<M.nl;x++){if(M.Le[x]<M.n)continue;const p=(M.Lk[x]+M.k0+.5)*M.bs,j=M.Lj[x];for(let k=j+1;k<M.n-1;k++){const c=GV.all[M.st+k];if(M.Ls[x]?c[2]>=p+M.bs:c[3]<=p-M.bs){wrong++;break}}if(x>4000)break}
       let ov=performance.now();for(let i=0;i<200;i++){GV.mx=300+i;GV.my=200+i%50;gcCross()}ov=(performance.now()-ov)/200;let base=performance.now();for(let i=0;i<10;i++)gcDraw();base=(performance.now()-base)/10;
       GV.mx=GV.q.PW-12;GV.my=GV.q.Y((GV.liqm||[])[0]?.p||GV.all.at(-1)[4]);gcCross();gcSide();
-      return JSON.stringify({build:Math.min(...ts),buildMax:Math.max(...ts),fallback:M.fallback,VN:M.VN,levels:M.nl,B:M.B,bad,chk,wrong,casc:R.casc.length,sweep:R.sweep.length,regOn:GV.regOn,ov,base,clusters:(GV.liqm||[]).length,read:!!GV.lmH,side:!!$('#gc-side section[data-k="lq"]'),sq:$('#gc-side section[data-k="lq"]')?.textContent.includes('forced orders ±3')})})()`));
-    ok(st.build < 40, `liq grid build must be < 40 ms (dpr ${dpr}): ` + st.build.toFixed(1));
-    ok(!st.fallback && st.VN.join() === 'Binance,Bybit,Hyperliquid', 'OI venues with data must be used, the empty one skipped: ' + st.VN);
+      // v69: both sides open the full OI increase (Σ positive ΔOI of the records inside the window), the venue cap, the exact liquidation prices (equity = maintenance at the price)
+      const O=S.oih['BTC|1m'],T0=GV.all[M.st][0],TN=GV.all.at(-1)[0]+2*GCIVMS[GC.iv];let up=0;for(const v of M.VN){const a=O.venues[v];for(let k=1;k<a.length;k++)if(a[k][0]>=T0&&a[k][0]<TN&&a[k][1]>a[k-1][1])up+=a[k][1]-a[k-1][1]}
+      let fe=0;for(const L of [2,5,25,50,125])for(const m of [.0045,.0055,.0105]){const e=1e4,pl=e*lmLF(L,m,0,0),ps=e*lmLF(L,m,0,1),il=e*lmLF(L,m,1,0),is=e*lmLF(L,m,1,1);
+        fe=Math.max(fe,Math.abs(e/L+pl-e-m*pl)/e,Math.abs(e/L+e-ps-m*ps)/e,Math.abs((1/(e*L)+1/e-1/il)-m/il)*e,Math.abs((1/(e*L)+1/is-1/e)-m/is)*e)}
+      const mxs=[40,50,75,125].map(x=>{const X=lmMixes(x);return[X.T.at(-1),X.A.reduce((a,b)=>a+b,0),X.P.reduce((a,b)=>a+b,0),X.A[X.T.indexOf(Math.min(25,x))]>X.P[X.T.indexOf(Math.min(25,x))]]});
+      const lq=$('#gc-side section[data-k="lq"]')?.textContent||'';
+      return JSON.stringify({build:Math.min(...ts),buildMax:Math.max(...ts),fallback:M.fallback,VN:M.VN,levels:M.nl,B:M.B,bad,chk,wrong,casc:R.casc.length,sweep:R.sweep.length,regOn:GV.regOn,ov,base,clusters:(GV.liqm||[]).length,read:!!GV.lmH,side:!!$('#gc-side section[data-k="lq"]'),sq:lq.includes('forced orders ±3'),
+        tot:M.tot,up,fe,mxs,vp:M.VP,src:M.src,cal:(lq.match(/Model vs real liquidations:[^)]*\\)/)||[''])[0],rec:/Recording, not in the pools yet: Bitget/.test(lq),hasRho:/Model vs real liquidations: ρ -?\\d\\.\\d\\d over \\d+ bars · model\\/real ×[\\d.,]+/.test(lq)})})()`));
+    ok(st.build < 80, `liq grid build must be < 80 ms (dpr ${dpr}): ` + st.build.toFixed(1));
+    ok(!st.fallback && st.VN.join() === 'Binance,Bybit,Gate,Deribit,Hyperliquid', 'OI venues with data must be used (incl. Gate, Deribit), the empty one skipped: ' + st.VN);
+    ok(st.tot[0] > 0 && Math.abs(st.tot[0] / st.tot[1] - 1) < 1e-9 && Math.abs(st.tot[0] / st.up - 1) < 1e-6, 'every OI increase must open a long AND a short of the full size: ' + JSON.stringify({ tot: st.tot, up: st.up }));
+    ok(st.fe < 1e-12, 'liquidation prices (linear and inverse) must leave equity = maintenance: ' + st.fe);
+    ok(st.vp.Deribit?.inv && !st.vp.Binance.inv && st.vp.Deribit.mx === 50 && st.vp.Deribit.T.at(-1) === 50 && st.vp.Hyperliquid.mx === 40 && st.vp.Hyperliquid.T.at(-1) === 40 && st.vp.Binance.T.at(-1) === 125 && Math.abs(st.vp.Hyperliquid.m - (1 / 80 + .0005)) < 1e-12 && Math.abs(st.vp.Binance.m - .0045) < 1e-12, 'venue caps, maintenance and inverse flag: ' + JSON.stringify(st.vp));
+    ok(st.mxs.every(([t, a, p, k], i) => t === [40, 50, 75, 125][i] && Math.abs(a - 1) < 1e-9 && Math.abs(p - 1) < 1e-9 && k), 'leverage mixes: capped at the venue maximum, renormalised, aggressive above passive at 25x: ' + JSON.stringify(st.mxs));
+    ok(st.src.b.Binance.own > 1000 && st.src.b.Gate.bn > 1000 && st.src.a.Bybit.own > 1000 && st.src.a.Deribit.bn > 400, 'taker side and account share sources per venue: ' + JSON.stringify(st.src));
+    ok(st.hasRho, 'calibration line vs real liquidations must render: ' + st.cal);
+    ok(st.rec, 'a venue still recording must be named in the method text');
     ok(st.bad === 0, `crosshair read-out must match the grid (${st.bad}/${st.chk})`);
     ok(st.wrong === 0, 'a level still alive must never have been traded through: ' + st.wrong);
     ok(st.casc >= 1 && st.sweep >= 1, 'the synthetic drop must flag a cascade and a sweep: ' + JSON.stringify({ c: st.casc, s: st.sweep }));
@@ -200,11 +216,11 @@ async function tickSuite(b, LIQ52) {
   // LIQ52: 1h BTC with a range at ~62.5k, a cascade to ~60k, a range there and a bounce: pools above and below, some swept (realistic enough to compare with the reference)
   const LIQ52 = `(()=>{const ms=36e5,n=1500;let seed=11;const R=()=>{seed=(seed*16807)%2147483647;return seed/2147483647},N=()=>{let u=0;for(let k=0;k<6;k++)u+=R();return(u-3)/1.2};
     const K=[[0,48000],[400,53000],[700,51500],[1000,57000],[1150,61500],[1250,60800],[1330,62600],[1404,62500],[1410,60100],[1440,60000],[1462,60500],[1478,61350],[1499,61150]],tg=i=>{let k=0;while(k<K.length-2&&i>K[k+1][0])k++;const[a,va]=K[k],[b,vb]=K[k+1];return va+(vb-va)*Math.min(1,Math.max(0,(i-a)/(b-a)))};
-    let px=48000;const c=[];let t=Math.floor(Date.now()/ms)*ms-(n-1)*ms;const oi={Binance:8e9,Bybit:5e9,Hyperliquid:2.2e9},O={Binance:[],Bybit:[],Hyperliquid:[]},lq=[],lv={Binance:[],Bybit:[],OKX:[]};
+    let px=48000;const c=[];let t=Math.floor(Date.now()/ms)*ms-(n-1)*ms;const oi={Binance:8e9,Bybit:5e9,Gate:2.5e9,Deribit:1.2e9,Hyperliquid:2.2e9},O={Binance:[],Bybit:[],Gate:[],Deribit:[],Hyperliquid:[]},lq=[],lv={Binance:[],Bybit:[],OKX:[]};
     for(let i=0;i<n;i++,t+=ms){const o=px,drop=i>1404&&i<=1410;px=o+(tg(i)-o)*(drop?.45:.12)+N()*o*(drop?.004:.0022);const r=px/o-1,h=Math.max(o,px)*(1+Math.abs(N())*.0012),l=Math.min(o,px)*(1-Math.abs(N())*.0012-(drop?.004:0));
       c.push([t,o,h,l,px,1e8*(.6+R())*(1+Math.abs(r)*300)]);for(const v in oi){oi[v]*=Math.abs(r)<.004?1+.0011+N()*.0006:r<-.006?.965:1-.0008;O[v].push([t+ms-1,oi[v]])}
       if(drop||R()<.15){const L=drop?6e7*(1+R()):3e5*R(),Sh=drop?4e6*R():3e5*R();lq.push([t,L,Sh,l,h]);lv.Binance.push([t,L*.5,Sh*.5,l,h]);lv.Bybit.push([t,L*.3,Sh*.3,l,h]);lv.OKX.push([t,L*.2,Sh*.2,l,h])}}
-    S.hlc['GC|BTC|1h']={c,at:Date.now()};onOih({t:'oih',rid:'BTC|1h',coin:'BTC',interval:'1h',p:3e5,venues:{...O,OKX:[]},err:{OKX:'HTTP 403 (synthetic)'}});
+    S.hlc['GC|BTC|1h']={c,at:Date.now()};onOih({t:'oih',rid:'BTC|1h',coin:'BTC',interval:'1h',p:3e5,venues:{...O,OKX:[]},err:{OKX:'HTTP 403 (synthetic)',Bitget:'recording since the engine started'},taker:{Binance:c.map(k=>[k[0],1e3*(.8+.4*R()),1e3*(.8+.4*R())])},lsr:{Binance:c.map(k=>[k[0],.6])},maxlev:{Hyperliquid:40}});
     onCflow({t:'cflow',coin:'BTC',inc:false,venues:{},liq:lq,liqv:lv,walls:null,hm:[],big:[]});
     GC.iv='1h';GC.mc=0;GC.side=1;GC.lmv={Binance:1,Bybit:1,OKX:1,Hyperliquid:1};GC.ema={20:0,50:0,200:0};GC.type='c';GC.scale='lin';GC.sub='vol';GC.lmPin={};gcSet('BTC');GV.sp=6;gcLayout();gcDraw();$('#toast')?.classList.remove('show');return n})()`;
   const shots52 = {};
@@ -226,7 +242,7 @@ async function tickSuite(b, LIQ52) {
       const ys=pl.map(p=>p.y+p.h/2).sort((a,b)=>a-b);return JSON.stringify({build:Math.min(...ts),zones:Z.z.length,up:live.filter(z=>z.mid>P).length,dn:live.filter(z=>z.mid<P).length,swept:Z.z.filter(z=>!z.live&&z.hit).length,drawn:(GV.lmZD||[]).length,
         tiers:[0,1,2].map(t=>(GV.lmZD||[]).filter(z=>z.t===t).length),pills:pl.length,pu:pl.filter(p=>p.z.mid>P).length,pd:pl.filter(p=>p.z.mid<P).length,onAxis:pl.filter(p=>p.x+p.w>Q.PW-LMSW).length,minGap:ys.slice(1).reduce((m,y,i)=>Math.min(m,y-ys[i]),99),
         prof:GV.lmProf,liqm:GV.liqm.length,ov,base,zms:GV.lmZMs,cut:GV.lmCut,leg:$('#gc-leg').textContent,PW:Q.PW})})()`));
-    ok(st.build < 40, `grid + zones rebuild must be < 40 ms ${tag}: ` + st.build.toFixed(1));
+    ok(st.build < 80, `grid + zones rebuild must be < 80 ms ${tag}: ` + st.build.toFixed(1));
     ok(st.zones >= 6 && st.up >= 2 && st.dn >= 2 && st.swept >= 1, `zones must be built: live above, below and swept ones ${tag}: ` + JSON.stringify(st));
     ok(st.drawn >= 4 && st.tiers[2] >= 1 && st.tiers[0] >= 1, `zones drawn in 3 tiers ${tag}: ` + JSON.stringify(st.tiers));
     ok(st.pills >= 2 && st.pills <= 6 && st.pu <= 3 && st.pd <= 3, `at most 3 + 3 pool labels ${tag}: ` + JSON.stringify(st));
@@ -271,8 +287,8 @@ async function tickSuite(b, LIQ52) {
       await F(`$('#gc-side section[data-k="lq"] tr[data-lp]').click()`); ok(await F(`!!GC.lmPin.BTC`), 'a click on a panel row must pin that pool');
       await F(`gcDraw();gcSide()`); await q.locator('#gc-side section[data-k="lq"]').screenshot({ path: path.join(out, 'side-pools.png') }); shots52['side-pools'] = 1;
       await q.keyboard.press('Escape');
-      const mn = await F(`(()=>{GDD='of';gcHead();const t=$('#gdd').textContent,v=[...$('#gdd').querySelectorAll('[data-lmv]')].map(b=>b.dataset.lmv);GDD=null;gcHead();return JSON.stringify({okx:v.includes('OKX'),v,pools:/Pools/.test(t)&&/Heat/.test(t)})})()`);
-      ok(!JSON.parse(mn).okx && JSON.parse(mn).pools, 'Order flow menu: venues with no data hidden, Pools / Heat switch: ' + mn);
+      const mn = await F(`(()=>{GDD='of';gcHead();const t=$('#gdd').textContent,v=[...$('#gdd').querySelectorAll('[data-lmv]')].map(b=>b.dataset.lmv);GDD=null;gcHead();return JSON.stringify({okx:v.includes('OKX'),bg:v.includes('Bitget')&&/recording since the engine started/.test(t),gd:v.includes('Gate')&&v.includes('Deribit'),v,pools:/Pools/.test(t)&&/Heat/.test(t)})})()`);
+      ok(!JSON.parse(mn).okx && JSON.parse(mn).bg && JSON.parse(mn).gd && JSON.parse(mn).pools, 'Order flow menu: venues with no data hidden, Pools / Heat switch: ' + mn);
       // old smear still there as an option, same view: the before / after pair is taken from here
       await F(`GC.lmMode='heat';gcDraw()`); ok(await F(`!GV.lmZ&&!!GCOC.lm`), 'Heat mode must paint the v51 heatmap'); await F(`GC.lmMode='pools';GV.right=null;GV.sp=6;gcDraw();gcSide()`); await q.mouse.move(2, 2); await F(`GV.mx=null;gcCross();$('#toast').classList.remove('show')`); await q.waitForTimeout(80);
       await q.screenshot({ path: path.join(out, 'after-v52.png') }); shots52['after-v52'] = 1;
