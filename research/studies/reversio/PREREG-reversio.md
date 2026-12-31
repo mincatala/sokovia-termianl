@@ -36,3 +36,10 @@ Quan els intermediaris són llargs de gamma (volatilitat baixa), es cobreixen ve
 - TWAP = mitjana dels tancaments d'1 minut des de les 9:30. Desviació a les 14:00 = ln(C13:59/TWAP). Banda = mitjana de |desviació a les 14:00| dels 20 dies previs. Calmat = VIX d'ahir < mediana del VIX dels 252 dies previs.
 - **R3a**: dia calmat i |desviació| > banda → posició contrària a les 14:01; es surt a l'obertura del minut següent al primer tancament que creua el TWAP, o a les 15:59.
 - **R3b**: la mateixa regla en dies no calmats (control; s'espera ≤ 0).
+
+## Ronda 2 · Rèplica de R1a amb la regla congelada (31 des. 2026, 21:25 Madrid, abans de mirar-la)
+Resultat de la ronda 1: R1a passa els criteris 1-4, però falla el 5 (Sharpe deflactat 0,66 amb N = 7). R2b falla el criteri 1. La resta es rebutgen. No canviem cap llindar de R1a: IBS < 0,2, compra al tancament i venda al tancament de l'endemà, 1,8 pb + 1 pb per nit.
+Mercats nous, que no s'han fet servir mai en aquest fil:
+- Futurs YM (2006-2026) i RTY (jul. 2017-2026), amb la mateixa execució a les 15:59.
+- Índexs al comptat diaris de Yahoo, 2006-2026, entrant i sortint al tancament: DAX, FTSE 100, Nikkei 225, Euro Stoxx 50 (des del 2007), CAC 40, Hang Seng, ASX 200, TSX, Dow Jones i Russell 2000.
+Passa si: (a) la mitjana del Sharpe net dels 10 índexs al 2006-2026 és > 0,3; (b) n'hi ha almenys 7 de 10 amb Sharpe positiu; (c) YM i RTY tenen cadascun Sharpe net > 0,3; (d) el placebo conjunt (mateixos dies de retenció en dies a l'atzar) dona p < 0,05. Si passa, R1a queda validada com a candidata; si no, rebutjada. Compta com 1 prova nova (N = 8).
