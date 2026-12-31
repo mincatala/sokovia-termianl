@@ -1,0 +1,22 @@
+id = "HB59_index_extension_size"
+title = "Month-end index extension size: Treasury month-end gains are larger in months with more new duration to add to the index"
+hypothesis = """The month-end Treasury rally (HB12, ZF trade) comes from index funds and benchmarked managers buying duration when
+the Bloomberg Treasury indices add the month's new issues at month-end. The amount they must buy scales with the extension,
+which scales with the duration of the coupon securities settling in the month (refunding months with new 10y/30y issues add
+the most). So the month-end return should be larger when the month's new duration is large relative to the past year, and
+smaller when it is small. Trade it as an overlay on the month-end window: +0.5 units of duration in high-extension months,
+-0.5 in low ones, nothing otherwise."""
+payer = """Index funds and benchmarked bond managers who must match the index duration at the rebalance, price-insensitive,
+more so when the extension is large. Registered 26 Dec 2026 before computing the extension proxy or any return split by it."""
+data = ["Treasury Fiscal Data auctions (notes and bonds, no TIPS or FRN), 1979-2026: offering amount, issue and maturity dates, announcement date; FRED DGS5, DGS10"]
+universe = ["5-year (duration 4.4) and 10-year (duration 8) constant-maturity returns, r = -D x dy"]
+bar = "month-end window = last 3 trading days (entry at the close of the 4th-last). Extension proxy = sum over issues settling in the month and announced by the entry day of offering amount x (par-bond duration at 4 % minus 6, the approximate index duration), divided by the trailing 12-month mean monthly offering amount"
+configs = "{5y, 10y} x {terciles of the proxy (expanding, from 36 months): +0.5 top, -0.5 bottom; median split: +0.5 above, -0.5 below} = 4"
+costs = "1 bp per unit of change"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the position"
+kill = "rejected if the gate fails, or if 1990-2007 and 2008-2025 disagree in sign"
+registered = "2026-12-26"
+amended = """26 Dec 2026, before any run or any look at returns: the first proxy (offering x duration) measured new DV01
+supply, but index funds fund new issues by selling other holdings, so their net duration demand is the change in index
+duration. Short notes (2y, 3y, 5y) shorten the index; long bonds lengthen it. Proxy changed to offering x (duration - 6)."""

@@ -1,0 +1,97 @@
+{
+ "hid": "H19_crypto_xs_momentum",
+ "title": "Cross-sectional momentum across Hyperliquid perps, market neutral",
+ "run": "2026-12-24T11:43:06+00:00",
+ "configs": 6,
+ "trials_total": 6,
+ "research_end": "2025-12-24 00:00:00",
+ "chosen": [
+  [
+   "2024-05-31 00:00:00",
+   "L14_reb7",
+   0.091508
+  ],
+  [
+   "2024-09-22 00:00:00",
+   "L28_reb1",
+   0.048424
+  ],
+  [
+   "2025-01-15 00:00:00",
+   "L28_reb1",
+   0.062568
+  ],
+  [
+   "2025-05-09 00:00:00",
+   "L14_reb1",
+   0.062837
+  ],
+  [
+   "2025-09-01 00:00:00",
+   "L14_reb1",
+   0.073306
+  ]
+ ],
+ "best_cfg": "L14_reb1",
+ "oos": {
+  "sharpe_ann": 0.445817,
+  "ret_ann": 0.314215,
+  "vol_ann": 0.704808,
+  "sortino_ann": 0.649877,
+  "max_dd": -0.600564,
+  "turnover_ann": 0.0,
+  "hit": 0.507853,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.573979,
+  "T": 573
+ },
+ "dsr": {
+  "dsr": 0.230054,
+  "sr": 0.023335,
+  "sr0": 0.054322,
+  "n_trials": 6,
+  "T": 573,
+  "skew": -0.260511,
+  "kurt": 4.53146
+ },
+ "pbo": {
+  "pbo": 0.35,
+  "n_comb": 2000,
+  "logit_median": 0.287682
+ },
+ "subperiods_sharpe": [
+  -1.341827,
+  1.269237,
+  1.389687
+ ],
+ "boot_p": 0.27972,
+ "placebo": {
+  "obs": 0.068283,
+  "p": 0.006645,
+  "null_mean": -0.011334,
+  "null_p95": 0.035364
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 1.304548,
+  "ret_ann": 0.864716,
+  "vol_ann": 0.662847,
+  "sortino_ann": 2.035244,
+  "max_dd": -0.618126,
+  "turnover_ann": 0.55303,
+  "hit": 0.529319,
+  "exposure": 0.956061,
+  "cost_ann": 0.200584,
+  "carry_ann": -0.070923,
+  "nw_t": 2.404276,
+  "T": 1320
+ },
+ "notes": "Universe: 133 coins entered the top 30 at some point; 235 perps in the file (delisted included). Annual gross / funding / costs per config (whole sample): L7_reb1 (0.815, -0.065, 0.28); L7_reb7 (0.507, -0.049, 0.1); L14_reb1 (1.136, -0.071, 0.201); L14_reb7 (0.734, -0.081, 0.073); L28_reb1 (0.81, -0.036, 0.147); L28_reb7 (0.256, -0.006, 0.055).",
+ "status": "rejected",
+ "why": [
+  "DSR 0.23 < 0.95",
+  "PBO 0.35 > 0.3",
+  "bootstrap p 0.280 > 0.05"
+ ]
+}

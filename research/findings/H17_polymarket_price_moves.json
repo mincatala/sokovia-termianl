@@ -1,0 +1,93 @@
+{
+ "hid": "H17_polymarket_price_moves",
+ "title": "Polymarket macro prices trend or revert before the release: trade the move, not the outcome",
+ "run": "2026-12-24T11:27:36+00:00",
+ "configs": 8,
+ "trials_total": 8,
+ "research_end": "2026-06-25 00:00:00",
+ "chosen": [
+  [
+   "2024-12-17 12:00:00",
+   "reversal_k1_thr0.06",
+   0.059213
+  ],
+  [
+   "2025-04-07 12:00:00",
+   "reversal_k1_thr0.06",
+   0.04611
+  ],
+  [
+   "2025-07-27 12:00:00",
+   "reversal_k1_thr0.06",
+   0.024015
+  ],
+  [
+   "2025-11-15 12:00:00",
+   "reversal_k1_thr0.06",
+   0.007084
+  ],
+  [
+   "2026-03-06 12:00:00",
+   "reversal_k1_thr0.06",
+   -0.008301
+  ]
+ ],
+ "best_cfg": "reversal_k1_thr0.06",
+ "oos": {
+  "sharpe_ann": -2.000984,
+  "ret_ann": -1.448529,
+  "vol_ann": 0.723908,
+  "sortino_ann": -2.928412,
+  "max_dd": -0.985953,
+  "turnover_ann": 169.018018,
+  "hit": 0.38253,
+  "exposure": 0.598198,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -2.109591,
+  "T": 1110
+ },
+ "dsr": {
+  "dsr": 0.0,
+  "sr": -0.07406,
+  "sr0": 0.348013,
+  "n_trials": 8,
+  "T": 1110,
+  "skew": 3.886674,
+  "kurt": 47.171466
+ },
+ "pbo": {
+  "pbo": 0.0,
+  "n_comb": 2000,
+  "logit_median": 2.079442
+ },
+ "subperiods_sharpe": [
+  -3.004531,
+  -4.487986,
+  1.103708
+ ],
+ "boot_p": 0.978022,
+ "placebo": null,
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.505352,
+  "ret_ann": -0.599037,
+  "vol_ann": 1.185385,
+  "sortino_ann": -1.105421,
+  "max_dd": -0.996785,
+  "turnover_ann": 148.312217,
+  "hit": 0.377472,
+  "exposure": 0.526244,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.804104,
+  "T": 2210
+ },
+ "notes": "1726 markets, 150933 tradable 12-hour steps, 13 Dec 2023 → 22 Dec 2026. $200 compounding, 20 % gross per 12 hours, whole sample (holdout included):\n\n| Config | Trades | Hit | Final $ (2 c) | Final $ (4 c) |\n|---|---|---|---|---|\n| `momentum_k1_thr0.03` | 18966 | 21% | 0 | 0 |\n| `momentum_k1_thr0.06` | 9258 | 24% | 0 | 0 |\n| `momentum_k2_thr0.03` | 25345 | 19% | 0 | 0 |\n| `momentum_k2_thr0.06` | 13080 | 21% | 0 | 0 |\n| `reversal_k1_thr0.03` | 18966 | 35% | 0 | 0 |\n| `reversal_k1_thr0.06` | 9258 | 39% | 8 | 0 |\n| `reversal_k2_thr0.03` | 25345 | 31% | 0 | 0 |\n| `reversal_k2_thr0.06` | 13080 | 36% | 0 | 0 |",
+ "status": "rejected",
+ "why": [
+  "DSR 0.00 < 0.95",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.978 > 0.05"
+ ]
+}

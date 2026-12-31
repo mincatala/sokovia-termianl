@@ -1,0 +1,92 @@
+{
+ "hid": "H38_svxy_vix_calls",
+ "title": "SVXY held with a monthly budget of OTM VIX calls (60-90 days) as a convex hedge",
+ "run": "2026-12-24T16:18:06+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2017-06-13 21:00:00",
+   "b10pm_k1.8",
+   0.078987
+  ],
+  [
+   "2019-02-27 21:00:00",
+   "b10pm_k1.8",
+   0.045316
+  ],
+  [
+   "2020-11-06 21:00:00",
+   "b10pm_k1.8",
+   0.03723
+  ],
+  [
+   "2022-07-25 21:00:00",
+   "b10pm_k1.8",
+   0.038528
+  ],
+  [
+   "2024-04-09 21:00:00",
+   "b10pm_k1.8",
+   0.042966
+  ]
+ ],
+ "best_cfg": "b10pm_k1.8",
+ "oos": {
+  "sharpe_ann": 0.085947,
+  "ret_ann": 0.03537,
+  "vol_ann": 0.41153,
+  "sortino_ann": 0.071564,
+  "max_dd": -0.914668,
+  "turnover_ann": 0.0,
+  "hit": 0.585741,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.212882,
+  "T": 2146
+ },
+ "dsr": {
+  "dsr": 0.218649,
+  "sr": 0.005414,
+  "sr0": 0.022712,
+  "n_trials": 4,
+  "T": 2146,
+  "skew": -11.349452,
+  "kurt": 312.477365
+ },
+ "pbo": {
+  "pbo": 0.353,
+  "n_comb": 2000,
+  "logit_median": 0.405465
+ },
+ "subperiods_sharpe": [
+  -0.603853,
+  0.890605,
+  0.720176
+ ],
+ "boot_p": 0.462537,
+ "placebo": null,
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.601698,
+  "ret_ann": 0.279863,
+  "vol_ann": 0.465122,
+  "sortino_ann": 0.598839,
+  "max_dd": -0.914668,
+  "turnover_ann": 0.0,
+  "hit": 0.579828,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 2.237161,
+  "T": 3827
+ },
+ "notes": "MODEL PRICES (no VIX option data): Black-76 on F(T) = VIX3M + (VIX - VIX3M) exp(-T/45), IV = VVIX (30/T)^0.25 + 0.4 ln(K/F), 5 % of premium each side. Sample 75-day call prices: 2015-06-01: VIX 14.0, F 15.1, K 19.7, call 0.65; 2017-11-01: VIX 10.2, F 12.1, K 15.8, call 0.68; 2018-02-01: VIX 13.5, F 14.5, K 18.8, call 1.11; 2020-03-02: VIX 33.4, F 28.8, K 37.4, call 2.88; 2024-08-01: VIX 18.6, F 19.0, K 24.7, call 1.64.\n\nRaw (absolute) results and tails, full sample:\n\n- b5pm_k1.3: return 28.8%/yr, Sharpe 0.58, max DD -93%, worst day -78.9%, worst week -85.4%, CVaR 1 % -14.8%, skew -5.0, time in 100%; Feb 2018 -88%, Mar 2020 -51%, Aug 2024 -8%, Apr 2025 -17%\n- b5pm_k1.8: return 28.4%/yr, Sharpe 0.58, max DD -93%, worst day -77.8%, worst week -83.6%, CVaR 1 % -14.4%, skew -5.0, time in 100%; Feb 2018 -88%, Mar 2020 -51%, Aug 2024 -8%, Apr 2025 -17%\n- b10pm_k1.3: return 28.2%/yr, Sharpe 0.60, max DD -91%, worst day -75.4%, worst week -81.2%, CVaR 1 % -13.7%, skew -5.1, time in 100%; Feb 2018 -87%, Mar 2020 -48%, Aug 2024 -8%, Apr 2025 -17%\n- b10pm_k1.8: return 28.0%/yr, Sharpe 0.60, max DD -91%, worst day -73.7%, worst week -77.7%, CVaR 1 % -13.5%, skew -4.7, time in 100%; Feb 2018 -87%, Mar 2020 -46%, Aug 2024 -8%, Apr 2025 -17%\n- SVXY held (same loop, b = 0): return 30.4%/yr, Sharpe 0.55, max DD -95%, worst day -83.0%, worst week -89.7%, CVaR 1 % -16.8%, skew -4.7, time in 100%; Feb 2018 -90%, Mar 2020 -55%, Aug 2024 -8%, Apr 2025 -17%",
+ "status": "rejected",
+ "why": [
+  "DSR 0.22 < 0.95",
+  "PBO 0.35 > 0.3",
+  "bootstrap p 0.463 > 0.05"
+ ]
+}

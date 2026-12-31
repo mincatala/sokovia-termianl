@@ -1,0 +1,97 @@
+{
+ "hid": "HB62_thin_futures_residual_continuation",
+ "title": "Thin futures continue their own idiosyncratic move in the next session (partial adjustment where institutions cannot trade)",
+ "run": "2026-12-26T10:48:46+00:00",
+ "configs": 3,
+ "trials_total": 3,
+ "research_end": "2025-12-24 21:00:00",
+ "chosen": [
+  [
+   "2011-10-27 21:00:00",
+   "k2.0",
+   -0.003947
+  ],
+  [
+   "2014-08-28 21:00:00",
+   "k2.0",
+   0.017844
+  ],
+  [
+   "2017-06-29 21:00:00",
+   "k2.0",
+   0.00901
+  ],
+  [
+   "2020-04-29 21:00:00",
+   "k2.0",
+   0.010127
+  ],
+  [
+   "2023-02-27 21:00:00",
+   "k2.0",
+   0.00474
+  ]
+ ],
+ "best_cfg": "k2.0",
+ "oos": {
+  "sharpe_ann": 0.217139,
+  "ret_ann": 0.007836,
+  "vol_ann": 0.036088,
+  "sortino_ann": 0.216326,
+  "max_dd": -0.106029,
+  "turnover_ann": 20.055265,
+  "hit": 0.490241,
+  "exposure": 0.244594,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.86092,
+  "T": 3561
+ },
+ "dsr": {
+  "dsr": 0.485752,
+  "sr": 0.013678,
+  "sr0": 0.014292,
+  "n_trials": 3,
+  "T": 3561,
+  "skew": -3.261191,
+  "kurt": 95.198253
+ },
+ "pbo": {
+  "pbo": 0.6405,
+  "n_comb": 2000,
+  "logit_median": 0.0
+ },
+ "subperiods_sharpe": [
+  0.418324,
+  0.074952,
+  0.20054
+ ],
+ "boot_p": 0.187812,
+ "placebo": {
+  "obs": 0.006867,
+  "p": 0.003322,
+  "null_mean": -0.059296,
+  "null_p95": -0.039071
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.109012,
+  "ret_ann": 0.003527,
+  "vol_ann": 0.032357,
+  "sortino_ann": 0.106206,
+  "max_dd": -0.106029,
+  "turnover_ann": 18.155408,
+  "hit": 0.442013,
+  "exposure": 0.221665,
+  "cost_ann": 0.022371,
+  "carry_ann": 0.0,
+  "nw_t": 0.561623,
+  "T": 6185
+ },
+ "notes": "Thin futures ['ZO=F', 'ZR=F', 'OJ=F', 'DC=F', 'GF=F']: residual vs liquid factors, next session open->settle. Full-sample Sharpe at 2x costs {'k1.0': -0.1, 'k1.5': -0.07, 'k2.0': -0.04}. Net bp per trade by market {'k1.0': {'ZO=F': 11.4, 'ZR=F': -0.2, 'OJ=F': 9.7, 'DC=F': -23.2, 'GF=F': 0.0}, 'k1.5': {'ZO=F': 11.6, 'ZR=F': 10.4, 'OJ=F': -1.8, 'DC=F': -20.8, 'GF=F': -2.0}, 'k2.0': {'ZO=F': 22.0, 'ZR=F': 15.3, 'OJ=F': -2.6, 'DC=F': -20.1, 'GF=F': -4.2}}.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.49 < 0.95",
+  "PBO 0.64 > 0.3",
+  "bootstrap p 0.188 > 0.05"
+ ]
+}

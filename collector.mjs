@@ -48,10 +48,12 @@ const REC_T = {
   chain: [60 * 60e3, () => '', (o) => o],
   nowc: [0, () => '', (o) => o],
   ecal: [60 * 60e3, () => '', (o) => o],
+  opt: [0, () => '', (o) => (o.cached ? null : { asof: o.asof, final: o.final, n: o.n, flag: (o.rows || []).flatMap((r) => r.top.map((f) => [f.o, f.v, f.oi, f.px, f.bid, f.ask, f.sd, f.iv, f.dl, f.rel])), conf: (o.conf || []).map((c) => [c.o, c.d, c.v, c.oi0, c.oi1]), sum: o.sum })],
   dots: [0, () => '', (o) => o],
   mkt: [6 * 3600e3, () => '', (o) => o],
   macro: [0, () => '', (o) => (o.cached ? null : o)],
   fchist: [0, () => '', (o) => o],
+  g10: [6 * 3600e3, () => '', (o) => ({ asof: o.asof, zq: o.ccy?.USD?.zq, last: Object.fromEntries(Object.entries(o.ccy || {}).map(([c, x]) => [c, Object.fromEntries(Object.entries(x.k || {}).map(([k, p]) => [k, [p[0], p[1].reduce((a, b) => a + b, 0), p[2].at(-1)]]))])), fx: Object.fromEntries(Object.entries(o.fx || {}).map(([c, p]) => [c, p[2].at(-1)])) })],
 };
 const REC = { buf: {}, last: {}, hash: {}, bytes: 0 };
 const hashOf = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36) + s.length; };
@@ -1638,9 +1640,10 @@ async function estatLoad(q) {
 }
 async function ecbLoad(key) {
   const t = await getText(`https://data-api.ecb.europa.eu/service/data/${key}?format=csvdata&detail=dataonly&startPeriod=1999-01-01`, { timeout: 90000, headers: { Accept: 'text/csv' } });
-  const L = t.trim().split('\n'), h = L[0].split(','), it = h.indexOf('TIME_PERIOD'), iv = h.indexOf('OBS_VALUE');
-  if (it < 0 || iv < 0) throw new Error('bad csv');
-  return { obs: L.slice(1).map((l) => l.split(',')).map((c) => [c[it], +c[iv]]).filter((x) => x[0] && x[1] !== '' && isFinite(x[1])).sort((a, b) => a[0] < b[0] ? -1 : 1), pub: null };
+  const cl = (s) => s.trim().replace(/^"|"$/g, ''); // tolerate BOM, CRLF line ends and quoted fields
+  const L = t.replace(/^\uFEFF/, '').trim().split(/\r?\n/), h = L[0].split(',').map(cl), it = h.indexOf('TIME_PERIOD'), iv = h.indexOf('OBS_VALUE');
+  if (it < 0 || iv < 0) throw new Error('bad csv: ' + L[0].slice(0, 50).replace(/[^\x20-\x7e]/g, '?'));
+  return { obs: L.slice(1).map((l) => l.split(',').map(cl)).map((c) => [c[it], +c[iv]]).filter((x) => x[0] && x[1] !== '' && isFinite(x[1])).sort((a, b) => a[0] < b[0] ? -1 : 1), pub: null };
 }
 const ffDaily = (obs) => { if (!obs.length) return obs; const out = [], m = new Map(obs); let v = obs[0][1]; const d = new Date(obs[0][0] + 'T00:00:00Z'), end = new Date();
   for (; d <= end; d.setUTCDate(d.getUTCDate() + 1)) { const k = d.toISOString().slice(0, 10); if (m.has(k)) v = m.get(k); const w = d.getUTCDay(); if (w > 0 && w < 6) out.push([k, v]); } return out; };
@@ -1929,12 +1932,24 @@ process.stdin.on('data', async (ch) => {
       const c = JSON.parse(line);
       if (c.cmd === 'hlc') { try { await hlCandles(c); } catch (e) { out({ t: 'hlc', rid: c.rid, coin: c.coin, error: e.message }); } }
       if (c.cmd === 'hluniv') await hlUniverse();
+      if (c.cmd === 'oih') oiHist(c).catch((e) => out({ t: 'oih', rid: c.rid, coin: c.coin, interval: c.interval, venues: {}, err: { engine: String(e.message || e) } }));
       if (c.cmd === 'yq') yqLoad().catch(() => {});
+      if (c.cmd === 'oil') oilEmit(true);
+      if (c.cmd === 'oilVes') { try { const j = JSON.parse(fs.readFileSync(path.join(OIL.dir, 'data', 'processed', 'vessels.json'), 'utf8')); out({ t: 'oilves', at: j.at, v: j.v }); } catch {} }
+      if (c.cmd === 'oilSer' || c.cmd === 'oilHist') { const X = path.join(OIL.dir, 'data', 'processed', 'export'), rd = (f) => { try { return fs.readFileSync(path.join(X, f), 'utf8'); } catch { return null; } };
+        if (c.cmd === 'oilSer') { let d = null; try { d = JSON.parse(rd('chart_1h.json')); } catch {} out({ t: 'oilser', tf: '1h', d }); }
+        else out({ t: 'oilhist', trades: rd('trades.csv'), preds: rd('predictions.csv'), sar: rd('sar_cushing.csv'), eia: rd('eia_cushing.csv') }); }
+      if (c.cmd === 'oilImg' && /^\d{4}-\d\d-\d\d$/.test(c.day || '')) { const f = (x) => { try { return fs.readFileSync(path.join(OIL.dir, 'data', 'processed', 'sar', c.day + x + '.jpg')).toString('base64'); } catch { return null; } }; out({ t: 'oilimg', day: c.day, g: f(''), m: f('_m') }); }
+      if (c.cmd === 'oilLogin') oilLogin().catch((e) => out({ t: 'oillogin', line: e.message, done: true, ok: false }));
       if (c.cmd === 'llm') llmChat(c);
+      if (c.cmd === 'hedgeGet') out({ t: 'hedge', log: hedgeRead() });
+      if (c.cmd === 'hedgeAdd' && c.rec && typeof c.rec === 'object') out({ t: 'hedge', log: hedgeAdd(c.rec) });
       if (c.cmd === 'llmStop') LLMC.get(c.id)?.abort();
       if (c.cmd === 'hlsub') { hlLive(c.coin, c.interval); if (CF_COINS.includes(c.coin) && CF.sel !== c.coin) { CF.sel = c.coin; cfWalls(c.coin).then(cfEmit); } }
       if (c.cmd === 'mkt' && MKT.at) out({ t: 'mkt', at: MKT.at, d: MKT.d });
       if (c.cmd === 'xhist' && XH.d) out({ t: 'xhist', ...XH.d });
+      if (c.cmd === 'opt' && OPT.d) out({ t: 'opt', ...OPT.d, cached: true });
+      if (c.cmd === 'optRun') { if (OPT.busy) status('Options chains', 'ok', 'a scan is already running'); else if (Date.now() - OPT.at < 30 * 60000) status('Options chains', 'ok', 'last scan under 30 min ago: wait to spare the API'); else { const e = etNow(); if (OPT.d && (!e.wk || e.hm < 9 * 60 + 45)) status('Options chains', 'ok', 'US market not open yet: the last session\'s scan stands'); else optScan('manual'); } }
       if (c.cmd === 'mhist') { const L = MRAW[c.id]; if (L) out({ t: 'mhist', id: c.id, L0: L[0][0], L: L.map((x) => r42(x[1])) }); }
       if (c.cmd === 'pmhist') { const m = PM.markets.get(c.id) || [...PM.earn.values()].find((x) => x.id === c.id); if (m?.token) out({ t: 'pmhist', id: c.id, h: c.h, pts: await pmHistory(m.token, c.h) }); }
     } catch {}
@@ -2026,6 +2041,292 @@ async function mktLoad() {
   status('Mercado (Yahoo)', bad.length > MKT_SYMS.length / 2 ? 'error' : 'ok', `${ok}/${MKT_SYMS.length} daily series` + (bad.length ? ' · failing ' + bad.slice(0, 5).join(', ') : ''));
 }
 
+/* ---------- STOCK UNIVERSE (v63; the setups scanner was removed in v65): Nasdaq screener once a day, US common stocks
+   and ADRs ≥ US$1 bn, price ≥ $5, top SW_N by dollar volume → ~/.terminal-geomacro/swu/univ.json. The options scan below
+   takes its top optN; SW.earn keeps the Nasdaq earnings calendar for every company ≥ US$1 bn. */
+const SW_N = 2500;
+const SW = { dir: path.join(DIR, 'swu'), univ: null, uat: 0, busy: false, earn: new Map() };
+const etNow = (t = Date.now()) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short' }).formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+  return { d: `${p.year}-${p.month}-${p.day}`, hm: +p.hour * 60 + +p.minute, wk: p.weekday !== 'Sat' && p.weekday !== 'Sun' };
+};
+const swNum = (s) => +String(s ?? '').replace(/[$,%\s]/g, '') || 0;
+async function swUniverse() {
+  const j = await getJSON('https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=10000&offset=0&download=true', { headers: NASDAQ_H, timeout: 60000 });
+  const rows = j?.data?.rows || j?.data?.table?.rows || [];
+  const U = [];
+  for (const r of rows) {
+    const s = String(r.symbol || '').trim(), nm = String(r.name || '').trim();
+    if (!/^[A-Z]{1,5}([./][A-Z])?$/.test(s)) continue;
+    if (/warrant|\bunits?\b|\brights?\b|preferred|each representing|notes due|debentures?|subordinated|\d+(\.\d+)?\s?%/i.test(nm)) continue;
+    const mc = swNum(r.marketCap), px = swNum(r.lastsale), vol = swNum(r.volume);
+    if (mc < 1e9 || px < 5) continue;
+    U.push({ s: s.replace(/[./]/, '-'), n: nm.replace(/\s+(Common Stock|Ordinary Shares|Class [A-C] (Common|Ordinary) (Stock|Shares?)|Common Shares|American Depositary Shares?|Sponsored ADR)\b.*$/i, '').slice(0, 42), mc: Math.round(mc / 1e8) / 10, sec: String(r.sector || '').slice(0, 28), ind: String(r.industry || '').slice(0, 48), dv: px * vol });
+  }
+  U.sort((a, b) => b.dv - a.dv);
+  return U.slice(0, SW_N).map((u) => ({ ...u, dv: Math.round(u.dv) }));
+}
+async function swUniv() {
+  if (SW.busy) return; SW.busy = true;
+  try {
+    const U = await swUniverse(); if (U.length < 300) throw new Error('only ' + U.length + ' stocks');
+    SW.univ = U; SW.uat = Date.now(); fs.writeFileSync(path.join(SW.dir, 'univ.json'), JSON.stringify({ at: SW.uat, u: U }));
+    status('Stock universe (Nasdaq)', 'ok', U.length + ' US stocks ≥ $1 bn');
+  } catch (e) { status('Stock universe (Nasdaq)', 'error', e.message + (SW.univ ? ' · using the list of ' + new Date(SW.uat).toISOString().slice(0, 10) : '')); }
+  finally { SW.busy = false; }
+}
+function startSwu() {
+  try { fs.mkdirSync(SW.dir, { recursive: true }); } catch {}
+  try { const u = JSON.parse(fs.readFileSync(path.join(SW.dir, 'univ.json'), 'utf8')); if (u?.u?.length) { SW.univ = u.u; SW.uat = u.at; } } catch {}
+  const due = () => !SW.univ || Date.now() - SW.uat > 20 * 3600e3;
+  setTimeout(() => { if (due()) swUniv(); }, 60000);
+  setInterval(() => { if (due()) swUniv(); }, 60 * 60000);
+}
+/* ---------- OPTIONS POSITIONING (v65, Pau 30 Dec): unusual far-strike positioning, 30+ days, from Cboe or Tradier ----------
+   Source, first that works: Alpaca (Pau's keys), Tradier (his token), Cboe's free 15-min delayed chain (no key).
+   Replaces the stock scanner. Pau's own Tradier brokerage token (Sources › tradierKey, saved only in config.json on this PC)
+   is the only key that calls Tradier; the page shares the result as live/opt, so other readers never call Tradier themselves.
+   Gentle on the API (Pau: a ban is a real risk): one request at a time, ≥ OPT_GAP ms apart (≤ 60/min against Tradier's 120),
+   backs off on X-Ratelimit-Available and 429, stops on 401/403. Two scans per US weekday: ~14:00 New York (partial volume,
+   PC on in the afternoon in Madrid) and after 16:15 (final volume), plus at most one manual scan every 30 min.
+   Per stock (top optN by dollar volume of the Nasdaq universe + optExtra): expirations 30-400 days (≤ OPT_EXP, monthlies
+   first), chain with greeks (ORATS through Tradier). A contract is flagged when it is far out of the money (≥ 7 % away and
+   |delta| ≤ 0.25), traded ≥ 200 contracts and ≥ US$50k premium, and its volume is at least its open interest (Tradier's OI is
+   the prior day's, so volume above it is new positioning or churn). Side from the last trade against bid/ask (last trade only:
+   a hint, not the aggressor of every print). The next scan on a later session checks the open interest of yesterday's flags
+   (≥ 50 % of the volume added = opened, ≤ 10 % = closed or day trade). History in ~/.terminal-geomacro/opt/days/<day>.json;
+   REC_T 'opt' records every flag point in time for the research gate. Descriptive: no options-flow signal has passed it. */
+const OPT_GAP = 1000, OPT_DTE0 = 30, OPT_DTE1 = 400, OPT_EXP = 7, OPT_N = 250;
+const OPT_FALLBACK = 'AAPL MSFT NVDA AMZN GOOGL META TSLA AVGO AMD NFLX JPM BAC WFC GS MS C XOM CVX COP OXY SLB LLY UNH JNJ PFE MRK ABBV BMY GILD AMGN MRNA BA LMT RTX NOC GD CAT DE GE HON UPS FDX DIS NKE SBUX MCD WMT COST TGT HD LOW INTC MU QCOM ARM AMAT LRCX TSM ASML PLTR COIN MSTR SNOW CRM ORCL ADBE NOW SHOP UBER ABNB PYPL SQ SOFI RIVN F GM BABA PDD NIO SMCI DELL HPQ IBM CSCO T VZ KO PEP PM MO CVS WBA X CLF FCX NEM AAL DAL UAL CCL'.split(' ');
+const OPT = { dir: path.join(DIR, 'opt'), busy: false, at: 0, d: null, last: 0, used: 0, pause: 0, calls: 0, err: null };
+const optArr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
+async function tradier(p, body) {
+  if (!CFG.tradierKey) throw new Error('no Tradier token');
+  for (let a = 0; a < 4; a++) {
+    const w = Math.max(OPT.last + OPT_GAP - Date.now(), OPT.pause - Date.now(), 0); if (w) await sleep(w);
+    OPT.last = Date.now(); OPT.calls++;
+    let r;
+    try { r = await nfetch('https://api.tradier.com/' + (p.startsWith('beta/') ? '' : 'v1/') + p, { method: body ? 'POST' : 'GET', body, headers: { Authorization: 'Bearer ' + CFG.tradierKey, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) }, signal: AbortSignal.timeout(20000) }); }
+    catch (e) { await sleep(3000 * (a + 1)); if (a === 3) throw e; continue; }
+    const av = +r.headers.get('x-ratelimit-available'), ex = +r.headers.get('x-ratelimit-expiry');
+    if (isFinite(av) && av < 15 && ex > Date.now()) OPT.pause = ex + 1000;
+    if (r.status === 401 || r.status === 403) { const t = await r.text().catch(() => ''); const e = new Error('HTTP ' + r.status + ' (token rejected or no market-data access) ' + t.slice(0, 80)); e.fatal = true; throw e; }
+    if (r.status === 429) { OPT.pause = Date.now() + 65000; continue; }
+    if (r.status >= 500) { await sleep(5000 * (a + 1)); continue; }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const t = await r.text();
+    if (/^\s*</.test(t)) throw new Error('not JSON: ' + t.slice(0, 60)); // Tradier answers some errors as plain text
+    return JSON.parse(t);
+  }
+  throw new Error('Tradier kept refusing (429/5xx)');
+}
+// Alpaca (Pau's own keys in Sources: alpacaKey + alpacaSecret, saved only in config.json). Open interest from the contracts
+// endpoint (trading API: paper-api for PK… keys, api for live keys; OI = prior close, `open_interest_date`), volume, last
+// trade, quote, greeks and IV from the options snapshots (market-data API, feed=indicative on the free plan). Same shape as
+// Tradier's options so one detector serves every source. Gap ALP_GAP (≤ 150 a minute against Alpaca's 200).
+const ALP_DATA = 'https://data.alpaca.markets', ALP_GAP = 400;
+const alpTrade = () => (/^PK/.test(String(CFG.alpacaKey || '')) ? 'https://paper-api.alpaca.markets' : 'https://api.alpaca.markets');
+async function alpaca(u) {
+  for (let a = 0; a < 4; a++) {
+    const w = Math.max(OPT.last + ALP_GAP - Date.now(), OPT.pause - Date.now(), 0); if (w) await sleep(w);
+    OPT.last = Date.now(); OPT.calls++;
+    let r;
+    try { r = await nfetch(u, { headers: { 'APCA-API-KEY-ID': String(CFG.alpacaKey).trim(), 'APCA-API-SECRET-KEY': String(CFG.alpacaSecret).trim(), Accept: 'application/json' }, signal: AbortSignal.timeout(30000) }); }
+    catch (e) { await sleep(3000 * (a + 1)); if (a === 3) throw e; continue; }
+    const rem = +r.headers.get('x-ratelimit-remaining'), rs = +r.headers.get('x-ratelimit-reset');
+    if (isFinite(rem) && rem < 10 && rs > 0) OPT.pause = rs * 1000 + 1000;
+    if (r.status === 401 || r.status === 403) { const t = await r.text().catch(() => ''); const e = new Error('HTTP ' + r.status + ' (Alpaca keys rejected or no options data) ' + t.slice(0, 80)); e.fatal = true; throw e; }
+    if (r.status === 429) { OPT.pause = Date.now() + 61000; continue; }
+    if (r.status >= 500) { await sleep(5000 * (a + 1)); continue; }
+    if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text().catch(() => '')).slice(0, 80));
+    return r.json();
+  }
+  throw new Error('Alpaca kept refusing (429/5xx)');
+}
+async function optAlpaca(sym, asof) {
+  const d0 = new Date(Date.parse(asof + 'T00:00:00Z') + OPT_DTE0 * 864e5).toISOString().slice(0, 10), d1 = new Date(Date.parse(asof + 'T00:00:00Z') + OPT_DTE1 * 864e5).toISOString().slice(0, 10);
+  const C = new Map(); let tok = null, n = 0;
+  do {
+    const j = await alpaca(`${alpTrade()}/v2/options/contracts?underlying_symbols=${encodeURIComponent(sym)}&expiration_date_gte=${d0}&expiration_date_lte=${d1}&status=active&limit=10000${tok ? '&page_token=' + encodeURIComponent(tok) : ''}`);
+    for (const c of j?.option_contracts || []) C.set(c.symbol, c); tok = j?.next_page_token; n++;
+  } while (tok && n < 5);
+  const byE = new Map(); tok = null; n = 0;
+  do {
+    const j = await alpaca(`${ALP_DATA}/v1beta1/options/snapshots/${encodeURIComponent(sym)}?feed=indicative&limit=1000&expiration_date_gte=${d0}&expiration_date_lte=${d1}${tok ? '&page_token=' + encodeURIComponent(tok) : ''}`);
+    for (const [k, v] of Object.entries(j?.snapshots || {})) {
+      const m = /(\d{2})(\d{2})(\d{2})([CP])(\d{8})$/.exec(k); if (!m) continue;
+      const e = `20${m[1]}-${m[2]}-${m[3]}`, c = C.get(k); if (!byE.has(e)) byE.set(e, []);
+      // dailyBar is today's session; before the first trade of the day it is yesterday's, so volume counts only on its own date
+      const bar = v?.dailyBar, today = bar?.t && String(bar.t).slice(0, 10) === asof;
+      byE.get(e).push({ symbol: k, option_type: m[4] === 'C' ? 'call' : 'put', strike: c ? +c.strike_price : +m[5] / 1000, bid: +(v?.latestQuote?.bp || 0), ask: +(v?.latestQuote?.ap || 0), last: +(v?.latestTrade?.p || 0), volume: today ? +(bar.v || 0) : 0, open_interest: +(c?.open_interest || 0), greeks: { delta: v?.greeks?.delta != null ? +v.greeks.delta : null, mid_iv: v?.impliedVolatility > 0 ? +v.impliedVolatility : null } });
+    }
+    tok = j?.next_page_token; n++;
+  } while (tok && n < 8);
+  if (!byE.size) throw new Error('empty chain');
+  return byE;
+}
+// Cboe's free delayed chain (the same CDN the GEX screen reads from the PC): one request per stock, every expiry.
+// Normalised to Tradier's option shape so one detector serves both sources.
+async function optCboe(sym) {
+  const w = Math.max(OPT.last + OPT_GAP - Date.now(), 0); if (w) await sleep(w); OPT.last = Date.now(); OPT.calls++;
+  const j = await getJSON(`https://cdn.cboe.com/api/global/delayed_quotes/options/${encodeURIComponent(sym)}.json`, { timeout: 45000, headers: { Referer: 'https://www.cboe.com/', Origin: 'https://www.cboe.com' } });
+  const D = j?.data || j || {}, byE = new Map();
+  for (const o of D.options || []) {
+    const m = /(\d{2})(\d{2})(\d{2})([CP])(\d{8})$/.exec(o.option || ''); if (!m) continue;
+    const e = `20${m[1]}-${m[2]}-${m[3]}`; if (!byE.has(e)) byE.set(e, []);
+    byE.get(e).push({ symbol: o.option, option_type: m[4] === 'C' ? 'call' : 'put', strike: +m[5] / 1000, bid: +o.bid || 0, ask: +o.ask || 0, last: +o.last_trade_price || 0, volume: +o.volume || 0, open_interest: +o.open_interest || 0, greeks: { delta: o.delta != null && o.delta !== '' ? +o.delta : null, mid_iv: +o.iv > 0 ? +o.iv : null } });
+  }
+  if (!byE.size) throw new Error('empty chain');
+  return { q: { last: +(D.current_price ?? D.close ?? D.last), change_percentage: D.price_change_percent != null ? +D.price_change_percent : null, description: '' }, byE };
+}
+const optThirdFri = (d) => { const x = new Date(d + 'T12:00:00Z'), w = x.getUTCDay(), day = x.getUTCDate(); return w === 5 && day >= 15 && day <= 21; };
+function optPickExp(dates, today) {
+  const t0 = Date.parse(today + 'T00:00:00Z');
+  const L = dates.map((d) => ({ d, dte: Math.round((Date.parse(d + 'T00:00:00Z') - t0) / 864e5) })).filter((x) => x.dte >= OPT_DTE0 && x.dte <= OPT_DTE1);
+  if (L.length <= OPT_EXP) return L;
+  const m = L.filter((x) => optThirdFri(x.d)), o = L.filter((x) => !optThirdFri(x.d));
+  return [...m, ...o].slice(0, OPT_EXP).sort((a, b) => a.dte - b.dte);
+}
+const med = (a) => { const s = a.filter((x) => x > 0).sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
+function optDays() { try { return fs.readdirSync(path.join(OPT.dir, 'days')).filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f)).sort(); } catch { return []; } }
+function optReadDay(f) { try { return JSON.parse(fs.readFileSync(path.join(OPT.dir, 'days', f), 'utf8')); } catch { return null; } }
+// Nasdaq earnings calendar far enough out for the options' expiries (startEarnings only looks 17 business days ahead):
+// once a day, every weekday for the next 65 business days (~3 months), companies >= US$1 bn into SW.earn
+async function optEarn() {
+  const today = new Date().toISOString().slice(0, 10);
+  if (OPT.eDay === today) return;
+  let ok = 0, last = null;
+  for (const day of bizDays(0, 65)) {
+    try {
+      const j = await getJSON(`https://api.nasdaq.com/api/calendar/earnings?date=${day}`, { headers: NASDAQ_H });
+      for (const r of j?.data?.rows || []) {
+        const mc = +String(r.marketCap || '').replace(/[$,]/g, '') || 0;
+        if (mc >= 1e9 && r.symbol) { const k = String(r.symbol).replace(/[./]/, '-'), a = (SW.earn.get(k) || []).filter((x) => x.d !== day); a.push({ d: day, tm: String(r.time || '').replace('time-', '').replace('not-supplied', '') }); SW.earn.set(k, a.slice(-6)); }
+      }
+      ok++; last = day;
+    } catch {}
+    await sleep(400);
+  }
+  if (ok) { OPT.eDay = today; OPT.eTo = last; }
+}
+async function optScan(why) {
+  if (OPT.busy) return;
+  const src = CFG.alpacaKey && CFG.alpacaSecret && !OPT.aBad ? 'alpaca' : CFG.tradierKey && !OPT.tBad ? 'tradier' : 'cboe';
+  OPT.busy = true; const t0 = Date.now(), c0 = OPT.calls, e = etNow(), asof = e.d, final = !e.wk || e.hm >= 16 * 60 + 15 || e.hm < 9 * 60 + 30;
+  try {
+    const N = Math.max(20, Math.min(600, +CFG.optN || OPT_N));
+    const extra = String(CFG.optExtra || '').toUpperCase().split(/[\s,;]+/).filter((s) => /^[A-Z]{1,5}(-[A-Z])?$/.test(s));
+    // banks (v68): the bank ETFs and the 40 largest listed US bank groups, so Sectors › BANKS can read their options
+    if (CFG.optBanks !== false) extra.push('KRE', 'KBE', 'XLF', ...BK.list.slice(0, 40).map((b) => b.t).filter((t) => /^[A-Z]{1,5}$/.test(t)));
+    const meta = new Map((SW.univ || []).map((u) => [u.s, u]));
+    const syms = [...new Set([...extra, ...(SW.univ ? SW.univ.slice(0, N).map((u) => u.s) : OPT_FALLBACK)])].slice(0, N + extra.length);
+    // underlying quotes, 150 per request (Tradier only; Cboe's chain carries its own underlying)
+    const Q = new Map();
+    if (src === 'alpaca') for (let i = 0; i < syms.length; i += 100) {
+      const j = await alpaca(`${ALP_DATA}/v2/stocks/snapshots?symbols=${encodeURIComponent(syms.slice(i, i + 100).map((s) => s.replace('-', '.')).join(','))}&feed=iex`);
+      for (const [k, v] of Object.entries(j || {})) { const last = +(v?.latestTrade?.p || v?.dailyBar?.c || 0), pc = +(v?.prevDailyBar?.c || 0); if (last > 0) Q.set(k.replace('.', '-'), { last, change_percentage: pc ? (last / pc - 1) * 100 : null, average_volume: null, description: '' }); }
+    }
+    for (let i = 0; src === 'tradier' && i < syms.length; i += 150) {
+      const j = await tradier('markets/quotes', 'symbols=' + encodeURIComponent(syms.slice(i, i + 150).map((s) => s.replace('-', '.')).join(',')) + '&greeks=false');
+      for (const q of optArr(j?.quotes?.quote)) if (q?.symbol && q.last > 0) Q.set(String(q.symbol).replace('.', '-'), q);
+    }
+    const days = optDays(), prevF = days.filter((f) => f.slice(0, 10) < asof).pop(), prev = prevF ? optReadDay(prevF) : null;
+    const hist = days.filter((f) => f.slice(0, 10) < asof).slice(-20).map(optReadDay).filter(Boolean);
+    const prevMap = new Map((prev?.flag || []).map((f) => [f.o, f]));
+    const flags = [], base = {}, sum = [], conf = []; let bad = 0, done = 0;
+    for (const s of syms) {
+      let q = Q.get(s); if (src !== 'cboe' && !q) { bad++; continue; }
+      const ts = s.replace('-', '.');
+      try {
+        let E, byE = null;
+        if (src === 'tradier') E = optPickExp(optArr((await tradier(`markets/options/expirations?symbol=${encodeURIComponent(ts)}&includeAllRoots=true&strikes=false`))?.expirations?.date), asof);
+        else if (src === 'alpaca') { byE = await optAlpaca(ts, asof); E = optPickExp([...byE.keys()].sort(), asof); }
+        else { const c = await optCboe(ts); q = c.q; byE = c.byE; E = optPickExp([...byE.keys()].sort(), asof); }
+        const S0 = +q.last; if (!(S0 > 0)) throw new Error('no price');
+        let cv = 0, pv = 0, far = 0, cp = 0, pp = 0; const local = [];
+        for (const x of E) {
+          const ch = byE ? byE.get(x.d) : optArr((await tradier(`markets/options/chains?symbol=${encodeURIComponent(ts)}&expiration=${x.d}&greeks=true`))?.options?.option);
+          const farVols = [];
+          for (const o of ch) {
+            const v = +o.volume || 0, oi = +o.open_interest || 0, K = +o.strike, call = o.option_type === 'call';
+            if (call) cv += v; else pv += v;
+            const bid = +o.bid || 0, ask = +o.ask || 0, last = +o.last || 0, mid = bid > 0 && ask > bid ? (bid + ask) / 2 : last, px = last > 0 ? last : mid;
+            if (call) cp += v * px * 100; else pp += v * px * 100;
+            if (prevMap.has(o.symbol)) { const p = prevMap.get(o.symbol); conf.push({ o: o.symbol, s, d: prev.asof, v: p.v, oi0: p.oi, oi1: oi, add: oi - p.oi, r: p.v ? Math.round((oi - p.oi) / p.v * 100) / 100 : null, sd: p.sd, cp: p.cp, k: p.k, e: p.e, prem: p.prem }); }
+            const mny = call ? K / S0 - 1 : 1 - K / S0, dl = o.greeks?.delta != null ? +o.greeks.delta : null;
+            if (!(mny >= 0.07) || (dl != null && Math.abs(dl) > 0.25)) continue;
+            if (v > 0) farVols.push(v);
+            far += v;
+            const prem = v * px * 100;
+            if (v < 200 || prem < 5e4 || v < oi) continue;
+            let sd = 'mid'; if (bid > 0 && ask > bid && last > 0) { const a = (last - bid) / (ask - bid); sd = a >= 0.6 ? 'buy' : a <= 0.4 ? 'sell' : 'mid'; }
+            local.push({ o: o.symbol, s, cp: call ? 'C' : 'P', k: K, e: x.d, dte: x.dte, v, oi, px: Math.round(px * 100) / 100, bid, ask, prem: Math.round(prem), mny: Math.round(mny * 1000) / 10, dl: dl == null ? null : Math.round(dl * 1000) / 1000, iv: o.greeks?.mid_iv != null ? Math.round(o.greeks.mid_iv * 1000) / 10 : null, sd, vo: Math.round(v / Math.max(oi, 1) * 10) / 10 });
+          }
+          const m = med(farVols); for (const f of local) if (f.e === x.d && f.rel == null) f.rel = m ? Math.round(f.v / m * 10) / 10 : null;
+        }
+        const hb = hist.map((h) => h.base?.[s]).filter((x) => x != null), hm = hb.length >= 5 ? med(hb) : 0;
+        base[s] = far;
+        for (const f of local) {
+          const ivp = prev?.iv?.[f.o]; f.div = ivp != null && f.iv != null ? Math.round((f.iv - ivp) * 10) / 10 : null;
+          f.sc = Math.round((1 + Math.log10(f.prem / 5e4)) * Math.sqrt(Math.min(f.vo, 20)) * (f.sd === 'buy' ? 1.25 : f.sd === 'sell' ? 0.8 : 1) * (1 + 0.15 * Math.log2(Math.max(f.rel || 1, 1))) * 100) / 100;
+          flags.push(f);
+        }
+        sum.push([s, Math.round(S0 * 100) / 100, q.change_percentage != null ? Math.round(q.change_percentage * 100) / 100 : null, cv, pv, Math.round(cp), Math.round(pp), far, hm ? Math.round(far / hm * 10) / 10 : null, q.average_volume ? Math.round(q.average_volume * S0) : meta.get(s)?.dv ?? null]);
+        done++;
+      } catch (er) { if (er.fatal) throw er; bad++; if (src === 'cboe' && /HTTP 403/.test(er.message) && !done && bad >= 5) throw new Error('Cboe refuses (403) · ' + er.message); }
+      if (done % 25 === 0) status('Options chains', 'ok', `scanning ${done}/${syms.length} · ${OPT.calls - c0} requests`);
+    }
+    // companies
+    const by = new Map(); for (const f of flags) { if (!by.has(f.s)) by.set(f.s, []); by.get(f.s).push(f); }
+    const sm = new Map(sum.map((r) => [r[0], r]));
+    const rows = [...by.entries()].map(([s, L]) => {
+      L.sort((a, b) => b.sc - a.sc); const g = (cp, sd) => L.filter((f) => f.cp === cp && f.sd === sd).reduce((a, f) => a + f.prem, 0);
+      const cb = g('C', 'buy'), pb = g('P', 'buy'), cs = g('C', 'sell'), ps = g('P', 'sell'), tot = L.reduce((a, f) => a + f.prem, 0), r = sm.get(s), u = meta.get(s) || {};
+      const net = cb + ps - pb - cs, dv = r?.[9];
+      return { s, n: u.n || Q.get(s)?.description || '', sec: u.sec || '', mc: u.mc ?? null, px: r?.[1], ch: r?.[2], k: L.length, tot, cb, pb, cs, ps, dir: tot ? Math.round(net / tot * 100) / 100 : 0, pdv: dv ? Math.round(tot / dv * 10000) / 100 : null, fx: r?.[8] ?? null, sc: Math.round(L.slice(0, 3).reduce((a, f) => a + f.sc, 0) * 100) / 100, top: L.slice(0, 8), er: null };
+    }).sort((a, b) => b.sc - a.sc);
+    // known catalysts for the flagged companies (Tradier corporate calendar, beta; one request each, top 40)
+    for (const r of rows.slice(0, src === 'tradier' ? 40 : 0)) {
+      try {
+        const j = await tradier(`beta/markets/fundamentals/calendars?symbols=${encodeURIComponent(r.s.replace('-', '.'))}`);
+        const ev = optArr(j).flatMap((x) => optArr(x?.results)).flatMap((x) => optArr(x?.tables?.corporate_calendars)).map((c) => ({ d: String(c.begin_date_time || '').slice(0, 10), ev: String(c.event || '').slice(0, 60), ty: c.event_type }))
+          .filter((c) => c.d >= asof && /earn|result|report/i.test(c.ev)).sort((a, b) => (a.d < b.d ? -1 : 1));
+        if (ev[0]) r.er = ev[0].d;
+      } catch (er) { if (er.fatal) break; }
+    }
+    try { await optEarn(); } catch {}
+    for (const r of rows) if (!r.er) { const a = (SW.earn.get(r.s) || []).filter((x) => x.d >= asof).sort((x, y) => (x.d < y.d ? -1 : 1)); if (a[0]) r.er = a[0].d; }
+    conf.sort((a, b) => (b.prem || 0) - (a.prem || 0));
+    const d = { asof, at: Date.now(), final, why, n: done, bad, req: OPT.calls - c0, secs: Math.round((Date.now() - t0) / 1000), rule: { dte: [OPT_DTE0, OPT_DTE1], mny: 7, dl: 0.25, v: 200, prem: 5e4 }, rows, conf: conf.slice(0, 200), sum, eTo: OPT.eTo || null, src: src === 'alpaca' ? 'Alpaca (OPRA indicative)' : src === 'tradier' ? 'Tradier' : 'Cboe (15-min delayed)' };
+    try { fs.mkdirSync(path.join(OPT.dir, 'days'), { recursive: true }); } catch {}
+    const iv = {}; for (const f of flags) if (f.iv != null) iv[f.o] = f.iv;
+    try { fs.writeFileSync(path.join(OPT.dir, 'days', asof + '.json'), JSON.stringify({ asof, at: d.at, final, flag: flags.map(({ o, s, cp, k, e, v, oi, sd, prem }) => ({ o, s, cp, k, e, v, oi, sd, prem })), iv, base })); } catch {}
+    for (const f of optDays().slice(0, -90)) try { fs.unlinkSync(path.join(OPT.dir, 'days', f)); } catch {}
+    try { fs.writeFileSync(path.join(OPT.dir, 'last.json'), JSON.stringify(d)); } catch {}
+    OPT.d = d; OPT.at = d.at; OPT.err = null;
+    out({ t: 'opt', ...d });
+    status('Options chains', bad > syms.length / 3 ? 'error' : 'ok', `${d.src} · ${done} stocks · ${rows.length} with unusual far strikes · ${d.req} requests in ${Math.round(d.secs / 60)} min${final ? '' : ' · partial session'}` + (bad ? ` · ${bad} failing` : ''));
+  } catch (er) { OPT.err = er.message; if (er.fatal && src !== 'cboe') { OPT[src === 'alpaca' ? 'aBad' : 'tBad'] = true; status('Options chains', 'error', (src === 'alpaca' ? 'Alpaca keys' : 'Tradier token') + ' rejected (' + er.message.slice(0, 60) + ') · next scan uses the next source'); OPT.at = Date.now() - 15 * 60000; } else status('Options chains', 'error', er.message); }
+  finally { OPT.busy = false; }
+}
+function startOpt() {
+  try { fs.mkdirSync(path.join(OPT.dir, 'days'), { recursive: true }); } catch {}
+  try { const d = JSON.parse(fs.readFileSync(path.join(OPT.dir, 'last.json'), 'utf8')); if (d?.rows) { OPT.d = d; OPT.at = d.at; out({ t: 'opt', ...d, cached: true }); } } catch {}
+  const next = () => (OPT.d ? 'last scan ' + OPT.d.asof : 'first scan at ' + (CFG.optRunET || '14:00') + ' New York');
+  if (CFG.alpacaKey && CFG.alpacaSecret) setTimeout(() => alpaca(`${ALP_DATA}/v2/stocks/snapshots?symbols=SPY&feed=iex`).then(() => status('Options chains', 'ok', 'Alpaca keys ✓ · ' + next()))
+    .catch((e) => { if (e.fatal) OPT.aBad = true; status('Options chains', e.fatal ? 'error' : 'error', (e.fatal ? 'Alpaca keys rejected · falls back to ' + (CFG.tradierKey ? 'Tradier' : 'Cboe') + ' · ' : e.message + ' · ') + next()); }), 15000);
+  else if (!CFG.tradierKey) status('Options chains', 'ok', 'Cboe (15-min delayed, no key) · ' + next());
+  // one request at start so a bad Tradier token shows in Sources at once; Cboe takes over when it is rejected
+  else setTimeout(() => tradier('markets/clock').then((j) => status('Options chains', 'ok', `Tradier token ✓ · market ${j?.clock?.state || '?'} · ` + next()))
+    .catch((e) => { if (e.fatal) OPT.tBad = true; status('Options chains', e.fatal ? 'ok' : 'error', (e.fatal ? 'Tradier token rejected · using Cboe (15-min delayed) · ' : e.message + ' · ') + next()); }), 20000);
+  const [h0, m0] = String(CFG.optRunET || '14:00').split(':').map(Number), mid = (h0 || 14) * 60 + (m0 || 0);
+  const due = () => { if (OPT.busy) return null; const e = etNow(); if (!e.wk) return null; const d = OPT.d, age = Date.now() - OPT.at;
+    if (e.hm >= 16 * 60 + 15 && (!d || d.asof < e.d || !d.final) && age > 20 * 60000) return 'close';
+    if (e.hm >= mid && e.hm < 16 * 60 && (!d || d.asof < e.d || (d.why === 'manual' && age > 60 * 60000)) && age > 20 * 60000) return 'session';
+    return null; };
+  const tick = () => { const w = due(); if (w) optScan(w); };
+  setTimeout(tick, 90000); setInterval(tick, 5 * 60000);
+}
 /* ---------- LIVE QUOTES for the Charts watchlist (Yahoo, on request, at most every 45 s): US yields, Treasury futures, dollar, volatility ---------- */
 const YQ_SYMS = ['^IRX', '2YY=F', '5YY=F', '10Y=F', '30Y=F', '^TNX', '^FVX', '^TYX', 'ZT=F', 'ZF=F', 'ZN=F', 'ZB=F', 'DX-Y.NYB', '^VIX', '^MOVE'];
 const YQ = { q: {}, at: 0, busy: false };
@@ -2095,9 +2396,26 @@ async function sectLoad() {
 
 
 
-/* ---------- CHAT: free models for the terminal's ASK panel (local Ollama or OpenAI-compatible APIs: Groq, Gemini, custom). Keys stay in config.json on this PC ---------- */
+/* ---------- HEDGE TEAM (v66): append-only, hash-chained paper record of Brain's agent desk (decisions, fills, memos).
+   The page decides (it reads NETWORK); the engine only stores. One line per record in ~/.terminal-geomacro/hedge.ndjson,
+   h = sha256(prev h + JSON of the record without h). Never rewritten: a decision is added once per day, a fill or memo once per decision. */
+const HEDGE_F = path.join(DIR, 'hedge.ndjson');
+function hedgeRead() { try { return fs.readFileSync(HEDGE_F, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { return []; } }
+function hedgeAdd(rec) {
+  const L = hedgeRead(); const k = String(rec.k || '');
+  if (!/^(dec|fill|memo)$/.test(k)) return L;
+  if (L.some((x) => x.k === k && (k === 'dec' ? x.day === rec.day : x.ref === rec.ref))) return L;   // idempotent
+  const prev = L.length ? L[L.length - 1].h : '';
+  const { h: _h, n: _n, tk: _t, prev: _p, ...r } = rec;
+  const body = { ...r, n: L.length, tk: Date.now(), prev };
+  const h = createHash('sha256').update(prev + JSON.stringify(body)).digest('hex');
+  try { fs.mkdirSync(DIR, { recursive: true }); fs.appendFileSync(HEDGE_F, JSON.stringify({ ...body, h }) + '\n'); L.push({ ...body, h }); } catch (e) { status('Hedge team', 'error', e.message); }
+  return L;
+}
+
+/* ---------- CHAT: free models for the terminal's ASK panel (SOKO uses Gemini; Groq, local Ollama and custom OpenAI-compatible APIs stay available). Keys stay in config.json on this PC ---------- */
 const LLMC = new Map();
-const LLMP = { groq: ['https://api.groq.com/openai/v1', 'groqKey', 'groqModel', 'openai/gpt-oss-120b'], gemini: ['https://generativelanguage.googleapis.com/v1beta/openai', 'geminiKey', 'geminiModel', 'gemini-3.8-flash'], custom: [null, 'llmKey', 'llmModel', ''] };
+const LLMP = { groq: ['https://api.groq.com/openai/v1', 'groqKey', 'groqModel', 'openai/gpt-oss-120b'], gemini: ['https://generativelanguage.googleapis.com/v1beta/openai', 'geminiKey', 'geminiModel', 'gemini-4-hydrogen', ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']], custom: [null, 'llmKey', 'llmModel', ''] };
 async function llmChat(c) {
   const send = (o) => out({ t: 'llm', id: c.id, ...o });
   try {
@@ -2109,9 +2427,12 @@ async function llmChat(c) {
       url = 'http://127.0.0.1:11434/api/chat'; body = { model, messages: c.messages, stream: true, options: { num_ctx: 16384, temperature: 0.3 } }; kind = 'ollama';
     } else {
       const P = LLMP[c.prov]; if (!P) throw new Error('Unknown provider ' + c.prov);
-      const base = (P[0] || CFG.llmBase || '').replace(/\/$/, ''), key = CFG[P[1]], model = CFG[P[2]] || P[3];
+      const base = (P[0] || CFG.llmBase || '').replace(/\/$/, ''), key = CFG[P[1]], model = (c.prov === 'gemini' && /^[\w.-]{3,60}$/.test(c.model || '') && c.model) || CFG[P[2]] || P[3];
       if (!base || !key || !model) throw new Error('Missing ' + (!key ? 'API key' : !model ? 'model' : 'base URL') + ' for ' + c.prov + ': add it in Sources and keys, then save.');
-      url = base + '/chat/completions'; headers.Authorization = 'Bearer ' + key; body = { model, messages: c.messages, stream: true, temperature: 0.3, max_tokens: c.maxTokens || 1400 }; if (/gpt-oss/.test(model)) body.reasoning_effort = 'low'; kind = 'oai';
+      url = base + '/chat/completions'; headers.Authorization = 'Bearer ' + key; body = { model, messages: c.messages, stream: true, temperature: 0.3, max_tokens: c.maxTokens || 1400 }; if (/gpt-oss/.test(model)) body.reasoning_effort = 'low';
+      // Gemini thinks before it answers and the thinking counts as output: give it room, medium effort (enough to reason, keeps the free quota)
+      if (c.prov === 'gemini') { body.max_tokens = Math.max(body.max_tokens, 12000); body.reasoning_effort = 'medium'; delete body.temperature; }
+      kind = 'oai';
     }
     const ctl = new AbortController(); LLMC.set(c.id, ctl); const to = setTimeout(() => ctl.abort(), 180000);
     let r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: ctl.signal });
@@ -2122,12 +2443,21 @@ async function llmChat(c) {
         let ids = [];
         try { const lr = await fetch(url.replace(/\/chat\/completions$/, '/models'), { headers }); const lj = await lr.json(); ids = (lj.data || lj.models || []).map((m) => String(m.id || m.name || '').replace(/^models\//, '')).filter(Boolean); } catch {}
         const chat = ids.filter((m) => !/whisper|tts|guard|embed|vision-preview|audio|image|moderation|distil/i.test(m));
-        const pref = [/gpt-oss-120b/, /llama-4-maverick/, /llama-3\.3-70b/, /qwen3-32b|qwen-?3/, /kimi|deepseek/, /llama-4-scout/, /gemini-.*flash(?!-lite)/, /gemini/, /gpt-oss-20b/, /70b/, /.*/];
+        const pref = [/gpt-oss-120b/, /llama-4-maverick/, /llama-3\.3-70b/, /qwen3-32b|qwen-?3/, /kimi|deepseek/, /llama-4-scout/, /gemini-4/, /gemini-.*flash(?!-lite)/, /gemini/, /gpt-oss-20b/, /70b/, /.*/];
         const pick = pref.map((rx) => chat.find((m) => rx.test(m))).find(Boolean);
         if (!pick) throw new Error('HTTP ' + r.status + ' · model not available and the model list could not be read · ' + t0.replace(/\s+/g, ' ').slice(0, 200));
         body.model = pick; r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: ctl.signal });
         if (r.ok) send({ note: 'Model changed to ' + pick + ' (the configured one is not available for this key). Available: ' + chat.slice(0, 12).join(', ') });
       } else { throw new Error('HTTP ' + r.status + ' · ' + t0.replace(/\s+/g, ' ').slice(0, 300)); }
+    }
+    // Gemini free tier: when the model's quota (per minute or per day) runs out or it is overloaded (503/500), go down the list of lighter free models instead of waiting
+    if ((r.status === 429 || r.status === 503 || r.status === 500) && c.prov === 'gemini') {
+      for (const fb of (LLMP.gemini[4] || []).filter((m) => m !== body.model)) {
+        const t0 = await r.text().catch(() => ''); body.model = fb;
+        r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: ctl.signal });
+        if (r.ok) { send({ note: (/high demand|overloaded|UNAVAILABLE/i.test(t0) ? 'The chosen model is overloaded' : 'Free quota of the chosen model used up' + (/day/i.test(t0) ? ' for today' : '')) + ': answering with ' + fb }); break; }
+        if (![429, 503, 500, 404].includes(r.status)) break;
+      }
     }
     if (r.status === 429) { const t = await r.text().catch(() => ''); const w = Math.min(40, Math.ceil(+((/try again in ([\d.]+)s/i.exec(t) || [])[1] || 12)) + 1); send({ note: 'Free-tier rate limit: retrying in ' + w + ' s' }); send({ text: '⏳ Free-tier limit reached: retrying in ' + w + ' s…' }); await sleep(w * 1000); r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: ctl.signal }); }
     if (!r.ok) { const t = await r.text().catch(() => ''); throw new Error('HTTP ' + r.status + ' · ' + t.replace(/\s+/g, ' ').slice(0, 300)); }
@@ -2149,15 +2479,17 @@ async function llmChat(c) {
 
 /* ---------- CRIPTO: flujo por exchange (CVD), liquidaciones agregadas, muros del libro y carteras buenas de Hyperliquid ---------- */
 const CF_COINS = ['BTC', 'ETH', 'SOL'];
-const CF = { m: {}, liq: {}, walls: {}, hm: {}, big: {}, sel: 'BTC' };   // hm[coin] = [[minute, mid, [[px, bidUSD, askUSD]...]]] book heatmap, 24 h; big[coin] = large liquidations with price   // m[coin][venue] = Map(minuto -> [compraUSD, ventaUSD]); liq[coin] = Map(minuto -> [largosUSD, cortosUSD])
+const CF = { m: {}, liq: {}, liqv: {}, walls: {}, hm: {}, big: {}, hloi: {}, xoi: {}, hlml: {}, sel: 'BTC' };   // liqv[coin][venue] = Map(minute -> [longUSD, shortUSD, long px·usd, short px·usd]); hloi[coin] = [[minute, oiUSD]] Hyperliquid, own 1-minute record
+   // hm[coin] = [[minute, mid, [[px, bidUSD, askUSD]...]]] book heatmap, 24 h; big[coin] = large liquidations with price   // m[coin][venue] = Map(minuto -> [compraUSD, ventaUSD]); liq[coin] = Map(minuto -> [largosUSD, cortosUSD])
 const cfMin = (t) => Math.floor(t / 60000) * 60000;
 function cfAdd(coin, venue, t, usd, buy) {
   if (!CF_COINS.includes(coin)) return;
   const v = ((CF.m[coin] ||= {})[venue] ||= new Map()); const k = cfMin(t); const a = v.get(k) || [0, 0]; a[buy ? 0 : 1] += usd; v.set(k, a);
 }
-function cfLiq(coin, t, usd, longLiq, px, venue) { if (!CF_COINS.includes(coin) || !(usd > 0)) return; const v = (CF.liq[coin] ||= new Map()); const k = cfMin(t); const a = v.get(k) || [0, 0, 0, 0]; a[longLiq ? 0 : 1] += usd; if (px > 0) a[longLiq ? 2 : 3] += usd * px; v.set(k, a);
+function cfLiq(coin, t, usd, longLiq, px, venue) { if (!CF_COINS.includes(coin) || !(usd > 0)) return; const k = cfMin(t);
+  for (const v of [(CF.liq[coin] ||= new Map()), ((CF.liqv[coin] ||= {})[venue || '?'] ||= new Map())]) { const a = v.get(k) || [0, 0, 0, 0]; a[longLiq ? 0 : 1] += usd; if (px > 0) a[longLiq ? 2 : 3] += usd * px; v.set(k, a); }
   if (usd >= 50000 && px > 0) { const b = (CF.big[coin] ||= []); b.push([t, Math.round(usd), +px, longLiq ? 1 : 0, venue || '']); if (b.length > 400) b.splice(0, b.length - 400); } }
-function cfPrune() { const lim = Date.now() - 3 * 864e5; for (const c in CF.m) for (const v in CF.m[c]) for (const k of CF.m[c][v].keys()) if (k < lim) CF.m[c][v].delete(k); for (const c in CF.liq) for (const k of CF.liq[c].keys()) if (k < lim) CF.liq[c].delete(k); const lh = Date.now() - 864e5; for (const c in CF.hm) { const h = CF.hm[c]; while (h.length && h[0][0] < lh) h.shift(); } }
+function cfPrune() { const lim = Date.now() - 3 * 864e5; for (const c in CF.m) for (const v in CF.m[c]) for (const k of CF.m[c][v].keys()) if (k < lim) CF.m[c][v].delete(k); for (const c in CF.liq) for (const k of CF.liq[c].keys()) if (k < lim) CF.liq[c].delete(k); for (const c in CF.liqv) for (const v in CF.liqv[c]) for (const k of CF.liqv[c][v].keys()) if (k < lim) CF.liqv[c][v].delete(k); const l7 = Date.now() - 7 * 864e5; for (const c in CF.hloi) { const h = CF.hloi[c]; while (h.length && h[0][0] < l7) h.shift(); } for (const v in CF.xoi) for (const c in CF.xoi[v]) { const h = CF.xoi[v][c]; while (h.length && h[0][0] < l7) h.shift(); } const lh = Date.now() - 864e5; for (const c in CF.hm) { const h = CF.hm[c]; while (h.length && h[0][0] < lh) h.shift(); } }
 function wsKeep(name, url, onopen, onmsg, ping) {
   if (typeof WebSocket === 'undefined') return;
   let ws, alive = 0, pt = null, wait = 5000;
@@ -2184,20 +2516,95 @@ function startCryptoFlow() {
   wsKeep('bybit', 'wss://stream.bybit.com/v5/public/linear', (ws) => { ws.send(JSON.stringify({ op: 'subscribe', args: CF_COINS.flatMap((c) => ['publicTrade.' + c + 'USDT', 'allLiquidation.' + c + 'USDT']) })); },
     (x) => { if (!x.topic || !x.data) return; const c = symCoin(x.topic.split('.')[1]);
       if (x.topic.startsWith('publicTrade')) for (const t of x.data) cfAdd(c, 'Bybit futures', t.T, +t.p * +t.v, t.S === 'Buy');
-      else for (const l of x.data) cfLiq(c, l.T, +l.p * +l.v, l.S === 'Sell', +l.p, 'Bybit'); }, '{"op":"ping"}');
+      else for (const l of x.data) cfLiq(c, l.T, +l.p * +l.v, l.S === 'Buy', +l.p, 'Bybit')   /* allLiquidation: S = position side, Buy = a long was liquidated */; }, '{"op":"ping"}');
   // Hyperliquid: operaciones (side = agresor)
   wsKeep('hl-trades', 'wss://api.hyperliquid.xyz/ws', (ws) => { CF_COINS.forEach((c) => ws.send(JSON.stringify({ method: 'subscribe', subscription: { type: 'trades', coin: c } }))); },
     (x) => { if (x.channel !== 'trades') return; for (const t of x.data) cfAdd(t.coin, 'Hyperliquid', t.time, +t.px * +t.sz, t.side === 'B'); }, '{"method":"ping"}');
+  // OKX perpetuals (v51): trades (side = taker) and liquidations; sz is in contracts, ctVal from the instrument list
+  okxCtVal().then(() => wsKeep('okx', 'wss://ws.okx.com:8443/ws/v5/public', (ws) => { ws.send(JSON.stringify({ op: 'subscribe', args: [...CF_COINS.map((c) => ({ channel: 'trades', instId: c + '-USDT-SWAP' })), { channel: 'liquidation-orders', instType: 'SWAP' }] })); },
+    (x) => { const ch = x.arg?.channel; if (!ch || !x.data) return;
+      if (ch === 'trades') for (const t of x.data) { const c = t.instId.split('-')[0]; cfAdd(c, 'OKX futures', +t.ts, +t.px * +t.sz * okxCt(t.instId), t.side === 'buy'); }
+      else if (ch === 'liquidation-orders') for (const d of x.data) { if (!/-USDT-SWAP$/.test(d.instId || '')) continue; const c = d.instId.split('-')[0]; if (!CF_COINS.includes(c)) continue;
+        for (const l of d.details || []) cfLiq(c, +l.ts, +l.bkPx * +l.sz * okxCt(d.instId), l.posSide === 'long' || (l.posSide !== 'short' && l.side === 'sell'), +l.bkPx, 'OKX'); } }, 'ping'));
+  // Hyperliquid open interest: no public history, so the engine keeps its own 1-minute record
+  oiRecLoad(); setInterval(hlOiSample, 60000); setTimeout(hlOiSample, 3000); setInterval(oiRecSave, 600000);
   setInterval(cfEmit, 5000); setInterval(cfPrune, 600000); setInterval(cfWallsAll, 20000); setTimeout(cfWallsAll, 4000);
 }
+const OKXCT = { 'BTC-USDT-SWAP': 0.01, 'ETH-USDT-SWAP': 0.1, 'SOL-USDT-SWAP': 1 };
+const okxCt = (id) => OKXCT[id] || 1;
+async function okxCtVal() { try { const j = await getJSON('https://www.okx.com/api/v5/public/instruments?instType=SWAP'); for (const r of j.data || []) if (r.ctVal && /-USDT-SWAP$/.test(r.instId)) OKXCT[r.instId] = +r.ctVal; status('OKX', 'ok', Object.keys(OKXCT).length + ' perpetuals'); } catch (e) { status('OKX', 'error', 'instruments ' + e.message); } }
+async function hlOiSample() {
+  try { const [meta, ctx] = await hl({ type: 'metaAndAssetCtxs' }); const mk = cfMin(Date.now()); const want = new Set([...CF_COINS, CF.sel, ...(OIH.want || [])]), px = {};
+    meta.universe.forEach((u, i) => { if (!want.has(u.name) || !ctx[i]) return; px[u.name] = +ctx[i].markPx; if (u.maxLeverage) CF.hlml[u.name] = +u.maxLeverage; const h = (CF.hloi[u.name] ||= []); const v = Math.round(+ctx[i].openInterest * +ctx[i].markPx); if (!(v > 0)) return; if (h.length && h[h.length - 1][0] === mk) h[h.length - 1][1] = v; else h.push([mk, v]); });
+    xoiSample(mk, px);
+  } catch {}
+}
+// v69: venues without a public open-interest history (Bitget, Coinbase International, Deribit): the engine keeps its own 1-minute record, like Hyperliquid's,
+// saved to oirec.json every 10 minutes so a restart keeps the last 7 days. Values in USD: coins × Hyperliquid mark (Bitget, Coinbase), USD contracts (Deribit inverse).
+const XOI_ERR = {};
+function xoiPush(v, c, mk, x) { if (!(x > 0)) return; const h = ((CF.xoi[v] ||= {})[c] ||= []); x = Math.round(x); if (h.length && h[h.length - 1][0] === mk) h[h.length - 1][1] = x; else h.push([mk, x]); }
+async function xoiSample(mk, px) {
+  const coins = Object.keys(px), jobs = [];
+  for (const c of coins) {
+    jobs.push(['Bitget', async () => { const j = await getJSON(`https://api.bitget.com/api/v2/mix/market/open-interest?symbol=${c}USDT&productType=usdt-futures`); const r = j?.data?.openInterestList?.[0]; if (!r) throw new Error(j?.msg || 'no data'); xoiPush('Bitget', c, mk, +r.size * px[c]); }]);
+    jobs.push(['Coinbase', async () => { const j = await getJSON(`https://api.international.coinbase.com/api/v1/instruments/${c}-PERP`); const oi = +j?.open_interest, m = +j?.quote?.mark_price || px[c]; if (!(oi > 0)) throw new Error('no data'); xoiPush('Coinbase', c, mk, oi * m); }]);
+  }
+  for (const c of coins.filter((c) => c === 'BTC' || c === 'ETH')) jobs.push(['Deribit', async () => { const j = await getJSON(`https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency=${c}&kind=future`); const a = j?.result; if (!Array.isArray(a)) throw new Error('no data'); xoiPush('Deribit', c, mk, a.reduce((s, r) => s + (+r.open_interest || 0), 0)); }]);
+  await Promise.all(jobs.map(async ([v, f]) => { try { await f(); delete XOI_ERR[v]; } catch (e) { XOI_ERR[v] = String(e.message || e).slice(0, 80); } }));
+}
+function oiRecSave() { try { fs.writeFileSync(path.join(DIR, 'oirec.json'), JSON.stringify({ at: Date.now(), hl: CF.hloi, x: CF.xoi })); } catch {} }
+function oiRecLoad() { try { const j = JSON.parse(fs.readFileSync(path.join(DIR, 'oirec.json'), 'utf8')); const lim = Date.now() - 7 * 864e5, ok = (a) => Array.isArray(a) ? a.filter((r) => Array.isArray(r) && r[0] > lim && r[1] > 0) : [];
+  for (const c in j.hl || {}) CF.hloi[c] = ok(j.hl[c]); for (const v in j.x || {}) for (const c in j.x[v] || {}) (CF.xoi[v] ||= {})[c] = ok(j.x[v][c]); } catch {} }
+// v51: open-interest history by exchange for the Charts liquidation heatmap. {cmd:'oih',coin,interval,rid} → {t:'oih',…}
+// Binance (30 days max, 500 rows), Bybit (200 per page), OKX (5m/1H/1D, 100 per page), Gate (100 per page, 5 pages); Hyperliquid, Bitget, Coinbase International and Deribit (own record). Cached 60 s.
+const OIH = { c: new Map(), want: new Set() };
+const OIH_P = (iv) => { const m = { '1m': 3e5, '3m': 3e5, '5m': 3e5, '15m': 9e5, '30m': 18e5, '1h': 36e5, '2h': 36e5, '4h': 144e5, '8h': 144e5, '12h': 144e5 }; return m[iv] || 864e5; };
+async function oiHist(c) {
+  const coin = String(c.coin || '').toUpperCase(); if (!coin || coin.includes(':')) return; const iv = c.interval || '1h', key = coin + '|' + iv; OIH.want.add(coin);
+  const hit = OIH.c.get(key); if (hit && Date.now() - hit.at < 60000) { out({ ...hit.m, rid: c.rid }); return; }
+  const p = OIH_P(iv), venues = {}, err = {};
+  const bP = { 3e5: '5m', 9e5: '15m', 18e5: '30m', 36e5: '1h', 144e5: '4h', 864e5: '1d' }[p];
+  const yP = { 3e5: '5min', 9e5: '15min', 18e5: '30min', 36e5: '1h', 144e5: '4h', 864e5: '1d' }[p];
+  const oP = p < 36e5 ? '5m' : p < 864e5 ? '1H' : '1D';
+  const jobs = [
+    ['Binance', async () => { const j = await getJSON(`https://fapi.binance.com/futures/data/openInterestHist?symbol=${coin}USDT&period=${bP}&limit=500`); if (!Array.isArray(j)) throw new Error(j?.msg || 'no data'); return j.map((r) => [+r.timestamp, Math.round(+r.sumOpenInterestValue)]); }],
+    ['Bybit', async () => { let rows = [], cur = ''; for (let pg = 0; pg < 3; pg++) { const j = await getJSON(`https://api.bybit.com/v5/market/open-interest?category=linear&symbol=${coin}USDT&intervalTime=${yP}&limit=200${cur ? '&cursor=' + encodeURIComponent(cur) : ''}`); if (j.retCode) throw new Error(j.retMsg || 'error ' + j.retCode); rows = rows.concat(j.result?.list || []); cur = j.result?.nextPageCursor; if (!cur) break; }
+      // Bybit reports OI in coins: value it at the Hyperliquid candle close of the same time when we have it, else at the latest mark
+      const px = (await hlPxAt(coin, rows.map((r) => +r.timestamp))); return rows.map((r) => [+r.timestamp, Math.round(+r.openInterest * (px.get(+r.timestamp) || px.last || 0))]).filter((r) => r[1] > 0); }],
+    ['OKX', async () => { let rows = [], end = ''; for (let pg = 0; pg < 5; pg++) { const j = await getJSON(`https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-history?instId=${coin}-USDT-SWAP&period=${oP}&limit=100${end ? '&end=' + end : ''}`); if (j.code !== '0') throw new Error(j.msg || 'error ' + j.code); const d = j.data || []; if (!d.length) break; rows = rows.concat(d); end = d[d.length - 1][0]; if (d.length < 100) break; await sleep(250); } return rows.map((r) => [+r[0], Math.round(+r[3])]); }],
+    ['Gate', async () => { const gP = { 3e5: '5m', 9e5: '15m', 18e5: '30m', 36e5: '1h', 144e5: '4h', 864e5: '1d' }[p]; let rows = []; const now = Math.floor(Date.now() / 1000);
+      for (let pg = 4; pg >= 0; pg--) { const j = await getJSON(`https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract=${coin}_USDT&interval=${gP}&limit=100&from=${now - (pg + 1) * 100 * p / 1000}`); if (!Array.isArray(j)) throw new Error(j?.message || j?.label || 'no data'); rows = rows.concat(j); }
+      return rows.map((r) => [+r.time * 1000, Math.round(+r.open_interest_usd)]); }],
+  ];
+  // v69: who opened the new positions. Taker buy/sell volume (Binance, history) and the share of accounts long (Binance, Bybit, OKX), used by the page
+  // to tilt the leverage of each side; the venue maximum leverage (Hyperliquid meta) caps the tiers.
+  const side = { taker: {}, lsr: {} };
+  const sj = [
+    async () => { const j = await getJSON(`https://fapi.binance.com/futures/data/takerlongshortRatio?symbol=${coin}USDT&period=${bP}&limit=500`); if (Array.isArray(j)) side.taker.Binance = j.map((r) => [+r.timestamp, Math.round(+r.buyVol), Math.round(+r.sellVol)]); },
+    async () => { const j = await getJSON(`https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol=${coin}USDT&period=${bP}&limit=500`); if (Array.isArray(j)) side.lsr.Binance = j.map((r) => [+r.timestamp, +(+r.longAccount).toFixed(4)]); },
+    async () => { const j = await getJSON(`https://api.bybit.com/v5/market/account-ratio?category=linear&symbol=${coin}USDT&period=${yP}&limit=500`); if (Array.isArray(j?.result?.list)) side.lsr.Bybit = j.result.list.map((r) => [+r.timestamp, +(+r.buyRatio).toFixed(4)]).reverse(); },
+    async () => { const j = await getJSON(`https://www.okx.com/api/v5/rubik/stat/contracts/long-short-account-ratio-contract?instId=${coin}-USDT-SWAP&period=${oP}&limit=100`); if (Array.isArray(j?.data)) side.lsr.OKX = j.data.map((r) => [+r[0], +(+r[1] / (1 + +r[1])).toFixed(4)]).reverse(); },
+  ];
+  await Promise.all(sj.map((f) => f().catch(() => {})));
+  await Promise.all(jobs.map(async ([v, f]) => { try { const r = await f(); const m = new Map(); r.forEach(([t, x]) => { if (t > 0 && x > 0) m.set(t, x); }); if (m.size) venues[v] = [...m.entries()].sort((a, b) => a[0] - b[0]); else err[v] = 'no data'; } catch (e) { err[v] = String(e.message || e).slice(0, 80); } }));
+  const h = CF.hloi[coin]; if (h?.length) { const b = new Map(); for (const [t, x] of h) b.set(Math.floor(t / p) * p, x); venues.Hyperliquid = p <= 6e4 ? h.slice() : [...b.entries()]; } else err.Hyperliquid = 'recording since the engine started';
+  for (const v of ['Bitget', 'Coinbase', 'Deribit']) { const x = CF.xoi[v]?.[coin]; if (x?.length > 1) { const b = new Map(); for (const [t, y] of x) b.set(Math.floor(t / p) * p, y); venues[v] = p <= 6e4 ? x.slice() : [...b.entries()]; } else if (v !== 'Deribit' || coin === 'BTC' || coin === 'ETH') err[v] = XOI_ERR[v] || 'recording since the engine started'; }
+  const m = { t: 'oih', coin, interval: iv, p, venues, err, taker: side.taker, lsr: side.lsr, maxlev: CF.hlml[coin] ? { Hyperliquid: CF.hlml[coin] } : {} }; OIH.c.set(key, { at: Date.now(), m }); out({ ...m, rid: c.rid });
+  status('OI by exchange', Object.keys(venues).length ? 'ok' : 'error', coin + ' ' + iv + ': ' + (Object.keys(venues).join(', ') || Object.values(err).join(' · ')));
+}
+// closes of the Hyperliquid 5-minute/1-hour candles to value Bybit's OI (given in coins)
+async function hlPxAt(coin, ts) { const M = new Map(); if (!ts.length) return M; try { const lo = Math.min(...ts), hi = Math.max(...ts), iv = hi - lo > 15 * 864e5 ? '1h' : '5m', ms = iv === '1h' ? 36e5 : 3e5;
+  const r = await hl({ type: 'candleSnapshot', req: { coin, interval: iv, startTime: lo - ms, endTime: hi + ms } }); const K = (r || []).map((k) => [k.t, +k.c]);
+  let j = 0; for (const t of [...ts].sort((a, b) => a - b)) { while (j + 1 < K.length && K[j + 1][0] <= t) j++; if (K[j]) M.set(t, K[j][1]); } M.last = K.length ? K[K.length - 1][1] : 0; } catch {} return M; }
 function cfEmit() {
   const c = CF.sel; if (!CF_COINS.includes(c)) return; const chg = cfEmit.coin !== c; const full = chg || Date.now() - (cfEmit.at || 0) > 60000; if (full) { cfEmit.coin = c; cfEmit.at = Date.now(); } const since = full ? Date.now() - 3 * 864e5 : Date.now() - 180000;
   const venues = Object.fromEntries(Object.entries(CF.m[c] || {}).map(([v, mp]) => [v, [...mp.entries()].filter(([k]) => k >= since).sort((a, b) => a[0] - b[0]).map(([k, a]) => [k, Math.round(a[0]), Math.round(a[1])])]));
   const liq = [...(CF.liq[c] || new Map()).entries()].sort((a, b) => a[0] - b[0]).map(([k, a]) => [k, Math.round(a[0]), Math.round(a[1]), a[0] ? Math.round(a[2] / a[0] * 100) / 100 : 0, a[1] ? Math.round(a[3] / a[1] * 100) / 100 : 0]);
   const liq2 = full ? liq : liq.filter(([k]) => k >= since);
+  const liqv = Object.fromEntries(Object.entries(CF.liqv[c] || {}).map(([v, mp]) => [v, [...mp.entries()].filter(([k]) => full || k >= since).sort((a, b) => a[0] - b[0]).map(([k, a]) => [k, Math.round(a[0]), Math.round(a[1]), a[0] ? Math.round(a[2] / a[0] * 100) / 100 : 0, a[1] ? Math.round(a[3] / a[1] * 100) / 100 : 0])]));
   // book heatmap: the whole day when the coin changes, then only the new minutes
   const H = CF.hm[c] || []; const sent = chg ? 0 : (cfEmit.hs?.[c] || 0); const hm = H.filter((x) => x[0] > sent); (cfEmit.hs ||= {})[c] = H.length ? H[H.length - 1][0] : sent;
-  out({ t: 'cflow', coin: c, inc: !full, venues, liq: liq2, walls: CF.walls[c] || null, hm, hmAll: !sent, big: (CF.big[c] || []).slice(full ? -400 : -40) });
+  out({ t: 'cflow', coin: c, inc: !full, venues, liq: liq2, liqv, walls: CF.walls[c] || null, hm, hmAll: !sent, big: (CF.big[c] || []).slice(full ? -400 : -40) });
 }
 async function cfWallsAll() { for (const c of [CF.sel, ...CF_COINS.filter((x) => x !== CF.sel)]) { await cfWalls(c); await sleep(400); } }
 async function cfWalls(coin) {
@@ -2461,6 +2868,399 @@ function startCmdty() {
   job('inv', 6 * 3600e3, 'EIA inventories', eiaLoad);
   job('cot', 12 * 3600e3, 'CFTC commodities (disaggregated)', ccotLoad);
 }
+/* ---------- G10 RATES (v69): FX Repricing Engine, tool 1 (Pau, 31 Dec 2026). Per G10 currency: policy rate, market rates at
+   3/6/12 months and the 2-year yield, straight from each central bank or debt office (free, no key), plus 9 dollar
+   crosses from Yahoo and the fed funds futures path. Same sources and rules as research/sokoresearch/g10.py.
+   History kept in g10.json next to the engine (last 800 days); the BoE OIS archive and MoF history are downloaded only
+   when that file lacks them, the SNB bond file (6.7 MB, updated monthly) at most once a day.
+   Sent as {t:'g10'}, shared by the page as live/g10. "g10": false in config.json turns it off. ---------- */
+const G10F = path.join(DIR, 'g10.json');
+let G10 = { at: 0, k: {}, fx: {}, zq: [], day: {} }; try { G10 = { ...G10, ...JSON.parse(fs.readFileSync(G10F, 'utf8')) }; } catch {}
+const G10_INS = {
+  USD: { pol: 'Fed funds target (mid)', r3: 'T-bill 3M', r6: 'T-bill 6M', r12: 'Treasury 1Y', y2: 'Treasury 2Y', fut: 'Fed funds futures (CBOT)' },
+  EUR: { pol: 'ECB deposit rate', r3: 'AAA govt curve 3M', r6: 'AAA govt curve 6M', r12: 'AAA govt curve 1Y', y2: 'AAA govt curve 2Y' },
+  GBP: { pol: 'Bank Rate', r3: 'SONIA OIS 3M', r6: 'SONIA OIS 6M', r12: 'SONIA OIS 1Y', y2: 'SONIA OIS 2Y' },
+  JPY: { pol: 'BoJ policy rate', r12: 'JGB 1Y', y2: 'JGB 2Y' },
+  AUD: { pol: 'RBA cash rate target', r3: 'OIS 3M (bank bills − 20 bp since 2023)', r6: 'OIS 6M (bank bills − 32 bp since 2023)', y2: 'ACGB 2Y' },
+  CAD: { pol: 'BoC target overnight', r3: 'T-bill 3M', r6: 'T-bill 6M', r12: 'T-bill 1Y', y2: 'GoC 2Y benchmark' },
+  CHF: { pol: 'SNB policy rate', r12: 'Confederation 1Y', y2: 'Confederation 2Y' },
+  NOK: { pol: 'Norges Bank key rate', r3: 'T-bill 3M', r6: 'T-bill 6M', r12: 'T-bill 12M', y2: 'Govt 2Y (12M bill / 3Y bond mean)' },
+  SEK: { pol: 'Riksbank policy rate', r3: 'T-bill 3M', r6: 'T-bill 6M', y2: 'Govt bond 2Y' },
+  NZD: { pol: 'RBNZ OCR' },
+};
+const G10_NM = { USD: ['US dollar', 'Fed'], EUR: ['Euro', 'ECB'], GBP: ['British pound', 'BoE'], JPY: ['Japanese yen', 'BoJ'], CHF: ['Swiss franc', 'SNB'], CAD: ['Canadian dollar', 'BoC'], AUD: ['Australian dollar', 'RBA'], NZD: ['New Zealand dollar', 'RBNZ'], NOK: ['Norwegian krone', 'Norges Bank'], SEK: ['Swedish krona', 'Riksbank'] };
+// policy rates with no free daily feed (decision date → rate), checked against the banks' statements
+const G10_POL = { JPY: [['2025-01-24', 0.5], ['2025-12-19', 0.75], ['2026-06-16', 1.0], ['2026-09-18', 1.25], ['2026-12-18', 1.5]],
+  NZD: [['2025-10-08', 2.5], ['2025-11-26', 2.25], ['2026-07-08', 2.5], ['2026-09-02', 2.75], ['2026-12-09', 3.0]] };
+// 2027 decision days: Fed (federalreserve.gov), BoC (bankofcanada.ca), Norges Bank (norges-bank.no); the rest macrosetup.com / interestratedecision.com, 31 Dec 2026
+const G10_MEET = {
+  USD: ['2027-01-27', '2027-03-17', '2027-04-28', '2027-06-09', '2027-07-28', '2027-09-15', '2027-11-17'],
+  EUR: ['2027-02-04', '2027-03-18', '2027-04-29', '2027-06-10', '2027-07-22', '2027-09-09', '2027-10-28', '2027-12-16'],
+  GBP: ['2027-02-04', '2027-03-18', '2027-04-29', '2027-06-17', '2027-07-29', '2027-09-16', '2027-11-04', '2027-12-16'],
+  JPY: ['2027-01-22', '2027-03-18', '2027-04-28', '2027-06-11', '2027-07-22', '2027-09-22', '2027-10-29', '2027-12-17'],
+  CHF: ['2027-03-18', '2027-06-24', '2027-09-23', '2027-12-16'],
+  CAD: ['2027-01-27', '2027-03-03', '2027-04-28', '2027-06-02', '2027-07-21', '2027-09-08', '2027-10-27', '2027-12-08'],
+  AUD: ['2027-02-09', '2027-03-23', '2027-05-04', '2027-06-22', '2027-08-10', '2027-09-28', '2027-11-02', '2027-12-14'],
+  NZD: ['2027-02-10', '2027-03-17', '2027-05-05', '2027-06-16', '2027-08-04', '2027-09-15', '2027-10-27', '2027-12-08'],
+  NOK: ['2027-01-21', '2027-03-18', '2027-05-05', '2027-06-17', '2027-08-19', '2027-09-23', '2027-11-04', '2027-12-16'],
+  SEK: ['2027-02-03', '2027-03-24', '2027-05-05', '2027-06-22', '2027-08-18', '2027-09-22', '2027-11-03', '2027-12-15'],
+};
+const G10_FX = { EUR: ['EURUSD=X', 1], GBP: ['GBPUSD=X', 1], AUD: ['AUDUSD=X', 1], NZD: ['NZDUSD=X', 1], JPY: ['JPY=X', -1], CHF: ['CHF=X', -1], CAD: ['CAD=X', -1], NOK: ['NOK=X', -1], SEK: ['SEK=X', -1] };
+// rows as arrays (quote-aware; sep ',' or ';'): csvRows gives objects keyed by the first line, which these files do not have
+function g10Rows(t, sep = ',') { const out = []; let row = [], f = '', q = false; t = t.replace(/^\uFEFF/, '');
+  for (let i = 0; i < t.length; i++) { const c = t[i]; if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === sep) { row.push(f); f = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(f); out.push(row); row = []; f = ''; } else f += c; }
+  if (f || row.length) { row.push(f); out.push(row); } return out; }
+const g10Day = (d) => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
+const g10Put = (c, k, pairs) => { const m = ((G10.k[c] ||= {})[k] ||= {}); let n = 0; for (const [d, v] of pairs) { const x = +v; if (d && isFinite(x) && String(v).trim() !== '') { m[d] = Math.round(x * 1e4) / 1e4; n++; } } return n; };
+const g10Table = (c) => { const t = G10_POL[c], out = []; for (let d = new Date(t[0][0]); d <= new Date(); d = new Date(+d + 864e5)) { const s = d.toISOString().slice(0, 10), w = d.getUTCDay(); if (w === 0 || w === 6) continue; let v = null; for (const [dd, r] of t) if (dd <= s) v = r; out.push([s, v]); } return out; };
+async function g10Fred(id) { const t = await fredText(id, g10Day(820)); return t.split('\n').slice(1).map((l) => l.split(',')).filter((r) => r[1] && r[1] !== '.'); }
+async function g10Ecb(key) { const t = await getText(`https://data-api.ecb.europa.eu/service/data/${key}?format=csvdata&startPeriod=${g10Day(820)}`, { timeout: 30000 }); return csvRows(t).map((r) => [r.TIME_PERIOD, r.OBS_VALUE]); }
+const G10_JOB = {
+  USD: async () => { const up = await g10Fred('DFEDTARU'), lo = new Map((await g10Fred('DFEDTARL')).map((r) => [r[0], +r[1]])); g10Put('USD', 'pol', up.filter((r) => lo.has(r[0])).map((r) => [r[0], (+r[1] + lo.get(r[0])) / 2]));
+    for (const [k, id] of [['r3', 'DGS3MO'], ['r6', 'DGS6MO'], ['r12', 'DGS1'], ['y2', 'DGS2']]) { g10Put('USD', k, await g10Fred(id)); await sleep(400); }
+    const code = 'FGHJKMNQUVXZ', t = new Date(), zq = []; for (let k = 0; k < 13; k++) { const y = t.getUTCFullYear() + Math.floor((t.getUTCMonth() + k) / 12), m = (t.getUTCMonth() + k) % 12; try { zq.push([`${y}-${String(m + 1).padStart(2, '0')}`, Math.round((100 - await yahooLast(`ZQ${code[m]}${String(y).slice(2)}.CBT`)) * 1e4) / 1e4]); } catch {} }
+    if (zq.length > 6) G10.zq = zq; return `y2 ${up.length ? 'ok' : '—'} · futures ${zq.length} months`; },
+  EUR: async () => { g10Put('EUR', 'pol', await g10Ecb('FM/D.U2.EUR.4F.KR.DFR.LEV')); for (const [k, t] of [['r3', '3M'], ['r6', '6M'], ['r12', '1Y'], ['y2', '2Y']]) g10Put('EUR', k, await g10Ecb(`YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_${t}`)); return 'ok'; },
+  GBP: async () => { const t = await getText(`https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&Datefrom=01/Jan/${new Date().getUTCFullYear() - 2}&Dateto=now&SeriesCodes=IUDBEDR&CSVF=TN&UsingCodes=Y&VPD=Y&VFD=N`, { timeout: 30000 });
+    g10Put('GBP', 'pol', t.split('\n').slice(1).map((l) => l.split(',')).filter((r) => r[1]).map((r) => { const d = new Date(r[0] + ' UTC'); return [isNaN(d) ? null : d.toISOString().slice(0, 10), r[1]]; }));
+    const have = Object.keys(G10.k.GBP?.y2 || {}).sort()[0];
+    const urls = ['https://www.bankofengland.co.uk/-/media/boe/files/statistics/yield-curves/latest-yield-curve-data.zip']; if (!have || have > g10Day(500)) urls.unshift('https://www.bankofengland.co.uk/-/media/boe/files/statistics/yield-curves/oisddata.zip');
+    let n = 0; for (const u of urls) { const zb = Buffer.from(await (await req(u, { timeout: 180000 })).arrayBuffer()); const names = Object.keys(unzipNames(zb)).filter((f) => /^ois.*(present|current)/i.test(f));
+      for (const f of names) { const xb = await unzipBuf(zb, f); const rows = await xlsxSheet(xb, '3. spot, short end', ['A', 'D', 'G', 'M', 'Y']); const hd = rows.find((r) => Math.abs(r.D - 0.25) < 1e-6 && Math.abs(r.G - 0.5) < 1e-6 && Math.abs(r.M - 1) < 1e-6 && Math.abs(r.Y - 2) < 1e-6); if (!hd) throw new Error('BoE OIS layout changed');
+        for (const r of rows) if (r.A > 30000) { const d = xlDate(r.A); n += g10Put('GBP', 'r3', [[d, r.D]]) + g10Put('GBP', 'r6', [[d, r.G]]) + g10Put('GBP', 'r12', [[d, r.M]]) + g10Put('GBP', 'y2', [[d, r.Y]]); } } }
+    return `OIS ${n / 4 | 0} days (BoE publishes the curve about two weeks late)`; },
+  JPY: async () => { const pick = (t) => t.split('\n').filter((l) => /^\d{4}\//.test(l)).map((l) => l.split(',')).map((r) => { const [y, m, d] = r[0].split('/'); return [`${y}-${m.padStart(2, '0')}-${d.trim().padStart(2, '0')}`, r[1], r[2]]; });
+    let R = pick(await getText('https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/jgbcme.csv', { timeout: 30000 }));
+    if (Object.keys(G10.k.JPY?.y2 || {}).length < 300) R = pick(await getText('https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/historical/jgbcme_all.csv', { timeout: 120000 })).filter((r) => r[0] >= g10Day(820)).concat(R);
+    g10Put('JPY', 'r12', R.map((r) => [r[0], r[1]])); g10Put('JPY', 'y2', R.map((r) => [r[0], r[2]])); g10Put('JPY', 'pol', g10Table('JPY')); return 'ok'; },
+  AUD: async () => { const rba = async (tab) => { const R = g10Rows(await getText(`https://www.rba.gov.au/statistics/tables/csv/${tab}-data.csv`, { timeout: 60000 })); const ids = R.find((r) => r[0] === 'Series ID') || []; return { ids, rows: R.filter((r) => /^\d{2}-[A-Z][a-z]{2}-\d{4}$/.test(r[0])).map((r) => { const d = new Date(r[0] + ' UTC'); return [d.toISOString().slice(0, 10), r]; }).filter(([d]) => d >= g10Day(820)) }; };
+    const f1 = await rba('f1'), f2 = await rba('f2'); const col = (T, id, adj = 0) => { const j = T.ids.indexOf(id); return T.rows.map(([d, r]) => [d, r[j] !== '' && r[j] != null ? +r[j] - adj : '']); };
+    g10Put('AUD', 'pol', col(f1, 'FIRMMCRTD')); g10Put('AUD', 'r3', col(f1, 'FIRMMBAB90D', 0.20)); g10Put('AUD', 'r6', col(f1, 'FIRMMBAB180D', 0.32)); g10Put('AUD', 'y2', col(f2, 'FCMYGBAG2D')); return 'ok'; },
+  CAD: async () => { const ids = ['V39079', 'TB.CDN.90D.MID', 'TB.CDN.180D.MID', 'TB.CDN.1Y.MID', 'BD.CDN.2YR.DQ.YLD'], j = await getJSON(`https://www.bankofcanada.ca/valet/observations/${ids.join(',')}/json?start_date=${g10Day(820)}`, { timeout: 30000 });
+    const o = j.observations || []; ['pol', 'r3', 'r6', 'r12', 'y2'].forEach((k, i) => g10Put('CAD', k, o.filter((x) => x[ids[i]]?.v != null).map((x) => [x.d, x[ids[i]].v]))); return 'ok'; },
+  CHF: async () => { if (G10.day.CHF === g10Day(0) && Object.keys(G10.k.CHF?.y2 || {}).length) return 'checked today';
+    const snb = async (cube) => g10Rows(await getText(`https://data.snb.ch/api/cube/${cube}/data/csv/en`, { timeout: 180000 }), ';').filter((r) => /^\d{4}-\d{2}/.test(r[0]));
+    const by = {}; for (const r of await snb('rendoeid')) if (r[0] >= g10Day(820) && r[3] !== '') ((by[r[0]] ||= {})[r[1]] ||= {})[r[2]] = +r[3];
+    const ip = (b, m) => { const p = Object.values(b).filter((x) => isFinite(x.R1) && isFinite(x.LZ)).sort((a, c) => a.LZ - c.LZ); for (let i = 1; i < p.length; i++) if (p[i - 1].LZ <= m && m <= p[i].LZ) return p[i - 1].R1 + (p[i].R1 - p[i - 1].R1) * (m - p[i - 1].LZ) / (p[i].LZ - p[i - 1].LZ); return null; };
+    const ds = Object.keys(by).sort(); g10Put('CHF', 'r12', ds.map((d) => [d, ip(by[d], 1) ?? ''])); g10Put('CHF', 'y2', ds.map((d) => [d, ip(by[d], 2) ?? '']));
+    const pol = (await snb('snboffzisa')).filter((r) => r[1] === 'LZ' && r[2] !== ''); const daily = []; for (let d = new Date(g10Day(820)); d <= new Date(); d = new Date(+d + 864e5)) { const s = d.toISOString().slice(0, 10), w = d.getUTCDay(); if (w === 0 || w === 6) continue; let v = ''; for (const r of pol) if (r[0] <= s.slice(0, 7)) v = r[2]; daily.push([s, v]); }
+    g10Put('CHF', 'pol', daily); G10.day.CHF = g10Day(0); return `bonds to ${ds.at(-1)} (SNB publishes monthly)`; },
+  NOK: async () => { const nb = async (flow, key) => { const t = await getText(`https://data.norges-bank.no/api/data/${flow}/${key}?format=csv&startPeriod=${g10Day(820)}&locale=en`, { timeout: 30000 }); const R = g10Rows(t, ';'); const h = R[0] || [], i = h.indexOf('TIME_PERIOD'), j = h.indexOf('OBS_VALUE'); return R.slice(1).map((r) => [r[i], String(r[j] ?? '').replace(/,/g, '')]); };
+    g10Put('NOK', 'pol', await nb('IR', 'B.KPRA.SD.')); for (const [k, t] of [['r3', '3M'], ['r6', '6M'], ['r12', '12M']]) g10Put('NOK', k, await nb('GOVT_GENERIC_RATES', `B.${t}.TBIL.`));
+    const y3 = new Map(await nb('GOVT_GENERIC_RATES', 'B.3Y.GBON.')); g10Put('NOK', 'y2', Object.entries(G10.k.NOK.r12 || {}).filter(([d]) => y3.has(d)).map(([d, v]) => [d, (v + +y3.get(d)) / 2])); return 'ok'; },
+  SEK: async () => { for (const [k, id] of [['pol', 'SECBREPOEFF'], ['r3', 'SETB3MBENCH'], ['r6', 'SETB6MBENCH'], ['y2', 'SEGVB2YC']]) { const j = await getJSON(`https://api.riksbank.se/swea/v1/Observations/${id}/${g10Day(820)}/${g10Day(0)}`, { timeout: 30000 }); g10Put('SEK', k, (j || []).map((x) => [x.date, x.value])); await sleep(1500); } return 'ok'; },
+  NZD: async () => { g10Put('NZD', 'pol', g10Table('NZD')); return 'policy rate only (RBNZ blocks scripts)'; },
+};
+const G10_SRC = { USD: 'FRED + fed funds futures', EUR: 'ECB Data Portal', GBP: 'Bank of England', JPY: 'Japan MoF', AUD: 'RBA', CAD: 'Bank of Canada Valet', CHF: 'SNB data portal', NOK: 'Norges Bank', SEK: 'Riksbank SWEA', NZD: 'RBNZ (table)' };
+function unzipNames(buf) { const out = {}; let e = buf.length - 22; while (e >= 0 && buf.readUInt32LE(e) !== 0x06054b50) e--; if (e < 0) throw new Error('not a zip'); const n = buf.readUInt16LE(e + 10); let p = buf.readUInt32LE(e + 16); for (let i = 0; i < n; i++) { const nl = buf.readUInt16LE(p + 28), xl = buf.readUInt16LE(p + 30), cl = buf.readUInt16LE(p + 32); out[buf.toString('utf8', p + 46, p + 46 + nl)] = 1; p += 46 + nl + xl + cl; } return out; }
+async function unzipBuf(buf, name) { // one entry as raw bytes (unzipEntries returns text; an xlsx inside a zip needs its bytes)
+  const zlib = await import('node:zlib'); let e = buf.length - 22; while (e >= 0 && buf.readUInt32LE(e) !== 0x06054b50) e--; const n = buf.readUInt16LE(e + 10); let p = buf.readUInt32LE(e + 16);
+  for (let i = 0; i < n; i++) { const meth = buf.readUInt16LE(p + 10), csz = buf.readUInt32LE(p + 20), nl = buf.readUInt16LE(p + 28), xl = buf.readUInt16LE(p + 30), cl = buf.readUInt16LE(p + 32), off = buf.readUInt32LE(p + 42); const nm = buf.toString('utf8', p + 46, p + 46 + nl); p += 46 + nl + xl + cl;
+    if (nm !== name) continue; const ln = buf.readUInt16LE(off + 26), lx = buf.readUInt16LE(off + 28), d = buf.subarray(off + 30 + ln + lx, off + 30 + ln + lx + csz); return meth === 8 ? zlib.inflateRawSync(d) : Buffer.from(d); }
+  throw new Error('zip entry not found: ' + name); }
+function g10Pack(m, days, nd) { const ks = Object.keys(m || {}).filter((d) => d >= g10Day(days)).sort(); if (!ks.length) return null; const gaps = []; for (let i = 1; i < ks.length; i++) gaps.push(Math.round((Date.parse(ks[i]) - Date.parse(ks[i - 1])) / 864e5)); return [ks[0], gaps, ks.map((d) => Math.round(m[d] * 10 ** nd) / 10 ** nd)]; }
+function g10Emit(days = 560) {
+  const ccy = {}; for (const c of Object.keys(G10_NM)) { const k = {}; for (const kk of ['pol', 'r3', 'r6', 'r12', 'y2']) { const p = g10Pack(G10.k[c]?.[kk], days, 3); if (p) k[kk] = p; } ccy[c] = { n: G10_NM[c][0], cb: G10_NM[c][1], ins: G10_INS[c], k, meet: G10_MEET[c] }; }
+  if (G10.zq?.length) ccy.USD.zq = G10.zq;
+  const fx = {}; for (const c in G10_FX) { const p = g10Pack(G10.fx[c], days, 6); if (p) fx[c] = p; }
+  out({ t: 'g10', asof: new Date(G10.at || Date.now()).toISOString().slice(0, 19) + '+00:00', src: 'engine', ccy, fx });
+}
+function g10Save() { const cut = g10Day(800); for (const c in G10.k) for (const k in G10.k[c]) for (const d in G10.k[c][k]) if (d < cut) delete G10.k[c][k][d]; for (const c in G10.fx) for (const d in G10.fx[c]) if (d < cut) delete G10.fx[c][d]; try { fs.writeFileSync(G10F, JSON.stringify(G10)); } catch {} }
+async function g10Run() {
+  for (const c of Object.keys(G10_JOB)) { try { status('G10 rates · ' + G10_SRC[c], 'ok', await G10_JOB[c]()); } catch (e) { status('G10 rates · ' + G10_SRC[c], 'error', e.message); } }
+  let n = 0; for (const [c, [sym, sg]] of Object.entries(G10_FX)) { try { const s = await yahooDaily(sym, '2y'); const m = (G10.fx[c] ||= {}); for (const [d, v] of s) if (v > 0) { m[d] = Math.round((sg > 0 ? v : 1 / v) * 1e8) / 1e8; } n++; } catch {} await sleep(300); }
+  status('G10 crosses (Yahoo)', n ? 'ok' : 'error', `${n}/9 dollar pairs`);
+  G10.at = Date.now(); g10Save(); g10Emit();
+}
+function startG10() { if (CFG.g10 === false) return; if (G10.at) setTimeout(() => g10Emit(), 15000); setTimeout(() => g10Run().catch(() => {}), 120000); setInterval(() => g10Run().catch(() => {}), 6 * 3600e3); }
+/* ---------- BANKS (v67): US bank stress, Pau's «Monitor bancario» (Sokovia_Bancos_Datos.zip, 30 Dec 2026) ported to the engine.
+   1. Balance sheets: FDIC BankFind financials (no key) for the last three quarter ends, every insured bank (INSALL = 1).
+      Each bank gets a 0-100 score from five parts: liquidity, funding, capital, credit, margin (same cut-offs and weights
+      as core.py). The quarter's system summary (mean score, share of banks and of assets with a score of 50 or more)
+      is appended to the 2006-2026 history computed by the zip (BK_SEED).
+   2. Daily stress index (stress.py): balances 25 % (enters 60 days after the quarter end), deposits 18 % (Fed H.8),
+      funding 22 % (discount window, reserves, SOFR − IORB), bank stocks 20 % (KRE, KBE against SPY and XLF) and
+      general risk 15 % (VIX, HYG/LQD, NFCI). FRED and Yahoo, each with its publication lag.
+   3. Listed banks: the holding companies traded on a US exchange (BK_TICK, 316 groups matched by RSSD holding id or
+      FDIC CERT, checked against Yahoo on 30 Dec 2026), their subsidiaries added up, plus the stock (Yahoo daily, 1 year).
+   Sent as {t:'banks'}; the page shares it as live/banks (listed banks) and live/bankd (daily index and system).
+   "banks": false in config.json turns it off. ---------- */
+const BK_DIR = path.join(DIR, 'banks');
+const BK = { at: 0, q: null, list: [], sys: [], d: null, now: null, liq: null, err: {}, px: {}, pxAt: 0 };
+const BK_FIELDS = 'CERT,REPDTE,NAME,STALP,CITY,ASSET,DEP,DEPDOM,DEPUNINS,CHBAL,SC,SCHA,SCHF,SCAF,SCAA,LNLSNET,LNCOMRE,BRO,OTHBOR,OTHBFHLB,NCLNLSR,EQTOT,INTAN,ROA,NIMY,RBC1AAJ,NAMEHCR,RSSDHCR,INSALL,BKCLASS,LNRECONS,LNREMULT,LNRENRES,LNRENROT';
+const BK_SEED_COLS = ['fecha', 'n', 'validos', 'n50', 'breadth', 'asset50', 'empeoran', 'media', 'ponderado', 'htm', 'afs', 'gap30', 'activos', 'depositos', 'liq', 'fondeo', 'solv', 'credito', 'margen'];
+const BK_SEED = [["2006-12-31",8680,8677,335,3.861,8.008,0.0,25.607,35.428,1.7,15.8,33.9,11861.9,7825.2,38.548,24.647,14.965,24.55,20.967],["2007-03-31",8649,8648,131,1.515,4.687,36.3,24.396,32.606,1.4,12.4,48.9,11982.3,7895.4,39.414,20.387,14.624,21.9,22.864],["2007-06-30",8615,8613,151,1.753,4.572,58.214,24.985,32.085,2.5,29.6,40.8,12261.4,8035.6,39.726,21.855,14.746,22.636,22.713],["2007-09-30",8559,8559,203,2.372,6.387,51.222,25.183,33.868,1.3,19.1,41.2,12706.1,8180.2,40.13,21.753,14.013,24.025,23.065],["2007-12-31",8534,8534,310,3.633,8.53,52.605,25.596,35.595,1.1,15.2,47.9,13033.9,8415.4,39.847,21.52,14.391,25.478,25.034],["2008-03-31",8494,8491,370,4.358,7.764,53.814,26.161,37.306,0.4,28.7,47.9,13369.3,8565.8,39.416,21.3,14.526,28.126,27.245],["2008-06-30",8451,8451,499,5.905,10.895,63.485,27.515,38.51,1.3,45.7,43.3,13300.4,8572.7,39.997,23.844,15.401,29.446,28.67],["2008-09-30",8384,8383,576,6.871,10.314,58.627,28.448,38.839,2.5,65.5,40.6,13572.5,8727.8,40.579,24.403,15.587,31.641,30.794],["2008-12-31",8305,8305,670,8.067,7.612,49.288,28.486,39.234,7.3,62.6,31.3,13841.1,9035.7,38.179,22.763,16.373,34.715,34.016],["2009-03-31",8247,8247,649,7.87,8.345,47.401,28.194,39.3,13.6,50.7,33.8,13526.2,8953.9,35.884,21.852,16.384,37.605,33.871],["2009-06-30",8195,8195,692,8.444,9.307,56.251,28.836,38.282,10.5,39.0,22.2,13279.7,9021.1,35.111,23.367,16.687,38.333,36.451],["2009-09-30",8099,8099,385,4.754,4.053,28.619,25.729,35.645,3.7,12.2,11.4,13226.0,9101.1,27.906,18.334,15.968,38.891,36.56],["2009-12-31",8012,8012,398,4.968,6.073,45.199,25.324,34.045,1.1,12.1,9.8,13086.8,9226.8,26.439,16.673,17.044,38.827,38.08],["2010-03-31",7934,7933,250,3.151,3.549,43.039,24.281,31.733,0.7,6.4,6.6,13336.0,9199.0,24.618,17.0,16.407,39.292,31.939],["2010-06-30",7830,7830,211,2.695,2.915,47.88,23.861,30.678,0.5,3.2,7.0,13199.5,9141.1,23.982,17.261,15.684,38.376,31.923],["2010-09-30",7761,7761,178,2.294,1.006,42.702,23.231,29.324,0.4,1.3,8.9,13372.7,9273.8,23.214,16.528,15.036,38.041,31.404],["2010-12-31",7658,7658,185,2.416,0.853,45.879,22.827,26.726,0.7,6.0,10.4,13318.9,9423.0,21.68,15.297,16.105,37.535,32.827],["2011-03-31",7574,7573,90,1.188,0.664,38.246,21.389,25.153,0.6,5.8,7.8,13414.2,9602.6,19.204,13.829,15.584,37.299,29.889],["2011-06-30",7513,7513,79,1.052,0.46,50.446,21.327,24.5,0.4,1.4,8.4,13602.0,9765.8,19.082,15.863,14.411,36.071,29.275],["2011-09-30",7437,7437,72,0.968,0.56,38.241,20.177,23.252,0.8,1.0,8.5,13811.9,10000.4,18.304,13.845,13.45,35.275,28.311],["2011-12-31",7357,7357,88,1.196,0.659,47.56,19.986,23.656,0.9,1.3,6.8,13891.3,10186.4,17.868,13.601,13.886,34.207,29.069],["2012-03-31",7308,7308,25,0.342,1.014,37.753,18.652,22.98,0.7,1.0,8.3,13925.4,10261.2,16.155,11.875,13.136,34.154,26.06],["2012-06-30",7245,7245,22,0.304,0.079,57.198,19.203,23.359,0.7,0.8,8.5,14030.8,10322.7,17.102,15.265,12.427,32.139,25.921],["2012-09-30",7181,7181,19,0.265,0.936,42.933,18.581,22.205,0.5,0.5,8.1,14222.9,10504.4,17.21,13.812,11.712,31.612,25.589],["2012-12-31",7083,7083,24,0.339,0.223,42.821,18.094,22.445,0.4,0.5,13.0,14450.4,10817.5,16.641,12.106,12.407,30.736,26.448],["2013-03-31",7019,7019,18,0.256,1.013,57.045,18.826,26.371,0.4,0.5,17.6,14423.8,10819.4,16.983,14.643,12.267,30.435,27.421],["2013-06-30",6940,6939,19,0.274,0.034,60.254,19.64,27.086,5.2,11.1,17.7,14409.8,10780.6,18.538,17.498,12.603,28.994,26.385],["2013-09-30",6891,6890,10,0.145,0.013,43.417,19.166,26.103,5.5,11.5,11.9,14603.6,11028.4,19.179,15.645,12.362,28.531,26.028],["2013-12-31",6812,6812,24,0.352,0.106,49.347,19.109,26.602,9.3,20.7,17.7,14730.8,11192.2,20.135,15.147,12.765,26.899,26.387],["2014-03-31",6730,6730,9,0.134,0.069,40.802,18.383,26.012,5.2,13.3,9.9,14909.9,11317.9,19.389,13.826,12.079,26.495,26.521],["2014-06-30",6656,6656,10,0.15,0.213,60.352,19.134,25.666,1.8,3.4,11.1,15171.9,11490.3,21.072,17.275,11.174,25.358,25.244],["2014-09-30",6589,6589,9,0.137,0.246,47.959,19.012,25.62,2.6,6.5,24.4,15348.7,11596.7,22.236,16.697,10.736,24.835,24.464],["2014-12-31",6509,6509,9,0.138,0.216,45.245,18.646,25.155,0.5,3.8,15.1,15553.7,11764.0,22.775,15.569,10.804,23.462,24.602],["2015-03-31",6419,6419,6,0.093,0.19,44.602,18.231,24.504,0.2,3.7,17.9,15778.0,11958.4,22.089,14.889,10.372,23.375,24.968],["2015-06-30",6348,6348,8,0.126,0.451,65.658,19.417,25.887,1.4,5.0,20.5,15753.6,11932.4,23.859,18.455,10.376,23.025,24.109],["2015-09-30",6270,6270,7,0.112,0.462,43.771,18.962,25.001,0.3,4.1,19.2,15800.1,11990.4,24.647,17.215,9.776,22.229,23.453],["2015-12-31",6182,6182,11,0.178,0.49,45.649,18.703,25.153,1.7,8.7,23.8,15967.7,12190.0,24.937,15.536,10.21,21.97,23.836],["2016-03-31",6122,6122,4,0.065,0.176,50.686,18.89,25.026,0.3,2.9,22.9,16293.3,12429.5,24.722,16.507,9.785,22.475,23.849],["2016-06-30",6058,6058,3,0.05,0.178,55.629,19.277,25.289,0.3,1.9,26.0,16534.0,12528.1,25.912,18.077,9.314,21.835,23.008],["2016-09-30",5980,5980,6,0.1,0.186,45.401,18.984,24.613,0.2,1.8,23.4,16766.6,12798.8,26.301,16.691,9.218,21.956,22.559],["2016-12-31",5913,5913,14,0.237,0.241,53.306,19.17,25.603,7.6,18.7,22.3,16779.7,12894.6,26.582,16.188,10.386,21.593,23.041],["2017-03-31",5856,5856,7,0.12,0.222,46.276,18.965,24.447,7.0,14.9,21.1,16965.6,13083.8,25.839,16.041,10.058,21.854,23.466],["2017-06-30",5787,5787,10,0.173,0.057,60.48,19.703,25.181,3.8,8.0,22.9,17069.5,13105.3,27.45,18.831,9.377,21.368,22.235],["2017-09-30",5738,5738,6,0.105,0.044,46.67,19.505,24.652,3.1,6.6,28.1,17242.5,13219.3,27.962,18.087,9.065,21.477,21.33],["2017-12-31",5670,5670,12,0.212,0.137,50.908,19.552,25.305,6.9,14.6,27.9,17415.4,13399.2,28.176,17.224,9.684,20.858,23.168],["2018-03-31",5606,5606,9,0.161,0.054,46.225,19.429,24.502,21.1,37.5,26.7,17530.3,13528.9,28.032,17.399,9.827,21.762,19.932],["2018-06-30",5542,5542,5,0.09,0.024,56.715,19.825,25.337,26.4,43.1,29.8,17532.9,13468.7,29.203,19.043,9.49,21.13,18.736],["2018-09-30",5477,5477,6,0.11,0.042,50.365,19.804,24.971,32.9,53.2,36.4,17672.8,13573.6,30.132,18.606,9.21,21.142,17.872],["2018-12-31",5406,5405,6,0.111,0.08,41.525,19.152,24.942,18.0,31.0,43.7,17943.0,13866.2,29.619,17.082,8.899,20.581,18.145],["2019-03-31",5362,5362,5,0.093,0.034,44.907,18.905,25.168,4.7,10.7,34.1,18090.0,13925.7,28.81,16.855,8.189,21.12,18.84],["2019-06-30",5303,5303,5,0.094,0.012,53.869,19.155,24.488,0.3,0.7,38.8,18265.9,14039.7,29.613,18.495,7.475,20.421,18.074],["2019-09-30",5258,5258,7,0.133,0.025,41.987,18.584,24.428,0.1,0.4,42.0,18481.9,14276.9,29.271,17.02,7.21,20.308,17.697],["2019-12-31",5177,5176,5,0.097,0.014,49.092,18.512,24.496,0.2,0.4,46.2,18645.7,14535.9,28.963,16.63,7.473,20.158,18.413],["2020-03-31",5116,5115,11,0.215,0.928,55.212,19.049,26.249,0.7,2.6,38.9,20255.2,15778.7,27.456,17.084,7.726,21.478,23.488],["2020-06-30",5066,5066,3,0.059,0.002,37.586,18.062,26.704,0.3,0.2,36.7,21139.3,16962.2,25.442,14.292,10.397,20.052,22.315],["2020-09-30",5033,5033,7,0.139,0.102,60.731,18.758,26.342,0.2,0.1,40.2,21209.4,17118.4,25.147,17.742,10.422,19.54,22.252],["2020-12-31",5002,5002,12,0.24,0.398,34.087,17.385,24.838,0.1,0.0,38.0,21868.8,17823.6,21.562,15.617,10.746,19.244,22.62],["2021-03-31",4978,4978,1,0.02,0.174,39.638,16.42,22.613,8.3,5.0,30.5,22546.9,18459.0,18.994,13.907,12.154,18.643,21.653],["2021-06-30",4950,4950,4,0.081,0.079,57.793,16.82,22.99,2.3,1.1,34.3,22774.4,18730.9,18.302,17.123,11.953,17.964,21.009],["2021-09-30",4914,4914,1,0.02,0.0,45.234,16.292,22.241,6.7,3.1,42.6,23251.9,19167.0,17.328,16.672,11.512,17.639,20.841],["2021-12-31",4839,4839,5,0.103,0.034,54.226,16.404,22.995,14.5,12.9,54.6,23719.7,19702.0,17.465,15.968,12.366,17.286,22.126],["2022-03-31",4796,4796,3,0.063,0.131,74.066,18.323,26.072,141.5,152.4,57.2,23973.1,19932.3,18.136,16.071,16.399,18.242,28.796],["2022-06-30",4771,4770,7,0.147,0.092,78.531,20.728,29.987,241.5,228.2,73.9,23717.4,19563.0,22.519,19.636,18.908,18.956,26.169],["2022-09-30",4746,4746,10,0.211,0.083,66.217,22.136,31.213,368.0,320.2,87.4,23626.9,19357.4,26.108,20.681,20.913,19.548,23.189],["2022-12-31",4706,4706,15,0.319,0.556,54.837,22.644,30.778,340.6,277.3,76.3,23595.4,19215.1,28.192,22.758,19.341,19.226,21.915],["2023-03-31",4672,4672,14,0.3,1.132,38.664,21.696,29.202,284.1,231.8,14.8,23715.1,18743.1,27.098,21.915,17.655,19.173,21.074],["2023-06-30",4645,4645,20,0.431,0.207,62.029,22.643,28.997,309.3,249.1,17.4,23460.9,18644.7,28.543,23.8,17.72,19.452,21.575],["2023-09-30",4614,4614,19,0.412,0.128,54.488,22.952,30.108,390.1,293.8,18.1,23408.3,18554.3,29.768,21.847,18.918,20.358,22.219],["2023-12-31",4587,4587,22,0.48,0.146,38.181,22.126,27.675,273.9,203.9,18.2,23666.4,18814.1,29.59,21.588,15.998,19.26,23.452],["2024-03-31",4568,4568,21,0.46,0.158,53.887,22.463,28.13,305.1,211.5,16.8,23957.7,18998.1,29.375,21.053,16.162,20.398,26.295],["2024-06-30",4538,4538,17,0.375,0.133,55.84,22.922,28.927,309.5,203.5,16.1,23888.1,18807.6,30.564,22.484,15.499,20.636,25.375],["2024-09-30",4517,4517,9,0.199,0.102,33.326,21.667,26.695,226.5,139.3,12.6,24212.0,19066.3,29.656,20.568,13.326,20.507,24.887],["2024-12-31",4487,4486,13,0.29,0.096,56.614,22.232,27.644,298.7,182.2,13.9,24100.9,19214.5,30.906,20.124,14.878,20.732,24.711],["2025-03-31",4462,4462,13,0.291,0.075,38.206,21.385,26.706,261.9,151.7,13.3,24537.7,19468.9,29.819,19.299,13.817,21.247,22.43],["2025-06-30",4421,4420,13,0.294,0.059,57.321,22.018,26.615,251.9,144.0,13.4,24988.6,19663.9,31.035,21.629,13.142,21.675,20.602],["2025-09-30",4379,4379,7,0.16,0.02,37.963,21.14,26.907,222.3,116.2,11.2,25113.2,19749.8,30.849,20.297,11.657,21.428,19.346],["2025-12-31",4338,4338,10,0.231,0.032,46.968,21.097,26.346,208.1,100.0,12.5,25257.2,20077.3,31.1,20.036,11.504,21.514,19.131],["2026-03-31",4279,4279,9,0.21,0.034,43.475,20.645,26.388,214.8,110.9,15.6,26145.4,20547.9,30.322,19.245,11.498,22.138,17.399],["2026-06-30",4239,4239,9,0.212,0.029,57.804,21.202,27.293,217.0,110.1,15.4,26462.4,20722.5,31.595,21.379,10.826,22.07,16.038],["2026-09-30",4205,4205,15,0.357,0.075,57.602,21.746,28.646,295.6,190.6,17.6,26649.7,20899.6,33.313,20.586,12.158,22.508,15.457]];
+const BK_TICK = {"c110":"OZK","c18983":"RCBC","c19690":"NBN","c2270":"ZION","c32203":"SSBI","c32541":"FLG","c33539":"PFBC","c34697":"WEX","c35095":"TOWN","c57449":"MFIN","c57570":"BFH","c58177":"SLM","c58481":"FRBA","c90211":"HIFS","h1022764":"CPF","h1025309":"BOH","h1025541":"WABC","h1025608":"FHB","h1026632":"SCHW","h1029222":"CVBF","h1030170":"TCBK","h1032464":"FISI","h1037003":"MTB","h1039502":"JPM","h1048513":"TRST","h1048764":"CNOB","h1048773":"VLY","h1048812":"AROW","h1048867":"CBU","h1049341":"CBSH","h1049828":"UMBF","h1066713":"FSUN","h1067514":"THFF","h1068025":"KEY","h1068191":"HBAN","h1069778":"PNC","h1070345":"FITB","h1070448":"WSBC","h1070578":"PEBO","h1070644":"CTBI","h1071191":"FMNB","h1071276":"FFBC","h1071306":"FCF","h1071397":"STBA","h1071454":"SBFG","h1071502":"UBCP","h1073757":"BAC","h1074156":"TFC","h1075612":"FCNCA","h1076123":"FXNC","h1076217":"UBSI","h1076262":"CHCO","h1076431":"FBP","h1079562":"TRMK","h1080652":"CBK","h1082067":"ABCB","h1085013":"SBCF","h1085170":"CBAN","h1085509":"CCBG","h1085602":"PEBO","h1086168":"FUSB","h1086533":"HWC","h1094314":"CBC","h1094640":"FHN","h1094828":"SFNC","h1097025":"RBCAA","h1098303":"ONB","h1098620":"GABC","h1098844":"RNST","h1099784":"CFG","h1099805":"UNB","h1102312":"FFIN","h1102367":"CFR","h1104231":"IBOC","h1105470":"FCNCA","h1109599":"PB","h1111435":"STT","h1114940":"UNB","h1115040":"CMTV","h1115349":"WASH","h1115385":"BHB","h1116609":"UVSP","h1117129":"FULT","h1117316":"ASRV","h1117464":"ACNB","h1118238":"FRAF","h1118340":"CCNE","h1118368":"CZFS","h1118434":"QNBC","h1119794":"USB","h1120754":"WFC","h1123670":"FIBK","h1128040":"THFF","h1129382":"BPOP","h1129533":"AUBN","h1130249":"CAC","h1131497":"SMBK","h1131554":"PEBO","h1132104":"FBK","h1132449":"CFG","h1132672":"FUNC","h1133286":"BANF","h1133437":"SSB","h1133594":"CHMG","h1133932":"FNLC","h1134630":"FMAO","h1135972":"AMTB","h1136803":"INDB","h1139279":"NBTB","h1139297":"COFS","h1139541":"PFIS","h1139925":"NKSH","h1142336":"PRK","h1143623":"CZNC","h1199563":"ASB","h1199602":"SRCE","h1199611":"NTRS","h1201925":"INDB","h1202258":"ATLO","h1203602":"BUSE","h1204627":"BY","h1206760":"FMBH","h1206911":"OSBC","h1208009":"BFC","h1208120":"HBT","h1208559":"FRME","h1208595":"THFF","h1208906":"LKFN","h1209136":"HBNC","h1209499":"PEBO","h1210347":"CMTV","h1231333":"BMO","h1231342":"CM","h1231418":"BCS","h1232497":"RY","h1238565":"TD","h1239254":"SAN","h1242423":"DB","h1245068":"SBSI","h1246494":"CCNE","h1246533":"CIVB","h1247428":"FBIZ","h1248153":"ORRF","h1249347":"UCB","h1249730":"SYBT","h1275216":"AXP","h1401118":"ISBA","h1416523":"DCOM","h1426960":"BRBS","h1427239":"EBC","h1478017":"FCBC","h1491351":"MSBI","h1491409":"HOMB","h1562859":"ALLY","h1843080":"CATY","h1857108":"HSBC","h1883693":"BOKF","h1885307":"OBK","h1944204":"MPB","h1951350":"C","h1951770":"EFSI","h1971693":"AUB","h2003975":"GBCI","h2012436":"OVBC","h2033226":"SPFI","h2038409":"HWBK","h2067007":"ALRS","h2078816":"COLB","h2125813":"QCRH","h2126977":"BANR","h2162966":"MS","h2166124":"HFWA","h2181426":"UNTY","h2183493":"CFFI","h2237118":"FNWD","h2260406":"WTFC","h2277860":"COF","h2303910":"EFSC","h2333663":"BBT","h2337401":"FCCO","h2339133":"GSBC","h2349815":"WAL","h2365356":"NWFL","h2367921":"TMP","h2380443":"GS","h2390013":"CASH","h2429838":"SHBI","h2433312":"AMP","h2452630":"CBSH","h2480491":"CBSH","h2490575":"OFG","h2525048":"HOMB","h2571120":"CLBK","h2596776":"PBHC","h2608763":"MBWM","h2609975":"OCFC","h2618427":"PEBO","h2621548":"TSBK","h2651590":"PGC","h2652104":"EGBN","h2706735":"TCBI","h2722892":"UNB","h2734233":"EWBC","h2737814":"NPB","h2737823":"FMAO","h2743235":"RRBI","h2744894":"FBP","h2757111":"CBNK","h2759900":"LCNB","h2808590":"CBNK","h2820211":"MCB","h2840479":"PNBK","h2849799":"SFST","h2858773":"FDBC","h2867458":"FCAP","h2880626":"FNRN","h2881650":"BAFN","h2900261":"HAFC","h2935405":"CWBC","h2961879":"HOPE","h2976396":"BSRR","h3005332":"FNB","h3016338":"GBC","h3025385":"NRIM","h3030307":"LARK","h3063622":"SF","h3065617":"WAFD","h3098576":"PLBC","h3099443":"KRNY","h3103603":"NIC","h3107964":"SHG","h3133637":"PFS","h3135471":"CBSH","h3153130":"BANC","h3157549":"FINW","h3162927":"FSBC","h3170539":"BCBP","h3180060":"RVSB","h3180547":"EQBK","h3185355":"MFG","h3189906":"MYFW","h3203008":"CCB","h3211601":"MVBF","h3233126":"TFIN","h3242838":"RF","h3251661":"OPHC","h3256134":"BSVN","h3266227":"SMBC","h3271230":"RBKB","h3274727":"COSO","h3325740":"FRST","h3333718":"CBFV","h3333790":"RBCAA","h3347292":"PKBK","h3364178":"BVFL","h3378764":"BWB","h3382846":"MGYR","h3391129":"FRBT","h3393178":"INBK","h3435742":"NECB","h3488850":"BFST","h3530786":"MBIN","h3553815":"BWFG","h3587146":"BK","h3590388":"BMRC","h3595084":"PCB","h3596009":"OBT","h3597220":"CBNA","h3632493":"PROV","h3635319":"SFBS","h3680980":"AVBH","h3726440":"OVLY","h3793086":"LSBK","h3814310":"AX","h3815157":"RJF","h3823929":"CZWI","h3828577":"CFBK","h3843646":"SFBC","h3844269":"WSFS","h3848566":"UBCP","h3851191":"HBCP","h3866382":"WNEB","h3884863":"LOB","h3973888":"NBHC","h4028712":"BKU","h4057262":"GDOT","h4090054":"ISTR","h4122722":"NWBI","h4176855":"RBB","h4226910":"CFFN","h4267427":"ESQ","h4284536":"CUBI","h4346706":"FCBM","h4347208":"FSBW","h4366003":"HTB","h4438366":"FNWB","h4475473":"TCBX","h4504654":"SYF","h4517261":"VABK","h4523431":"WSBF","h4639435":"PEBO","h4738879":"HAPN","h4750086":"MCBS","h4795461":"UBS","h4875907":"FVCB","h4907219":"PBAM","h4977397":"MNSB","h4980409":"OPBK","h5010134":"HNVR","h5033580":"MRBK","h5039724":"JMSB","h5069897":"BCML","h5170805":"GBFH","h5309306":"WF","h5371947":"RMBI","h5374461":"PBFS","h5423547":"BSBK","h5443938":"BCAL","h5513121":"HFWA","h5530258":"CARE","h5580712":"PEBO","h5581607":"NACB","h5586741":"NEWT","h5586862":"TCBS","h5586871":"SOFI","h5587775":"CLST","h5653018":"PDLB","h5681262":"USCB","h5723621":"ECBK","h5756133":"BPRN","h5756704":"BHRB","h5805657":"SRBK","h5851711":"WCCB","h5860179":"CPBI","h5860236":"NBBK","h5926413":"FBLA","h5926918":"FDSB","h6006899":"WSBK","h6031006":"AVBC","h6052850":"HYNE","h6073350":"PNFP"};
+const bkNum = (x) => (x == null || x === '' ? NaN : +x);
+const bkOk = (x) => x != null && isFinite(x);
+const bkDiv = (a, b) => (bkOk(a) && bkOk(b) && b > 0 ? a / b : NaN);
+const bkScale = (a, l, h) => (bkOk(a) ? 100 * Math.min(1, Math.max(0, (a - l) / (h - l))) : NaN);
+function bkAvg(v, w) { let s = 0, n = 0; for (let i = 0; i < v.length; i++) if (bkOk(v[i])) { s += v[i] * w[i]; n += w[i]; } return n ? s / n : NaN; }
+const bkQend = (d) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
+// quarter ends from newest to oldest, at least 60 days old (the FDIC publishes about 50 days after the quarter)
+function bkQuarters(n, now = Date.now()) { const out = []; let d = new Date(now - 60 * 864e5); let y = d.getUTCFullYear(), q = Math.floor(d.getUTCMonth() / 3);
+  // last complete quarter end on or before d
+  for (let i = 0; out.length < n && i < 40; i++) { const e = new Date(Date.UTC(y, (q + 1) * 3, 0)); if (e <= d) out.push(e.toISOString().slice(0, 10).replace(/-/g, '')); q--; if (q < 0) { q = 3; y--; } }
+  return out; }
+/* score one quarter. rows: FDIC rows of quarter t; prev: Map CERT → row of t−1 (with its own score); same formulas as core.py */
+function bkScore(rows, prev, fecha) {
+  const out = [];
+  for (const r0 of rows) {
+    const r = {}; for (const k of Object.keys(r0)) r[k] = ['NAME', 'STALP', 'CITY', 'NAMEHCR', 'RSSDHCR', 'REPDTE', 'BKCLASS'].includes(k) ? r0[k] : bkNum(r0[k]);
+    if (r.INSALL !== 1) continue;
+    const p = prev?.get(r.CERT);
+    r.grupo = r.ASSET < 1e6 ? 0 : r.ASSET < 1e7 ? 1 : r.ASSET < 1e8 ? 2 : 3;
+    r.ddep = p ? 100 * (bkDiv(r.DEP, p.DEP) - 1) : NaN;
+    r.u = bkDiv(r.DEPUNINS, r.DEPDOM) * 100; if (!(r.u >= 0 && r.u <= 100)) r.u = NaN;
+    r.capital = r.EQTOT - r.INTAN; r.tang = 100 * bkDiv(r.capital, r.ASSET - r.INTAN);
+    r.htm = bkOk(r.SCHA - r.SCHF) ? Math.max(0, r.SCHA - r.SCHF) : NaN; r.afs = bkOk(r.SCAA - r.SCAF) ? Math.max(0, r.SCAA - r.SCAF) : NaN;
+    r.loss = 100 * bkDiv(r.htm, r.capital); if (r.capital <= 0 && r.htm > 0) r.loss = 100;
+    r.inmuebles = r.LNRECONS + r.LNREMULT + r.LNRENRES; r.cre = 100 * bkDiv(r.inmuebles, r.capital);
+    // supervisory CRE concentration (2006 interagency guidance): construction + multifamily + non-owner-occupied nonfarm nonresidential (offices sit here)
+    r.creAmt = bkOk(r.LNRENROT) ? r.LNRECONS + r.LNREMULT + r.LNRENROT : NaN;
+    r.mix = 100 * bkDiv(r.BRO + r.OTHBOR, r.ASSET); r.ld = 100 * bkDiv(r.LNLSNET, r.DEP);
+    r.liquido = r.CHBAL + 0.85 * r.SCAF; r.caja = 100 * bkDiv(r.liquido, r.DEP); r.crit = bkOk(r.u) ? 100 * bkDiv(r.liquido, r.DEPUNINS) : NaN;
+    r.dnpl = p ? r.NCLNLSR - p.NCLNLSR : NaN;
+    r.liq = bkAvg([bkScale(r.caja, 35, 5), bkScale(r.crit, 110, 15), bkScale(r.ld, 65, 115)], [0.4, 0.4, 0.2]);
+    r.fondeo = bkAvg([bkScale(r.u, 10, 75), bkScale(r.mix, 1, 25), bkScale(r.ddep, 2, -12)], [0.35, 0.3, 0.35]);
+    r.solv = bkAvg([bkScale(r.tang, 11, 3), bkScale(r.loss, 0, 70), bkScale(r.RBC1AAJ, 12, 4)], [0.35, 0.4, 0.25]);
+    r.credito = bkAvg([bkScale(r.NCLNLSR, 0.25, 5), bkScale(r.cre, 60, 400), bkScale(r.dnpl, 0, 1.5)], [0.5, 0.25, 0.25]);
+    r.margen = bkAvg([bkScale(r.ROA, 1.5, -1), bkScale(r.NIMY, 4, 1)], [0.7, 0.3]);
+    r.cobertura = ['u', 'mix', 'ddep', 'caja', 'crit', 'ld', 'tang', 'loss', 'RBC1AAJ', 'NCLNLSR', 'cre', 'dnpl', 'ROA', 'NIMY'].filter((k) => bkOk(r[k])).length;
+    r.score = r.cobertura >= 9 ? bkAvg([r.liq, r.fondeo, r.solv, r.credito, r.margen], [0.25, 0.25, 0.22, 0.18, 0.1]) : NaN;
+    r.delta = p && bkOk(p.score) ? r.score - p.score : NaN;
+    r.gap30 = bkOk(r.u) && bkOk(r.DEPUNINS * 0.3 - r.liquido) ? Math.max(0, r.DEPUNINS * 0.3 - r.liquido) : NaN;
+    r.fecha = fecha; out.push(r);
+  }
+  // percentile of the score within its size group (pandas rank(pct=True), average ties)
+  for (let g = 0; g < 4; g++) { const a = out.filter((r) => r.grupo === g && bkOk(r.score)).sort((x, y) => x.score - y.score); let i = 0;
+    while (i < a.length) { let j = i; while (j + 1 < a.length && a[j + 1].score === a[i].score) j++; const rk = (i + j + 2) / 2; for (let k = i; k <= j; k++) a[k].percentil = 100 * rk / a.length; i = j + 1; } }
+  return out;
+}
+function bkSystem(rows, fecha) {
+  const z = rows.filter((r) => bkOk(r.score)), u = z.filter((r) => r.score >= 50), S = (a, k) => a.reduce((s, r) => s + (bkOk(r[k]) ? r[k] : 0), 0);
+  const dz = z.filter((r) => bkOk(r.delta)), m = (k) => { const v = z.map((r) => r[k]).filter(bkOk); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : NaN; };
+  const za = S(z, 'ASSET');
+  return { fecha, n: rows.length, validos: z.length, n50: u.length, breadth: 100 * u.length / z.length, asset50: 100 * S(u, 'ASSET') / za, empeoran: 100 * dz.filter((r) => r.delta > 0).length / Math.max(1, dz.length),
+    media: m('score'), ponderado: z.reduce((s, r) => s + r.score * r.ASSET, 0) / za, htm: S(rows, 'htm') / 1e6, afs: S(rows, 'afs') / 1e6, gap30: S(z, 'gap30') / 1e6, activos: S(rows, 'ASSET') / 1e6, depositos: S(rows, 'DEP') / 1e6,
+    liq: m('liq'), fondeo: m('fondeo'), solv: m('solv'), credito: m('credito'), margen: m('margen') };
+}
+/* listed groups: subsidiaries added up under their ticker */
+function bkListed(rows, inst, old) {
+  const G = new Map();
+  for (const r of rows) { const k = r.NAMEHCR && r.RSSDHCR && +r.RSSDHCR ? 'h' + (+r.RSSDHCR) : 'c' + r.CERT, t = BK_TICK[k] || BK_TICK['c' + r.CERT]; if (!t) continue; (G.get(t) || G.set(t, []).get(t)).push(r); }
+  const r1 = (x, d = 1) => (bkOk(x) ? Math.round(x * 10 ** d) / 10 ** d : null), out = [];
+  for (const [t, subs] of G) {
+    subs.sort((a, b) => b.ASSET - a.ASSET); const top = subs[0], S = (k) => subs.reduce((s, r) => s + (bkOk(r[k]) ? r[k] : 0), 0);
+    const W = (k) => { let s = 0, w = 0; for (const r of subs) if (bkOk(r[k]) && r.ASSET > 0) { s += r[k] * r.ASSET; w += r.ASSET; } return w ? s / w : NaN; };
+    const prevDep = subs.reduce((s, r) => s + (bkOk(r.ddep) ? r.DEP / (1 + r.ddep / 100) : 0), 0), depW = subs.reduce((s, r) => s + (bkOk(r.ddep) ? r.DEP : 0), 0);
+    const ii = inst.get(top.CERT) || {}, cap = S('capital');
+    out.push({ t, nm: top.NAMEHCR || top.NAME, bank: top.NAME, city: top.CITY, st: top.STALP, lat: r1(ii.lat, 3), lon: r1(ii.lon, 3), nsub: subs.length,
+      a: Math.round(S('ASSET') / 1e3), dep: Math.round(S('DEP') / 1e3), sc: r1(W('score')), dl: r1(W('delta')), pc: r1(W('percentil'), 0),
+      liq: r1(W('liq')), fon: r1(W('fondeo')), sol: r1(W('solv')), cre: r1(W('credito')), mar: r1(W('margen')),
+      u: r1(100 * bkDiv(S('DEPUNINS'), S('DEPDOM'))), ddep: depW ? r1(100 * (depW / prevDep - 1), 2) : null, loss: r1(cap > 0 ? 100 * S('htm') / cap : null),
+      crit: r1(100 * bkDiv(S('liquido'), S('DEPUNINS'))), cre_: r1(cap > 0 ? 100 * S('inmuebles') / cap : null), npl: r1(W('NCLNLSR'), 2), roa: r1(W('ROA'), 2), nim: r1(W('NIMY'), 2),
+      crr: r1(cap > 0 ? 100 * S('creAmt') / cap : null, 0), ccon: r1(cap > 0 ? 100 * S('LNRECONS') / cap : null, 0), cmf: r1(cap > 0 ? 100 * S('LNREMULT') / cap : null, 0), cnoo: r1(cap > 0 ? 100 * S('LNRENROT') / cap : null, 0),
+      cg36: (() => { if (!old) return null; let a = 0, b = 0; for (const r of subs) { const o = old.get(r.CERT); if (bkOk(o) && o > 0 && bkOk(r.creAmt)) { a += r.creAmt; b += o; } } return b > 0 ? r1(100 * (a / b - 1), 0) : null; })(),
+      t1: r1(W('RBC1AAJ')), tang: r1(100 * bkDiv(cap, S('ASSET') - S('INTAN'))), gap: Math.round(S('gap30') / 1e3), subs: subs.slice(0, 6).map((r) => [r.NAME, r.CERT, Math.round(r.ASSET / 1e3), r1(r.score)]) });
+  }
+  return out.sort((a, b) => b.a - a.a);
+}
+/* daily index (stress.py). px: {SYM:[[d,v]]} Yahoo adjusted closes; fr: {ID:[[d,v]]} FRED; sys: quarter summaries */
+function bkDaily(px, fr, sys) {
+  const syms = ['SPY', 'KRE', 'IWM', 'XLF', 'KBE', 'HYG', 'LQD'], M = Object.fromEntries(syms.map((s) => [s, new Map(px[s] || [])]));
+  const dates = [...M.SPY.keys()].filter((d) => syms.every((s) => M[s].has(d))).sort(), n = dates.length;
+  const col = (s) => dates.map((d) => M[s].get(d));
+  const lag = (id, days, stale = 18) => { const o = (fr[id] || []).map(([d, v]) => [Date.parse(d) + days * 864e5, v]); const r = new Array(n).fill(NaN); let j = -1;
+    for (let i = 0; i < n; i++) { const t = Date.parse(dates[i]); while (j + 1 < o.length && o[j + 1][0] <= t) j++; if (j >= 0 && t - o[j][0] <= stale * 864e5) r[i] = o[j][1]; } return r; };
+  const E = {}; for (const s of syms) E[s] = col(s);
+  for (const s of ['WPC', 'WRESBAL', 'WALCL', 'WTREGEN']) E[s] = lag(s, 2);
+  for (const s of ['SOFR', 'IORB', 'EFFR', 'RRPONTSYD', 'BAMLH0A0HYM2', 'VIXCLS', 'DGS10', 'DGS2']) E[s] = lag(s, 1, 6);
+  for (const s of ['DPSLCBW027SBOG', 'DPSSCBW027SBOG', 'DPSACBW027SBOG', 'TOTBKCR']) E[s] = lag(s, 10, 25);
+  E.NFCI = lag('NFCI', 7);
+  const pc = (a, k = 20) => a.map((v, i) => (i >= k && bkOk(v) && bkOk(a[i - k]) ? v / a[i - k] - 1 : NaN));
+  const Z = (f) => dates.map((_, i) => f(i));
+  const [peq, gra, dpt, res, pre] = ['DPSSCBW027SBOG', 'DPSLCBW027SBOG', 'DPSACBW027SBOG', 'WRESBAL', 'TOTBKCR'].map((s) => pc(E[s]).map((x) => 100 * x));
+  const mig = Z((i) => gra[i] - peq[i]), repo = Z((i) => 100 * (E.SOFR[i] - E.IORB[i]));
+  const repo5 = Z((i) => { if (i < 4) return NaN; const w = repo.slice(i - 4, i + 1); if (!w.every(bkOk)) return NaN; w.sort((a, b) => a - b); return w[2]; });
+  const fed = Z((i) => 100 * E.WPC[i] / E.WRESBAL[i]), netliq = Z((i) => 0.001 * (E.WALCL[i] - E.WTREGEN[i]) - E.RRPONTSYD[i]);
+  const ratio = (a, b) => Z((i) => E[a][i] / E[b][i]);
+  const regional = pc(ratio('KRE', 'SPY')).map((x) => 100 * x), bancos = pc(ratio('KBE', 'SPY')).map((x) => 100 * x), vsfin = pc(ratio('KRE', 'XLF')).map((x) => 100 * x), hy = pc(ratio('HYG', 'LQD')).map((x) => 100 * x);
+  const draw = Z((i) => { if (i < 62) return NaN; let m = -Infinity; for (let k = i - 62; k <= i; k++) m = Math.max(m, E.KRE[k]); return 100 * (E.KRE[i] / m - 1); });
+  // quarter summary enters on its alert date (quarter end + 60 days), carried forward
+  const Q = sys.map((q) => [Date.parse(q.fecha) + 60 * 864e5, q]).sort((a, b) => a[0] - b[0]); let qj = -1;
+  const rows = [];
+  for (let i = 0; i < n; i++) {
+    const t = Date.parse(dates[i]); while (qj + 1 < Q.length && Q[qj + 1][0] <= t) qj++; const q = qj >= 0 ? Q[qj][1] : null;
+    const retiros = bkAvg([bkScale(peq[i], 1, -3), bkScale(mig[i], 0, 4), bkScale(dpt[i], 1, -2)], [0.4, 0.3, 0.3]);
+    const financ = bkAvg([bkScale(fed[i], 0.02, 3), bkScale(res[i], 2, -15), bkScale(repo5[i], 0, 20)], [0.45, 0.25, 0.3]);
+    const mercado = bkAvg([bkScale(regional[i], 1, -12), bkScale(draw[i], -2, -30), bkScale(vsfin[i], 1, -9), bkScale(bancos[i], 1, -10)], [0.35, 0.3, 0.2, 0.15]);
+    const riesgo = bkAvg([bkScale(E.VIXCLS[i], 15, 45), bkScale(hy[i], 1, -6), bkScale(E.NFCI[i], -0.5, 1)], [0.35, 0.35, 0.3]);
+    const balance = q ? bkAvg([q.media, bkScale(q.breadth, 0, 5), bkScale(q.asset50, 0, 10)], [0.6, 0.2, 0.2]) : NaN;
+    const stress = bkAvg([balance, retiros, financ, mercado, riesgo], [0.25, 0.18, 0.22, 0.2, 0.15]), interno = bkAvg([balance, retiros, financ], [0.25, 0.18, 0.22]);
+    rows.push({ d: dates[i], stress, interno, balance, retiros, financ, mercado, riesgo, kre: E.KRE[i], spy: E.SPY[i], vix: E.VIXCLS[i], repo: repo5[i], wpc: E.WPC[i], resv: E.WRESBAL[i], peq: peq[i], gra: gra[i], mig: mig[i], pre: pre[i], netliq: netliq[i], regional: regional[i], draw: draw[i], hy: hy[i], nfci: E.NFCI[i] });
+  }
+  for (let i = 0; i < rows.length; i++) rows[i].cambio = i >= 20 ? rows[i].stress - rows[i - 20].stress : NaN;
+  return rows;
+}
+function bkStock(c, kre, ctx) {
+  if (!c || c.length < 25) return null; const v = c.map((x) => x[1]), L = v.length, p = v[L - 1], r = (k) => (L > k ? 100 * (p / v[L - 1 - k] - 1) : null), r2 = (x) => (x == null || !isFinite(x) ? null : Math.round(x * 100) / 100);
+  const hi = Math.max(...v.slice(-252)), lr = []; for (let i = Math.max(1, L - 60); i < L; i++) lr.push(Math.log(v[i] / v[i - 1]));
+  const mu = lr.reduce((a, b) => a + b, 0) / lr.length, vol = Math.sqrt(lr.reduce((a, b) => a + (b - mu) ** 2, 0) / Math.max(1, lr.length - 1) * 252) * 100;
+  const k20 = kre && kre.length > 20 ? 100 * (kre.at(-1)[1] / kre.at(-21)[1] - 1) : null;
+  return { d: c.at(-1)[0], p: r2(p), d1: r2(r(1)), d20: r2(r(20)), d63: r2(r(63)), y1: r2(r(250)), off: r2(100 * (p / hi - 1)), vol: r2(vol), rk: k20 == null || r(20) == null ? null : r2(r(20) - k20), c: v.slice(-63).map((x) => Math.round(x * 100) / 100), ...bkRateBeta(c, ctx) };
+}
+/* daily stock return = a + b·S&P return + g·Δ10y (bp), last 250 sessions: g×10 = % move for +10 bp of the 10-year with the market held fixed */
+function bkRateBeta(c, ctx) {
+  if (!ctx?.spy || !ctx?.d10) return {}; const sp = new Map(ctx.spy), ty = new Map(ctx.d10.filter((x) => bkOk(x[1])));
+  const X = [], Y = []; for (let i = 1; i < c.length; i++) { const d = c[i][0], d0 = c[i - 1][0]; if (!sp.has(d) || !sp.has(d0) || !ty.has(d) || !ty.has(d0)) continue; X.push([1, sp.get(d) / sp.get(d0) - 1, 100 * (ty.get(d) - ty.get(d0))]); Y.push(c[i][1] / c[i - 1][1] - 1); }
+  const n = Math.min(250, X.length); if (n < 120) return {}; const x = X.slice(-n), y = Y.slice(-n);
+  const A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], b = [0, 0, 0]; for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) { b[j] += x[i][j] * y[i]; for (let k = 0; k < 3; k++) A[j][k] += x[i][j] * x[i][k]; }
+  const inv = (M) => { const [a, b1, c1] = M[0], [d, e, f] = M[1], [g, h, k] = M[2], det = a * (e * k - f * h) - b1 * (d * k - f * g) + c1 * (d * h - e * g); if (!det) return null;
+    return [[e * k - f * h, c1 * h - b1 * k, b1 * f - c1 * e], [f * g - d * k, a * k - c1 * g, c1 * d - a * f], [d * h - e * g, b1 * g - a * h, a * e - b1 * d]].map((r) => r.map((z) => z / det)); };
+  const Ai = inv(A); if (!Ai) return {}; const be = Ai.map((r) => r[0] * b[0] + r[1] * b[1] + r[2] * b[2]);
+  let ss = 0; for (let i = 0; i < n; i++) { const e = y[i] - (be[0] + be[1] * x[i][1] + be[2] * x[i][2]); ss += e * e; } const se = Math.sqrt(ss / (n - 3) * Ai[2][2]);
+  return { ty: Math.round(be[2] * 1000 * 1000) / 1000, tyt: Math.round(be[2] / se * 10) / 10, bm: Math.round(be[1] * 100) / 100 };
+}
+const bkRead = (f) => { try { return JSON.parse(fs.readFileSync(path.join(BK_DIR, f), 'utf8')); } catch { return null; } };
+const bkWrite = (f, o) => { try { fs.mkdirSync(BK_DIR, { recursive: true }); fs.writeFileSync(path.join(BK_DIR, f), JSON.stringify(o)); } catch {} };
+async function bkFdic(table, fields, filters, lim = 10000) {
+  const rows = [];
+  for (let g = 0; g < 20; g++) {
+    const u = `https://api.fdic.gov/banks/${table}?fields=${fields}&limit=${lim}&offset=${rows.length}&format=json${filters ? '&filters=' + encodeURIComponent(filters) : ''}`;
+    let j = null; for (let t = 0; t < 3; t++) { try { j = await getJSON(u, { timeout: 60000 }); break; } catch (e) { if (t === 2) throw e; await sleep(3000 * (t + 1)); } }
+    rows.push(...(j?.data || []).map((x) => x.data)); if (rows.length >= (j?.meta?.total || 0) || !j?.data?.length) break; await sleep(500);
+  }
+  return rows;
+}
+async function bkQuarter(d, fresh) {
+  const f = `q${d}.json`, c = bkRead(f); if (c && !fresh && (!c[0] || 'LNRENROT' in c[0])) return c;
+  const rows = await bkFdic('financials', BK_FIELDS, 'REPDTE:' + d);
+  if (rows.length < 2000) { if (c) return c; return null; }
+  bkWrite(f, rows); return rows;
+}
+async function bkBalances() {
+  const qs = bkQuarters(6); let got = [];
+  for (const d of qs) { const fresh = !got.length && Date.now() - (bkRead('meta.json')?.[d] || 0) > 7 * 864e5; const r = await bkQuarter(d, fresh); if (r) { got.push([d, r]); if (fresh) bkWrite('meta.json', { ...(bkRead('meta.json') || {}), [d]: Date.now() }); } if (got.length === 3) break; await sleep(800); }
+  if (got.length < 3) throw new Error('FDIC: fewer than three quarters answered');
+  got.reverse(); let prev = null, sc = null; const sysNew = [];
+  for (const [d, rows] of got) { sc = bkScore(rows, prev, bkQend(d)); prev = new Map(sc.map((r) => [r.CERT, r])); sysNew.push(bkSystem(sc, bkQend(d))); }
+  const instC = bkRead('inst.json'); let inst = instC?.rows;
+  if (!inst || Date.now() - (instC.at || 0) > 7 * 864e5) { try { inst = await bkFdic('institutions', 'CERT,LATITUDE,LONGITUDE,ACTIVE', 'ACTIVE:1'); bkWrite('inst.json', { at: Date.now(), rows: inst }); } catch (e) { if (!inst) throw e; } }
+  const im = new Map(inst.map((x) => [+x.CERT, { lat: +x.LATITUDE, lon: +x.LONGITUDE }]));
+  const seed = BK_SEED.map((r) => Object.fromEntries(BK_SEED_COLS.map((k, i) => [k, r[i]])));
+  // the newest two summaries come from the engine; older quarters keep the zip's history (the first engine quarter has no t−1 delta)
+  const keep = new Map(seed.map((s) => [s.fecha, s])); for (const s of sysNew.slice(1)) keep.set(s.fecha, s);
+  BK.sys = [...keep.values()].sort((a, b) => (a.fecha < b.fecha ? -1 : 1)); BK.q = bkQend(got.at(-1)[0]);
+  // CRE amounts 12 quarters earlier for the 36-month growth test of the guidance (one old quarter, cached for good)
+  let old = null; try { const d12 = bkQuarters(16).find((d) => d.slice(0, 4) == +got.at(-1)[0].slice(0, 4) - 3 && d.slice(4) === got.at(-1)[0].slice(4)); const o = d12 && await bkQuarter(d12);
+    if (o) old = new Map(o.map((r) => [+r.CERT, bkNum(r.LNRECONS) + bkNum(r.LNREMULT) + bkNum(r.LNRENROT)])); } catch {}
+  BK.list = bkListed(sc, im, old); BK.nAll = sc.length;
+  return `${sc.length} banks, quarter ${BK.q} · ${BK.list.length} listed groups · mean score ${sysNew.at(-1).media.toFixed(1)}`;
+}
+const BK_FRED = ['SOFR', 'IORB', 'EFFR', 'WRESBAL', 'WALCL', 'WTREGEN', 'RRPONTSYD', 'WPC', 'DPSACBW027SBOG', 'DPSLCBW027SBOG', 'DPSSCBW027SBOG', 'TOTBKCR', 'BAMLH0A0HYM2', 'VIXCLS', 'NFCI', 'DGS10', 'DGS2', 'WRMFNS'];
+async function bkMarket() {
+  const { raw, errors } = await fetchFredThrottled(BK_FRED);
+  if (Object.keys(raw).length < 12) throw new Error('FRED: ' + (errors[0] || 'no series'));
+  const px = {}; for (const s of ['SPY', 'KRE', 'IWM', 'XLF', 'KBE', 'HYG', 'LQD']) { px[s] = await yahooDaily(s, '10y'); await sleep(300); }
+  const rows = bkDaily(px, raw, BK.sys.length ? BK.sys : BK_SEED.map((r) => Object.fromEntries(BK_SEED_COLS.map((k, i) => [k, r[i]])))).filter((r) => bkOk(r.stress));
+  const r2 = (x) => (bkOk(x) ? Math.round(x * 100) / 100 : null), keys = ['stress', 'interno', 'balance', 'retiros', 'financ', 'mercado', 'riesgo', 'kre', 'spy', 'vix'];
+  const last = rows.slice(-1600);
+  BK.d = { cols: ['d', ...keys], rows: last.map((r) => [r.d, ...keys.map((k) => r2(r[k]))]) };
+  const now = rows.at(-1), ago = rows.at(-21); BK.now = Object.fromEntries(Object.entries(now).map(([k, v]) => [k, typeof v === 'number' ? r2(v) : v]));
+  BK.liq = ['repo', 'wpc', 'resv', 'peq', 'gra', 'mig', 'pre', 'netliq', 'regional', 'draw', 'hy', 'vix', 'nfci'].map((k) => [k, r2(now[k]), r2(ago?.[k])]);
+  BK.kre = px.KRE; BK.spy = px.SPY; BK.d10 = raw.DGS10 || [];
+  // H.8 weekly deposits ($bn, seasonally adjusted) and money funds: the last three years, levels
+  const H = (id) => new Map((raw[id] || []).map(([d, v]) => [d, v])), sm = H('DPSSCBW027SBOG'), lg = H('DPSLCBW027SBOG'), rm = (raw.WRMFNS || []);
+  const mf = (L, d) => { let v = null; for (const [x, y] of L) { if (x > d) break; v = y; } return v; };
+  BK.h8 = { cols: ['d', 'sm', 'lg', 'rmf'], rows: [...sm.keys()].filter((d) => lg.has(d)).sort().slice(-160).map((d) => [d, r2(sm.get(d)), r2(lg.get(d)), r2(mf(rm, d))]) };
+  return `index ${now.stress.toFixed(1)} on ${now.d}${errors.length ? ' · FRED missing ' + errors.length : ''}`;
+}
+async function bkStocks() {
+  const kre = BK.kre || await yahooDaily('KRE', '1y').catch(() => null), bad = [];
+  for (const b of BK.list) { let ok = false; for (let k = 0; k < 2 && !ok; k++) { try { BK.px[b.t] = bkStock(await yahooDaily(b.t, '1y'), kre, { spy: BK.spy, d10: BK.d10 }); ok = true; } catch { await sleep(2000); } } if (!ok) bad.push(b.t); await sleep(350); }
+  BK.pxAt = Date.now(); bkWrite('px.json', { at: BK.pxAt, px: BK.px });
+  return `${BK.list.length - bad.length}/${BK.list.length} bank stocks${bad.length ? ' · missing ' + bad.slice(0, 5).join(', ') : ''}`;
+}
+const bkEmit = () => { if (!BK.list.length && !BK.d) return; BK.at = Date.now(); out({ t: 'banks', at: BK.at, q: BK.q, nAll: BK.nAll, sys: BK.sys, list: BK.list.map((b) => ({ ...b, px: BK.px[b.t] || null })), d: BK.d, now: BK.now, liq: BK.liq, h8: BK.h8, pxAt: BK.pxAt }); bkWrite('state.json', { q: BK.q, nAll: BK.nAll, sys: BK.sys, list: BK.list, d: BK.d, now: BK.now, liq: BK.liq, h8: BK.h8 }); };
+function startBanks() {
+  if (CFG.banks === false) { status('Banks (FDIC)', 'off', '"banks": false in config.json'); return; }
+  const c = bkRead('state.json'); if (c) Object.assign(BK, c); const p = bkRead('px.json'); if (p) { BK.px = p.px || {}; BK.pxAt = p.at || 0; } if (c) bkEmit();
+  let busy = false;
+  const run = async () => { if (busy) return; busy = true;
+    try { status('Banks (FDIC)', 'ok', await bkBalances()); } catch (e) { status('Banks (FDIC)', BK.list.length ? 'warn' : 'error', e.message); }
+    try { status('Bank stress index (FRED, Yahoo)', 'ok', await bkMarket()); } catch (e) { status('Bank stress index (FRED, Yahoo)', 'error', e.message); }
+    bkEmit();
+    try { if (Date.now() - BK.pxAt > 5 * 3600e3) status('Bank stocks (Yahoo)', 'ok', await bkStocks()); } catch (e) { status('Bank stocks (Yahoo)', 'error', e.message); }
+    bkEmit(); busy = false; };
+  setTimeout(run, 150000); setInterval(run, 6 * 3600e3);
+}
+/* ---------- OIL MODEL · PAPER (v53): Pau's oil-quant-satellite pipeline (Python, oil-quant-satellite/ in the repo).
+   The page writes the .py files into DIR/oil-quant-satellite (SHA-256 checked, OIL_SHA). Here: install its Python
+   packages once per requirements.txt, keep run_paper.py running 24/7 (paper mode, no keys, no orders), and relay its
+   oil_state.json as {t:'oil'} (the page shares it as live/oil). "oil": false in config.json turns it off. ---------- */
+const OIL = { dir: path.join(DIR, 'oil-quant-satellite'), proc: null, fails: 0, py: null, last: '' };
+const oilExec = (cmd, args, ms) => new Promise((res) => import('node:child_process').then(({ execFile }) => execFile(cmd, args, { cwd: OIL.dir, timeout: ms, maxBuffer: 2e7, windowsHide: true }, (e, so, se) => res({ ok: !e, out: String(so || '') + String(se || '') }))));
+async function oilPython() {
+  const c = CFG.python ? [CFG.python] : process.platform === 'win32' ? ['py', 'python', 'python3'] : ['python3', 'python'];
+  for (const p of c) { const r = await oilExec(p, ['-c', 'import sys;print(sys.version_info[:2]>=(3,10))'], 20000); if (r.ok && r.out.includes('True')) return p; }
+  return null;
+}
+async function oilDeps(py) {
+  const req = path.join(OIL.dir, 'requirements.txt');
+  const h = createHash('sha256').update(fs.readFileSync(req)).digest('hex').slice(0, 12), mark = path.join(OIL.dir, 'data', '.deps-' + h);
+  if (fs.existsSync(mark)) return true;
+  status('Oil model (Python)', 'warn', 'installing Python packages (first run, a few minutes)…');
+  const r = await oilExec(py, ['-m', 'pip', 'install', '--user', '--disable-pip-version-check', '-q', '-r', 'requirements.txt'], 30 * 60e3);
+  if (!r.ok) { status('Oil model (Python)', 'error', 'pip install failed: ' + r.out.slice(-150)); return false; }
+  fs.mkdirSync(path.dirname(mark), { recursive: true }); fs.writeFileSync(mark, new Date().toISOString());
+  return true;
+}
+async function oilSpawn() {
+  if (OIL.proc) return;
+  if (!fs.existsSync(path.join(OIL.dir, 'run_paper.py'))) { status('Oil model (Python)', 'off', 'not installed yet: reconnect the engine from the page'); return; }
+  OIL.py = OIL.py || await oilPython();
+  if (!OIL.py) { status('Oil model (Python)', 'error', 'Python 3.10+ not found (install it from python.org, or set "python" in config.json)'); return; }
+  if (!await oilDeps(OIL.py)) { setTimeout(oilSpawn, 6 * 3600e3); return; }
+  const { spawn } = await import('node:child_process');
+  const env = { ...process.env, OIL_WATCH_STDIN: '1', OIL_BOT_MODE: CFG.oilBotMode === 'testnet' ? 'testnet' : 'paper', HL_TESTNET_ADDR: CFG.hlTestAddr || '', HL_TESTNET_SECRET: CFG.hlTestSecret || '', PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8', EIA_API_KEY: CFG.eiaKey || '', BW_CLIENT_ID: CFG.bwClientId || '', BW_CLIENT_SECRET: CFG.bwSecret || '' };
+  const p = spawn(OIL.py, ['run_paper.py'], { cwd: OIL.dir, env, windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] }); // stdin stays open: when the engine dies the pipe closes and Python exits
+  OIL.proc = p; let err = '';
+  p.stderr.on('data', (d) => { err = (err + d).slice(-2000); });
+  p.on('exit', (code) => { OIL.proc = null; OIL.fails++; const tail = err.trim().split('\n').filter((l) => / ERROR |Traceback|Error:/.test(l)).slice(-1)[0] || ''; status('Oil model (Python)', 'error', `stopped (${code}) ${tail}`.slice(0, 180)); setTimeout(oilSpawn, Math.min(60e3 * 2 ** Math.min(OIL.fails, 6), 3600e3)); });
+  status('Oil model (Python)', 'ok', 'paper pipeline running · ' + OIL.py);
+  setTimeout(() => { if (OIL.proc === p) OIL.fails = 0; }, 30 * 60e3);
+}
+function oilEmit(force) {
+  try {
+    const txt = fs.readFileSync(path.join(OIL.dir, 'data', 'processed', 'oil_state.json'), 'utf8');
+    if (!force && txt === OIL.last) return; OIL.last = txt;
+    out({ t: 'oil', at: Date.now(), st: JSON.parse(txt) });
+  } catch {}
+}
+/* SIGN IN button (page → {cmd:'oilLogin'}): runs `03_satellite_sar.py --login` and relays its lines (the
+   Copernicus device link with the code) as {t:'oillogin'}. The account is created and signed in by the owner. */
+async function oilLogin() {
+  if (OIL.login) return;
+  OIL.py = OIL.py || await oilPython();
+  if (!OIL.py) { out({ t: 'oillogin', line: 'Python 3.10+ not found', done: true, ok: false }); return; }
+  const { spawn } = await import('node:child_process');
+  const p = spawn(OIL.py, ['03_satellite_sar.py', '--login'], { cwd: OIL.dir, windowsHide: true, env: { ...process.env, PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8' } });
+  OIL.login = p; let buf = '';
+  const on = (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (l && !/WARNING|DEBUG/.test(l)) out({ t: 'oillogin', line: l.slice(0, 400) }); } };
+  p.stdout.on('data', on); p.stderr.on('data', (d) => { if (/Error|LOGIN/.test(String(d))) on(d); });
+  p.on('exit', (code) => { OIL.login = null; out({ t: 'oillogin', done: true, ok: code === 0 }); setTimeout(() => oilEmit(true), 90e3); });
+  setTimeout(() => { try { p.kill(); } catch {} }, 6 * 60e3);
+}
+function startOil() {
+  if (CFG.oil === false) { status('Oil model (Python)', 'off', 'turned off in config.json'); return; }
+  setTimeout(oilSpawn, 15000);
+  setInterval(oilEmit, 60000); setTimeout(() => oilEmit(true), 20000);
+  const stop = () => { try { OIL.proc?.kill(); } catch {} };
+  process.on('exit', stop); process.on('SIGTERM', () => { stop(); process.exit(0); }); process.on('SIGINT', () => { stop(); process.exit(0); });
+}
+
 /* ---------- FLUJOS MECÁNICOS (ingeniería inversa de las notas de Nomura Cross-Asset) ----------
    1) ETF apalancados: reequilibrio al cierre = AUM · (L−1) · rentabilidad del ETF en el día  (≡ AUM · L(L−1) · r subyacente)
    2) Gamma de los dealers en opciones del S&P 500 con la cadena retrasada 15 min de Cboe (gratuita) */
@@ -2615,6 +3415,7 @@ function startEarnings() {
         const j = await getJSON(`https://api.nasdaq.com/api/calendar/earnings?date=${day}`, { headers: NASDAQ_H });
         for (const r of j?.data?.rows || []) {
           const mc = +String(r.marketCap || '').replace(/[$,]/g, '') || 0;
+          if (mc >= 1e9 && r.symbol) { const k = String(r.symbol).replace(/[./]/, '-'), a = (SW.earn.get(k) || []).filter((x) => x.d !== day); a.push({ d: day, tm: String(r.time || '').replace('time-', '').replace('not-supplied', '') }); SW.earn.set(k, a.slice(-6)); }
           if (mc < 2e10 && !FOCUS_ALL.has(r.symbol)) continue;
           rows.push({ d: day, tk: r.symbol, name: String(r.name || '').replace(/,? (Inc|Corporation|Corp|plc|Ltd|Limited|Company|Co)\.?$/, '').slice(0, 30), mc: Math.round(mc / 1e9), time: String(r.time || '').replace('time-', ''), est: r.epsForecast || '', n: +r.noOfEsts || 0, ly: r.lastYearEPS || '', eps: r.eps || '', sur: r.surprise || '', fq: r.fiscalQuarterEnding || '' });
         }
@@ -2743,10 +3544,10 @@ else {
     for (const l of lines) { try { const o = JSON.parse(l); if (o.t === 'news') recent.push({ ...o, tk: tokens(o.title || '') }); out({ ...o, old: true, replay: true }); } catch {} }
   } catch {}
   startHyperliquid(); startPolymarket(); startFeeds(); startTelegram(); startGdelt(); startFirms(); startAis(); startUsgs();
-  startMacro(); startNowcasts(); startPmHistory(); startMarket(); startCryptoFlow(); startChain(); startCmdty();
+  startMacro(); startNowcasts(); startPmHistory(); startMarket(); startCryptoFlow(); startChain(); startCmdty(); startG10(); startBanks(); startOil(); startSwu(); startOpt();
   setTimeout(hlUniverse, 8000); setInterval(hlUniverse, 5 * 60000);
   setInterval(scan, 60000); setTimeout(scan, 25000);
   detectOllama().then(aiLoop);
-  { const k = (x) => (x ? 'key ✓' : 'no key'); status('SOKO (Groq)', CFG.groqKey ? 'ok' : 'off', CFG.groqKey ? 'key ✓ · model ' + (CFG.groqModel || 'automatic') : 'add the free Groq key in Sources'); }
+  { const k = (x) => (x ? 'key ✓' : 'no key'); status('SOKO (Gemini)', CFG.geminiKey ? 'ok' : 'off', CFG.geminiKey ? 'key ✓ · model ' + (CFG.geminiModel || LLMP.gemini[3]) : 'add the free Gemini key (aistudio.google.com/apikey) in Sources'); }
 }
 process.stdin.on('end', () => process.exit(0));

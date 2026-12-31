@@ -1,0 +1,16 @@
+id = "HB45_muni_summer_reinvestment"
+title = "Muni summer reinvestment: municipal bonds outperform Treasuries in June-July, when coupons and redemptions must be reinvested"
+hypothesis = """A large share of the year's municipal coupons and principal is paid on 1 June and 1 July (and again around
+1 December/January). Muni funds, separately managed accounts and retail ladders must reinvest that cash in a market where new
+issuance does not keep pace, so muni yields fall relative to Treasuries in those months."""
+payer = """Muni investors who must reinvest contractual cash flows on a fixed date and pay up for scarce supply; issuers
+benefit. Forced, narrow, two windows a year. Registered 26 Dec 2026 before downloading muni prices."""
+data = ["yahoo VWITX (Vanguard Intermediate-Term Tax-Exempt, daily since the 1990s), MUB (2007+), IEF (2002+)"]
+universe = ["VWITX and MUB hedged with IEF by a rolling 252-day beta (known)"]
+bar = "hold the hedged muni return on every trading day of the window"
+configs = "fund {VWITX, MUB} x window {June-July, June-July plus December-January} = 4"
+costs = "2 bp per unit of change"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the position"
+kill = "rejected if the gate fails, or if the first and second halves of the sample disagree in sign"
+registered = "2026-12-26"

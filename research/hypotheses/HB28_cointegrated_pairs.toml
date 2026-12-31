@@ -1,0 +1,18 @@
+id = "HB28_cointegrated_pairs"
+title = "Cointegrated pairs with an economic link: trade the z-score of the spread back to its mean"
+hypothesis = """Two assets driven by the same economic factor (same commodity exposure, same currency union, same rate
+curve) cannot drift apart for long: when the spread between them (log price A minus hedge ratio times log price B) moves
+far from its recent mean, flows that hit one market first (country fund flows, sector rotation, liquidity shocks) are later
+undone. Short the rich leg and buy the cheap leg when the z-score of the spread passes an entry level; exit at the mean."""
+payer = """Liquidity demanders whose flows push one of two economically linked assets away from the other (fund
+redemptions in one country, ETF flows), paying the investor who supplies the other side (Gatev, Goetzmann and Rouwenhorst
+2006). Pairs chosen by economic link only, before any data look, on 26 Dec 2026."""
+data = ["yahoo_daily adjusted closes 2001-2026"]
+universe = ["EWA/EWC (commodity exporters), EWG/EWQ (core euro), EWI/EWP (euro periphery), EWH/EWS (Asian financial hubs), EWY/EWT (Asian tech exporters), XLU/XLP (defensives), GLD/SLV (precious metals), LQD/IEF (investment-grade credit vs Treasuries)"]
+bar = "1d close; each month re-estimate the hedge ratio by OLS on the last 252 days of log prices (and an Engle-Granger ADF test); daily z = (spread - 60-day mean) / 60-day sd with that month's hedge ratio; enter at |z| > entry, exit when z crosses 0, stop at |z| > 4 or after 20 days; position from the next day"
+configs = "entry {1.5, 2.0} x cointegration filter {required (ADF t < -3.34 at formation), not required} = 4; book = equal weight of the 8 pairs"
+costs = "2 bp per unit of change per leg"
+benchmark = "the house signed-exposure benchmark (per-pair dollar-neutral spread; average exposure x spread return)"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of each pair's position"
+kill = "rejected if the gate fails, or if 2003-2014 and 2015-2025 disagree in sign"
+registered = "2026-12-26"

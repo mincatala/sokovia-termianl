@@ -1,0 +1,20 @@
+id = "HB12_treasury_month_end"
+title = "Treasury month-end effect: long TLT or IEF over the last trading days of each month"
+hypothesis = """Long Treasury ETFs earn more over the last few trading days of each month than on other days. Hold TLT
+(or IEF) from the close N+1 trading days before month end to the close of the last trading day, flat otherwise; the
+calendar is known in advance so trades are at the close (MOC). Net of 2 bp per trade, the excess over an
+exposure-matched buy-and-hold is positive."""
+payer = """Passive bond funds and liability-driven investors tracking month-end index rebalances: the Bloomberg US
+Aggregate and Treasury indices add new issues and extend duration on the last business day, so index funds and
+benchmarked managers buy duration into month end regardless of price; pension rebalancing adds to it. Documented
+in the literature (end-of-month Treasury returns). Scan 25 Dec 2026: IEF last 3 days +8.4/+6.8/+8.5 bp a day vs
++2.2/+0.4/−0.7 bp otherwise in 1993-2008, 2009-2017, 2018-2025 (t 3.1, 2.7, 3.6); TLT t 2.9, 2.6, 2.6."""
+data = ["yahoo_daily adjusted closes, TLT and IEF, 2002-2026"]
+universe = ["TLT", "IEF"]
+bar = "1d closes"
+configs = "{TLT, IEF} x {last 3, last 5 trading days} = 4"
+costs = "2 bp per unit of change"
+benchmark = "exposure-matched buy-and-hold (minus average past exposure x close-to-close return)"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the calendar flag"
+kill = "rejected if the gate fails"
+registered = "2026-12-25"

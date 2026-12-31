@@ -1,0 +1,98 @@
+{
+ "hid": "HB46_muni_month_end_hedged",
+ "title": "Muni month-end extension: municipal bonds outperform Treasuries in the last days of the month",
+ "run": "2026-12-26T09:17:11+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-21 21:00:00",
+ "chosen": [
+  [
+   "2012-07-12 21:00:00",
+   "VWITX_last3",
+   0.118662
+  ],
+  [
+   "2015-03-23 21:00:00",
+   "VWITX_last3",
+   0.132762
+  ],
+  [
+   "2017-11-24 21:00:00",
+   "VWITX_last3",
+   0.128177
+  ],
+  [
+   "2020-08-04 21:00:00",
+   "VWITX_last3",
+   0.123312
+  ],
+  [
+   "2023-04-12 21:00:00",
+   "VWITX_last3",
+   0.12196
+  ]
+ ],
+ "best_cfg": "VWITX_last3",
+ "oos": {
+  "sharpe_ann": 2.058596,
+  "ret_ann": 0.021346,
+  "vol_ann": 0.010369,
+  "sortino_ann": 3.50754,
+  "max_dd": -0.016288,
+  "turnover_ann": 24.0,
+  "hit": 0.627329,
+  "exposure": 0.142857,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 8.102421,
+  "T": 3381
+ },
+ "dsr": {
+  "dsr": 0.999636,
+  "sr": 0.129679,
+  "sr0": 0.078067,
+  "n_trials": 4,
+  "T": 3381,
+  "skew": 2.340102,
+  "kurt": 22.902072
+ },
+ "pbo": {
+  "pbo": 0.0,
+  "n_comb": 2000,
+  "logit_median": 1.386294
+ },
+ "subperiods_sharpe": [
+  2.672855,
+  1.342388,
+  2.160988
+ ],
+ "boot_p": 0.000999,
+ "placebo": {
+  "obs": 0.125494,
+  "p": 0.003322,
+  "null_mean": -0.033138,
+  "null_p95": 0.024651
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 1.992152,
+  "ret_ann": 0.0231,
+  "vol_ann": 0.011595,
+  "sortino_ann": 3.204333,
+  "max_dd": -0.024002,
+  "turnover_ann": 24.018349,
+  "hit": 0.609988,
+  "exposure": 0.142881,
+  "cost_ann": 0.004804,
+  "carry_ann": 0.0,
+  "nw_t": 10.572681,
+  "T": 5886
+ },
+ "notes": "VWITX/MUB hedged with IEF beta; last k trading days of each month.",
+ "holdout": {
+  "sharpe_ann": 2.449823,
+  "T": 251,
+  "from": "2025-12-21 21:00:00"
+ },
+ "status": "artifact_not_promoted",
+ "why": "Gate passed on VWITX only, and it is a data artifact: Vanguard bond funds accrue income daily but Yahoo books the whole month's dividend (about 28 bp) on the last trading day, so a 3-day holder appears to earn a month of income. VWITX unhedged earns +10 bp/day on the last 3 days vs -0.1 bp on other days. The tradable ETF (MUB) shows +0.5 bp/day. Not tradable either (mutual fund, frequent-trading limits). Not promoted. []"
+}

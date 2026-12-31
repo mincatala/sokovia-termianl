@@ -1,0 +1,17 @@
+id = "HB53_fomc_window_bunds"
+title = "FOMC window spills into Bunds: euro AAA yields fall around FOMC meetings"
+hypothesis = """HB49 and the failure of the same window around ECB meetings (HB52) point to a Fed-specific channel: Fed
+communication revises the global long-run rate path. If so, euro-area yields should also fall in the FOMC window, which
+would make the trade available in Bund futures on Eurex. Hold euro AAA 5y or 10y duration only on days t-1, t, t+1 (or t,
+t+1) around scheduled FOMC meetings (the 14:00 ET decision is after the European close, so day t+1 carries the reaction)."""
+payer = """The same investors who pay the FOMC-uncertainty premium, through global term-premium co-movement. Registered
+26 Dec 2026 after HB49-HB52, before looking at euro yields around FOMC meetings."""
+data = ["ECB AAA par yields 5y/10y daily 2004-2026; fomc_scheduled.csv"]
+universe = ["euro AAA 5-year (duration 4.7) and 10-year (duration 9), r = -D x dy"]
+bar = "meeting day t (US). Window A: days t-1, t, t+1. Window C: days t+1 only (first European close after the decision) and t"
+configs = "{5y, 10y} x {window A (t-1..t+1), window C (t, t+1)} = 4"
+costs = "1 bp per unit of change"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the position"
+kill = "rejected if the gate fails, or if 2004-2014 and 2015-2025 disagree in sign"
+registered = "2026-12-26"
