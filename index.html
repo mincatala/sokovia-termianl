@@ -3903,8 +3903,13 @@ function gcFit(cv,H){const z=GZ(cv.parentElement),dpr=(devicePixelRatio||1)*z,pr
   // whole device pixels in size and position: at 125 % / 150 % the box is often x.5 px wide or starts at x.75 and the browser would resample (blur) the bitmap
   const fit=v=>{let k=Math.max(1,Math.floor(v));for(let i=0;i<64&&k>1;i++,k--){const c=k/dpr*64;if(Math.abs(c-Math.round(c))<1e-6)return k}return Math.max(1,Math.floor(v))};// layout works in 1/64 px: pick sizes it can hold exactly
   const cw=fit(pr.width*dpr),ch=fit(Hc*dpr+.5),W=cw/dpr,Hh=ch/dpr;cv.style.width=W+'px';cv.style.height=Hh+'px';
-  const r=cv.getBoundingClientRect(),sh=cv._sh||[0,0],l0=(r.left/z-sh[0])*dpr,t0=(r.top/z-sh[1])*dpr,nx=(Math.round(l0)-l0)/dpr,ny=(Math.round(t0)-t0)/dpr;if(Math.abs(nx-sh[0])>1e-3||Math.abs(ny-sh[1])>1e-3){cv._sh=[nx,ny];cv.style.transform=nx||ny?`translate(${nx}px,${ny}px)`:''}
-  if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch}return{W,H:Hh,kx:dpr,ky:dpr}}
+  if(!cv._dp){const r=cv.getBoundingClientRect(),sh=cv._sh||[0,0],l0=(r.left/z-sh[0])*dpr,t0=(r.top/z-sh[1])*dpr,nx=(Math.round(l0)-l0)/dpr,ny=(Math.round(t0)-t0)/dpr;if(Math.abs(nx-sh[0])>1e-3||Math.abs(ny-sh[1])>1e-3){cv._sh=[nx,ny];cv.style.transform=nx||ny?`translate(${nx}px,${ny}px)`:''}}
+  // v68: the browser's own device-pixel size of the box (ResizeObserver devicePixelContentBox). It knows offsets the page cannot see
+  // (the artifact runs in an iframe inside the Claude app, whose position can be fractional and moves when the app re-lays out),
+  // so a bitmap of exactly that size is shown 1:1 instead of being resampled, which looked like «focus, refocus».
+  gcDPO(cv);const dp=cv._dp;let bw=cw,bh=ch,kx=dpr,ky=dpr;if(dp&&dp[0]>0&&dp[1]>0&&dp[0]/W>dpr-.05&&dp[0]/W<5&&Math.abs(dp[0]/W-dp[1]/Hh)<.05){/* trusted when it matches or exceeds the reported ratio (an emulated screen reports CSS pixels here) */bw=dp[0];bh=dp[1];kx=bw/W;ky=bh/Hh;if(cv.style.transform){cv._sh=[0,0];cv.style.transform=''}}
+  if(cv.width!==bw||cv.height!==bh){cv.width=bw;cv.height=bh}return{W,H:Hh,kx,ky}}
+function gcDPO(cv){if(cv._ro||typeof ResizeObserver==='undefined')return;try{cv._ro=new ResizeObserver(es=>{for(const e of es){const d=e.devicePixelContentBoxSize?.[0];if(!d)continue;const v=[Math.round(d.inlineSize),Math.round(d.blockSize)];if(!cv._dp||v[0]!==cv._dp[0]||v[1]!==cv._dp[1]){cv._dp=v;if(!$('#v-studio')?.hidden)(cv.id==='gc-ov'?crossSoon:gcDrawSoon)()}}});cv._ro.observe(cv,{box:'device-pixel-content-box'})}catch(e){cv._ro=1}}
 // TradingView candle widths in device pixels: up to 3 px per bar a line (wick only), 3–8 px body = bar − 1 px, wider ≈ 80 % with a ≥ 2 px gap (capped);
 // (body − wick) is even so the wick sits dead centre; wick 1 device px (2 at dpr ≥ 2); a 1 px darker border on bodies ≥ 3 px
 function gcBodyW(sp,dpr){const wd=dpr>=2?2:1,px=sp*dpr,g1=Math.max(1,Math.round(dpr));let bw=sp<=3?wd:sp<=8?Math.floor(px)-g1:Math.min(Math.floor(px*.8),Math.floor(px)-2*g1,40*wd);bw=Math.max(wd,bw);if((bw-wd)%2)bw--;return{bw:Math.max(wd,bw),wd}}
