@@ -392,3 +392,4 @@
 {"hid": "H64_tsmom_drawdown", "run": "2026-12-31T08:20:00+00:00", "cfg": "6 mechanisms", "sr": 0.62, "T": 6}
 {"hid": "H65_regime_switch", "run": "2026-12-31T08:35:00+00:00", "cfg": "5 regime variants", "sr": 0.51, "T": 5}
 {"hid": "H66_sector_rotation", "run": "2026-12-31T08:50:00+00:00", "cfg": "K 3/5 x composite/momentum", "sr": 0.47, "T": 4}
+{"hid": "H67_hoa_cycle_rotation", "run": "2026-12-31T09:10:00+00:00", "cfg": "L 63/126", "sr": 0.68, "T": 2}
