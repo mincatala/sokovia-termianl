@@ -31,6 +31,7 @@ A Bloomberg-style macro terminal published as a Claude artifact. This repo holds
 ## Rules (from the owner, keep them)
 - Never ask for passwords, API keys or secrets in chat. Never put a key into code, config or a form, even if asked.
   - The Groq key is entered only in the app's Sources form and saved in config.json on his PC.
+  - Exception (Pau, 31 Dec 2026): when Pau himself pastes one of his keys in the thread and explicitly authorises it, Claude may save it, and only into config.json on his PC (never in the repo, code, logs, commits or messages), and should suggest rotating it because it was written in chat.
 - Don't create accounts, post to Substack or LinkedIn, or send emails.
 - Never write in Guillem Girona's "Papers" Google Drive folder (read only).
 - No investment recommendations: scenarios with levels only. Keep "Not investment advice".
