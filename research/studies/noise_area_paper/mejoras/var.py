@@ -2,12 +2,12 @@ import numpy as np,pandas as pd,sys
 sys.path.insert(0,'/tmp/pp');import bt
 A=bt.A;d=bt.d
 c=d.X.dropna();ma=c.rolling(50).mean().reindex(d.index).ffill().shift();up=(d.prev>ma).reindex(A.index).values
-def trades(look=14,k=1.0,side='L',stop='vwap',maxent=99,filt=None):
+def trades(look=14,k=1.0,side='L',stop='vwap',maxent=99,filt=None,px='P'):
   a=A;U={};D={}
   for m in range(30,390,30):
     s=str(m);sc=(a['C'+s]/a.O-1).abs().dropna().rolling(look).mean().reindex(a.index).ffill().shift()
     U[m]=(np.maximum(a.O,a.prev)*(1+k*sc)).values;D[m]=(np.minimum(a.O,a.prev)*(1-k*sc)).values
-  cols={m:(a['C'+str(m)].values,a['V'+str(m)].values,a['P'+str(m)].values) for m in range(30,390,30)}
+  cols={m:(a['C'+str(m)].values,a['V'+str(m)].values,a[px+str(m)].values) for m in range(30,390,30)}
   log=[]
   for i,(dt,w,E) in enumerate(zip(a.index,a.w.values,a.E.values)):
     if w<=0:continue

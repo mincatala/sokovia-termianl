@@ -1,0 +1,23 @@
+import pandas as pd,numpy as np,matplotlib;matplotlib.use('Agg');import matplotlib.pyplot as plt,matplotlib.dates as md
+y=pd.read_pickle('y.pkl');rl=pd.read_pickle('rl.pkl')
+fig=plt.figure(figsize=(11.5,9));gs=fig.add_gridspec(3,2,height_ratios=[1.3,1,1],width_ratios=[2.2,1],hspace=.45,wspace=.25,left=.07,right=.97,top=.86,bottom=.07)
+fig.text(.07,.95,'SOKOVIA   /   NASDAQ-100 CFD   •   LARGOS + CORTOS A MEDIO PESO, 2x',color='#08786d',size=11,weight='bold')
+fig.text(.07,.905,'El riesgo principal es el estancamiento: 3,7 años sin nuevo máximo en 2015–2018',size=16,weight='bold',color='#142e49')
+ax=fig.add_subplot(gs[0,:]);bx=fig.add_subplot(gs[1,:],sharex=ax);cx=fig.add_subplot(gs[2,0]);dx=fig.add_subplot(gs[2,1])
+for a in (ax,bx,cx,dx):a.spines[:].set_visible(False);a.tick_params(length=0,pad=5);a.grid(axis='y',color='#e0e6ea')
+for n,r,c in [('Base',rl,'#364c65'),('Largos + cortos ½',y,'#008371')]:
+  e=(1+r).cumprod();ax.plot(e.index,(e/e.cummax()-1)*100,color=c,lw=1.3,label=n)
+  s=r.rolling(252).apply(lambda v:np.sqrt(252)*v.mean()/v.std());bx.plot(s.index,s,color=c,lw=1.3)
+for a,b,t in [('2015-03-26','2018-12-26','937 sesiones'),('2023-08-30','2024-03-05','127'),('2021-07-27','2022-01-07','114'),('2024-07-24','2025-01-07','113')]:
+  ax.axvspan(pd.Timestamp(a),pd.Timestamp(b),color='#f4e3d7',zorder=0);ax.text(pd.Timestamp(a),-19.5,t,size=8.5,color='#8a4a26')
+ax.set_ylim(-21,1);ax.legend(frameon=False,loc='lower center',ncol=2);ax.set_title('Caída desde máximos (%) · en naranja, las 4 fases planas más largas de la combinación',loc='left',size=10.5)
+bx.axhline(0,color='#9aa7b1',lw=.8);bx.set_title('Sharpe de los últimos 12 meses',loc='left',size=10.5)
+bx.xaxis.set_major_locator(md.YearLocator());bx.xaxis.set_major_formatter(md.DateFormatter('%Y'))
+lab=['Vol. baja','Vol. media','Vol. alta','Tendencia\nalcista','Tendencia\nbajista'];b=[.62,.36,1.43,.60,1.22];cmb=[.55,.42,1.76,.56,1.60];x=np.arange(5)
+cx.bar(x-.2,b,.38,color='#364c65',label='Base');cx.bar(x+.2,cmb,.38,color='#008371',label='Largos + cortos ½')
+for i,v in enumerate(cmb):cx.text(i+.2,v+.04,f'{v:.2f}'.replace('.',','),ha='center',size=8.5)
+cx.set_xticks(x,lab,size=9);cx.set_title('Sharpe por régimen (conocido el día antes)',loc='left',size=10.5);cx.legend(frameon=False,fontsize=9)
+c=[1,2,3,4];v=[1.25,.94,.63,.33];dx.plot(c,v,'o-',color='#008371');dx.axhline(0,color='#9aa7b1',lw=.8)
+for a,bb in zip(c,v):dx.text(a,bb+.06,f'{bb:.2f}'.replace('.',','),ha='center',size=8.5)
+dx.set_xticks(c,['1','2','3','4']);dx.set_xlabel('Coste ida y vuelta (puntos NQ)',size=9);dx.set_title('Sharpe según coste',loc='left',size=10.5);dx.set_ylim(0,1.5)
+fig.savefig('/mnt/project-files/vix-ratio/paper-noise-area/estancamiento-y-pruebas.png',dpi=165)
