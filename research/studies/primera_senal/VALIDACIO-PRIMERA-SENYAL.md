@@ -13,10 +13,10 @@ Dades: futuresss (Hugging Face, revisió c9a6359), 1 minut, MNQ/MES/MYM/M2K, 6 m
 | Estrès 2,4 pb | 387 | 63 % | +11,1 pb | 1,05 | | | 0,40 | 3,08 |
 | Només llargs | 310 | 67 % | +13,4 pb | 1,05 | | | 0,70 | |
 | Només curts | 77 | 52 % | +4,7 pb | 0,38 | | | −0,61 | 1,02 |
-- 270 variants (finestra 10–40 sessions, metxa 0,3–0,5, banda ×0,8–1,2, última revisió 11:00/13:00/14:55, sortida 15:29/15:59): totes amb Sharpe > 0, mediana 1,19 (p10 0,91, p90 1,43). En 2025–26, mediana 0,47. Sortir a les 15:29 dona millor resultat (1,33 frente a 1,00), però és una troballa a posteriori.
+- 270 variants (finestra 10–40 sessions, metxa 0,3–0,5, banda ×0,8–1,2, última revisió 11:00/13:00/14:55, sortida 15:29/15:59): totes amb Sharpe > 0, mediana 1,19 (p10 0,91, p90 1,43). En 2025–26, mediana 0,47. Sortir a les 15:29 dona millor resultat (1,33 davant de 1,00), però és una troballa a posteriori.
 - Filtres: sense el filtre dels 4 índexs, 0,81 (−0,32 en 2025–26); sense el filtre de gap, 0,79; sense cap dels dos, 0,39. Els dos filtres aporten.
 - PSR(0) 0,997. DSR amb N = 270: 0,91 si les proves de l'autor tenien una dispersió com la meva graella (0,19); 0,21 si era de 0,5. Bootstrap del Sharpe des de 2019: [0,57; 1,93]; des de 2025: [−0,95; 2,09].
-- És parenta de la Zona de soroll (mateixa idea: sortir del moviment normal a la mateixa hora). Correlació diària 0,41; juntes, a parts iguals de risc, Sharpe 1,57 frente a 1,40 i 1,23 per separat (maig 2019 – jul. 2025).
+- És parenta de la Zona de soroll (mateixa idea: sortir del moviment normal a la mateixa hora). Correlació diària 0,41; juntes, a parts iguals de risc, Sharpe 1,57 davant de 1,40 i 1,23 per separat (maig 2019 – jul. 2025).
 - Pèrdua de força: 2025 −0,21 (stop 1 %), 2026 +2,48 en 17 operacions.
 
 ## 3. S&P 500 (MES, mateixa regla)
