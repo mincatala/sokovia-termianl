@@ -390,3 +390,4 @@
 {"hid": "H62_hype_fair_value", "run": "2026-12-31T00:00:00+00:00", "cfg": "24-variant grid", "sr": 1.55, "T": 24}
 {"hid": "H63_tsmom_hl39", "run": "2026-12-31T07:40:00+00:00", "cfg": "5 lookbacks x 2 freqs", "sr": 0.32, "T": 10}
 {"hid": "H64_tsmom_drawdown", "run": "2026-12-31T08:20:00+00:00", "cfg": "6 mechanisms", "sr": 0.62, "T": 6}
+{"hid": "H65_regime_switch", "run": "2026-12-31T08:35:00+00:00", "cfg": "5 regime variants", "sr": 0.51, "T": 5}
