@@ -1,0 +1,82 @@
+{
+ "Taker/taker (crecimiento activo) \u00b7 largos": {
+  "final": 1943,
+  "anual": 6.6,
+  "sharpe": 0.85,
+  "s1523": 0.9,
+  "s2425": 0.62,
+  "dd": -8.7,
+  "costes": 499,
+  "rt_bp": 2.4
+ },
+ "Taker/taker (crecimiento activo) \u00b7 L+S\u00bd": {
+  "final": 2415,
+  "anual": 8.8,
+  "sharpe": 0.97,
+  "s1523": 1.03,
+  "s2425": 0.64,
+  "dd": -12.0,
+  "costes": 837,
+  "rt_bp": 2.4
+ },
+ "Maker entrada / taker salida \u00b7 largos": {
+  "final": 2134,
+  "anual": 7.5,
+  "sharpe": 0.96,
+  "s1523": 1.02,
+  "s2425": 0.71,
+  "dd": -8.3,
+  "costes": 395,
+  "rt_bp": 1.8
+ },
+ "Maker entrada / taker salida \u00b7 L+S\u00bd": {
+  "final": 2775,
+  "anual": 10.3,
+  "sharpe": 1.11,
+  "s1523": 1.18,
+  "s2425": 0.77,
+  "dd": -10.2,
+  "costes": 683,
+  "rt_bp": 1.8
+ },
+ "Maker/maker \u00b7 largos": {
+  "final": 2344,
+  "anual": 8.5,
+  "sharpe": 1.08,
+  "s1523": 1.14,
+  "s2425": 0.8,
+  "dd": -7.8,
+  "costes": 278,
+  "rt_bp": 1.2
+ },
+ "Maker/maker \u00b7 L+S\u00bd": {
+  "final": 3190,
+  "anual": 11.8,
+  "sharpe": 1.26,
+  "s1523": 1.33,
+  "s2425": 0.9,
+  "dd": -8.4,
+  "costes": 495,
+  "rt_bp": 1.2
+ },
+ "Sin modo crecimiento (taker 0,09 %) \u00b7 largos": {
+  "final": 154,
+  "anual": -16.4,
+  "sharpe": -2.12,
+  "s1523": -2.2,
+  "s2425": -1.77,
+  "dd": -84.7,
+  "costes": 1209,
+  "rt_bp": 18.6
+ },
+ "Sin modo crecimiento (taker 0,09 %) \u00b7 L+S\u00bd": {
+  "final": 57,
+  "anual": -24.1,
+  "sharpe": -2.81,
+  "s1523": -2.84,
+  "s2425": -2.69,
+  "dd": -94.4,
+  "costes": 1264,
+  "rt_bp": 18.6
+ }
+}
