@@ -1,0 +1,19 @@
+id = "HB49_fomc_window_duration"
+title = "FOMC window: long-term Treasury yields fall in the days around scheduled FOMC meetings; hold duration only in those windows"
+hypothesis = """Hillenbrand (The Fed and the Secular Decline in Interest Rates) finds that the secular fall in long-term US
+yields since 1980 happened almost entirely in narrow windows around FOMC meetings: Fed communication repeatedly led
+markets to revise down their long-run rate path. If markets still systematically over-price the long-run path before a
+meeting, holding 10y or 30y duration only in a short window around each scheduled meeting earns a positive excess return
+over holding it on random days."""
+payer = """Investors who price long-run rates above what Fed communication later validates (a recurring revision), and
+hedgers who keep short duration into the meeting. Macro, cross-asset relevant (bond ETFs/futures), 8 windows a year.
+Registered 26 Dec 2026 before looking at yields around meetings."""
+data = ["FRED DGS10, DGS30 daily 1990-2026; scheduled FOMC dates 1989-2026 (fomc_scheduled.csv: Hillenbrand-style list on GitHub plus Polymarket for Sep-Dec 2026)"]
+universe = ["10-year (duration 8) and 30-year (duration 17) constant-maturity returns, r = -D x dy (traded through ZN/IEF and ZB/TLT)"]
+bar = "meeting day t (announcement 14:00 ET, before the close). Window A: days t-1, t, t+1 (close of t-2 to close of t+1). Window B: days t, t+1"
+configs = "{10y, 30y} x {window A, window B} = 4"
+costs = "1 bp per unit of change"
+benchmark = "the house signed-exposure benchmark (long duration on average days)"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the position"
+kill = "rejected if the gate fails, or if 1990-2007 and 2008-2025 disagree in sign"
+registered = "2026-12-26"

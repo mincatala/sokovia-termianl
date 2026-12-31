@@ -1,0 +1,13 @@
+{
+  "name": "E2 SPY daily · TCN on price/volume",
+  "family": "edgelab-spy",
+  "thesis": "Equity index returns carry a small, regime-dependent premium: vol-control and risk-parity funds de-lever after vol spikes (short-term reversal pays liquidity providers), CTAs extend medium-term trends. Payers: forced de-leveraging and rebalancing flows.",
+  "data": {"kind": "ohlcv", "path": "$SOKO_DB/hist/yahoo_daily.parquet", "symbol": "SPY", "freq": "1D", "start": "1994-01-01"},
+  "features": {"windows": [1, 5, 21, 63], "vol_window": 21, "z_window": 252, "seq_len": 32},
+  "labels": {"pt_mult": 1.5, "sl_mult": 1.5, "max_h": 10, "dynamic_h": true},
+  "split": {"scheme": "cpcv", "n_groups": 6, "k_test": 2, "embargo_frac": 0.01},
+  "model": {"kind": "nn", "epochs": 40, "patience": 6},
+  "costs": {"taker_bps": 0.3, "maker_bps": 0.0, "spread_bps": 0.5, "spread_vol_k": 0.02, "slip_k": 0.05, "funding_bps_bar": 0.0},
+  "sizing": {"capital": 1000000, "vol_target": 0.10, "kelly_frac": 0.25, "max_leverage": 2.0, "dd_stop": 0.20, "dd_cool": 21},
+  "seed": 7
+}

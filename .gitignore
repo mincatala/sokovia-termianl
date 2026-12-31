@@ -6,3 +6,4 @@ __pycache__/
 .terminal-geomacro/
 *.parquet
 .pytest_cache/
+research/fxagent/out/*.ndjson

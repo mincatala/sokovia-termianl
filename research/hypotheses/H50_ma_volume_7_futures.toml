@@ -1,0 +1,12 @@
+id = "H50_ma_volume_7_futures"
+title = "Moving-average trend systems with a volume filter on seven commodity futures"
+hypothesis = """Signals at each daily close, held from the next close (one-day lag), 10 % vol target per market (60-day vol,
+cap 3x), equal weight, 11 bp per unit turnover. Five trend rules: EMA 10/50, 20/100 and 50/200 crossovers (long when
+fast > slow, short when below), price vs SMA 50 and price vs SMA 200. Each with and without a volume filter: hold the
+position only while 20-day average volume > 100-day average volume (participation rising), else flat. 10 configs.
+Beats equal-risk buy and hold."""
+rationale = "Pau, 30 Dec: capture trend with moving averages and confirm with volume. Classic CTA rules; volume confirmation is a common practitioner filter, weak in literature."
+caveat = "Yahoo continuous futures volume is front-month volume and falls into each roll; returns in roll windows are zeroed."
+split = "2001-2024 research, holdout 2025-01-01..2026-12-30 once on the config chosen on 2001-2024"
+decision = "docs/RESEARCH.md gate (DSR >= 0.70)"
+registered = "2026-12-30"

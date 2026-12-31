@@ -1,0 +1,18 @@
+id = "HB17_pension_rebalance_month_end"
+title = "Month-end pension rebalancing: trade US equities against the month's stock-bond gap over the last business days"
+hypothesis = """Pension funds, target-date and balanced funds hold fixed stock/bond weights and rebalance at month end. When
+equities have beaten Treasuries month to date, they sell equities into month end; when equities lagged, they buy. Taking
+SPY with sign -sign(SPY month-to-date return - Treasury ETF month-to-date return), both measured at the close of business
+day -4, and holding over the last 2 or 3 business days, earns a positive return net of costs."""
+payer = """Mechanical calendar rebalancers (defined-benefit pensions, target-date and 60/40 funds) that trade a known
+direction at a known time, regardless of price (Harvey, Mazzoleni and Melone 2025). Scan 25 Dec 2026, last 3 days, sign
+on SPY minus TLT: Sharpe 0.73 in 2003-2013 and 0.53 in 2014-2025; with IEF 0.55 and 0.45. Calendar 2026 not looked at."""
+data = ["yahoo_daily: SPY, TLT, IEF adjusted closes 2002-2026"]
+universe = ["SPY (implementable with ES futures)"]
+bar = "1d close; signal at the close of business day -4"
+configs = "bond leg {TLT, IEF} x window {last 2, last 3 business days} = 4"
+costs = "1 bp per unit of change"
+benchmark = "the house signed-exposure benchmark (average past signed exposure x the daily return)"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days (calendar 2026); placebo = circular shift of the monthly signal"
+kill = "rejected if the gate fails"
+registered = "2026-12-25"

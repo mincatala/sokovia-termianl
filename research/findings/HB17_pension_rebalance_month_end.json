@@ -1,0 +1,96 @@
+{
+ "hid": "HB17_pension_rebalance_month_end",
+ "title": "Month-end pension rebalancing: trade US equities against the month's stock-bond gap over the last business days",
+ "run": "2026-12-25T22:36:40+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2011-12-05 21:00:00",
+   "TLT_last3",
+   0.027255
+  ],
+  [
+   "2014-09-26 21:00:00",
+   "TLT_last3",
+   0.029215
+  ],
+  [
+   "2017-07-19 21:00:00",
+   "TLT_last3",
+   0.032576
+  ],
+  [
+   "2020-05-11 21:00:00",
+   "TLT_last3",
+   0.028892
+  ],
+  [
+   "2023-03-02 21:00:00",
+   "TLT_last3",
+   0.029436
+  ]
+ ],
+ "best_cfg": "TLT_last3",
+ "oos": {
+  "sharpe_ann": 0.447664,
+  "ret_ann": 0.02525,
+  "vol_ann": 0.056404,
+  "sortino_ann": 0.468255,
+  "max_dd": -0.143066,
+  "turnover_ann": 23.959253,
+  "hit": 0.555556,
+  "exposure": 0.142615,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 1.839028,
+  "T": 3534
+ },
+ "dsr": {
+  "dsr": 0.733292,
+  "sr": 0.0282,
+  "sr0": 0.017702,
+  "n_trials": 4,
+  "T": 3534,
+  "skew": 0.134494,
+  "kurt": 39.594495
+ },
+ "pbo": {
+  "pbo": 0.5995,
+  "n_comb": 2000,
+  "logit_median": -0.405465
+ },
+ "subperiods_sharpe": [
+  0.489209,
+  0.369058,
+  0.496753
+ ],
+ "boot_p": 0.034965,
+ "placebo": {
+  "obs": 0.030212,
+  "p": 0.003322,
+  "null_mean": -0.002222,
+  "null_p95": 0.016985
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.479608,
+  "ret_ann": 0.030917,
+  "vol_ann": 0.064463,
+  "sortino_ann": 0.493705,
+  "max_dd": -0.143066,
+  "turnover_ann": 23.96873,
+  "hit": 0.561644,
+  "exposure": 0.142671,
+  "cost_ann": 0.002397,
+  "carry_ann": 0.0,
+  "nw_t": 2.636987,
+  "T": 6140
+ },
+ "notes": "Yahoo adjusted closes; signal at the close of business day -4; 2026 is the unseen holdout.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.73 < 0.95",
+  "PBO 0.60 > 0.3"
+ ]
+}

@@ -1,0 +1,14 @@
+id = "H13_polymarket_overround"
+title = "The buckets of a Polymarket release market do not add up to 100 %"
+hypothesis = """The Yes prices of a complete set of buckets must sum to 1. If at the decision they sum to less than 1 minus
+costs, buying every Yes pays $1 for less; if they sum to more than 1 plus costs, buying every No pays n - 1 for less.
+Tested with the last traded 12-hour price, which is not an executable quote, so a pass would still need order-book
+checks."""
+rationale = """Separate order books per bucket (before neg-risk conversion) can drift apart; arbitrageurs may be absent in small markets."""
+configs = "h 24 × cost {0.01, 0.02} per share: 2 configurations; 10 % of bankroll per complete set"
+data = ["pm_macro_markets", "pm_macro_prices"]
+universe = ["every complete bucket event in cpi_mom, cpi_yoy, core_mom, core_yoy, nfp, ur"]
+costs = "1 or 2 cents per share on every leg"
+benchmark = "zero"
+decision = "docs/RESEARCH.md gate, holdout 180 days"
+registered = "2026-12-24"

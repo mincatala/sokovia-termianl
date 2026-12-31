@@ -1,0 +1,35 @@
+id = "SW1_scanner_regime_filter"
+title = "Stock scanner: keep only the signals that fit the terminal's regime (index tape and the macro sector score)"
+hypothesis = """Among the stock scanner's long signals (52-week-high breakout with RS >= 80, earnings/news gap >= 4 % on
+>= 3x volume, tight base in the Minervini trend template) and its short signal (52-week-low breakdown with RS <= 20),
+the ones that fit the regime earn more over the next 10 sessions (next open -> close 10 sessions later) than all
+signals of the same setups. Fit = the index tape allows the side (long: SPY above its 200-day; short: below) and,
+in the macro configs, the stock's sector has a terminal sector score >= 0 for longs (<= 0 for shorts). The sector
+score is the Sectors screen's (sectScore) without valuation, rebuilt point in time: cycle phase (CFNAI-MA3 3-month
+change x core CPI 6-month vs 12-month, lagged 2 months, a change needs 2 months in a row) and Fed stance (fed funds
+6-month change, lagged 1 month), each scored by clip(t/2.5) of the sector's past monthly excess return over SPY in that
+state (expanding window, Newey-West t, >= 12 months), plus the 3-month relative-momentum rank of the sector ETF.
+Book: one cohort a day, equal weight over the day's signals (short side negated), held 10 sessions, the book is the
+average of the open cohorts. PnL = fit book - all-signal book (the filter's value; a day with no fit signal holds cash)."""
+rationale = """Pau's request (26 Dec): fewer, regime-fit candidates. Rationale from the literature, not from our data:
+breakouts and momentum fail in bear markets and after rebounds (Daniel and Moskowitz 2016 momentum crashes; the
+Kullamaegi / O'Neil practice of trading only with the index above its averages), and sector momentum persists
+(Moskowitz and Grinblatt 1999). The payer is the same as the setups' (late trend followers, under-reaction to news);
+the filter only avoids the states where that premium historically reverses."""
+payer = "Same as the setups: under-reaction to earnings news and slow-moving institutional flows; the filter avoids momentum-crash states."
+data = ["S&P 500 point-in-time membership (github.com/fja05680/sp500, historical components)",
+        "Yahoo daily OHLCV, split-adjusted (v8 chart), 2004-2026, for every member Yahoo still serves",
+        "Yahoo search sector for each stock (stocks without one are dropped from the universe)",
+        "yahoo_daily: SPY and the SPDR sector ETFs; FRED CFNAIMA3, CPILFESL, DFF (revised vintages)"]
+universe = ["S&P 500 members on each date, price >= 5, 20-day dollar volume >= 10 M"]
+bar = "1d; signal at the close, enter at the next open, exit at the close 10 sessions later"
+configs = "tape {SPY vs 200-day; SPY vs 200-day and 10-day > rising 20-day (Kullamaegi)} x macro {none; sector score} = 4"
+costs = "25 bp per side on both books, so the difference nets out except on days the fit book is in cash"
+benchmark = "the same book over all signals of the same setups (unfiltered scanner)"
+decision = "docs/RESEARCH.md gate on fit-minus-all; holdout = last 365 days; placebo = circular shift of the daily fit flags"
+contamination = """Seen before registration: the engine's in-sample stats over the last 140 sessions (2,332 stocks, 26 Dec):
+breakouts -1.4 and tight bases -0.9 points vs the average stock over 10 sessions, with SPY above its 200-day on 118 of
+131 days. No stock-level history was loaded before this file. Survivorship: Yahoo has no prices for many delisted
+members, so a pass here is not enough to promote; a rejection is informative because the bias flatters long setups."""
+kill = "rejected if the gate fails; not re-tested before 2027-12 data or a survivorship-free file"
+registered = "2026-12-26"

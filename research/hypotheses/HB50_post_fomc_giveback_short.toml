@@ -1,0 +1,19 @@
+id = "HB50_post_fomc_giveback_short"
+title = "Post-FOMC give-back: short Treasuries on the third trading day after a scheduled FOMC meeting"
+hypothesis = """Yields fall in the window around FOMC meetings (HB49) partly because a risk premium for bearing the meeting's
+uncertainty is paid out; part of the move is temporary. The communication blackout ends at midnight the day after the
+meeting, officials speak from the next day, and the market re-prices the dovish read over the following days. So yields
+rise on the third trading day after the meeting. Found in a scan of the FOMC cycle (26 Dec 2026): day 3 10y +0.56 bp
+(t 1.2) in 1990-2007 and +1.27 bp (t 2.5) in 2008-2025, 2y +0.65 and +1.35 bp; the other days of the cycle do not agree
+across halves. Owner wants short-only bond trades."""
+payer = """Investors who extrapolate the meeting-day move and the dovish first read, and who are re-priced when officials
+speak after the blackout. Registered after the scan, before this backtest."""
+data = ["FRED DGS2, DGS10 daily 1990-2026; fomc_scheduled.csv"]
+universe = ["2-year (duration 1.9) and 10-year (duration 8) constant-maturity returns, r = -D x dy (ZT/ZN or short-duration ETFs)"]
+bar = "meeting day = day 0 (first trading day on or after the meeting date). Short from the close of day 2 to the close of day 3 (or day 4)"
+configs = "{2y, 10y} x {day 3, days 3-4} = 4"
+costs = "1 bp per unit of change"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the position"
+kill = "rejected if the gate fails, or if 1990-2007 and 2008-2025 disagree in sign"
+registered = "2026-12-26"

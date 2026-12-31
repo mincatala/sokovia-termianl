@@ -1,0 +1,20 @@
+id = "HB14_energy_index_roll"
+title = "Front-running the commodity-index roll in energy: long the second contract, short the first, in the first business days of each month"
+hypothesis = """Commodity index funds (S&P GSCI, Bloomberg Commodity) roll their energy positions from the first to the second
+contract on fixed days (5th-9th business day). The front contract cheapens against the second around the start of
+the roll. Holding long C2 / short C1 (log spread) from the close of business day L to the close of business day H
+each month earns a positive return net of costs."""
+payer = """Passive commodity-index investors, who sell the front and buy the next contract on a published schedule
+regardless of price; traders who front-run the roll are paid for supplying that liquidity (documented as
+'front-running the Goldman roll'). Scan 25 Dec 2026 on EIA daily NYMEX contracts 1-2: WTI spread change on business
+day 5 +9.8 bp (t 2.8) in 1990-2007 and +10.1 bp (t 2.8) in 2008-2024; holding BD3->6 +13.8 bp/month (t 3.1) and
++16.7 (t 2.6); RBOB BD3->6 +21.5 / +8.7. Heating oil and natural gas do not show it."""
+data = ["eia_futures: NYMEX contracts 1-2 daily settlements (WTI 1985-2024, RBOB 2005-2024); EIA stopped in 2024"]
+universe = ["WTI crude (CL)", "RBOB gasoline (RB)"]
+bar = "1d settlements; positions only on business days 2-9, when contracts 1 and 2 do not change"
+configs = "window {BD1->5, BD3->6} x markets {WTI, WTI+RBOB equal weight} = 4"
+costs = "1.5 bp per unit of change (calendar spread traded as one instrument, one-leg notional)"
+benchmark = "the house signed-exposure benchmark (minus average past exposure x the daily spread return)"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days of data (to Apr 2024); placebo = circular shift of the monthly flag"
+kill = "rejected if the gate fails"
+registered = "2026-12-25"

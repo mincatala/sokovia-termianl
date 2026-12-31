@@ -1,0 +1,17 @@
+id = "HB58_fomc_window_uncertainty_sized"
+title = "FOMC window sized by bond uncertainty: hold more duration into meetings when the MOVE index is high"
+hypothesis = """If the FOMC-window return is a premium for bearing meeting uncertainty, it should be larger when uncertainty
+is higher before the meeting. Size the window-A long-duration position by the MOVE index at the entry close (close of t-2)
+relative to its trailing 252-day median: larger when bond implied volatility is high, smaller when low. Average size stays
+near 1, so a higher Sharpe than HB49's flat sizing means the premium scales with risk."""
+payer = """Investors who de-risk more into meetings when uncertainty is high, paying a larger premium. Registered 26 Dec
+2026 before looking at window returns by MOVE level."""
+data = ["Yahoo ^MOVE daily 2002-2026; FRED DGS10, DGS30; fomc_scheduled.csv"]
+universe = ["10-year (D 8) and 30-year (D 17) returns, r = -D x dy"]
+bar = "window A (days t-1, t, t+1); size from MOVE at the close of t-2: continuous = MOVE / median (clipped to 0.5-2); binary = 1.5 if MOVE > median else 0.5"
+configs = "{10y, 30y} x {continuous, binary} = 4"
+costs = "1 bp per unit of change"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the position"
+kill = "rejected if the gate fails, or if 2003-2014 and 2015-2025 disagree in sign"
+registered = "2026-12-26"

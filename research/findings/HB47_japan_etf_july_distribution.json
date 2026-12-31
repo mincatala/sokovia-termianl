@@ -1,0 +1,97 @@
+{
+ "hid": "HB47_japan_etf_july_distribution",
+ "title": "Japanese ETF July distribution selling: the Nikkei 225 weakens into the ETFs' 8 and 10 July accounting dates",
+ "run": "2026-12-26T09:22:59+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-26 03:00:00",
+ "chosen": [
+  [
+   "2016-12-27 03:00:00",
+   "k5_D2",
+   0.01257
+  ],
+  [
+   "2018-10-06 03:00:00",
+   "k5_D1",
+   0.020944
+  ],
+  [
+   "2020-08-05 03:00:00",
+   "k5_D1",
+   0.015872
+  ],
+  [
+   "2022-05-27 03:00:00",
+   "k5_D1",
+   0.020505
+  ],
+  [
+   "2024-03-12 03:00:00",
+   "k5_D1",
+   0.018877
+  ]
+ ],
+ "best_cfg": "k5_D1",
+ "oos": {
+  "sharpe_ann": 0.091384,
+  "ret_ann": 0.001854,
+  "vol_ann": 0.020285,
+  "sortino_ann": 0.090879,
+  "max_dd": -0.045602,
+  "turnover_ann": 2.060881,
+  "hit": 0.511111,
+  "exposure": 0.020445,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.269083,
+  "T": 2201
+ },
+ "dsr": {
+  "dsr": 0.217183,
+  "sr": 0.005757,
+  "sr0": 0.022426,
+  "n_trials": 4,
+  "T": 2201,
+  "skew": 0.107108,
+  "kurt": 118.211934
+ },
+ "pbo": {
+  "pbo": 0.2315,
+  "n_comb": 2000,
+  "logit_median": 0.405465
+ },
+ "subperiods_sharpe": [
+  0.278414,
+  -0.245769,
+  0.249876
+ ],
+ "boot_p": 0.414585,
+ "placebo": {
+  "obs": 0.021687,
+  "p": 0.059801,
+  "null_mean": -0.001373,
+  "null_p95": 0.022513
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.344276,
+  "ret_ann": 0.008188,
+  "vol_ann": 0.023784,
+  "sortino_ann": 0.394688,
+  "max_dd": -0.056283,
+  "turnover_ann": 2.062932,
+  "hit": 0.5375,
+  "exposure": 0.020466,
+  "cost_ann": 0.000413,
+  "carry_ann": 0.0,
+  "nw_t": 1.324013,
+  "T": 3909
+ },
+ "notes": "Yahoo ^N225; short into the Japanese ETFs' 8/10 July accounting dates.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.22 < 0.95",
+  "bootstrap p 0.415 > 0.05",
+  "placebo p 0.060 > 0.05"
+ ]
+}

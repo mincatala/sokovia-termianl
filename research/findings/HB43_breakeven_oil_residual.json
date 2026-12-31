@@ -1,0 +1,100 @@
+{
+ "hid": "HB43_breakeven_oil_residual",
+ "title": "Breakeven vs oil: when the 5y breakeven is far from the level oil implies, it reverts; trade TIPS against Treasuries",
+ "run": "2026-12-26T09:13:43+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2013-05-09 21:00:00",
+   "z2.0_w126",
+   0.001218
+  ],
+  [
+   "2015-11-13 21:00:00",
+   "z2.0_w126",
+   -0.005795
+  ],
+  [
+   "2018-05-24 21:00:00",
+   "z2.0_w126",
+   -0.004415
+  ],
+  [
+   "2020-12-02 21:00:00",
+   "z2.0_w126",
+   -0.010877
+  ],
+  [
+   "2023-06-13 21:00:00",
+   "z2.0_w126",
+   -0.006908
+  ]
+ ],
+ "best_cfg": "z2.0_w126",
+ "oos": {
+  "sharpe_ann": -0.203629,
+  "ret_ann": -0.003818,
+  "vol_ann": 0.018749,
+  "sortino_ann": -0.206122,
+  "max_dd": -0.084937,
+  "turnover_ann": 5.790368,
+  "hit": 0.497615,
+  "exposure": 0.197986,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.692622,
+  "T": 3177
+ },
+ "dsr": {
+  "dsr": 0.037168,
+  "sr": -0.012827,
+  "sr0": 0.018667,
+  "n_trials": 4,
+  "T": 3177,
+  "skew": -1.025926,
+  "kurt": 58.917312
+ },
+ "pbo": {
+  "pbo": 0.725,
+  "n_comb": 2000,
+  "logit_median": -1.386294
+ },
+ "subperiods_sharpe": [
+  -0.379226,
+  -0.327779,
+  0.040489
+ ],
+ "boot_p": 0.795205,
+ "placebo": {
+  "obs": -0.006859,
+  "p": 0.581395,
+  "null_mean": -0.00382,
+  "null_p95": 0.018022
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.108876,
+  "ret_ann": -0.002371,
+  "vol_ann": 0.021779,
+  "sortino_ann": -0.116449,
+  "max_dd": -0.117616,
+  "turnover_ann": 5.908025,
+  "hit": 0.505219,
+  "exposure": 0.172768,
+  "cost_ann": 0.000886,
+  "carry_ann": 0.0,
+  "nw_t": -0.420662,
+  "T": 5545
+ },
+ "notes": "T5YIE residual on log WTI (rolling OLS), z vs 252 days; TIP minus IEF beta.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.04 < 0.95",
+  "PBO 0.72 > 0.3",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.795 > 0.05",
+  "placebo p 0.581 > 0.05"
+ ]
+}

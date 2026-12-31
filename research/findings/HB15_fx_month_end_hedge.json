@@ -1,0 +1,100 @@
+{
+ "hid": "HB15_fx_month_end_hedge",
+ "title": "Month-end FX hedge rebalancing: sell the dollar into month end after US equities rose, buy it after they fell",
+ "run": "2026-12-25T22:33:12+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-18 17:00:00",
+ "chosen": [
+  [
+   "2004-04-20 17:00:00",
+   "last2_basket",
+   0.010482
+  ],
+  [
+   "2008-08-26 17:00:00",
+   "last2_basket",
+   0.017806
+  ],
+  [
+   "2012-12-21 17:00:00",
+   "last2_basket",
+   0.031962
+  ],
+  [
+   "2017-04-17 17:00:00",
+   "last2_basket",
+   0.037006
+  ],
+  [
+   "2021-08-23 17:00:00",
+   "last2_basket",
+   0.03818
+  ]
+ ],
+ "best_cfg": "last2_basket",
+ "oos": {
+  "sharpe_ann": 0.753375,
+  "ret_ann": 0.016069,
+  "vol_ann": 0.021329,
+  "sortino_ann": 0.93555,
+  "max_dd": -0.050684,
+  "turnover_ann": 24.298164,
+  "hit": 0.55,
+  "exposure": 0.096421,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 3.516748,
+  "T": 5393
+ },
+ "dsr": {
+  "dsr": 0.994223,
+  "sr": 0.047458,
+  "sr0": 0.014335,
+  "n_trials": 4,
+  "T": 5393,
+  "skew": 2.054641,
+  "kurt": 45.449291
+ },
+ "pbo": {
+  "pbo": 0.283,
+  "n_comb": 2000,
+  "logit_median": 0.405465
+ },
+ "subperiods_sharpe": [
+  1.109083,
+  1.055839,
+  -0.117644
+ ],
+ "boot_p": 0.000999,
+ "placebo": {
+  "obs": 0.031393,
+  "p": 0.003322,
+  "null_mean": -0.002607,
+  "null_p95": 0.016232
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.498345,
+  "ret_ann": 0.010516,
+  "vol_ann": 0.021102,
+  "sortino_ann": 0.58498,
+  "max_dd": -0.054921,
+  "turnover_ann": 24.141589,
+  "hit": 0.537246,
+  "exposure": 0.095908,
+  "cost_ann": 0.002414,
+  "carry_ann": 0.0,
+  "nw_t": 3.033267,
+  "T": 9238
+ },
+ "notes": "FRED H.10 noon New York rates; S&P month-to-date at the close of business day -4.",
+ "holdout": {
+  "sharpe_ann": -0.356182,
+  "T": 250,
+  "from": "2025-12-18 17:00:00"
+ },
+ "status": "rejected",
+ "why": [
+  "holdout Sharpe -0.36 <= 0"
+ ]
+}

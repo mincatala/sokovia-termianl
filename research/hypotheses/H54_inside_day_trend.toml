@@ -1,0 +1,8 @@
+id = "H54_inside_day_trend"
+title = "Inside day inside an established trend, traded with the trend for 5 days (7 commodity futures)"
+hypothesis = """Trend at the close: UP = close > SMA200 and SMA50 > SMA200, DOWN = mirror. An inside day (high < prior high and
+low > prior low) in a trend -> trade with the trend at the next open, exit at the close of day 5, 11 bp, non-overlapping
+per market, roll-window events dropped. Size = 1 % of equity / (60-day daily vol x sqrt 5). Beats an ordinary trend day."""
+rationale = "Thread scan H53 (30 Dec): +22 bp net, both halves, both directions, vs any trend day +24 bp (p 0.09, 5 patterns)."
+split = "research 2001-2024 (seen), holdout 2025-01-01..2026-12-30 once"
+registered = "2026-12-30"

@@ -1,0 +1,24 @@
+id = "H28_btc_dollar"
+title = "Bitcoin only when the dollar has been weakening over the last quarter"
+hypothesis = """Found by the relationship scan (stage 1, `python -m sokoresearch explore`, 1,783 pairs): the 13-week change of
+the dollar is negatively related to bitcoin's next 13 weeks in the discovery sample (2010-2018, rank IC -0.41), in
+the confirmation sample (2019-2026, -0.38) and in the last three years (-0.29), with a positive out-of-sample R² in
+both. As a strategy: hold BTC on weeks when the dollar's 13-week change, z-scored on its own past, is below a fixed
+threshold, flat otherwise, rebalanced weekly. It beats holding BTC with the same average exposure, net of costs,
+out of sample."""
+rationale = """A weaker dollar loosens global dollar funding and raises the appetite for the most liquidity-sensitive asset;
+a stronger dollar tightens it (Bruno and Shin's dollar-credit channel; crypto as a high-beta liquidity asset).
+Payer: leveraged and dollar-funded holders forced to cut risk when dollar funding tightens. Caveat: one pair out of
+1,783 scanned; about 12 consistent pairs are expected by chance and 18 were found, so this is a candidate, not a fact."""
+payer = "dollar-funded leveraged holders cutting risk when the dollar strengthens"
+euro_value_if_true = "guess: mostly a smaller drawdown of a BTC sleeve"
+data = ["hist_coinmetrics BTC price (day close known 02:00 UTC next day)", "hist_yahoo_daily UUP", "hist_fred_daily DTWEXBGS (broad dollar, 2006+)"]
+universe = ["BTC spot"]
+bar = "weekly: decided Friday 21:00 UTC, executed at the Saturday close (known Sunday 02:00 UTC)"
+horizons_bars = [13]
+grid = "Fixed before the test: dollar measure UUP or FRED broad dollar x z threshold 0 or +0.5 (4 configs, long-flat)."
+costs = "crypto spot 10 bp a side"
+benchmark = "BTC held with the strategy's own past average exposure (timing skill only)"
+kill = "OOS net Sharpe of the excess <= 0, or wrong sign in 2 of 3 subperiods: rejected, no variants."
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-24"

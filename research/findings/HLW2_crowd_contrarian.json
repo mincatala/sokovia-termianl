@@ -1,0 +1,94 @@
+{
+ "hid": "HLW2_crowd_contrarian",
+ "title": "Fade the crowd: Hyperliquid perps that a random sample of active wallets is most net long",
+ "run": "2026-12-25T12:46:26+00:00",
+ "configs": 8,
+ "trials_total": 8,
+ "research_end": "2026-10-26 00:00:00",
+ "chosen": [
+  [
+   "2026-07-28 00:00:00",
+   "quintile_k6_fade",
+   0.077195
+  ],
+  [
+   "2026-08-19 00:00:00",
+   "tercile_k1_follow",
+   0.075888
+  ],
+  [
+   "2026-09-11 00:00:00",
+   "tercile_k1_follow",
+   0.115703
+  ],
+  [
+   "2026-10-04 00:00:00",
+   "tercile_k1_follow",
+   0.168696
+  ]
+ ],
+ "best_cfg": "tercile_k1_follow",
+ "oos": {
+  "sharpe_ann": -0.444509,
+  "ret_ann": -0.042145,
+  "vol_ann": 0.094812,
+  "sortino_ann": -0.624463,
+  "max_dd": -0.053755,
+  "turnover_ann": 0.0,
+  "hit": 0.505495,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.213144,
+  "T": 91
+ },
+ "dsr": {
+  "dsr": 0.046548,
+  "sr": -0.023267,
+  "sr0": 0.152967,
+  "n_trials": 8,
+  "T": 91,
+  "skew": -0.393935,
+  "kurt": 3.881935
+ },
+ "pbo": {
+  "pbo": 0.242857,
+  "n_comb": 70,
+  "logit_median": 2.079442
+ },
+ "subperiods_sharpe": [
+  -4.9369,
+  7.074957,
+  -2.216335
+ ],
+ "boot_p": 0.583417,
+ "placebo": {
+  "obs": 0.042762,
+  "p": 0.79402,
+  "null_mean": 0.067335,
+  "null_p95": 0.117105
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.81696,
+  "ret_ann": 0.067667,
+  "vol_ann": 0.082828,
+  "sortino_ann": 1.19913,
+  "max_dd": -0.064271,
+  "turnover_ann": 0.0,
+  "hit": 0.540284,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.608499,
+  "T": 211
+ },
+ "notes": "Crowd = 500 random active wallets; a wallet's positions count only inside its fill window. Dollar neutral, rebalanced every 24 h at hourly opens; costs and funding included.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.05 < 0.95",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.583 > 0.05",
+  "placebo p 0.794 > 0.05"
+ ]
+}

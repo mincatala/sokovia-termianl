@@ -1,0 +1,23 @@
+id = "H36_svxy_vixm_term"
+title = "Term-structure spread in spot VIX ETPs: long SVXY (short front futures) + long VIXM (long months 4-7)"
+hypothesis = """Pau: look for edge in other VIX ETPs. Roll decay is steepest at the front of the VIX futures curve and flatter at
+months 4-7, while mid-term futures still rise in a spike (VIXM +22 % in Feb 2018, +132 % in Mar 2020). A long-only spot
+pair, SVXY plus VIXM at h = 0.5 or 1.0 units per unit of SVXY, rebalanced daily, the whole scaled to a 15 % volatility
+target with total weight capped at 1, in two arms both legs to zero when VIX >= VIX3M at the previous close. Net of
+costs it has a positive out-of-sample Sharpe and a smaller max drawdown than SVXY alone."""
+rationale = """Roll-yield gap between front and mid-term VIX futures (term-structure carry), paid by front-month hedgers; the
+mid-term leg is a convex-ish crash hedge that loses less carry than VXX. Seen before registering (descriptive, full
+sample): VIXM -18 %/yr, SVXY +9.7 %/yr, SVXY+0.25 VIXM 11.4 %/yr with max DD -84 %; correlation -0.79. Vol target and
+curve exit come from H33/H35 (the DSR counts those trials)."""
+payer = "front-month VIX hedgers (term-structure carry)"
+euro_value_if_true = "guess: a few % a year with a smaller tail"
+data = ["hist_yahoo_vol SVXY, ^VIX, ^VIX3M", "hist_yahoo_vix_etp VIXM"]
+universe = ["SVXY", "VIXM"]
+bar = "1d"
+horizons_bars = [1]
+grid = "Fixed: h 0.5 or 1.0 x curve exit on/off (4 configs), vol target 15 %."
+costs = "ETF 5 bp a side on both legs"
+benchmark = "zero (absolute return); max drawdown and tails reported against SVXY held"
+kill = "OOS net Sharpe <= 0, or wrong sign in 2 of 3 subperiods: rejected, no variants."
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses"
+registered = "2026-12-24"

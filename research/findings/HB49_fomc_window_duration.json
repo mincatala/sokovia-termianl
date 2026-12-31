@@ -1,0 +1,95 @@
+{
+ "hid": "HB49_fomc_window_duration",
+ "title": "FOMC window: long-term Treasury yields fall in the days around scheduled FOMC meetings; hold duration only in those windows",
+ "run": "2026-12-26T09:30:27+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-22 21:00:00",
+ "chosen": [
+  [
+   "2004-05-21 21:00:00",
+   "30y_A",
+   0.031239
+  ],
+  [
+   "2008-09-12 21:00:00",
+   "30y_A",
+   0.028974
+  ],
+  [
+   "2013-01-08 21:00:00",
+   "30y_A",
+   0.030687
+  ],
+  [
+   "2017-05-03 21:00:00",
+   "30y_A",
+   0.026828
+  ],
+  [
+   "2021-08-25 21:00:00",
+   "30y_A",
+   0.030778
+  ]
+ ],
+ "best_cfg": "30y_A",
+ "oos": {
+  "sharpe_ann": 0.544307,
+  "ret_ann": 0.024844,
+  "vol_ann": 0.045643,
+  "sortino_ann": 0.651036,
+  "max_dd": -0.172788,
+  "turnover_ann": 16.053333,
+  "hit": 0.511628,
+  "exposure": 0.095556,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 2.424342,
+  "T": 5400
+ },
+ "dsr": {
+  "dsr": 0.932557,
+  "sr": 0.034288,
+  "sr0": 0.014322,
+  "n_trials": 4,
+  "T": 5400,
+  "skew": 1.446458,
+  "kurt": 43.365372
+ },
+ "pbo": {
+  "pbo": 0.1505,
+  "n_comb": 2000,
+  "logit_median": 1.386294
+ },
+ "subperiods_sharpe": [
+  0.516361,
+  0.20834,
+  0.915054
+ ],
+ "boot_p": 0.00999,
+ "placebo": {
+  "obs": 0.032886,
+  "p": 0.003322,
+  "null_mean": -0.002718,
+  "null_p95": 0.01607
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.522055,
+  "ret_ann": 0.022549,
+  "vol_ann": 0.043193,
+  "sortino_ann": 0.62616,
+  "max_dd": -0.172788,
+  "turnover_ann": 16.075251,
+  "hit": 0.499435,
+  "exposure": 0.095686,
+  "cost_ann": 0.001608,
+  "carry_ann": 0.0,
+  "nw_t": 2.995789,
+  "T": 9249
+ },
+ "notes": "FRED CMT, r = -D dy; long duration on days around scheduled FOMC meetings.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.93 < 0.95"
+ ]
+}

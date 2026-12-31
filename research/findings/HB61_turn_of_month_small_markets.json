@@ -1,0 +1,97 @@
+{
+ "hid": "HB61_turn_of_month_small_markets",
+ "title": "Turn of the month in small and illiquid equity markets: hold an equal-weight basket only around the month change",
+ "run": "2026-12-26T10:37:21+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2008-02-21 21:00:00",
+   "em_TOM",
+   0.045616
+  ],
+  [
+   "2011-09-13 21:00:00",
+   "em_TOM",
+   0.041226
+  ],
+  [
+   "2015-04-10 21:00:00",
+   "em_TOM",
+   0.032384
+  ],
+  [
+   "2018-10-31 21:00:00",
+   "em_TOM",
+   0.027692
+  ],
+  [
+   "2022-05-26 21:00:00",
+   "em_TOM",
+   0.030446
+  ]
+ ],
+ "best_cfg": "em_TOM",
+ "oos": {
+  "sharpe_ann": 0.153403,
+  "ret_ann": 0.013203,
+  "vol_ann": 0.086068,
+  "sortino_ann": 0.185786,
+  "max_dd": -0.20275,
+  "turnover_ann": 24.021381,
+  "hit": 0.529206,
+  "exposure": 0.190646,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.690173,
+  "T": 4490
+ },
+ "dsr": {
+  "dsr": 0.343287,
+  "sr": 0.009663,
+  "sr0": 0.015702,
+  "n_trials": 4,
+  "T": 4490,
+  "skew": -0.473779,
+  "kurt": 32.148298
+ },
+ "pbo": {
+  "pbo": 0.3935,
+  "n_comb": 2000,
+  "logit_median": 1.386294
+ },
+ "subperiods_sharpe": [
+  0.400721,
+  -0.318881,
+  0.186571
+ ],
+ "boot_p": 0.226773,
+ "placebo": {
+  "obs": 0.025347,
+  "p": 0.003322,
+  "null_mean": -0.016696,
+  "null_p95": 0.00384
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.402366,
+  "ret_ann": 0.036238,
+  "vol_ann": 0.090062,
+  "sortino_ann": 0.507815,
+  "max_dd": -0.224304,
+  "turnover_ann": 24.020176,
+  "hit": 0.545763,
+  "exposure": 0.190766,
+  "cost_ann": 0.02402,
+  "carry_ann": 0.0,
+  "nw_t": 2.287165,
+  "T": 7732
+ },
+ "notes": "Equal-weight EM/small-country (and small-cap) ETF basket at the turn of the month.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.34 < 0.95",
+  "PBO 0.39 > 0.3",
+  "bootstrap p 0.227 > 0.05"
+ ]
+}

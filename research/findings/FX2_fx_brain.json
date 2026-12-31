@@ -1,0 +1,99 @@
+{
+ "hid": "FX2_fx_brain",
+ "title": "FX brain: one composite G10 currency score (carry, rate repricing, trend, value, positioning) traded as crosses with stop and target",
+ "run": "2026-12-31T12:11:18+00:00",
+ "configs": 12,
+ "trials_total": 12,
+ "research_end": "2025-12-24 00:00:00",
+ "chosen": [
+  [
+   "2009-09-30 00:00:00",
+   "MACRO_time",
+   0.028621
+  ],
+  [
+   "2012-12-27 00:00:00",
+   "MACRO_time",
+   0.017941
+  ],
+  [
+   "2016-03-25 00:00:00",
+   "RATES_time",
+   0.005589
+  ],
+  [
+   "2019-06-26 00:00:00",
+   "RATES_time",
+   0.009165
+  ],
+  [
+   "2022-09-26 00:00:00",
+   "RATES_time",
+   0.004979
+  ]
+ ],
+ "best_cfg": "RATES_time",
+ "oos": {
+  "sharpe_ann": -0.109951,
+  "ret_ann": -0.011955,
+  "vol_ann": 0.108731,
+  "sortino_ann": -0.131261,
+  "max_dd": -0.504302,
+  "turnover_ann": 19.282679,
+  "hit": 0.50936,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.41929,
+  "T": 4060
+ },
+ "dsr": {
+  "dsr": 0.016954,
+  "sr": -0.006926,
+  "sr0": 0.026128,
+  "n_trials": 12,
+  "T": 4060,
+  "skew": -2.130709,
+  "kurt": 35.772232
+ },
+ "pbo": {
+  "pbo": 0.329,
+  "n_comb": 2000,
+  "logit_median": 0.470004
+ },
+ "subperiods_sharpe": [
+  -0.688324,
+  -0.063721,
+  0.476066
+ ],
+ "boot_p": 0.651349,
+ "placebo": {
+  "obs": 0.010944,
+  "p": 0.036545,
+  "null_mean": -0.006234,
+  "null_p95": 0.009426
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.173738,
+  "ret_ann": 0.021149,
+  "vol_ann": 0.121732,
+  "sortino_ann": 0.283284,
+  "max_dd": -0.561484,
+  "turnover_ann": 17.856859,
+  "hit": 0.517763,
+  "exposure": 0.999002,
+  "cost_ann": 0.010993,
+  "carry_ann": 0.018463,
+  "nw_t": 0.879969,
+  "T": 7016
+ },
+ "notes": "9 currencies; weekly top-vs-bottom cross, ≤ 4 open, 10% annual risk overall, stop/target in 20-session σ of the cross, 20-session limit, 3.0 bp a side, policy-rate carry. Features: policy rate, Δ20 2y, 126d index trend/σ, −BIS REER vs 10y mean (+75 d), −CFTC NC net/OI z 3y (release time).",
+ "status": "rejected",
+ "why": [
+  "DSR 0.02 < 0.7",
+  "PBO 0.33 > 0.3",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.651 > 0.05"
+ ]
+}

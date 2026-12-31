@@ -1,0 +1,96 @@
+{
+ "hid": "HB12_treasury_month_end",
+ "title": "Treasury month-end effect: long TLT or IEF over the last trading days of each month",
+ "run": "2026-12-25T21:38:13+00:00",
+ "configs": 4,
+ "trials_total": 8,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2011-12-05 21:00:00",
+   "TLT_last3",
+   0.041177
+  ],
+  [
+   "2014-09-26 21:00:00",
+   "TLT_last3",
+   0.041914
+  ],
+  [
+   "2017-07-19 21:00:00",
+   "TLT_last3",
+   0.043283
+  ],
+  [
+   "2020-05-11 21:00:00",
+   "TLT_last3",
+   0.047748
+  ],
+  [
+   "2023-03-02 21:00:00",
+   "IEF_last3",
+   0.04614
+  ]
+ ],
+ "best_cfg": "IEF_last3",
+ "oos": {
+  "sharpe_ann": 0.813124,
+  "ret_ann": 0.034324,
+  "vol_ann": 0.042212,
+  "sortino_ann": 1.12812,
+  "max_dd": -0.057433,
+  "turnover_ann": 23.959253,
+  "hit": 0.583333,
+  "exposure": 0.142615,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 3.323028,
+  "T": 3534
+ },
+ "dsr": {
+  "dsr": 0.949227,
+  "sr": 0.051222,
+  "sr0": 0.024559,
+  "n_trials": 8,
+  "T": 3534,
+  "skew": 1.535226,
+  "kurt": 24.540279
+ },
+ "pbo": {
+  "pbo": 0.468,
+  "n_comb": 2000,
+  "logit_median": 0.405465
+ },
+ "subperiods_sharpe": [
+  0.854869,
+  0.77095,
+  0.813906
+ ],
+ "boot_p": 0.000999,
+ "placebo": {
+  "obs": 0.044791,
+  "p": 0.003322,
+  "null_mean": -0.012591,
+  "null_p95": 0.00851
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.711041,
+  "ret_ann": 0.016277,
+  "vol_ann": 0.022892,
+  "sortino_ann": 0.946603,
+  "max_dd": -0.059623,
+  "turnover_ann": 24.050814,
+  "hit": 0.576617,
+  "exposure": 0.143485,
+  "cost_ann": 0.00481,
+  "carry_ann": 0.0,
+  "nw_t": 3.640646,
+  "T": 6140
+ },
+ "notes": "Calendar known in advance: trades at the close (MOC). Yahoo adjusted closes (dividends included).",
+ "status": "rejected",
+ "why": [
+  "DSR 0.95 < 0.95",
+  "PBO 0.47 > 0.3"
+ ]
+}

@@ -1,0 +1,95 @@
+{
+ "hid": "HB34_oil_leads_tips",
+ "title": "Oil leads TIPS breakevens by a day: today's energy move predicts tomorrow's TIPS return over duration-matched Treasuries",
+ "run": "2026-12-26T09:01:07+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2013-05-09 21:00:00",
+   "XLE_1sd",
+   0.052836
+  ],
+  [
+   "2015-11-13 21:00:00",
+   "XLE_1sd",
+   0.048808
+  ],
+  [
+   "2018-05-24 21:00:00",
+   "XLE_1sd",
+   0.044443
+  ],
+  [
+   "2020-12-02 21:00:00",
+   "XLE_1sd",
+   0.038178
+  ],
+  [
+   "2023-06-13 21:00:00",
+   "XLE_1sd",
+   0.044669
+  ]
+ ],
+ "best_cfg": "XLE_1sd",
+ "oos": {
+  "sharpe_ann": 0.466095,
+  "ret_ann": 0.011685,
+  "vol_ann": 0.02507,
+  "sortino_ann": 0.629365,
+  "max_dd": -0.049659,
+  "turnover_ann": 128.657224,
+  "hit": 0.542105,
+  "exposure": 0.299024,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 1.94418,
+  "T": 3177
+ },
+ "dsr": {
+  "dsr": 0.668625,
+  "sr": 0.029361,
+  "sr0": 0.021853,
+  "n_trials": 4,
+  "T": 3177,
+  "skew": 2.730676,
+  "kurt": 101.031316
+ },
+ "pbo": {
+  "pbo": 0.0005,
+  "n_comb": 2000,
+  "logit_median": 1.386294
+ },
+ "subperiods_sharpe": [
+  0.311612,
+  0.443189,
+  0.662231
+ ],
+ "boot_p": 0.03996,
+ "placebo": {
+  "obs": 0.033742,
+  "p": 0.003322,
+  "null_mean": -0.055995,
+  "null_p95": -0.033856
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.535638,
+  "ret_ann": 0.013587,
+  "vol_ann": 0.025367,
+  "sortino_ann": 0.775348,
+  "max_dd": -0.065806,
+  "turnover_ann": 129.79477,
+  "hit": 0.527761,
+  "exposure": 0.302074,
+  "cost_ann": 0.019469,
+  "carry_ann": 0.0,
+  "nw_t": 2.28985,
+  "T": 5545
+ },
+ "notes": "TIP minus rolling IEF beta, next day, in the sign of today's XLE/USO return.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.67 < 0.95"
+ ]
+}

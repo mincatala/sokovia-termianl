@@ -1,0 +1,88 @@
+{
+ "hid": "HB10_crypto_gbm_swing",
+ "title": "Gradient boosting swing model on six crypto perps: train 2020-2023, test 2024-2026",
+ "run": "2026-12-25T21:21:57+00:00",
+ "configs": 2,
+ "trials_total": 2,
+ "research_end": "2025-12-23 00:00:00",
+ "chosen": [
+  [
+   "2024-10-16 00:00:00",
+   "LF",
+   0.031598
+  ],
+  [
+   "2025-03-09 00:00:00",
+   "LF",
+   0.055562
+  ],
+  [
+   "2025-08-01 00:00:00",
+   "LF",
+   0.077643
+  ]
+ ],
+ "best_cfg": "LF",
+ "oos": {
+  "sharpe_ann": 1.414455,
+  "ret_ann": 0.201624,
+  "vol_ann": 0.142546,
+  "sortino_ann": 1.907513,
+  "max_dd": -0.125127,
+  "turnover_ann": 9.945285,
+  "hit": 0.53125,
+  "exposure": 0.884793,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 1.362378,
+  "T": 434
+ },
+ "dsr": {
+  "dsr": 0.842656,
+  "sr": 0.074036,
+  "sr0": 0.024983,
+  "n_trials": 2,
+  "T": 434,
+  "skew": -0.2095,
+  "kurt": 12.043015
+ },
+ "pbo": {
+  "pbo": 0.532,
+  "n_comb": 2000,
+  "logit_median": -0.693147
+ },
+ "subperiods_sharpe": [
+  1.902454,
+  1.54621,
+  0.787082
+ ],
+ "boot_p": 0.098901,
+ "placebo": {
+  "obs": 0.053674,
+  "p": 0.07309,
+  "null_mean": 0.002854,
+  "null_p95": 0.060975
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 1.02544,
+  "ret_ann": 0.168157,
+  "vol_ann": 0.163985,
+  "sortino_ann": 1.543988,
+  "max_dd": -0.125544,
+  "turnover_ann": 11.692145,
+  "hit": 0.504219,
+  "exposure": 0.871324,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 1.48609,
+  "T": 1088
+ },
+ "notes": "Model trained once on labels ending before 2024-01-01; the gate sees only the 2024-2026 out-of-sample series.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.84 < 0.95",
+  "PBO 0.53 > 0.3",
+  "bootstrap p 0.099 > 0.05",
+  "placebo p 0.073 > 0.05"
+ ]
+}

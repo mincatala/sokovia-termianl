@@ -1,0 +1,97 @@
+{
+ "hid": "HB39_copper_gold_leads_yields",
+ "title": "Copper/gold leads the 10-year yield: a rising copper-to-gold ratio last month predicts higher yields next month",
+ "run": "2026-12-26T09:07:30+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-22 21:00:00",
+ "chosen": [
+  [
+   "2010-10-15 21:00:00",
+   "lb3_ls",
+   0.029824
+  ],
+  [
+   "2013-10-25 21:00:00",
+   "lb3_ls",
+   0.029036
+  ],
+  [
+   "2016-11-04 21:00:00",
+   "lb3_ls",
+   0.026174
+  ],
+  [
+   "2019-11-22 21:00:00",
+   "lb3_ls",
+   0.027002
+  ],
+  [
+   "2022-12-06 21:00:00",
+   "lb3_ls",
+   0.023373
+  ]
+ ],
+ "best_cfg": "lb3_ls",
+ "oos": {
+  "sharpe_ann": 0.154543,
+  "ret_ann": 0.010328,
+  "vol_ann": 0.066831,
+  "sortino_ann": 0.236629,
+  "max_dd": -0.248513,
+  "turnover_ann": 6.522026,
+  "hit": 0.469714,
+  "exposure": 1.0,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.620974,
+  "T": 3632
+ },
+ "dsr": {
+  "dsr": 0.320937,
+  "sr": 0.009735,
+  "sr0": 0.017458,
+  "n_trials": 4,
+  "T": 3632,
+  "skew": -0.12197,
+  "kurt": 4.715106
+ },
+ "pbo": {
+  "pbo": 0.272,
+  "n_comb": 2000,
+  "logit_median": 1.386294
+ },
+ "subperiods_sharpe": [
+  0.426697,
+  0.51515,
+  -0.33036
+ ],
+ "boot_p": 0.246753,
+ "placebo": {
+  "obs": 0.018735,
+  "p": 0.10299,
+  "null_mean": 0.000385,
+  "null_p95": 0.023299
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.297413,
+  "ret_ann": 0.021467,
+  "vol_ann": 0.072178,
+  "sortino_ann": 0.455966,
+  "max_dd": -0.248513,
+  "turnover_ann": 7.0089,
+  "hit": 0.47072,
+  "exposure": 0.990623,
+  "cost_ann": 0.000701,
+  "carry_ann": 0.0,
+  "nw_t": 1.543053,
+  "T": 6292
+ },
+ "notes": "log(copper/gold) month-end change; 10y duration next month.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.32 < 0.95",
+  "bootstrap p 0.247 > 0.05",
+  "placebo p 0.103 > 0.05"
+ ]
+}

@@ -1,0 +1,97 @@
+{
+ "hid": "HB35_stocks_lead_treasuries",
+ "title": "Stocks lead Treasuries by a day: a rise in equities today predicts a rise in Treasury ETFs tomorrow",
+ "run": "2026-12-26T09:01:10+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2006-03-24 21:00:00",
+   "TLT_all",
+   -0.039066
+  ],
+  [
+   "2010-03-08 21:00:00",
+   "TLT_all",
+   -0.002547
+  ],
+  [
+   "2014-02-18 21:00:00",
+   "IEF_1sd",
+   0.012003
+  ],
+  [
+   "2018-01-29 21:00:00",
+   "TLT_1sd",
+   0.014465
+  ],
+  [
+   "2022-01-07 21:00:00",
+   "TLT_1sd",
+   0.009472
+  ]
+ ],
+ "best_cfg": "TLT_1sd",
+ "oos": {
+  "sharpe_ann": 0.282632,
+  "ret_ann": 0.032768,
+  "vol_ann": 0.115938,
+  "sortino_ann": 0.345832,
+  "max_dd": -0.343561,
+  "turnover_ann": 121.284507,
+  "hit": 0.525088,
+  "exposure": 0.284708,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 1.388509,
+  "T": 4970
+ },
+ "dsr": {
+  "dsr": 0.58041,
+  "sr": 0.017804,
+  "sr0": 0.014925,
+  "n_trials": 4,
+  "T": 4970,
+  "skew": 0.057632,
+  "kurt": 12.702428
+ },
+ "pbo": {
+  "pbo": 0.6115,
+  "n_comb": 2000,
+  "logit_median": -0.405465
+ },
+ "subperiods_sharpe": [
+  0.26723,
+  0.727737,
+  0.088054
+ ],
+ "boot_p": 0.110889,
+ "placebo": {
+  "obs": 0.00956,
+  "p": 0.023256,
+  "null_mean": -0.01214,
+  "null_p95": 0.006193
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.151766,
+  "ret_ann": 0.010888,
+  "vol_ann": 0.071743,
+  "sortino_ann": 0.173219,
+  "max_dd": -0.311958,
+  "turnover_ann": 123.917966,
+  "hit": 0.370008,
+  "exposure": 0.287589,
+  "cost_ann": 0.012392,
+  "carry_ann": 0.0,
+  "nw_t": 0.928035,
+  "T": 8533
+ },
+ "notes": "IEF/TLT next day in the sign of today's SPY return.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.58 < 0.95",
+  "PBO 0.61 > 0.3",
+  "bootstrap p 0.111 > 0.05"
+ ]
+}

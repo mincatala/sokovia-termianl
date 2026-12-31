@@ -1,0 +1,96 @@
+{
+ "hid": "HB9_crypto_rates_filter",
+ "title": "Hold BTC and ETH only while the US 2-year yield is not rising (swing macro filter)",
+ "run": "2026-12-25T21:04:54+00:00",
+ "configs": 2,
+ "trials_total": 2,
+ "research_end": "2025-12-24 00:00:00",
+ "chosen": [
+  [
+   "2019-10-04 00:00:00",
+   "L60",
+   0.054689
+  ],
+  [
+   "2020-12-31 00:00:00",
+   "L60",
+   0.051552
+  ],
+  [
+   "2022-03-31 00:00:00",
+   "L60",
+   0.045551
+  ],
+  [
+   "2023-06-29 00:00:00",
+   "L60",
+   0.044064
+  ],
+  [
+   "2024-09-26 00:00:00",
+   "L60",
+   0.037221
+  ]
+ ],
+ "best_cfg": "L60",
+ "oos": {
+  "sharpe_ann": 0.136173,
+  "ret_ann": 0.043192,
+  "vol_ann": 0.317186,
+  "sortino_ann": 0.182267,
+  "max_dd": -0.598142,
+  "turnover_ann": 5.778364,
+  "hit": 0.517882,
+  "exposure": 0.639402,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.357624,
+  "T": 2274
+ },
+ "dsr": {
+  "dsr": 0.428692,
+  "sr": 0.007128,
+  "sr0": 0.0109,
+  "n_trials": 2,
+  "T": 2274,
+  "skew": -0.177925,
+  "kurt": 11.006132
+ },
+ "pbo": {
+  "pbo": 0.222,
+  "n_comb": 2000,
+  "logit_median": 0.693147
+ },
+ "subperiods_sharpe": [
+  0.441645,
+  0.587391,
+  -0.87529
+ ],
+ "boot_p": 0.355644,
+ "placebo": {
+  "obs": 0.030627,
+  "p": 0.0299,
+  "null_mean": -0.009001,
+  "null_p95": 0.027384
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.585122,
+  "ret_ann": 0.214402,
+  "vol_ann": 0.366423,
+  "sortino_ann": 0.801858,
+  "max_dd": -0.632266,
+  "turnover_ann": 6.851986,
+  "hit": 0.523732,
+  "exposure": 0.593261,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 1.863641,
+  "T": 4155
+ },
+ "notes": "Flat when the 2-year yield rose more than 10 bp over L days; DGS2 used one day late.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.43 < 0.95",
+  "bootstrap p 0.356 > 0.05"
+ ]
+}

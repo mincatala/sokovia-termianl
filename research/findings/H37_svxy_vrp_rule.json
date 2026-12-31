@@ -1,0 +1,98 @@
+{
+ "hid": "H37_svxy_vrp_rule",
+ "title": "The video's VRP rule traded with SVXY: hold when VIX exceeds the forecast of realised volatility",
+ "run": "2026-12-24T16:12:27+00:00",
+ "configs": 6,
+ "trials_total": 12,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2017-06-14 21:00:00",
+   "thr0_full",
+   0.073531
+  ],
+  [
+   "2019-02-28 21:00:00",
+   "thr0_full",
+   0.036149
+  ],
+  [
+   "2020-11-09 21:00:00",
+   "thr0_full",
+   0.030601
+  ],
+  [
+   "2022-07-26 21:00:00",
+   "thr0_full",
+   0.032989
+  ],
+  [
+   "2024-04-10 21:00:00",
+   "thr0_tv35",
+   0.036942
+  ]
+ ],
+ "best_cfg": "thr0_full",
+ "oos": {
+  "sharpe_ann": 0.022098,
+  "ret_ann": 0.009929,
+  "vol_ann": 0.44933,
+  "sortino_ann": 0.01551,
+  "max_dd": -0.923487,
+  "turnover_ann": 30.545455,
+  "hit": 0.595088,
+  "exposure": 0.664336,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.056428,
+  "T": 2145
+ },
+ "dsr": {
+  "dsr": 0.056441,
+  "sr": 0.001392,
+  "sr0": 0.035946,
+  "n_trials": 12,
+  "T": 2145,
+  "skew": -13.166916,
+  "kurt": 357.647099
+ },
+ "pbo": {
+  "pbo": 0.7755,
+  "n_comb": 2000,
+  "logit_median": -0.916291
+ },
+ "subperiods_sharpe": [
+  -0.690455,
+  0.968353,
+  0.43977
+ ],
+ "boot_p": 0.521479,
+ "placebo": {
+  "obs": 0.033411,
+  "p": 0.182724,
+  "null_mean": 0.02473,
+  "null_p95": 0.043488
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.530384,
+  "ret_ann": 0.256735,
+  "vol_ann": 0.484055,
+  "sortino_ann": 0.43269,
+  "max_dd": -0.923487,
+  "turnover_ann": 37.477261,
+  "hit": 0.591549,
+  "exposure": 0.630946,
+  "cost_ann": 0.018739,
+  "carry_ann": 0.0,
+  "nw_t": 2.010004,
+  "T": 3826
+ },
+ "notes": "HAR forecast vs realised next 21 days (SPY, 7964 days): mean forecast 17.1, realised 16.3, VIX 19.9; VIX - forecast > 0 on 73% of days. Share of SVXY days with gap > 0 / 3 / 6: 63% / 25% / 9%.\n\nRaw (absolute) results and tails, full sample:\n\n- thr0_full: return 25.7%/yr, Sharpe 0.53, max DD -92%, worst day -83.0%, worst week -89.7%, CVaR 1 % -15.5%, skew -6.4, time in 63%; Feb 2018 -89%, Mar 2020 -40%, Aug 2024 -13%, Apr 2025 -9%\n- thr0_tv35: return 16.1%/yr, Sharpe 0.52, max DD -55%, worst day -23.7%, worst week -38.4%, CVaR 1 % -10.0%, skew -2.1, time in 63%; Feb 2018 -43%, Mar 2020 -30%, Aug 2024 -16%, Apr 2025 -8%\n- thr3_full: return 11.5%/yr, Sharpe 0.31, max DD -93%, worst day -83.0%, worst week -84.9%, CVaR 1 % -12.7%, skew -13.0, time in 25%; Feb 2018 -85%, Mar 2020 -17%, Aug 2024 -8%, Apr 2025 -9%\n- thr3_tv35: return 9.1%/yr, Sharpe 0.42, max DD -52%, worst day -23.7%, worst week -24.4%, CVaR 1 % -7.8%, skew -3.1, time in 24%; Feb 2018 -24%, Mar 2020 -12%, Aug 2024 -9%, Apr 2025 -8%\n- thr6_full: return 6.8%/yr, Sharpe 0.24, max DD -84%, worst day -83.0%, worst week -83.0%, CVaR 1 % -8.4%, skew -27.7, time in 9%; Feb 2018 -83%, Mar 2020 5%, Aug 2024 14%, Apr 2025 3%\n- thr6_tv35: return 4.8%/yr, Sharpe 0.34, max DD -28%, worst day -23.7%, worst week -23.7%, CVaR 1 % -5.2%, skew -6.7, time in 9%; Feb 2018 -24%, Mar 2020 2%, Aug 2024 5%, Apr 2025 2%\n- SVXY held: return 29.9%/yr, Sharpe 0.55, max DD -95%, worst day -83.0%, worst week -89.7%, CVaR 1 % -16.8%, skew -4.7, time in 100%; Feb 2018 -90%, Mar 2020 -55%, Aug 2024 -8%, Apr 2025 -17%",
+ "status": "rejected",
+ "why": [
+  "DSR 0.06 < 0.95",
+  "PBO 0.78 > 0.3",
+  "bootstrap p 0.521 > 0.05",
+  "placebo p 0.183 > 0.05"
+ ]
+}

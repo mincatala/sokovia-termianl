@@ -1,0 +1,99 @@
+{
+ "hid": "HB24_funding_settlement_hour",
+ "title": "Funding settlement hour: when funding is high, longs close before the 00/08/16 UTC payment and reopen after",
+ "run": "2026-12-26T08:43:12+00:00",
+ "configs": 2,
+ "trials_total": 2,
+ "research_end": "2025-12-24 00:00:00",
+ "chosen": [
+  [
+   "2022-05-23 15:00:00",
+   "short_before_long_after",
+   -0.009829
+  ],
+  [
+   "2023-02-09 17:00:00",
+   "short_before_long_after",
+   -0.008837
+  ],
+  [
+   "2023-10-29 19:00:00",
+   "short_before",
+   -0.00721
+  ],
+  [
+   "2024-07-17 21:00:00",
+   "short_before",
+   -0.009335
+  ],
+  [
+   "2025-04-05 23:00:00",
+   "short_before",
+   -0.00918
+  ]
+ ],
+ "best_cfg": "short_before",
+ "oos": {
+  "sharpe_ann": -0.845315,
+  "ret_ann": -0.05147,
+  "vol_ann": 0.060888,
+  "sortino_ann": -0.636384,
+  "max_dd": -0.210886,
+  "turnover_ann": 157.095072,
+  "hit": 0.496454,
+  "exposure": 0.008967,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -1.601441,
+  "T": 31450
+ },
+ "dsr": {
+  "dsr": 0.0167,
+  "sr": -0.009032,
+  "sr0": 0.002931,
+  "n_trials": 2,
+  "T": 31450,
+  "skew": -2.089756,
+  "kurt": 658.102576
+ },
+ "pbo": {
+  "pbo": 0.488,
+  "n_comb": 2000,
+  "logit_median": 0.693147
+ },
+ "subperiods_sharpe": [
+  0.272645,
+  -1.483715,
+  -0.611164
+ ],
+ "boot_p": 0.954046,
+ "placebo": {
+  "obs": -0.008044,
+  "p": 0.023256,
+  "null_mean": -0.016871,
+  "null_p95": -0.009165
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": -0.752835,
+  "ret_ann": -0.070527,
+  "vol_ann": 0.093681,
+  "sortino_ann": -0.766874,
+  "max_dd": -0.446211,
+  "turnover_ann": 230.255002,
+  "hit": 0.488806,
+  "exposure": 0.013142,
+  "cost_ann": 0.103615,
+  "carry_ann": 0.0,
+  "nw_t": -2.09373,
+  "T": 61176
+ },
+ "notes": "Binance 1h bars; signal from the last settled funding vs its expanding 75th percentile.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.02 < 0.95",
+  "PBO 0.49 > 0.3",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.954 > 0.05"
+ ]
+}

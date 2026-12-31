@@ -1,0 +1,23 @@
+id = "HB7_exchange_supply_swing"
+title = "Swing on BTC and ETH from coins leaving or entering exchanges (on-chain)"
+hypothesis = """When the supply of BTC or ETH held on exchange addresses (Coin Metrics SplyExNtv) falls over L days,
+the coin outperforms over the following days; when it rises, it underperforms. Position = clip(z / 2, -1, 1) with
+z = -(L-day log change of exchange supply) / its trailing 365-day std, rebalanced every R days (LS), or only its long
+part (LO). Data for day D is used only from the close of D+1 (published ~02:20 UTC on D+1). Net of costs and funding,
+BTC and ETH equal weight, against the house exposure-matched benchmark, out of sample."""
+rationale = """Scan of 25 Dec (Coin Metrics community, 2014-26; discovery to 2020, confirmation 2021-26 and last 3 years):
+the 7-day change in exchange supply has a stable negative IC with the next 5 days (BTC -0.063 / -0.083 / -0.077, ETH
+-0.093 / -0.039 / -0.072) that is independent of 30-day momentum (correlation 0.04; partial IC BTC -0.071 / -0.078 / -0.061).
+Who pays: holders who move coins to exchanges to sell (supply overhang) sell into weakness; withdrawals to self-custody
+remove supply. The 30-day change mattered for ETH at 20 days. Caveat that the gate cannot remove: Coin Metrics labels
+exchange addresses retroactively and history is revised ('flash' values become 'reviewed'), so the backtest uses better
+labels than were known at the time; a pass would need the live register to confirm it on flash data."""
+data = ["hist cm_onchain (Coin Metrics community: SplyExNtv, FlowIn/OutExNtv, PriceUSD, daily), binance_btc_1h and binance_alt_funding for funding from 2020"]
+universe = ["BTC, ETH (equal weight)"]
+bar = "1d (Coin Metrics daily close, 00:00 UTC); signal of day D held from the close of D+1"
+horizons_bars = [5, 20]
+costs = "7 bp per unit of change (perp taker + slippage); perp funding on the position from 2020 (none before)"
+benchmark = "LO: minus average past exposure x the coin (house rule); LS: minus signed average past exposure x the coin"
+configs = "L7_R5_LS, L7_R5_LO, L30_R20_LS, L30_R20_LO = 4"
+decision = "docs/RESEARCH.md gate (holdout last 365 days); placebo = circular shift of the signal"
+registered = "2026-12-25"

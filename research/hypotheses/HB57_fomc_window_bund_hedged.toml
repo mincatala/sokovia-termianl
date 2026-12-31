@@ -1,0 +1,17 @@
+id = "HB57_fomc_window_bund_hedged"
+title = "FOMC window hedged with Bunds: long US duration against euro AAA duration around FOMC meetings"
+hypothesis = """The FOMC-window premium is specific to US Treasuries (HB49 passes all checks but DSR; the same window in euro
+yields, HB53, and around ECB meetings, HB52, does not work). Global rate shocks hit both curves, so a long-US / short-euro
+position with matched duration should keep most of the Fed-specific premium and remove much of the common rate noise,
+raising the Sharpe. Hold it only in the FOMC window."""
+payer = """The investors who pay the FOMC-uncertainty premium in Treasuries; the euro leg is a hedge, not a source of
+return. Registered 26 Dec 2026 before computing the hedged series."""
+data = ["FRED DGS10, DGS30; ECB AAA par yield 10y (2004-2026); fomc_scheduled.csv"]
+universe = ["spread return r = -D_us x (dy_us - dy_ea10) / 100 on days both markets are open (DV01-matched euro leg)"]
+bar = "window A: days t-1, t, t+1; window C: days t, t+1 (the euro close on t is before the 14:00 ET decision, t+1 carries it)"
+configs = "{US10 vs EA10 (D 8), US30 vs EA10 (D 17)} x {window A, window C} = 4"
+costs = "2 bp per unit of change (two legs)"
+benchmark = "the house signed-exposure benchmark"
+decision = "docs/RESEARCH.md gate; holdout = last 365 days; placebo = circular shift of the position"
+kill = "rejected if the gate fails, or if 2004-2014 and 2015-2025 disagree in sign"
+registered = "2026-12-26"

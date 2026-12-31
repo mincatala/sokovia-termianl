@@ -1,0 +1,98 @@
+{
+ "hid": "HB40_credit_leads_stocks",
+ "title": "Credit leads stocks: a widening of corporate spreads last month predicts lower equity returns next month",
+ "run": "2026-12-26T09:07:22+00:00",
+ "configs": 4,
+ "trials_total": 4,
+ "research_end": "2025-12-23 21:00:00",
+ "chosen": [
+  [
+   "2001-12-17 21:00:00",
+   "lb1_lf",
+   0.004942
+  ],
+  [
+   "2006-10-04 21:00:00",
+   "lb1_lf",
+   0.00754
+  ],
+  [
+   "2011-07-25 21:00:00",
+   "lb1_lf",
+   0.005036
+  ],
+  [
+   "2016-05-13 21:00:00",
+   "lb1_lf",
+   0.002645
+  ],
+  [
+   "2021-03-04 21:00:00",
+   "lb1_lf",
+   0.007352
+  ]
+ ],
+ "best_cfg": "lb1_lf",
+ "oos": {
+  "sharpe_ann": 0.081484,
+  "ret_ann": 0.007977,
+  "vol_ann": 0.097902,
+  "sortino_ann": 0.10739,
+  "max_dd": -0.316336,
+  "turnover_ann": 5.128392,
+  "hit": 0.542425,
+  "exposure": 0.536234,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.446998,
+  "T": 6044
+ },
+ "dsr": {
+  "dsr": 0.256777,
+  "sr": 0.005133,
+  "sr0": 0.013533,
+  "n_trials": 4,
+  "T": 6044,
+  "skew": 0.194512,
+  "kurt": 16.278439
+ },
+ "pbo": {
+  "pbo": 0.552,
+  "n_comb": 2000,
+  "logit_median": -0.405465
+ },
+ "subperiods_sharpe": [
+  0.229283,
+  -0.220164,
+  0.141424
+ ],
+ "boot_p": 0.304695,
+ "placebo": {
+  "obs": 0.006534,
+  "p": 0.245847,
+  "null_mean": 0.001083,
+  "null_p95": 0.012691
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.103718,
+  "ret_ann": 0.009665,
+  "vol_ann": 0.093189,
+  "sortino_ann": 0.133277,
+  "max_dd": -0.316336,
+  "turnover_ann": 5.028771,
+  "hit": 0.541113,
+  "exposure": 0.539572,
+  "cost_ann": 0.000503,
+  "carry_ann": 0.0,
+  "nw_t": 0.730704,
+  "T": 10323
+ },
+ "notes": "Baa-10y spread month-end change; S&P 500 next month.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.26 < 0.95",
+  "PBO 0.55 > 0.3",
+  "bootstrap p 0.305 > 0.05",
+  "placebo p 0.246 > 0.05"
+ ]
+}

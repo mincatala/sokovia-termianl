@@ -1,0 +1,99 @@
+{
+ "hid": "HB6_alt_continuation",
+ "title": "Continuation rules found on BTC, applied unchanged to five other perps (fresh data)",
+ "run": "2026-12-25T20:53:37+00:00",
+ "configs": 2,
+ "trials_total": 2,
+ "research_end": "2025-11-30 23:00:00",
+ "chosen": [
+  [
+   "2022-05-14 09:00:00",
+   "M_H8",
+   0.008112
+  ],
+  [
+   "2023-01-28 16:00:00",
+   "M_H8",
+   0.007353
+  ],
+  [
+   "2023-10-15 00:00:00",
+   "M_H8",
+   0.005029
+  ],
+  [
+   "2024-06-30 08:00:00",
+   "M_H8",
+   0.002969
+  ],
+  [
+   "2025-03-16 16:00:00",
+   "M_H8",
+   0.003459
+  ]
+ ],
+ "best_cfg": "M_H8",
+ "oos": {
+  "sharpe_ann": -0.245597,
+  "ret_ann": -0.083889,
+  "vol_ann": 0.341574,
+  "sortino_ann": -0.285613,
+  "max_dd": -0.519206,
+  "turnover_ann": 293.94235,
+  "hit": 0.479927,
+  "exposure": 0.525885,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": -0.496279,
+  "T": 31119
+ },
+ "dsr": {
+  "dsr": 0.16325,
+  "sr": -0.002624,
+  "sr0": 0.002946,
+  "n_trials": 2,
+  "T": 31119,
+  "skew": 1.067726,
+  "kurt": 90.525505
+ },
+ "pbo": {
+  "pbo": 0.479,
+  "n_comb": 2000,
+  "logit_median": 0.693147
+ },
+ "subperiods_sharpe": [
+  -0.191943,
+  -0.810715,
+  0.171576
+ ],
+ "boot_p": 0.702298,
+ "placebo": {
+  "obs": 0.001086,
+  "p": 0.013289,
+  "null_mean": -0.008136,
+  "null_p95": -0.001424
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.10168,
+  "ret_ann": 0.041865,
+  "vol_ann": 0.411736,
+  "sortino_ann": 0.116756,
+  "max_dd": -0.801771,
+  "turnover_ann": 284.139351,
+  "hit": 0.483207,
+  "exposure": 0.514714,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.290063,
+  "T": 60624
+ },
+ "notes": "Rules and parameters frozen exactly as on BTC (HB3 M_H8, HB5 down-only 2 sigma); five coins equal weight.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.16 < 0.95",
+  "PBO 0.48 > 0.3",
+  "OOS Sharpe <= 0",
+  "fewer than 2 of 3 subperiods positive",
+  "bootstrap p 0.702 > 0.05"
+ ]
+}
