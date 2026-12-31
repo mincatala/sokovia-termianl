@@ -1980,3 +1980,6 @@ def h41_oil_direction():
 
 
 EXPERIMENTS["H41_oil_direction"] = h41_oil_direction
+
+from .fx1 import experiment as _fx1  # noqa: E402  FX Repricing Engine (FX*)
+EXPERIMENTS.update({"FX1_rate_repricing": _fx1})

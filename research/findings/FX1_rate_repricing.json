@@ -1,0 +1,98 @@
+{
+ "hid": "FX1_rate_repricing",
+ "title": "G10 rate repricing ahead of FX: trade the cross when the 2-year spread moved and the currency has not",
+ "run": "2026-12-31T09:46:49+00:00",
+ "configs": 18,
+ "trials_total": 18,
+ "research_end": "2025-12-24 00:00:00",
+ "chosen": [
+  [
+   "2009-10-01 00:00:00",
+   "thr10_h5_under",
+   0.019849
+  ],
+  [
+   "2012-12-27 00:00:00",
+   "thr10_h5_under",
+   0.029185
+  ],
+  [
+   "2016-03-25 00:00:00",
+   "thr10_h5_under",
+   0.024968
+  ],
+  [
+   "2019-06-26 00:00:00",
+   "thr10_h5_under",
+   0.022758
+  ],
+  [
+   "2022-09-26 00:00:00",
+   "thr10_h5_under",
+   0.015312
+  ]
+ ],
+ "best_cfg": "thr50_h5_under",
+ "oos": {
+  "sharpe_ann": 0.200317,
+  "ret_ann": 0.002399,
+  "vol_ann": 0.011974,
+  "sortino_ann": 0.239123,
+  "max_dd": -0.040254,
+  "turnover_ann": 0.396649,
+  "hit": 0.512329,
+  "exposure": 0.089924,
+  "cost_ann": 0.0,
+  "carry_ann": 0.0,
+  "nw_t": 0.83144,
+  "T": 4059
+ },
+ "dsr": {
+  "dsr": 0.147467,
+  "sr": 0.012619,
+  "sr0": 0.0291,
+  "n_trials": 18,
+  "T": 4059,
+  "skew": -0.332336,
+  "kurt": 16.261218
+ },
+ "pbo": {
+  "pbo": 0.509,
+  "n_comb": 2000,
+  "logit_median": -0.105361
+ },
+ "subperiods_sharpe": [
+  0.452108,
+  -0.314663,
+  0.385861
+ ],
+ "boot_p": 0.191808,
+ "placebo": {
+  "obs": 0.015686,
+  "p": 0.07309,
+  "null_mean": -0.002024,
+  "null_p95": 0.018145
+ },
+ "best_cfg_full_metrics": {
+  "sharpe_ann": 0.249001,
+  "ret_ann": 0.000769,
+  "vol_ann": 0.003088,
+  "sortino_ann": 0.109316,
+  "max_dd": -0.011509,
+  "turnover_ann": 0.319361,
+  "hit": 0.508197,
+  "exposure": 0.086969,
+  "cost_ann": 8.1e-05,
+  "carry_ann": 0.0,
+  "nw_t": 1.096157,
+  "T": 7014
+ },
+ "notes": "36 crosses of USD, EUR, GBP, JPY, CHF, CAD, AUD, NOK, SEK; 2-year govt yields (GBP SONIA OIS 2y from 2009, AUD from 2013, NOK from 2019); H.10 noon fix, trade t+1, 2 bp a side, policy-rate carry daily. Positions sum to 1 across pairs.",
+ "status": "rejected",
+ "why": [
+  "DSR 0.15 < 0.7",
+  "PBO 0.51 > 0.3",
+  "bootstrap p 0.192 > 0.05",
+  "placebo p 0.073 > 0.05"
+ ]
+}

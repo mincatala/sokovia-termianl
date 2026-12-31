@@ -24,6 +24,10 @@ def main(argv):
     elif cmd == "fcpit":
         from . import fcpit, paths
         return fcpit.main(sys.argv[2:] or [str(paths.REPO.parent / "fcpit.json")])
+    elif cmd == "fx1":
+        from . import fx1; fx1.main(rest)
+    elif cmd == "g10":
+        from . import g10; g10.main(rest)
     elif cmd == "explore":
         from . import explore, paths
         R = explore.scan()
