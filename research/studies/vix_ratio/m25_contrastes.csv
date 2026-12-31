@@ -1,0 +1,5 @@
+Contraste,Principal,ΔExpectativa R,t Welch,p,P(Sharpe x ≤ y) bootstrap,p Holm
+D vs C,True,-0.0286,-0.5587,0.5764,0.6655,1.0
+D vs A,False,-0.0656,-1.368,0.1713,0.919,0.6852
+C vs A,False,-0.037,-0.8157,0.4147,0.897,1.0
+B vs A,False,-0.0112,-0.2327,0.816,0.3505,1.0
