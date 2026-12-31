@@ -1,0 +1,95 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>SOKOVIA · Noise Area Hyperliquid</title>
+<style>
+@page{size:A4;margin:14mm 15mm 14mm 15mm}
+body{font-family:'DejaVu Sans',Arial,sans-serif;color:#1d2b3a;font-size:9.6pt;line-height:1.38;margin:0}
+h1{font-size:19pt;color:#142e49;margin:0 0 2px}
+.kick{color:#08786d;font-weight:700;letter-spacing:.08em;font-size:8.5pt}
+h2{font-size:12pt;color:#142e49;margin:12px 0 4px;border-bottom:1.5px solid #08786d;padding-bottom:2px}
+p{margin:4px 0}
+.kpis{display:flex;gap:8px;margin:8px 0}
+.k{flex:1;background:#f2f6f8;border-left:3px solid #08786d;padding:6px 8px}
+.k b{display:block;font-size:14pt;color:#142e49}.k span{font-size:7.8pt;color:#526573}
+table{border-collapse:collapse;width:100%;font-size:8.6pt;margin:5px 0}
+th,td{padding:3px 5px;border-bottom:1px solid #dde3e8;text-align:right}th{background:#eef2f5;color:#142e49}
+td:first-child,th:first-child{text-align:left}td{white-space:nowrap}td:first-child{white-space:normal}
+img{width:100%;margin:4px 0}
+.pb{page-break-before:always}
+.note{font-size:7.8pt;color:#526573}
+.warn{background:#fff6ec;border-left:3px solid #e67e22;padding:6px 8px;margin:6px 0}
+ol,ul{margin:3px 0 3px 18px;padding:0}li{margin:2px 0}
+.step{display:flex;gap:8px;margin:6px 0}.step div{flex:1;background:#f2f6f8;padding:4px 6px;border-radius:3px;font-size:8.4pt;line-height:1.3}
+.step b{color:#08786d}
+</style></head><body>
+<div class="kick">SOKOVIA PARTNERS · ESTRATEGIA INTRADÍA · 31 DIC 2026</div>
+<h1>Noise Area Momentum en Hyperliquid (Nasdaq-100)</h1>
+<p>Una regla sistemática intradía sobre el perpetuo XYZ100 de Hyperliquid, que sigue al Nasdaq-100. Entra cuando el índice rompe su «zona de ruido» diaria a favor del VWAP y termina cada día sin posición. Se basa en Zarattini, Aziz y Barbon (2024) y se prueba con datos de 1 minuto del futuro NQ (feb 2015 – 24 jul 2025), con las comisiones actuales de Hyperliquid y 1.000 USD. Versión validada: largos a 2x y cortos a medio peso (1x).</p>
+<div class="kpis">
+<div class="k"><b>1,11</b><span>Sharpe 2015–25 (1,18 en 2015–23, 0,77 en 2024–25)</span></div>
+<div class="k"><b>10,3 %</b><span>anual neto: 1.000 → 2.775 USD, peor caída −10,2 %</span></div>
+<div class="k"><b>t = 4,0</b><span>p = 0,0001 · DSR 0,99 con 64 pruebas contadas</span></div>
+<div class="k"><b>1,8 pb</b><span>coste por operación: entrada límite, salida a mercado</span></div>
+</div>
+<h2>1 · Cómo decide el motor</h2>
+<div class="step">
+<div><b>1. Zona de ruido.</b> En cada revisión (10:00, 10:30 … 15:30 Nueva York; 16:00 … 21:30 Madrid) se mide cuánto se movió el índice de media desde la apertura hasta esa hora en las 14 sesiones previas. Banda superior = máx(apertura, cierre de ayer) × (1 + ese movimiento). Banda inferior = mín(apertura, cierre de ayer) × (1 − ese movimiento).</div>
+<div><b>2. Entrada.</b> Si el precio está por encima de la banda superior <i>y</i> del VWAP, compra. Si está por debajo de la banda inferior <i>y</i> del VWAP, vende en corto. Fuera de la banda el movimiento ya no es ruido.</div>
+<div><b>3. Salida.</b> El largo se cierra en la primera revisión en que el precio cae al VWAP; el corto, cuando sube al VWAP. Si no, cierre a las 15:59. Puede volver a entrar más tarde el mismo día.</div>
+<div><b>4. Tamaño.</b> Exposición = objetivo × mín(1, 1 % / volatilidad diaria de 20 sesiones). Largos con objetivo 2x y cortos 1x. Nunca pasa de 2x del capital.</div>
+</div>
+<img src="f_ex.png">
+<p class="note">A y D: tendencias que la regla deja correr. B: ruptura que fracasa, con una pérdida pequeña porque sale en el VWAP. C: corto el día del discurso de Powell en Jackson Hole (−2,4 % en el día). D, 9 abr 2025 (pausa arancelaria): dos entradas salen con poca pérdida y la tercera captura el +12 %.</p>
+
+<h2 class="pb">2 · Ejecución y resultados en Hyperliquid</h2>
+<p><b>Costes.</b> Leídos de la API de Hyperliquid el 31 dic 2026: XYZ100 (mercado HIP-3 de trade.xyz) tiene el modo crecimiento activo y un multiplicador de 1,0. Eso deja 0,009 % por lado con orden a mercado y 0,003 % con orden límite. El diferencial observado es de 1 punto (0,4 pb) y se suman 0,6 pb por operación entre diferencial y deslizamiento. <b>Caso base:</b> entrada con orden límite en la revisión y salida a mercado, 1,8 pb por operación. <b>Estrés:</b> todo a mercado, 2,4 pb. Orden mínima de 10 USD, tamaño en 0,0001 unidades, sin financiación nocturna porque cierra cada día. Hasta oct 2025 se usan precios de NQ, ya que XYZ100 es posterior.</p>
+<img src="h_equity.png">
+<table><tr><th>1.000 USD · Hyperliquid</th><th>Coste/op.</th><th>Final</th><th>Anual</th><th>Sharpe 15–25</th><th>15–23</th><th>24–25*</th><th>Peor caída</th><th>Comisiones</th></tr>
+<tr><td><b>Largos + cortos ½ · límite/mercado (base)</b></td><td>1,8 pb</td><td>2.775 $</td><td>10,3 %</td><td>1,11</td><td>1,18</td><td>0,77</td><td>−10,2 %</td><td>683 $</td></tr>
+<tr><td>Solo largos · límite/mercado</td><td>1,8 pb</td><td>2.134 $</td><td>7,5 %</td><td>0,96</td><td>1,02</td><td>0,71</td><td>−8,3 %</td><td>395 $</td></tr>
+<tr><td>Largos + cortos ½ · todo a mercado</td><td>2,4 pb</td><td>2.415 $</td><td>8,8 %</td><td>0,97</td><td>1,03</td><td>0,64</td><td>−12,0 %</td><td>837 $</td></tr>
+<tr><td>Largos + cortos ½ · todo límite</td><td>1,2 pb</td><td>3.190 $</td><td>11,8 %</td><td>1,26</td><td>1,33</td><td>0,90</td><td>−8,4 %</td><td>495 $</td></tr>
+<tr><td>Sin modo crecimiento (0,09 % por lado)</td><td>18,6 pb</td><td>57 $</td><td>−24,1 %</td><td>−2,81</td><td>–</td><td>–</td><td>−94 %</td><td>1.264 $</td></tr></table>
+<p class="note">* 2024 – 24 jul 2025, posterior al diseño original. Por año (caso base): 2015 +6,8 % · 2016 −5,4 % · 2017 +2,9 % · 2018 +23,2 % · 2019 +6,6 % · 2020 +21,0 % · 2021 +10,9 % · 2022 +18,2 % · 2023 +14,6 % · 2024 +11,4 % · 2025 (a julio) +0,3 %. Aciertos: largos 48 % (profit factor 1,34), cortos 39 % (1,17). Referencia con los mismos datos: CFD NAS100 a 2 pt, Sharpe 0,93 (0,97 en 2024–25); MNQ en IBKR, 1,18 (1,08).</p>
+
+<h2 class="pb">3 · Por qué se estancó en 2015–2018</h2>
+<img src="h_why.png">
+<p>Entre abr 2016 y ene 2018 la curva pasó 1,8 años sin nuevo máximo y cayó hasta un −10,2 % (may 2017). No falló ninguna regla. El mercado no daba recorrido: la volatilidad del NQ fue del 14 % en 2015–17 (10 % en 2017), frente al 22 % en 2018–25. Las rupturas eran cortas y a menudo falsas. La ganancia bruta media fue de 1,5 pb por operación, por debajo del coste de 1,8 pb, y acertó el 39 % de las operaciones frente al 46 % posterior. A partir de 2018 la ganancia bruta media fue de 8,8 pb, casi cinco veces el coste. <b>Lectura práctica:</b> con volatilidad baja y sostenida, la estrategia está diseñada para quedar plana, no para perder mucho.</p>
+<p><b>Qué aporta cada pieza.</b> La banda de ruido es el núcleo: con solo el VWAP opera 7.851 veces y pierde en 2024–25 (Sharpe −0,59). La salida por VWAP casi duplica el Sharpe (0,63 → 1,18) porque corta las rupturas falsas. La condición VWAP en la entrada y el peso por volatilidad mejoran sobre todo 2024–25 (0,66 y 0,63 frente a 0,77). La revisión de las 10:00 aporta poco, pero se mantiene para no cambiar la regla publicada.</p>
+<h2>4 · ¿Añadir los cortos? Sí, a medio peso</h2>
+<table><tr><th></th><th>Sharpe cortos solos</th><th>Correlación con largos</th><th>Mejora del Sharpe</th><th>Probabilidad de mejora (bootstrap)</th><th>IC 90 %</th><th>Peso 0,25 / 0,5 / 0,75 / 1 (2015–23)</th></tr>
+<tr><td>Cortos</td><td>0,55</td><td>−0,01</td><td>+0,15</td><td>84 %</td><td>−0,09 a +0,40</td><td>1,15 / 1,18 / 1,15 / 1,10</td></tr></table>
+<p>Los cortos no se mueven con los largos y ganan cuando el mercado cae: +35 % en 2018, +13 % en 2020 y +12 % en 2022. Mejoran el Sharpe en las dos mitades (1,02 → 1,18 y 0,71 → 0,77), y medio peso es el óptimo, aunque cualquier peso entre 0,25 y 1 funciona. Con los costes porcentuales de Hyperliquid la mejora es mayor que con CFD (+0,15 frente a +0,10). El precio: la peor caída pasa de −8,3 % a −10,2 %, y 2016 fue un mal año para los cortos (−11 %). No es una mejora estadísticamente segura, pero sí consistente.</p>
+
+<h2 class="pb">5 · Validación</h2>
+<img src="h_wfmc.png">
+<p><b>Walk-forward.</b> Cada enero de 2018 a 2025 se eligen los parámetros (sesiones 10/14/20 × banda 0,8/1,0/1,2) con los tres años previos. Resultado: Sharpe 1,06 frente a 1,45 de la regla fija, y −0,02 frente a 0,77 en 2024–25. Reoptimizar empeora, así que se fijan los parámetros publicados (14 sesiones, banda 1,0). Las 9 combinaciones son positivas en 2015–23 (0,81 a 1,24).</p>
+<table><tr><th>Rendimientos diarios, caso base</th><th>t (Newey-West)</th><th>p-valor</th><th>PSR</th><th>DSR (64 pruebas)</th><th>Sharpe mínimo exigido</th></tr>
+<tr><td>Largos + cortos ½ · 2015–25</td><td>3,97</td><td>0,0001</td><td>1,00</td><td>0,99</td><td>0,45</td></tr>
+<tr><td>Solo largos · 2015–25</td><td>3,32</td><td>0,0009</td><td>1,00</td><td>0,96</td><td>0,45</td></tr>
+<tr><td>Todo a mercado L + S ½ · 2015–25</td><td>3,45</td><td>0,0006</td><td>1,00</td><td>0,96</td><td>0,45</td></tr>
+<tr><td>Largos + cortos ½ · solo 2024–25</td><td>1,09</td><td>0,28</td><td>–</td><td>–</td><td>–</td></tr></table>
+<p class="note">El DSR (Bailey y López de Prado, 2014) descuenta la selección. Cuenta las 64 configuraciones probadas en este estudio: parámetros, salidas, filtros, pesos de cortos, piezas quitadas, 20 reglas de régimen S&amp;P 500/VIX y escenarios de coste. No incluye las selecciones previas de los autores originales. En 2024–25 sola el resultado sigue el patrón histórico pero no es significativo, porque año y medio es poco.</p>
+<table><tr><th>Montecarlo (bloques de 5 días, 5.000 caminos)</th><th>p5</th><th>Mediana</th><th>p95</th><th>P(perder)</th><th>Caída típica / p95</th><th>Racha plana más larga (mediana / p95)</th></tr>
+<tr><td>1 año, 1.000 USD</td><td>967 $</td><td>1.103 $</td><td>1.264 $</td><td>11,2 %</td><td>−5,5 % / −10,6 %</td><td>0,4 / 0,9 años</td></tr>
+<tr><td>5 años, 1.000 USD</td><td>1.202 $</td><td>1.628 $</td><td>2.234 $</td><td>0,4 %</td><td>−9,4 % / −16,0 %</td><td>1,0 / 2,5 años</td></tr></table>
+<p><b>Robustez.</b> Ejecutar dos minutos tarde no cambia 2015–23 (1,16), pero en 2024–25 baja el Sharpe de 0,77 a 0,65. El coste por operación es la variable crítica: con 0,6 / 1,2 / 1,8 / 2,4 / 3,6 / 5 pb, el Sharpe es 1,41 / 1,26 / 1,11 / 0,97 / 0,68 / 0,34 (en 2024–25: 1,03 / 0,90 / 0,77 / 0,64 / 0,39 / 0,09). Sin los 10 mejores días el Sharpe baja a 0,83. <b>Probados y rechazados:</b> filtros de régimen del S&amp;P 500 y el VIX (ayudan en 2016–17 y empeoran el resto), otros mercados (S&amp;P, Dow, Russell, oro, bonos y petróleo no tienen ventaja neta), stop en la banda, una sola entrada al día y filtro de tendencia.</p>
+
+<h2 class="pb">6 · Riesgos</h2>
+<ul>
+<li><b>Comisión de Hyperliquid.</b> Toda la viabilidad depende del modo crecimiento de XYZ100. Si el creador del mercado lo desactiva (puede hacerlo cada 30 días), la comisión sube 10 veces y la estrategia deja de funcionar. Hay que revisar <i>growthMode</i> y <i>deployerFeeScale</i> cada día y parar si cambian.</li>
+<li><b>Mercado HIP-3.</b> El precio lo da un oráculo del creador del mercado (trade.xyz), con base frente al NQ, límites de interés abierto y riesgo de contraparte en el protocolo. El funding se paga cada hora, aunque solo mientras hay posición. Hoy está cerca de 0.</li>
+<li><b>Estrategia pública.</b> El paper es de 2024. Las anomalías publicadas rinden de media un 58 % menos después de publicarse (McLean y Pontiff, 2016). En QQQ de 1 minuto, la combinación no marca máximo desde el 13 may 2025 (−4,6 % a 1x hasta el 20 ene 2026).</li>
+<li><b>Rachas planas.</b> El 87 % de los días la curva está por debajo de un máximo anterior. En 5 años hay un 50 % de probabilidad de una racha de más de un año sin máximo.</li>
+<li><b>Concentración.</b> Los 10 mejores días son el 32 % del resultado. Saltarse días por criterio propio rompe la estrategia.</li>
+<li><b>Simulación.</b> Una sola fuente (futuro NQ continuo), ejecución al precio del minuto siguiente y llenado supuesto de las órdenes límite. Si no se llenan, el coste se acerca al escenario a mercado.</li>
+</ul>
+<h2>7 · Puesta en marcha en Hyperliquid</h2>
+<ol>
+<li><b>Motor:</b> el motor calcula bandas y VWAP con velas de 1 minuto del propio XYZ100 y decide en cada revisión de 16:00 a 21:30 (hora de Madrid; se mueve con el cambio de hora de EE. UU.). Cierra todo a las 21:59.</li>
+<li><b>Órdenes:</b> entrada con orden límite post-only al mejor precio. Si no se llena en 60 segundos, se cancela y entra a mercado. Salida siempre a mercado.</li>
+<li><b>Riesgo:</b> margen aislado o cruzado con apalancamiento efectivo de 2x como máximo, aunque XYZ100 permita 30x.</li>
+<li><b>Demo:</b> un mes con tamaño mínimo para medir el coste real por operación. Seguir solo si sale de 2,4 pb o menos.</li>
+<li><b>Escalado y parada:</b> escalar tras unas 100 operaciones dentro de la banda del Montecarlo. Parar si la caída supera el −11 % a un año (p95) o si pasan 18 meses sin nuevo máximo.</li>
+</ol>
+<div class="warn"><b>Aviso.</b> Resultados históricos simulados, no reales. Rentabilidades pasadas no garantizan resultados futuros. Los perpetuos son productos complejos y apalancados, y los mercados HIP-3 tienen riesgos propios de oráculo, protocolo y contraparte. Este documento describe una metodología y sus resultados. No es una recomendación de inversión ni una oferta de servicios, y los mercados y brókeres se citan solo como información. <b>Not investment advice.</b></div>
+<p class="note">Datos: NQ continuo de 1 minuto (2015–jul 2025), QQQ y ETF de 1 minuto (2010–ene 2026), S&amp;P 500 y VIX diarios. Comisiones y estado de XYZ100: documentación y API de Hyperliquid (31 dic 2026). Referencias: Zarattini, Aziz y Barbon (2024), «Beat the Market: An Effective Intraday Momentum Strategy for S&amp;P500 ETF (SPY)», Swiss Finance Institute RP 24-97. McLean y Pontiff (2016), J. of Finance 71(1). Bailey y López de Prado (2014), «The Deflated Sharpe Ratio», J. of Portfolio Management. Código: Sokovia research, research/studies/noise_area_paper/v2.</p>
+</body></html>
