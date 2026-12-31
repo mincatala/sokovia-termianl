@@ -1,0 +1,164 @@
+<!DOCTYPE html><html lang="ca"><head><meta charset="utf-8"><title>Primera senyal · validació realista</title>
+<style>
+@page{size:A4;margin:17mm 18mm 17mm 18mm}
+body{font-family:'Liberation Serif','Times New Roman',serif;color:#111;font-size:10.1pt;line-height:1.34;margin:0;text-align:justify;hyphens:auto}
+.title{text-align:center;font-size:14.5pt;font-weight:bold;margin:0 0 6px;line-height:1.22}
+.auth{text-align:center;font-size:10.5pt;margin:2px 0}.aff{text-align:center;font-size:9pt;font-style:italic;margin:0 0 8px}
+.abs{margin:8px 24px 6px;font-size:9.3pt;line-height:1.31}.abs b{font-variant:small-caps;font-size:10pt}
+.kw{margin:0 24px 8px;font-size:8.7pt}
+h2{font-size:11pt;margin:9px 0 3px;font-weight:bold;page-break-after:avoid}h3{font-size:10.1pt;margin:6px 0 2px;font-style:italic;font-weight:normal;page-break-after:avoid}
+p{margin:3px 0;text-indent:1.2em}p.ni{text-indent:0}
+figure{margin:6px 0 4px;page-break-inside:avoid}figure img{width:100%}
+figcaption{font-size:8.5pt;line-height:1.27;text-align:justify}figcaption b{font-weight:bold}
+table{border-collapse:collapse;width:100%;font-size:8.4pt;margin:2px 0 3px;border-top:1.4px solid #000;border-bottom:1.4px solid #000;page-break-inside:avoid}
+th{border-bottom:.8px solid #000;font-weight:normal;font-style:italic;padding:2px 4px;text-align:right}
+td{padding:1.5px 4px;text-align:right;white-space:nowrap}td:first-child,th:first-child{text-align:left;white-space:normal}
+tr.sep td{border-top:.5px solid #888}
+table.lt td{text-align:left;padding-right:10px}table.lt td:first-child{white-space:nowrap}
+.tc{font-size:8.6pt;margin:7px 0 1px;page-break-after:avoid}.tn{font-size:7.9pt;line-height:1.25;margin:0 0 5px;text-align:justify}
+.ref p{text-indent:-1.6em;padding-left:1.6em;font-size:8.5pt;margin:1.5px 0}
+.disc{font-size:8pt;border-top:.6px solid #000;margin-top:8px;padding-top:3px;text-align:justify}
+ol,ul{margin:2px 0 2px 18px;padding:0}li{margin:1.2px 0}
+.box{border:.7px solid #000;padding:4px 8px;margin:5px 0;font-size:9.2pt;page-break-inside:avoid}.box p{text-indent:0}
+</style></head><body>
+
+<div class="title">«Primera senyal»: momentum intradia amb amplitud de mercat als micro futurs del Nasdaq-100.<br>Una validació realista amb costos, proves de sobreajust i tretze anys fora de mostra</div>
+<div class="auth">Sokovia Partners · Recerca quantitativa</div>
+<div class="aff">Document de treball · 31 de desembre de 2026</div>
+
+<div class="abs"><b>Resum.</b> Estudiem «Primera senyal», una regla intradia per al micro futur del Nasdaq-100 (MNQ). Compra la primera vegada, entre les 10:00 i les 14:55 de Nova York, que el preu surt de la seva banda de soroll habitual, en un dia sense gap a la baixa i amb els quatre índexs nord-americans per sobre de l'obertura, i manté la posició fins al tancament. Si a les 10:30 no hi ha compra, ven els gaps grans que la primera hora ha rebutjat. Reconstruïm la regla amb dades d'un minut i reproduïm exactament les 387 operacions de l'autor. Del maig de 2019 a l'abril de 2026, amb costos de Hyperliquid (1,8 pb per operació completa), guanya el 63,8 % de les operacions, +11,7 pb de mitjana, amb un Sharpe d'1,11 (t de Newey-West 3,24). Dins d'aquesta mostra supera totes les proves de sobreajust habituals: les 270 variants veïnes tenen Sharpe positiu (mediana 1,19), un walk-forward que tria els paràmetres només amb el passat obté 1,43 davant d'1,48, la probabilitat de sobreajust és 0,29 i el resultat no s'explica per la deriva intradia (placebo, p = 0,005). <b>Però no supera la prova més exigent.</b> En tretze anys de dades que la regla no havia vist (2006–2019; versió de tres índexs, perquè el Russell no hi és fins al 2017), el Sharpe baixa a 0,28 (t 1,1). En la prova del mateix autor per al 2017–2019 amb quatre índexs és de −0,17. L'avantatge es concentra en 2021–2024 i el 2025 va ser negatiu. Al S&amp;P 500 la regla és feble (Sharpe 0,49). Estimem un Sharpe realista d'entre 0,3 i 0,7. Amb aquesta xifra, el palanquejament prudent a Hyperliquid és de 2x a 3x. En els comptes fondejats, part del guany simulat ve del preu de la prova i no de l'estratègia: a Apex, un placebo sense cap avantatge també guanya. Conclusió: la regla té lògica i està ben construïda, però no està validada. Només s'hauria d'operar amb mida petita i amb una regla d'aturada fixada abans de començar.</div>
+<div class="kw"><i>Paraules clau:</i> momentum intradia, banda de soroll, amplitud de mercat, futurs micro, sobreajust, walk-forward, PBO, Sharpe deflactat, comptes fondejats, Hyperliquid.</div>
+
+<h2>1. Introducció</h2>
+<p class="ni">El momentum intradia està ben documentat. Gao, Han, Li i Zhou (2018) mostren que el rendiment de la primera mitja hora de l'SPY prediu el de l'última. Baltussen, Da, Lammers i Martens (2021) l'atribueixen a la cobertura dels qui estan curts de gamma, que han de comprar quan el mercat puja i vendre quan baixa. Zarattini, Aziz i Barbon (2024) en fan una estratègia operable amb una <i>àrea de soroll</i>: una banda al voltant de l'obertura, calculada amb el moviment absolut mitjà a cada hora del dia en les sessions anteriors. Quan el preu en surt, s'hi entra a favor. «Primera senyal» parteix de la mateixa idea i hi afegeix dos filtres de context: el gap de nit i l'amplitud entre quatre índexs.</p>
+<p>Volem respondre dues preguntes. Primera: la regla té un avantatge real després de costos i de la selecció de paràmetres? Segona: si existeix, què és raonable esperar-ne amb palanquejament a Hyperliquid o en un compte fondejat? Seguim el protocol habitual: reproduir, congelar la regla, mesurar-ne la sensibilitat, corregir per selecció (Sharpe deflactat, PBO) i, sobretot, provar-la en dades que no s'han fet servir per dissenyar-la (Harvey i Liu, 2015). Les proves ens donen dos resultats que xoquen: la regla és molt robusta dins de la seva mostra i feble fora d'ella.</p>
+
+<h2>2. La lògica: qui hi ha a l'altre costat</h2>
+<h3>2.1 La banda de soroll</h3>
+<p class="ni">Cada dia el preu s'allunya de l'obertura. La major part d'aquest moviment és soroll: desequilibris d'ordres que els creadors de mercat absorbeixen i que es reverteixen. La regla mesura aquest soroll per a cada hora: la banda a l'hora <i>t</i> és la mitjana de |ln(P<sub>t</sub>/O)| a la mateixa hora en les 20 sessions anteriors. Si el moviment d'avui la supera, és poc probable que sigui només soroll: hi ha algú que compra amb insistència.</p>
+<h3>2.2 Els dos filtres</h3>
+<p class="ni">(i) <i>Gap ≥ 0.</i> El mercat no ha obert amb vendes de la nit, de manera que els compradors del matí no lluiten contra un excés de vendes. (ii) <i>Els quatre índexs per sobre de l'obertura</i> (Nasdaq-100, S&amp;P 500, Dow Jones i Russell 2000). El moviment és ampli, de grans i de petites empreses alhora. Això apunta a un flux cap al mercat sencer (fons indexats, futurs, creació d'ETF) i no a una notícia d'un sector. Els moviments amplis són els que han de seguir els fons que gestionen per volatilitat, els CTA i els qui cobreixen opcions.</p>
+<h3>2.3 Per què fins al tancament</h3>
+<p class="ni">La regla guanya si a la tarda arriben compradors que han de comprar, passi el que passi. N'hi ha quatre de coneguts: els intermediaris curts de gamma que es cobreixen (Baltussen et al., 2021); els ETF palanquejats, que reequilibren prop del tancament en la direcció del dia (Cheng i Madhavan, 2009); les institucions que reparteixen ordres grans al llarg de la sessió; i els curts que tanquen posicions. Paguen els qui venen contra la tendència esperant una reversió i els qui han de comprar tard a pitjor preu. Una advertència: en un estudi anterior nostre, el flux dels ETF palanquejats mesurat amb el patrimoni real de ProShares no donava cap avantatge per si sol. El mecanisme és plausible, però no l'hem demostrat.</p>
+<h3>2.4 La cama curta</h3>
+<p class="ni">Si el gap alcista és més gran que la mediana de les últimes 20 sessions i la primera hora deixa una metxa superior de més del 40 % del rang, la pujada inicial ha estat rebutjada i els qui van comprar el gap queden atrapats. La regla ven de 10:31 a 11:30 per capturar-ne la sortida. Són poques operacions (77) i, com veurem, la part més feble.</p>
+
+<h2>3. Dades i reconstrucció</h2>
+<p class="ni">Fem servir barres d'un minut d'un conjunt públic de Hugging Face (<i>danielharkin21/futuresss</i>, revisió c9a6359): micro futurs MNQ, MES, MYM i M2K del maig de 2019 al maig de 2026, i els contractes grans NQ, ES i YM des del 2006 (RTY des del juliol de 2017). Les hores venen en horari de Chicago al final de la barra; les convertim a l'inici de la barra a Nova York. Són contractes continus sense ajust per venciment, com els de l'autor. El calendari són les sessions de la Borsa de Nova York sense mitges sessions: 1.743 sessions a la mostra principal. El tancament previ és el de la sessió regular anterior (el de les 12:59 després d'una mitja sessió).</p>
+<p>La reconstrucció reprodueix exactament l'estudi original: 387 operacions i +12.533,36 $ amb un MNQ i 3,72 $ de cost, idèntiques dia a dia. També reproduïm la prova externa de l'autor del 2017–2019: 118 operacions, els mateixos dies i el mateix sentit. Entre 2019 i 2026, el contracte gran NQ i el micro donen una correlació diària de 0,988. Els rendiments són en percentatge del nominal, amb sèrie diària (zero els dies sense operació) i anualitzats amb √252.</p>
+
+<h2>4. La regla exacta</h2>
+<div class="box">
+<p><b>Llarg.</b> Es comprova cada 5 minuts, de les 10:00 a les 14:55, amb el tancament del minut anterior. La primera vegada que es compleix tot això, es compra a l'obertura del minut següent i es ven a l'obertura de la barra de les 15:59:</p>
+<ol><li>l'MNQ obre igual o per sobre del tancament regular previ (gap ≥ 0);</li>
+<li>els quatre índexs (MNQ, MES, MYM, M2K) cotitzen estrictament per sobre de la seva obertura de les 9:30;</li>
+<li>ln(P/O) de l'MNQ supera la banda: la mitjana de |ln(P/O)| a la mateixa hora en les 20 sessions prèvies (mínim 15).</li></ol>
+<p><b>Curt.</b> Si a les 10:30 no hi ha llarg, es ven a les 10:31 i es recompra a les 11:30 si: el gap és més gran que la mediana del |gap| de les 20 sessions prèvies, la metxa superior de la primera hora (màxim − màx(obertura, tancament de les 10:30)) és més del 40 % del rang de la primera hora, i hi ha les 60 barres de la primera hora. El llarg té prioritat, tret que arribi a partir de la vuitena comprovació (10:35); en aquest cas mana el curt.</p>
+<p><b>Una operació al dia.</b> La regla original no té stop. La variant «stop 1 %» de l'autor, definida abans de les nostres proves, tanca si el preu cau un 1 % des de l'entrada (amb un màxim de 500 $ per contracte). La fem servir per al palanquejament i per als comptes fondejats.</p></div>
+<p><b>Costos.</b> El cas base és el perpetu de Hyperliquid sobre el Nasdaq-100 (xyz:XYZ100: palanquejament màxim 30x, diferencial mesurat de 0,37 pb). Comptem 1,8 pb per operació completa entre comissions i diferencial, i 2,4 pb en el cas estressat. El finançament (<i>funding</i>) d'una posició de 4 a 6 hores és d'uns 0,5 pb amb un 10 % anual; no el modelitzem. Al CME, l'MNQ costa 3,72 $ per operació completa, uns 0,7 pb sobre un nominal de 54.200 $ (2 $ × 27.100 punts), més el lliscament.</p>
+
+
+
+<h2>5. Resultats a la mostra de disseny (2019–2026)</h2>
+<div class="tc"><b>Taula 1.</b> Resultats del 6-V-2019 al 1-V-2026, nets de 1,8 pb, amb 1x.</div>
+<table><tr><th>Variant</th><th>Ops.</th><th>Encert</th><th>pb/op.</th><th>PF</th><th>Sharpe</th><th>t NW</th><th>CAGR</th><th>Caiguda màx.</th><th>Sharpe 2025–26</th></tr>
+<tr><td>Regla original</td><td>387</td><td>63,8 %</td><td>11,7</td><td>1,55</td><td>1,11</td><td>3,24</td><td>6,6 %</td><td>−6,9 %</td><td>0,47</td></tr>
+<tr><td>Stop 1 %</td><td>387</td><td>61,0 %</td><td>10,8</td><td>1,54</td><td>1,21</td><td>3,49</td><td>6,1 %</td><td>−5,2 %</td><td>0,44</td></tr>
+<tr><td>Només les operacions llargues</td><td>310</td><td>66,8 %</td><td>13,4</td><td>1,58</td><td>1,05</td><td>3,07</td><td>6,0 %</td><td>−7,2 %</td><td>0,70</td></tr>
+<tr><td>Només les operacions curtes</td><td>77</td><td>51,9 %</td><td>4,7</td><td>1,36</td><td>0,38</td><td>1,02</td><td>0,5 %</td><td>−2,2 %</td><td>−0,61</td></tr>
+<tr class="sep"><td>Mateixa regla al MES (S&amp;P 500)</td><td>396</td><td>59,6 %</td><td>4,6</td><td>1,22</td><td>0,49</td><td>1,35</td><td>2,5 %</td><td>−8,4 %</td><td>0,22</td></tr></table>
+<div class="tn">PF: guanys bruts entre pèrdues brutes. t NW: t de Newey-West amb 5 retards sobre la sèrie diària. Guany mitjà de les operacions guanyadores, +51,3 pb; pèrdua mitjana, −58,4 pb. Asimetria diària −1,59, curtosi 37,8. Caiguda més llarga: 180 sessions (276 amb stop).</div>
+<figure><img src="f_ex.png"><figcaption><b>Figura 1.</b> Quatre operacions reals, en espelmes de 5 minuts. Línia blava: llindar de soroll (obertura × e<sup>banda</sup>). Línia grisa contínua: obertura. Punts: tancament previ. Vermell discontinu: stop de l'1 %. <b>A</b>, 30-XI-2022: gap petit positiu i matí dins la banda. A les 13:30 parla Powell, el preu surt de la banda a la comprovació de les 13:40 i la regla compra a les 13:41: +320 punts fins al tancament. Mostra el valor d'esperar que el moviment deixi de ser soroll. <b>B</b>, 6-II-2026: gap alcista i matí agitat. La senyal arriba a les 11:05, quan els quatre índexs ja són sobre l'obertura, i la tendència continua fins al final. <b>C</b>, 23-III-2026: compra a les 10:01 i el preu gira al migdia. L'stop de l'1 % salta a les 12:28 (−496 $). És el tipus de pèrdua més habitual: un trencament que no troba continuació. <b>D</b>, 25-I-2021: gap més gran que la mediana i primera hora amb una metxa de més del 40 % del rang. Venda a les 10:31 i recompra a les 11:30.</figcaption></figure>
+<p>La regla guanya perquè encerta sovint (64 %), no perquè els guanys siguin més grans que les pèrdues. Per anys, el Sharpe ha estat de −0,18 (2019, parcial), 0,51, 0,69, 2,92 (2022), 1,46, 1,44, −0,28 (2025) i 2,66 (2026, parcial). Sense els cinc millors dies queda en 0,87, i sense el 2022, en 0,66. L'stop de l'1 % no millora gaire el Sharpe, però retalla la pitjor operació del −4,2 % (3 de març de 2020) al −1,0 %, i això és el que permet palanquejar. Al S&amp;P 500 la mateixa regla no és significativa (t 1,35): l'avantatge és propi del Nasdaq-100.</p>
+
+<figure><img src="f_eq.png"><figcaption><b>Figura 2.</b> Esquerra: capital amb 1.000 $ a 1x i les caigudes. Fons gris: 2025–26. Dreta: Sharpe per any de la regla original i de la variant amb stop. El 2022 aporta molt, i el 2025 és l'únic any complet en pèrdues.</figcaption></figure>
+
+<h2>6. Robustesa</h2>
+<div class="tc"><b>Taula 2.</b> Sensibilitat. Sharpe 2019–26, i entre parèntesis el del 2025–26.</div>
+<table class="lt"><tr><th>Prova</th><th colspan="6" style="text-align:left">Resultat</th></tr>
+<tr><td>Cost per operació (pb)</td><td>0: 1,27 (0,70)</td><td>1,8: 1,11 (0,47)</td><td>2,4: 1,05 (0,40)</td><td>3,6: 0,94 (0,24)</td><td>5: 0,81 (0,07)</td><td>7,5: 0,57 (−0,25)</td></tr>
+<tr><td>Retard d'entrada</td><td>1 min: 1,11</td><td>2 min: 1,04</td><td>3 min: 1,03</td><td>5 min: 1,06</td><td></td><td></td></tr>
+<tr><td>Nivell d'stop</td><td>0,5 %: 1,19</td><td>0,75 %: 0,99</td><td>1 %: 1,21</td><td>1,5 %: 1,18</td><td>2 %: 1,15</td><td>cap: 1,11</td></tr>
+<tr><td>Treure una peça</td><td>sense 4 índexs: 0,81 (−0,32)</td><td>sense gap: 0,79</td><td>sense tots dos: 0,39</td><td>sense curts: 1,01</td><td></td><td></td></tr>
+<tr><td>Treure dies</td><td>sense els 5 millors: 0,87</td><td>sense 2022: 0,66</td><td></td><td></td><td></td><td></td></tr></table>
+<p>Els dos filtres fan feina: sense cap dels dos, el Sharpe baixa a 0,39, i el filtre d'amplitud és el que sosté el 2025–26. La regla aguanta fins a uns 5 pb de cost, gairebé tres vegades el de Hyperliquid. Endarrerir l'entrada de 2 a 5 minuts gairebé no la toca, de manera que no depèn d'una execució perfecta.</p>
+
+<h2>7. Proves de sobreajust</h2>
+<p class="ni"><b>Graella de 270 variants.</b> Movem a la vegada les sessions de la banda (10, 15, 20, 30, 40), la metxa del curt (0,3, 0,4, 0,5), un multiplicador de la banda (0,8, 1, 1,2), l'última comprovació (11:00, 13:00, 14:55) i la sortida (15:29, 15:59). Totes 270 tenen Sharpe positiu: la mediana és 1,19, el percentil 10 és 0,91 i el 90 és 1,43 (fig. 3A–B). La regla congelada ocupa el lloc 176 de 270, de manera que no és la millor de la graella triada a posteriori. Sortir a les 15:29 dona una mediana d'1,33 davant d'1,00 a les 15:59, però és una troballa feta mirant els resultats i no l'adoptem.</p>
+<p><b>Sharpe deflactat.</b> La probabilitat que el Sharpe real sigui positiu és de 0,997. Corregint per haver provat 270 configuracions, el Sharpe deflactat (Bailey i López de Prado, 2014) és 0,91 si la dispersió entre proves és la de la nostra graella (0,19). Baixa a 0,21 si és 0,5. L'autor diu haver estudiat més de 270 configuracions sense corregir per selecció, i no en coneixem la dispersió.</p>
+<p><b>Walk-forward 2021–26.</b> Cada any triem la millor de les 270 variants amb els dos anys anteriors, o amb tot el passat, i l'operem l'any següent sense mirar-lo. El resultat és un Sharpe d'1,43 (dos anys) i d'1,40 (tot el passat), davant d'1,48 de la regla congelada. Triar paràmetres amb el passat no hi afegeix res, però tampoc no s'enfonsa (fig. 3C).</p>
+<p><b>PBO.</b> Amb la validació creuada combinatòria simètrica (Bailey, Borwein, López de Prado i Zhu, 2017), 10 blocs i 252 combinacions, la probabilitat que la millor variant de l'entrenament quedi per sota de la mediana a la prova és de 0,29 (fig. 3D). La millor variant passa d'un Sharpe d'1,72 a l'entrenament a 1,30 a la prova, i a la prova mai no queda negativa.</p>
+<p><b>Placebo de deriva.</b> El Nasdaq va triplicar-se en aquest període, i una regla que gairebé sempre compra podria estar cobrant només la tendència. Prenem els mateixos minuts d'entrada en dies a l'atzar (2.000 sorteigs). Al 2019–26 el placebo guanya +1,8 pb per operació i la regla +15,4 pb bruts (p = 0,005). Per tant, no és deriva.</p>
+
+<figure><img src="f_rob.png"><figcaption><b>Figura 3.</b> <b>A:</b> distribució del Sharpe de les 270 variants; la línia és la regla congelada. <b>B:</b> mediana del Sharpe per sessions de la banda i metxa del curt. <b>C:</b> Sharpe per any de la regla congelada i del walk-forward que tria cada any amb els dos anteriors. <b>D:</b> logit del rang fora de mostra de la millor variant de l'entrenament (CSCV); a l'esquerra del zero, sobreajust.</figcaption></figure>
+
+<h2>8. La prova decisiva: tretze anys que la regla no ha vist</h2>
+<p class="ni">Totes les proves anteriors fan servir el mateix període (2019–26) que va servir per dissenyar la regla. Una graella, un walk-forward i un PBO dins d'aquest període no poden detectar que tot el període sigui favorable. Per això apliquem la regla, sense tocar cap paràmetre, als contractes grans des del 2006. El Russell (RTY) només hi és des del juliol de 2017; abans fem servir la versió de tres índexs (NQ, ES, YM), que és l'única diferència. Abans de veure el resultat vam comprovar que la versió de tres índexs també funciona al 2019–26 (Sharpe 0,82), tot i que pitjor que la de quatre (1,18).</p>
+<div class="tc"><b>Taula 3.</b> La regla en dades anteriors a la mostra de disseny. NQ gran, 1,8 pb, 1x, sense stop.</div>
+<table><tr><th>Tram</th><th>Índexs</th><th>Sessions</th><th>Ops.</th><th>Encert</th><th>pb/op.</th><th>Sharpe</th><th>t NW</th><th>Caiguda màx.</th></tr>
+<tr><td>2006–2012</td><td>3</td><td>1.730</td><td>460</td><td>53,7 %</td><td>4,2</td><td>0,36</td><td>1,02</td><td>−16,5 %</td></tr>
+<tr><td>2013 – maig 2019</td><td>3</td><td>1.572</td><td>436</td><td>53,4 %</td><td>1,3</td><td>0,18</td><td>0,45</td><td>−6,7 %</td></tr>
+<tr><td><b>2006 – maig 2019</b></td><td>3</td><td>3.302</td><td>896</td><td>53,6 %</td><td>2,7</td><td><b>0,28</b></td><td>1,11</td><td>−16,5 %</td></tr>
+<tr><td>Jul. 2017 – maig 2019 (prova de l'autor)</td><td>4</td><td>454</td><td>118</td><td>55,1 %</td><td>−1,6</td><td><b>−0,17</b></td><td>−0,22</td><td>−9,1 %</td></tr>
+<tr><td>Jul. 2017 – maig 2019</td><td>3</td><td>457</td><td>128</td><td>55,5 %</td><td>1,7</td><td>0,20</td><td>0,26</td><td>−6,7 %</td></tr>
+<tr class="sep"><td>Maig 2019 – abr. 2026 (disseny)</td><td>4</td><td>1.711</td><td>385</td><td>65,2 %</td><td>12,3</td><td>1,18</td><td>3,40</td><td>−6,9 %</td></tr>
+<tr><td>Maig 2019 – abr. 2026 (disseny)</td><td>3</td><td>1.711</td><td>431</td><td>64,5 %</td><td>8,6</td><td>0,82</td><td>2,25</td><td>−10,2 %</td></tr></table>
+<div class="tn">Amb l'stop de l'1 %, la versió de tres índexs fa 0,44 al 2006–2019 i 0,66 al 2006–2026; sense stop fa 0,47 al 2006–2026. Brut de costos, 0,47 al 2006–2019. Placebo de deriva al 2006–19: +4,7 pb bruts davant de +0,6 pb, p = 0,10. Hi ha menys sessions que a la taula 1 perquè falten alguns dies en les dades dels contractes grans.</div>
+<p>El resultat és clar. Abans del 2019 la regla encerta el 54 % i guanya 2,7 pb nets per operació: és positiva, però no significativa, i té anys molt dolents (2009: −1,10). La prova de l'autor amb els quatre índexs és negativa. La figura 4 mostra que gairebé tota la pujada de la corba arriba entre el 2021 i el 2024. Amb la vara de mesurar de Harvey i Liu (2015), un t d'1,1 en tretze anys no confirma l'efecte.</p>
+
+<figure><img src="f_oos.png"><figcaption><b>Figura 4.</b> Esquerra: la regla de tres índexs des del 2006 (gris sense stop, blau amb stop) i la regla original de quatre índexs des del 2017 (marró), en escala logarítmica. Taronja: prova de l'autor; blau clar: mostra de disseny. Dreta: Sharpe per any de la regla de tres índexs; les línies discontínues són el Sharpe de cada tram.</figcaption></figure>
+
+<h2>9. Per què des del 2019 i no abans</h2>
+<p class="ni">No ho podem demostrar, però hi ha quatre pistes. (1) <i>El 2022.</i> En un mercat baixista, els dies amb gap positiu i amplitud són rebots violents en què els curts tanquen fins al final de la sessió: la regla hi encerta el 79 %. (2) <i>El filtre del Russell.</i> Al 2019–26 suma (1,18 davant de 0,82), però al 2017–19 resta (−0,17 davant de 0,20), i abans del 2017 no es pot comprovar. Part del Sharpe d'1,1 pot ser la sort d'aquest filtre. (3) <i>Canvis d'estructura des del 2020:</i> més inversor minorista, opcions amb venciment diari i més patrimoni en ETF palanquejats. Tots tres reforcen la continuació a la tarda, però no ho hem provat aquí, i la prova directa sobre els ETF palanquejats va ser negativa. (4) <i>El 2025</i>, un any de xocs de titulars, va ser negatiu tant en la mostra com en la regla de tres índexs, i el 2026 ha tornat a ser bo amb poques operacions. Si el que manté la regla és un règim, pot desaparèixer sense avís.</p>
+<p><b>Sharpe realista.</b> El 2019–26 diu 1,1–1,2, el 2006–19 diu 0,3–0,4 i la mitjana del 2006–26 és de 0,5–0,7, segons si s'aplica l'stop. Prenem <b>0,3–0,7</b> com a rang de planificació i treballem amb dos escenaris: <i>A</i>, mostrejar el 2019–26 (optimista), i <i>C</i>, mostrejar el 2006–26 amb tres índexs i stop (realista).</p>
+
+<h2>10. Palanquejament a Hyperliquid</h2>
+<p class="ni">Amb l'stop de l'1 %, la regla té a 1x una volatilitat anual d'un 5 %. Per això el criteri de Kelly dona xifres altes: 24x amb el Sharpe de la mostra i unes 12x amb l'escenari C. Però la incertesa sobre el Sharpe és enorme. L'interval de confiança del 2019–26, amb bootstrap per blocs de 5 dies, va de 0,57 a 1,93, i el del 2025–26 inclou valors negatius (de −0,95 a 2,09). La pràctica prudent és apostar una fracció petita de Kelly. La taula 4 simula 10.000 camins d'un any amb bootstrap per blocs.</p>
+<div class="tc"><b>Taula 4.</b> Un any amb 1.000 $ a Hyperliquid, stop 1 %, 1,8 pb. Mediana del rendiment · percentil 5 · probabilitat de perdre · probabilitat d'una caiguda de més del 25 %.</div>
+<table><tr><th>Palanquejament</th><th>A: mostreig 2019–26</th><th>C: mostreig 2006–26 (realista)</th></tr>
+<tr><td>1x</td><td>+6,1 % · −1,4 % · 9 % · 0 %</td><td>+3,6 % · −4,8 % · 25 % · 0 %</td></tr>
+<tr><td>3x</td><td>+18,5 % · −4,9 % · 10 % · 0,4 %</td><td>+10,1 % · −14,4 % · 26 % · 2,8 %</td></tr>
+<tr><td>5x</td><td>+31,2 % · −9,1 % · 11 % · 7,5 %</td><td>+15,7 % · −23,9 % · 28 % · 26 %</td></tr>
+<tr><td>8x</td><td>+50,0 % · −16,5 % · 12 % · 37 %</td><td>+21,9 % · −37,6 % · 31 % · 67 %</td></tr></table>
+<div class="tn">Bootstrap circular per blocs de 5 sessions (Politis i Romano, 1992), 10.000 camins de 252 sessions. Amb només el tram 2006–19, a 3x: mediana +6,3 %, probabilitat de perdre 35 %, caiguda de més del 25 % en un 5 % dels camins.</div>
+<p>A l'escenari realista, passar de 3x a 5x afegeix uns 5 punts a la mediana del rendiment, però multiplica per nou la probabilitat d'una caiguda de més del 25 %. A partir de 3x, el risc creix més de pressa que el guany. Amb 1.000 $ a 3x, el resultat típic d'un any seria d'uns +100 $, amb un 26 % de probabilitat de perdre diners. A Hyperliquid cal sumar-hi el finançament, el risc de la plataforma i de l'oracle de preus, i la liquiditat en dies de pànic.</p>
+
+<h2>11. Comptes fondejats</h2>
+<p class="ni">Simulem el compte de 50.000 $ de Topstep (prova de 49 $/mes, objectiu 3.000 $, pèrdua màxima de 2.000 $ que segueix el saldo màxim de final de dia, es comprova en temps real i es bloqueja al saldo inicial, consistència del 55 %, activació de 149 $; després, cobraments del 50 % del saldo fins a 2.000 $ amb un 90 % per al trader) i el d'Apex (prova de 20,27 $ en promoció, 3.000 $ en 30 dies, 2.000 $ de pèrdua que segueix el tancament, límit diari de 1.000 $, activació de 79 $; després, sis cobraments com a màxim). Les regles es van comprovar el 31 de desembre de 2026. Simulem un any sencer: si es perd la prova o el compte, se'n compra un altre. Per contracte MNQ amb stop de l'1 %, el guany mitjà és de +65 $ (escenari A) o +36 $ (escenari C), amb un encert del 61 % o el 56 % i un guany o una pèrdua típics d'uns 280 $.</p>
+<div class="tc"><b>Taula 5.</b> Un any de comptes de 50.000 $ (2.000 camins). Prova superada al primer intent · cobrament un cop fondejat · guany net mitjà · probabilitat de guany net positiu.</div>
+<table><tr><th>Compte i mida</th><th>A: 2019–26</th><th>C: 2006–26 (realista)</th><th>Placebo sense avantatge</th><th>Només 2025–26</th></tr>
+<tr><td>Topstep · 3 MNQ</td><td>43 % · 47 % · 1.931 $ · 62 %</td><td>31 % · 37 % · 997 $ · 48 %</td><td>−207 $ · 25 %</td><td>51 $</td></tr>
+<tr><td>Topstep · 4 MNQ</td><td>37 % · 35 % · 2.182 $ · 62 %</td><td>28 % · 29 % · 1.206 $ · 51 %</td><td>−230 $ · 28 %</td><td>−22 $</td></tr>
+<tr><td>Apex · 4 MNQ</td><td>34 % · 38 % · 1.890 $ · 72 %</td><td>34 % · 29 % · 1.273 $ · 61 %</td><td>331 $ · 37 %</td><td>521 $</td></tr>
+<tr><td>Apex · 8 MNQ</td><td>60 % · 35 % · 2.871 $ · 89 %</td><td>61 % · 24 % · 1.998 $ · 83 %</td><td>741 $ · 59 %</td><td>1.439 $</td></tr></table>
+<div class="tn">Placebo: les mateixes operacions de l'escenari C amb la mitjana restada, és a dir, la mateixa volatilitat i cap avantatge. Mostra què dona l'estructura del compte per si sola. A Topstep, el compte fondejat sobreviu un any sencer només en un 13 % dels camins de l'escenari A, perquè la pèrdua màxima es mesura dins del dia.</div>
+<p>Hi ha tres lectures. (1) A Topstep, amb l'escenari realista, la mitjana és positiva però la mediana és pròxima a zero o negativa: la meitat dels anys es perden diners. El valor que aporta l'estratègia, és a dir, el resultat menys el placebo, és d'uns 1.200–1.400 $ l'any amb 3 o 4 MNQ. (2) A Apex, fins i tot sense avantatge es guanya diners a la simulació, perquè la prova costa 20 $ en promoció i es pot repetir. Aquest guany ve del preu de la firma, no de l'estratègia, i pot desaparèixer quan acabi la promoció. Amb 8 MNQ, l'estratègia hi afegeix uns 1.250 $. (3) Amb només el 2025–26, Topstep queda a zero. La probabilitat de superar la prova a Topstep és del 28–43 %, i la de cobrar un cop fondejat, del 29–47 %.</p>
+
+<figure><img src="f_mc.png"><figcaption><b>Figura 5.</b> Esquerra: ventall de 10.000 camins d'un any a 3x amb 1.000 $ (bandes del 50 % i del 90 %) per a l'escenari A (blau) i el C (taronja). Dreta: guany net mitjà en un any de comptes de 50.000 $ segons el mostreig. El gris és el placebo sense avantatge: el que queda per sobre és el que aporta l'estratègia.</figcaption></figure>
+
+<h2>12. Limitacions</h2>
+<ul>
+<li>Les dades són públiques, de barres d'un minut i de contractes continus sense ajustar. Les execucions són a l'obertura del minut següent, sense cua ni impacte. Els venciments poden crear gaps falsos uns quatre dies a l'any, igual a les dues mostres.</li>
+<li>La prova del 2006–2019 fa servir contractes grans i tres índexs. No és exactament la regla, i el que s'hi perd (el filtre del Russell) és precisament el que no es pot verificar.</li>
+<li>Les regles dels comptes fondejats estan simplificades: no hi ha l'escalat de contractes, ni les restriccions de notícies, ni els canvis de preus. Apliquem rendiments percentuals antics al nominal d'avui.</li>
+<li>A Hyperliquid no modelitzem el finançament, el risc de la plataforma i de l'oracle, ni el diferencial en dies de pànic.</li>
+<li>No sabem quantes regles va provar l'autor abans d'arribar a aquesta. El Sharpe deflactat pot anar de 0,91 a 0,21 segons aquest nombre.</li></ul>
+
+<h2>13. Conclusió i pla d'ús</h2>
+<p class="ni">«Primera senyal» és una regla ben construïda, amb una lògica coherent: un trencament fora del soroll, confirmat per l'amplitud del mercat, que continua fins al tancament. Supera les proves internes de sobreajust: graella, walk-forward, PBO i placebo de deriva. <b>No supera la prova fora de mostra</b>: tretze anys anteriors donen un Sharpe de 0,28, sense significació, i la prova del mateix autor del 2017–19 és negativa. Tampoc no funciona al S&amp;P 500, i la cama curta no aporta res fiable. La lectura honesta és que hi ha un efecte de momentum intradia real però petit, que entre el 2021 i el 2024 es va fer gran i que no sabem si durarà.</p>
+<p>Si es vol operar, proposem aquest protocol, fixat abans de començar: (1) regla congelada, només el llarg amb stop de l'1 %; (2) mida d'1 MNQ, o com a màxim 3x a Hyperliquid; (3) avaluació després de 100 operacions, aproximadament un any i mig; (4) aturada si la caiguda supera el 10 % a 1x (el doble de la històrica amb stop) o si després de 100 operacions el guany mitjà no és positiu net de costos. En comptes fondejats, millor Topstep amb 3 MNQ que comptes grans, i només amb el pressupost de proves que s'està disposat a perdre. La combinació amb l'estratègia de l'àrea de soroll (correlació diària 0,41; Sharpe conjunt d'1,57 al 2019–25) diversifica, però hereta el mateix dubte de règim.</p>
+
+<h2>Referències</h2>
+<div class="ref">
+<p>Bailey, D. H., Borwein, J., López de Prado, M. i Zhu, Q. J. (2017). The probability of backtest overfitting. <i>Journal of Computational Finance</i>, 20(4), 39–69.</p>
+<p>Bailey, D. H. i López de Prado, M. (2014). The deflated Sharpe ratio: correcting for selection bias, backtest overfitting and non-normality. <i>Journal of Portfolio Management</i>, 40(5), 94–107.</p>
+<p>Baltussen, G., Da, Z., Lammers, S. i Martens, M. (2021). Hedging demand and market intraday momentum. <i>Journal of Financial Economics</i>, 142(1), 377–403.</p>
+<p>Cheng, M. i Madhavan, A. (2009). The dynamics of leveraged and inverse exchange-traded funds. <i>Journal of Investment Management</i>, 7(4), 43–62.</p>
+<p>Gao, L., Han, Y., Li, S. Z. i Zhou, G. (2018). Market intraday momentum. <i>Journal of Financial Economics</i>, 129(2), 394–414.</p>
+<p>Harvey, C. R. i Liu, Y. (2015). Backtesting. <i>Journal of Portfolio Management</i>, 42(1), 13–28.</p>
+<p>Newey, W. K. i West, K. D. (1987). A simple, positive semi-definite, heteroskedasticity and autocorrelation consistent covariance matrix. <i>Econometrica</i>, 55(3), 703–708.</p>
+<p>Politis, D. N. i Romano, J. P. (1992). A circular block-resampling procedure for stationary data. A R. LePage i L. Billard (eds.), <i>Exploring the Limits of Bootstrap</i>, 263–270. Wiley.</p>
+<p>Zarattini, C., Aziz, A. i Barbon, A. (2024). Beat the market: an effective intraday momentum strategy for S&amp;P500 ETF (SPY). SSRN 4824172.</p>
+</div>
+<div class="disc"><b>Avís.</b> Not investment advice. Aquest document és recerca: descriu escenaris amb nivells i probabilitats simulades, no és cap recomanació de comprar, vendre ni contractar cap producte, intermediari o firma de comptes fondejats. Els resultats passats i les simulacions no garanteixen resultats futurs. Els futurs, els perpetus i el palanquejament poden fer perdre més que el capital invertit. Codi de la reconstrucció i de les proves: <i>research/studies/primera_senal/</i> del repositori del projecte. Les dades brutes no s'hi inclouen.</div>
+</body></html>

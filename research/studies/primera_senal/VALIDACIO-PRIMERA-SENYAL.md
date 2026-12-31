@@ -1,3 +1,5 @@
+> **Actualització 31-XII-2026.** El paper `Sokovia-Primera-Senyal-paper.pdf` substitueix aquest informe. Afegeix una prova fora de mostra amb dades del 2006 al 2019 que la regla no havia vist: Sharpe 0,28 (t 1,1) amb tres índexs i −0,17 en la prova de l'autor del 2017–19 amb quatre. Per això rebaixa el Sharpe realista a 0,3–0,7, el palanquejament prudent a 2–3x i els números dels comptes fondejats.
+
 # Primera senyal (MNQ) · validació completa · 31 des. 2026
 Dades: futuresss (Hugging Face, revisió c9a6359), 1 minut, MNQ/MES/MYM/M2K, 6 maig 2019 – 1 maig 2026, 1.743 sessions. Not investment advice.
 

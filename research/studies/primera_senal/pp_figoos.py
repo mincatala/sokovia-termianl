@@ -1,0 +1,27 @@
+import pandas as pd,numpy as np,matplotlib;matplotlib.use('Agg');import matplotlib.pyplot as plt
+plt.rcParams.update({'font.family':'DejaVu Sans','font.size':8})
+R=pd.read_pickle('/tmp/ps2/pre_res.pkl');R2=pd.read_pickle('/tmp/ps2/pre_res2.pkl');C=pd.read_pickle('/tmp/ps2/preC.pkl')
+r3,r4,Y=R['r3'],R['r4'],R2['Y'];rs=C['r']
+fig=plt.figure(figsize=(11,3.6),dpi=170);gs=fig.add_gridspec(1,2,width_ratios=[1.55,1])
+a=fig.add_subplot(gs[0]);b=fig.add_subplot(gs[1])
+a.axvspan(pd.Timestamp('2019-05-06'),r3.index[-1],color='#eef2f7');a.axvspan(pd.Timestamp('2017-07-10'),pd.Timestamp('2019-05-03'),color='#fdf3e7')
+a.plot(1000*(1+r3).cumprod(),color='#555',lw=1.2,label='3 índexs (NQ, ES, YM) · sense stop')
+a.plot(1000*(1+rs).cumprod(),color='#1f6feb',lw=1.2,label='3 índexs · stop 1 %')
+e4=1000*(1+r4).cumprod();a.plot(e4*float((1000*(1+r3).cumprod()).asof(e4.index[0]))/1000,color='#a25a34',lw=1.2,label='4 índexs, regla original (des de 2017)')
+a.set_yscale('log');a.set_yticks([800,1000,1250,1500,2000,2500]);a.set_yticklabels(['800','1.000','1.250','1.500','2.000','2.500']);a.minorticks_off()
+y0=a.get_ylim()[1]
+a.text(pd.Timestamp('2006-03-01'),y0*0.97,'Dades que la regla no ha vist (2006–2019)',fontsize=7.2,va='top',color='#333')
+a.text(pd.Timestamp('2017-08-01'),y0*0.90,'prova de\nl\'autor',fontsize=6.5,va='top',color='#9a5b10')
+a.text(pd.Timestamp('2019-07-01'),y0*0.97,'mostra on es va\ndissenyar (2019–26)',fontsize=7.2,va='top',color='#334')
+a.legend(frameon=False,fontsize=7,loc='lower right');a.grid(alpha=.25)
+a.set_title('Capital amb 1.000 USD a 1x, NQ, costos 1,8 pb (escala logarítmica)',fontsize=9,loc='left')
+yy=Y.index.values;col=['#9aa5b1' if y<2019 else '#1f6feb' for y in yy]
+b.bar(yy,Y.sr.values,color=col);b.axhline(0,color='#333',lw=.7);b.grid(axis='y',alpha=.25)
+b.set_xticks(yy[::2],[f"'{str(y)[2:]}" for y in yy[::2]])
+b.set_title('Sharpe per any · regla de 3 índexs (gris: fora de mostra)',fontsize=9,loc='left')
+m1=np.sqrt(252)*r3[:'2019-05-03'].mean()/r3[:'2019-05-03'].std();m2=np.sqrt(252)*r3['2019-05-06':].mean()/r3['2019-05-06':].std()
+b.hlines(m1,2005.6,2019.4,color='#555',ls='--',lw=1);b.hlines(m2,2019.6,2026.4,color='#1f6feb',ls='--',lw=1)
+b.text(2005.6,3.3,'línies discontínues: Sharpe de tot el tram\n2006–19: '+f'{m1:.2f}'.replace('.',',')+'   ·   2019–26: '+f'{m2:.2f}'.replace('.',','),fontsize=7,color='#333',va='top')
+plt.tight_layout();plt.savefig('/tmp/pp/f_oos.png')
+x=pd.read_pickle('/tmp/ps2/stops.pkl')['stop 1%'];print('ann vol stop1%',round(x.std()*np.sqrt(252)*100,2),'ann mean',round(x.mean()*252*100,2))
+print('C ann vol',round(rs.std()*np.sqrt(252)*100,2),'mean',round(rs.mean()*252*100,2))
