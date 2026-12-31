@@ -1,0 +1,22 @@
+id = "H10_fear_reversal"
+title = "Fear reversal: add equity exposure when an inverted VIX term structure normalises fast (SOKOVIA M12)"
+status = "research candidate: spec frozen 2026-12-31, prospective validation from 2027-01-04, 0 % extra real capital"
+hypothesis = """After a short burst of acute fear the equity risk premium is temporarily too high. When VIX/VIX3M was
+above 1.05 in any of the last 5 sessions, VIX is at least 15 % below its 10-session high, VIX/VIX3M is back below 1,
+SPY closes above its 5-day EMA and BAA10Y has not risen over 5 sessions, holding SPY at 150 % (instead of 100 %) for the
+next 10 sessions beats holding 100 %, net of financing and costs. Invalidated early if VIX/VIX3M goes back above 1.05."""
+rationale = """Forced de-risking (vol targeting, risk parity, VaR limits, dealer short gamma) sells into the fear peak and
+buys back slowly; whoever provides liquidity at the turn is paid. The same 16 dates also give +1.7 to +2.9 % excess
+over 10 days in QQQ, IWM, DIA, EEM and FEZ, but not gold: an equity risk-premium rebound, not an SPY quirk."""
+data = ["FRED VIXCLS, VXVCLS, BAA10Y, DTB3", "Yahoo SPY daily OHLC adjusted"]
+universe = ["SPY"]
+bar = "1d; signal at the close, executed at the next open"
+horizons_bars = [10]
+costs = "ETF 3 bp per unit of exposure changed; leverage financed at T-bill + 0.5 %"
+benchmark = "SPY 100 % buy and hold, and SPY scaled to the strategy's own volatility"
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses; count the ~70 variants of research/studies/vix_ratio as prior trials"
+registered = "2026-12-31"
+prior_evidence = """In-sample 2008-2026 (research/studies/vix_ratio/M9-M13.md): 16 independent events (0.9 a year), 10-day excess
+over bills +1.77 % vs +0.41 % any day (t 1.78), 20-day hit rate 88 % (Wilson 95 % ~64-97 %), strategy +0.7 pts/yr vs SPY,
+block-bootstrap P(<=0) 0.026, CAPM alpha NW p 0.15. Found after ~70 variants: does not survive multiple testing yet."""
+frozen = "no further optimisation of thresholds, duration or filters"
