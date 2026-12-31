@@ -404,3 +404,4 @@
 {"id":"H76","date":"2026-12-31","name":"forced flows: auctions, month-end extension, pension rebalancing","trials":15,"oos_sharpe":1.22,"dsr_family":0.75,"dsr_registry":0.08,"verdict":"candidate"}
 {"id":"H77","date":"2026-12-31","name":"regime positioning: Fed cycle duration, curve turn, defensive vs high beta","trials":12,"verdict":"rejected"}
 {"id":"H78","date":"2026-12-31","name":"anticipate regime change: cross-asset clues vs SMA distance","trials":33,"verdict":"rejected"}
+{"id":"H79","date":"2026-12-31","name":"net liquidity, ECB, money-fund flows vs SPY TLT HYG-IEF gold","trials":24,"verdict":"rejected"}
