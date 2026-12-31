@@ -401,3 +401,4 @@
 {"hid": "H73_terminal_leaders", "run": "2026-12-31T10:55:00+00:00", "cfg": "V1-V3", "sr": 0.17, "T": 3}
 {"hid": "H74_regime_momentum_ddcontrol", "run": "2026-12-31T11:10:00+00:00", "cfg": "D1-D5", "sr": 0.45, "T": 5}
 {"hid": "H75_sector_momentum_ddcontrol", "run": "2026-12-31T11:25:00+00:00", "cfg": "B1-B5", "sr": 0.86, "T": 5}
+{"id":"H76","date":"2026-12-31","name":"forced flows: auctions, month-end extension, pension rebalancing","trials":15,"oos_sharpe":1.22,"dsr_family":0.75,"dsr_registry":0.08,"verdict":"candidate"}
