@@ -1,0 +1,92 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>SOKOVIA · Noise Area NAS100</title>
+<style>
+@page{size:A4;margin:14mm 15mm 14mm 15mm}
+body{font-family:'DejaVu Sans',Arial,sans-serif;color:#1d2b3a;font-size:9.6pt;line-height:1.38;margin:0}
+h1{font-size:19pt;color:#142e49;margin:0 0 2px}
+.kick{color:#08786d;font-weight:700;letter-spacing:.08em;font-size:8.5pt}
+h2{font-size:12pt;color:#142e49;margin:12px 0 4px;border-bottom:1.5px solid #08786d;padding-bottom:2px}
+p{margin:4px 0}
+.kpis{display:flex;gap:8px;margin:8px 0}
+.k{flex:1;background:#f2f6f8;border-left:3px solid #08786d;padding:6px 8px}
+.k b{display:block;font-size:14pt;color:#142e49}.k span{font-size:7.8pt;color:#526573}
+table{border-collapse:collapse;width:100%;font-size:8.6pt;margin:5px 0}
+th,td{padding:3px 5px;border-bottom:1px solid #dde3e8;text-align:right}th{background:#eef2f5;color:#142e49}
+td:first-child,th:first-child{text-align:left}
+img{width:100%;margin:4px 0}
+.pb{page-break-before:always}
+.note{font-size:7.8pt;color:#526573}
+.warn{background:#fff6ec;border-left:3px solid #e67e22;padding:6px 8px;margin:6px 0}
+ol,ul{margin:3px 0 3px 18px;padding:0}li{margin:2px 0}
+.step{display:flex;gap:8px;margin:6px 0}.step div{flex:1;background:#f2f6f8;padding:4px 6px;border-radius:3px;font-size:8.4pt;line-height:1.3}
+.step b{color:#08786d}
+</style></head><body>
+<div class="kick">SOKOVIA PARTNERS · ESTRATEGIA INTRADÍA · 31 DIC 2026</div>
+<h1>Noise Area Momentum sobre el Nasdaq-100 (CFD)</h1>
+<p>Una regla sistemática, solo compras y siempre plana al cierre, que entra cuando el Nasdaq-100 rompe su «zona de ruido» diaria con el precio por encima del VWAP. Basada en Zarattini, Aziz y Barbon (2024), diseñada sobre QQQ 2014–2023 y probada aquí con costes de CFD sobre futuros NQ de 1 minuto, 2015 – 24 jul 2025.</p>
+<div class="kpis">
+<div class="k"><b>6,2 %</b><span>rentabilidad anual a 2x, 2015–2025, neta de diferencial</span></div>
+<div class="k"><b>0,82</b><span>Sharpe 2015–2025 (0,84 fuera de muestra, 0,41 sin el 9 abr 2025)</span></div>
+<div class="k"><b>−11,7 %</b><span>peor caída a 2x (2017)</span></div>
+<div class="k"><b>931</b><span>operaciones, 47,6 % ganadoras, profit factor 1,27</span></div>
+</div>
+
+<h2>1 · Cómo toma decisiones el motor</h2>
+<div class="step">
+<div><b>1. Zona de ruido.</b> Para cada media hora (10:00, 10:30 … 15:30) se calcula cuánto se ha movido de media el índice desde la apertura hasta esa hora en las 14 sesiones anteriores. La banda superior es max(apertura, cierre de ayer) × (1 + ese movimiento medio).</div>
+<div><b>2. Entrada.</b> En cada revisión, si el último precio está por encima de la banda <i>y</i> del VWAP del día, compra al minuto siguiente. Fuera de la banda el movimiento ya no es ruido: hay demanda real.</div>
+<div><b>3. Salida.</b> Mantiene mientras el precio siga sobre el VWAP. En la primera revisión en que lo toca o cae debajo, vende. Si no, cierra a las 15:59. Nunca duerme posicionada.</div>
+<div><b>4. Tamaño.</b> Exposición = objetivo × min(1, 1 % / volatilidad diaria de 20 sesiones). Días nerviosos, posición más pequeña. Objetivo 1x, 2x o 3x del capital.</div>
+</div>
+<img src="f_ex.png" style="width:66%;display:block;margin:2px auto">
+<p class="note">A: la ruptura de las 10:00 sigue toda la sesión y se cobra al cierre. B: la ruptura falla, el precio vuelve al VWAP y la pérdida se corta. C: en un día de giro brusco el motor entra y sale varias veces y la última entrada captura el rally. Ejemplos con QQQ (réplica del índice) para que las velas se vean; los resultados usan NQ.</p>
+
+<h2 class="pb">2 · Backtest con costes de CFD (1.000 USD)</h2>
+<p>Supuestos: CFD sobre el índice NAS100, diferencial de 1,5 puntos más 0,5 de deslizamiento por operación completa (≈0,8 pb sobre 25.000), tamaño mínimo 0,01 USD/punto, sin financiación nocturna (la posición siempre se cierra el mismo día), ganancias reinvertidas. Precios: futuro continuo NQ de 1 minuto, sesión regular.</p>
+<img src="f_equity.png">
+<table><tr><th>Objetivo</th><th>Anual 2015–23</th><th>Sharpe</th><th>Anual 2024–25*</th><th>Sharpe</th><th>Peor caída</th><th>1.000 USD →</th><th>Costes pagados</th></tr>
+<tr><td>1x</td><td>3,0 %</td><td>0,82</td><td>3,4 %</td><td>0,82</td><td>−5,9 %</td><td>1.365</td><td>196</td></tr>
+<tr><td>2x</td><td>6,0 %</td><td>0,82</td><td>7,1 %</td><td>0,84</td><td>−11,7 %</td><td>1.868</td><td>426</td></tr>
+<tr><td>3x</td><td>9,1 %</td><td>0,83</td><td>11,0 %</td><td>0,84</td><td>−17,5 %</td><td>2.540</td><td>688</td></tr></table>
+<p class="note">* Fuera de muestra: la regla se definió con datos hasta 2023. 2025 hasta el 24 de julio.</p>
+<table><tr><th>Año (2x)</th><th>2015</th><th>2016</th><th>2017</th><th>2018</th><th>2019</th><th>2020</th><th>2021</th><th>2022</th><th>2023</th><th>2024</th><th>2025*</th></tr>
+<tr><td>Rentabilidad</td><td>−0,1 %</td><td>−3,9 %</td><td>0,2 %</td><td>1,7 %</td><td>8,3 %</td><td>12,7 %</td><td>10,6 %</td><td>11,2 %</td><td>14,6 %</td><td>8,8 %</td><td>2,0 %</td></tr></table>
+<table><tr><th>Sensibilidad al coste (2x)</th><th>1,0 pt</th><th>1,5 pt (base)</th><th>2,5 pt</th><th>4,0 pt</th></tr>
+<tr><td>Sharpe 2015–25</td><td>0,95</td><td>0,82</td><td>0,58</td><td>0,22</td></tr>
+<tr><td>Anual 2015–25</td><td>7,2 %</td><td>6,2 %</td><td>4,2 %</td><td>1,4 %</td></tr></table>
+<p>El diferencial es la variable crítica: por encima de ~3 puntos la estrategia deja de compensar. Por eso solo funciona con CFD sobre el índice, no sobre el ETF (un CFD sobre QQQ con comisión de 15 pb por lado da −86 % en la misma prueba).</p>
+
+<h2 class="pb">3 · Walk-forward</h2>
+<p>Cada enero de 2018 a 2025 se eligen los dos parámetros de la regla (sesiones de referencia 10/14/20 y multiplicador de banda 0,8/1,0/1,2) con el mejor Sharpe de los tres años anteriores, y se aplican sin cambios al año siguiente. Nada del año evaluado entra en la elección.</p>
+<img src="f_wf.png">
+<table><tr><th>2x, 2018–2025</th><th>Sharpe</th><th>Anual</th></tr>
+<tr><td>Walk-forward</td><td>0,96</td><td>8,0 %</td></tr>
+<tr><td>Regla fija (14 / 1,0)</td><td>1,17</td><td>9,6 %</td></tr></table>
+<p>Elecciones: 2018 14/1,2 · 2019 10/1,2 · 2020 10/1,2 · 2021 20/1,0 · 2022 10/0,8 · 2023 10/0,8 · 2024 14/1,0 · 2025 14/1,0. Las nueve combinaciones dan Sharpe positivo (0,51 a 0,85 en 2015–25): el resultado no depende de un parámetro afinado. Reoptimizar cada año no mejora la regla fija, así que se recomienda no tocarla.</p>
+
+<h2>4 · Montecarlo</h2>
+<p>10.000 años simulados remuestreando los rendimientos diarios reales en bloques de 5 sesiones (conserva rachas y días agrupados). Capital inicial 1.000 USD, objetivo 2x.</p>
+<img src="f_mc.png">
+<table><tr><th>Al cabo de un año</th><th>Pesimista (p5)</th><th>Mediana</th><th>Optimista (p95)</th><th>Prob. de perder</th><th>Caída típica</th><th>Caída p95</th></tr>
+<tr><td>Muestra 2015–25</td><td>943</td><td>1.061</td><td>1.197</td><td>19,9 %</td><td>−5,2 %</td><td>−10,7 %</td></tr>
+<tr><td>Solo 2024–25</td><td>948</td><td>1.070</td><td>1.222</td><td>18,1 %</td><td>−5,0 %</td><td>−10,2 %</td></tr></table>
+<p>Uno de cada cinco años termina en pérdida. Una caída del 10 % en algún momento del año está dentro de lo normal a 2x.</p>
+
+<h2 class="pb">5 · Riesgos y límites</h2>
+<ul>
+<li><b>Edge fino.</b> Sharpe 0,8 significa años planos o negativos (2015–2018). Fuera de muestra el resultado depende mucho del 9 de abril de 2025 (+12 % del índice en un día): sin él, el Sharpe 2024–25 baja a 0,41 y su intervalo de confianza incluye el cero.</li>
+<li><b>Estrategia publicada.</b> El paper es de 2024. En QQQ de 1 minuto (fuente independiente), 2024–ene 2026 da Sharpe 0,30 con 1 pb frente a 1,16 en 2014–23. Puede estar perdiendo eficacia.</li>
+<li><b>Costes reales de CFD.</b> El diferencial cambia con el bróker, la hora y la volatilidad. Con 2,5 puntos el Sharpe baja a 0,58; con 4, a 0,22. Medir el diferencial real en demo antes de operar.</li>
+<li><b>Tamaño mínimo.</b> Con 1.000 USD y lote mínimo de 0,01 USD/punto se pierden algunas entradas pequeñas por redondeo. Si el bróker exige más de 0,04 USD/punto, la exposición sube sola por encima de 1x.</li>
+<li><b>Datos.</b> Una sola fuente de precios (NQ continuo, sin verificar empalmes), ejecución simulada al precio de apertura del minuto siguiente, sin cotizaciones reales de CFD.</li>
+<li><b>Apalancamiento.</b> No mejora el Sharpe: multiplica ganancias y caídas por igual. A 3x la peor caída histórica fue −17,5 % y el peor día −5 %.</li>
+</ul>
+<h2>6 · Puesta en marcha propuesta</h2>
+<ol>
+<li>Cuenta demo con CFD NAS100: 3 meses registrando cada señal frente al motor (hora, precio, diferencial).</li>
+<li>Capital real a 1x solo si el diferencial medio es ≤ 2 puntos y la ejecución coincide con la simulada.</li>
+<li>Pasar a 2x tras ~100 operaciones reales con resultados dentro de la banda del Montecarlo.</li>
+<li>Regla de parada fijada de antemano: caída real mayor que el p95 del Montecarlo para ese nivel (−11 % a 2x).</li>
+</ol>
+<div class="warn"><b>Aviso.</b> Resultados históricos simulados, no reales. Rentabilidades pasadas no garantizan resultados futuros. Los CFD son productos complejos y apalancados; la mayoría de las cuentas minoristas pierden dinero con ellos. Este documento describe una metodología y sus resultados; no es una recomendación de inversión ni una oferta de servicios. <b>Not investment advice.</b></div>
+<p class="note">Datos: NQ continuo de 1 minuto (Hugging Face, mdelcristo/NQ-F_1min_OHLCV_Parquet), QQQ de 1 minuto propio para ejemplos y control. Referencia: Zarattini, C., Aziz, A. y Barbon, A. (2024), «Beat the Market: An Effective Intraday Momentum Strategy for S&amp;P500 ETF (SPY)». Código: motor.py y bt.py (Sokovia research).</p>
+</body></html>
