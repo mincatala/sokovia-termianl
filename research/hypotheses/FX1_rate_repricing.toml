@@ -1,0 +1,20 @@
+id = "FX1_rate_repricing"
+title = "G10 rate repricing ahead of FX: trade the cross when the 2-year spread moved and the currency has not"
+hypothesis = """For every cross of USD, EUR, GBP, JPY, CHF, CAD, AUD, NOK and SEK (36 pairs; NZD has no free daily
+rates), when the 2-year government (GBP: SONIA OIS) yield spread A−B has changed by at least a threshold over
+20 sessions and the cross has moved less than its trailing 1-year beta to that spread implies, holding A/B in the
+direction of the spread change earns a positive return net of costs and carry over the next 5-60 sessions,
+out of sample. Configurations: threshold 10 / 25 / 50 bp, holding 5 / 20 / 60 sessions, with or without the
+under-reaction filter (without it, it is plain rate momentum on the cross)."""
+rationale = """Pau, 31 Dec 2026 (FX Repricing Engine, study H1): rates markets reprice central banks first and
+spot FX catches up as real money and corporates adjust hedges (slow-moving capital; Engel 2016 on the
+interest-rate / exchange-rate puzzle; delayed overshooting, Eichenbaum-Evans 1995). The payer would be hedgers and
+slow allocators who rebalance on the spot move, not the rate move."""
+data = ["hist g10_rates (central banks / debt offices: 2y govt yields, BoE OIS 2y, policy rates)", "hist g10_fx (FRED H.10 noon New York)"]
+universe = ["USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NOK", "SEK"]
+bar = "1d (H.10 noon New York); signal on day t uses yields closed by t, trade at t+1 noon fix"
+horizons_bars = [5, 20, 60]
+costs = "2 bp a side on every cross (interbank G10 spot; retail brokers are wider), carry = policy-rate differential day by day"
+benchmark = "zero (long-short cross, carry included)"
+decision = "docs/RESEARCH.md gate thresholds; family = all hypotheses. Descriptive bucket table (Pau's) in findings/FX1_rate_repricing.md"
+registered = "2026-12-31"

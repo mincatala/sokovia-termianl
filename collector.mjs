@@ -53,6 +53,7 @@ const REC_T = {
   mkt: [6 * 3600e3, () => '', (o) => o],
   macro: [0, () => '', (o) => (o.cached ? null : o)],
   fchist: [0, () => '', (o) => o],
+  g10: [6 * 3600e3, () => '', (o) => ({ asof: o.asof, zq: o.ccy?.USD?.zq, last: Object.fromEntries(Object.entries(o.ccy || {}).map(([c, x]) => [c, Object.fromEntries(Object.entries(x.k || {}).map(([k, p]) => [k, [p[0], p[1].reduce((a, b) => a + b, 0), p[2].at(-1)]]))])), fx: Object.fromEntries(Object.entries(o.fx || {}).map(([c, p]) => [c, p[2].at(-1)])) })],
 };
 const REC = { buf: {}, last: {}, hash: {}, bytes: 0 };
 const hashOf = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36) + s.length; };
@@ -2867,6 +2868,112 @@ function startCmdty() {
   job('inv', 6 * 3600e3, 'EIA inventories', eiaLoad);
   job('cot', 12 * 3600e3, 'CFTC commodities (disaggregated)', ccotLoad);
 }
+/* ---------- G10 RATES (v69): FX Repricing Engine, tool 1 (Pau, 31 Dec 2026). Per G10 currency: policy rate, market rates at
+   3/6/12 months and the 2-year yield, straight from each central bank or debt office (free, no key), plus 9 dollar
+   crosses from Yahoo and the fed funds futures path. Same sources and rules as research/sokoresearch/g10.py.
+   History kept in g10.json next to the engine (last 800 days); the BoE OIS archive and MoF history are downloaded only
+   when that file lacks them, the SNB bond file (6.7 MB, updated monthly) at most once a day.
+   Sent as {t:'g10'}, shared by the page as live/g10. "g10": false in config.json turns it off. ---------- */
+const G10F = path.join(DIR, 'g10.json');
+let G10 = { at: 0, k: {}, fx: {}, zq: [], day: {} }; try { G10 = { ...G10, ...JSON.parse(fs.readFileSync(G10F, 'utf8')) }; } catch {}
+const G10_INS = {
+  USD: { pol: 'Fed funds target (mid)', r3: 'T-bill 3M', r6: 'T-bill 6M', r12: 'Treasury 1Y', y2: 'Treasury 2Y', fut: 'Fed funds futures (CBOT)' },
+  EUR: { pol: 'ECB deposit rate', r3: 'AAA govt curve 3M', r6: 'AAA govt curve 6M', r12: 'AAA govt curve 1Y', y2: 'AAA govt curve 2Y' },
+  GBP: { pol: 'Bank Rate', r3: 'SONIA OIS 3M', r6: 'SONIA OIS 6M', r12: 'SONIA OIS 1Y', y2: 'SONIA OIS 2Y' },
+  JPY: { pol: 'BoJ policy rate', r12: 'JGB 1Y', y2: 'JGB 2Y' },
+  AUD: { pol: 'RBA cash rate target', r3: 'OIS 3M (bank bills − 20 bp since 2023)', r6: 'OIS 6M (bank bills − 32 bp since 2023)', y2: 'ACGB 2Y' },
+  CAD: { pol: 'BoC target overnight', r3: 'T-bill 3M', r6: 'T-bill 6M', r12: 'T-bill 1Y', y2: 'GoC 2Y benchmark' },
+  CHF: { pol: 'SNB policy rate', r12: 'Confederation 1Y', y2: 'Confederation 2Y' },
+  NOK: { pol: 'Norges Bank key rate', r3: 'T-bill 3M', r6: 'T-bill 6M', r12: 'T-bill 12M', y2: 'Govt 2Y (12M bill / 3Y bond mean)' },
+  SEK: { pol: 'Riksbank policy rate', r3: 'T-bill 3M', r6: 'T-bill 6M', y2: 'Govt bond 2Y' },
+  NZD: { pol: 'RBNZ OCR' },
+};
+const G10_NM = { USD: ['US dollar', 'Fed'], EUR: ['Euro', 'ECB'], GBP: ['British pound', 'BoE'], JPY: ['Japanese yen', 'BoJ'], CHF: ['Swiss franc', 'SNB'], CAD: ['Canadian dollar', 'BoC'], AUD: ['Australian dollar', 'RBA'], NZD: ['New Zealand dollar', 'RBNZ'], NOK: ['Norwegian krone', 'Norges Bank'], SEK: ['Swedish krona', 'Riksbank'] };
+// policy rates with no free daily feed (decision date → rate), checked against the banks' statements
+const G10_POL = { JPY: [['2025-01-24', 0.5], ['2025-12-19', 0.75], ['2026-06-16', 1.0], ['2026-09-18', 1.25], ['2026-12-18', 1.5]],
+  NZD: [['2025-10-08', 2.5], ['2025-11-26', 2.25], ['2026-07-08', 2.5], ['2026-09-02', 2.75], ['2026-12-09', 3.0]] };
+// 2027 decision days: Fed (federalreserve.gov), BoC (bankofcanada.ca), Norges Bank (norges-bank.no); the rest macrosetup.com / interestratedecision.com, 31 Dec 2026
+const G10_MEET = {
+  USD: ['2027-01-27', '2027-03-17', '2027-04-28', '2027-06-09', '2027-07-28', '2027-09-15', '2027-11-17'],
+  EUR: ['2027-02-04', '2027-03-18', '2027-04-29', '2027-06-10', '2027-07-22', '2027-09-09', '2027-10-28', '2027-12-16'],
+  GBP: ['2027-02-04', '2027-03-18', '2027-04-29', '2027-06-17', '2027-07-29', '2027-09-16', '2027-11-04', '2027-12-16'],
+  JPY: ['2027-01-22', '2027-03-18', '2027-04-28', '2027-06-11', '2027-07-22', '2027-09-22', '2027-10-29', '2027-12-17'],
+  CHF: ['2027-03-18', '2027-06-24', '2027-09-23', '2027-12-16'],
+  CAD: ['2027-01-27', '2027-03-03', '2027-04-28', '2027-06-02', '2027-07-21', '2027-09-08', '2027-10-27', '2027-12-08'],
+  AUD: ['2027-02-09', '2027-03-23', '2027-05-04', '2027-06-22', '2027-08-10', '2027-09-28', '2027-11-02', '2027-12-14'],
+  NZD: ['2027-02-10', '2027-03-17', '2027-05-05', '2027-06-16', '2027-08-04', '2027-09-15', '2027-10-27', '2027-12-08'],
+  NOK: ['2027-01-21', '2027-03-18', '2027-05-05', '2027-06-17', '2027-08-19', '2027-09-23', '2027-11-04', '2027-12-16'],
+  SEK: ['2027-02-03', '2027-03-24', '2027-05-05', '2027-06-22', '2027-08-18', '2027-09-22', '2027-11-03', '2027-12-15'],
+};
+const G10_FX = { EUR: ['EURUSD=X', 1], GBP: ['GBPUSD=X', 1], AUD: ['AUDUSD=X', 1], NZD: ['NZDUSD=X', 1], JPY: ['JPY=X', -1], CHF: ['CHF=X', -1], CAD: ['CAD=X', -1], NOK: ['NOK=X', -1], SEK: ['SEK=X', -1] };
+// rows as arrays (quote-aware; sep ',' or ';'): csvRows gives objects keyed by the first line, which these files do not have
+function g10Rows(t, sep = ',') { const out = []; let row = [], f = '', q = false; t = t.replace(/^\uFEFF/, '');
+  for (let i = 0; i < t.length; i++) { const c = t[i]; if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === sep) { row.push(f); f = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(f); out.push(row); row = []; f = ''; } else f += c; }
+  if (f || row.length) { row.push(f); out.push(row); } return out; }
+const g10Day = (d) => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
+const g10Put = (c, k, pairs) => { const m = ((G10.k[c] ||= {})[k] ||= {}); let n = 0; for (const [d, v] of pairs) { const x = +v; if (d && isFinite(x) && String(v).trim() !== '') { m[d] = Math.round(x * 1e4) / 1e4; n++; } } return n; };
+const g10Table = (c) => { const t = G10_POL[c], out = []; for (let d = new Date(t[0][0]); d <= new Date(); d = new Date(+d + 864e5)) { const s = d.toISOString().slice(0, 10), w = d.getUTCDay(); if (w === 0 || w === 6) continue; let v = null; for (const [dd, r] of t) if (dd <= s) v = r; out.push([s, v]); } return out; };
+async function g10Fred(id) { const t = await fredText(id, g10Day(820)); return t.split('\n').slice(1).map((l) => l.split(',')).filter((r) => r[1] && r[1] !== '.'); }
+async function g10Ecb(key) { const t = await getText(`https://data-api.ecb.europa.eu/service/data/${key}?format=csvdata&startPeriod=${g10Day(820)}`, { timeout: 30000 }); return csvRows(t).map((r) => [r.TIME_PERIOD, r.OBS_VALUE]); }
+const G10_JOB = {
+  USD: async () => { const up = await g10Fred('DFEDTARU'), lo = new Map((await g10Fred('DFEDTARL')).map((r) => [r[0], +r[1]])); g10Put('USD', 'pol', up.filter((r) => lo.has(r[0])).map((r) => [r[0], (+r[1] + lo.get(r[0])) / 2]));
+    for (const [k, id] of [['r3', 'DGS3MO'], ['r6', 'DGS6MO'], ['r12', 'DGS1'], ['y2', 'DGS2']]) { g10Put('USD', k, await g10Fred(id)); await sleep(400); }
+    const code = 'FGHJKMNQUVXZ', t = new Date(), zq = []; for (let k = 0; k < 13; k++) { const y = t.getUTCFullYear() + Math.floor((t.getUTCMonth() + k) / 12), m = (t.getUTCMonth() + k) % 12; try { zq.push([`${y}-${String(m + 1).padStart(2, '0')}`, Math.round((100 - await yahooLast(`ZQ${code[m]}${String(y).slice(2)}.CBT`)) * 1e4) / 1e4]); } catch {} }
+    if (zq.length > 6) G10.zq = zq; return `y2 ${up.length ? 'ok' : '—'} · futures ${zq.length} months`; },
+  EUR: async () => { g10Put('EUR', 'pol', await g10Ecb('FM/D.U2.EUR.4F.KR.DFR.LEV')); for (const [k, t] of [['r3', '3M'], ['r6', '6M'], ['r12', '1Y'], ['y2', '2Y']]) g10Put('EUR', k, await g10Ecb(`YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_${t}`)); return 'ok'; },
+  GBP: async () => { const t = await getText(`https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&Datefrom=01/Jan/${new Date().getUTCFullYear() - 2}&Dateto=now&SeriesCodes=IUDBEDR&CSVF=TN&UsingCodes=Y&VPD=Y&VFD=N`, { timeout: 30000 });
+    g10Put('GBP', 'pol', t.split('\n').slice(1).map((l) => l.split(',')).filter((r) => r[1]).map((r) => { const d = new Date(r[0] + ' UTC'); return [isNaN(d) ? null : d.toISOString().slice(0, 10), r[1]]; }));
+    const have = Object.keys(G10.k.GBP?.y2 || {}).sort()[0];
+    const urls = ['https://www.bankofengland.co.uk/-/media/boe/files/statistics/yield-curves/latest-yield-curve-data.zip']; if (!have || have > g10Day(500)) urls.unshift('https://www.bankofengland.co.uk/-/media/boe/files/statistics/yield-curves/oisddata.zip');
+    let n = 0; for (const u of urls) { const zb = Buffer.from(await (await req(u, { timeout: 180000 })).arrayBuffer()); const names = Object.keys(unzipNames(zb)).filter((f) => /^ois.*(present|current)/i.test(f));
+      for (const f of names) { const xb = await unzipBuf(zb, f); const rows = await xlsxSheet(xb, '3. spot, short end', ['A', 'D', 'G', 'M', 'Y']); const hd = rows.find((r) => Math.abs(r.D - 0.25) < 1e-6 && Math.abs(r.G - 0.5) < 1e-6 && Math.abs(r.M - 1) < 1e-6 && Math.abs(r.Y - 2) < 1e-6); if (!hd) throw new Error('BoE OIS layout changed');
+        for (const r of rows) if (r.A > 30000) { const d = xlDate(r.A); n += g10Put('GBP', 'r3', [[d, r.D]]) + g10Put('GBP', 'r6', [[d, r.G]]) + g10Put('GBP', 'r12', [[d, r.M]]) + g10Put('GBP', 'y2', [[d, r.Y]]); } } }
+    return `OIS ${n / 4 | 0} days (BoE publishes the curve about two weeks late)`; },
+  JPY: async () => { const pick = (t) => t.split('\n').filter((l) => /^\d{4}\//.test(l)).map((l) => l.split(',')).map((r) => { const [y, m, d] = r[0].split('/'); return [`${y}-${m.padStart(2, '0')}-${d.trim().padStart(2, '0')}`, r[1], r[2]]; });
+    let R = pick(await getText('https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/jgbcme.csv', { timeout: 30000 }));
+    if (Object.keys(G10.k.JPY?.y2 || {}).length < 300) R = pick(await getText('https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/historical/jgbcme_all.csv', { timeout: 120000 })).filter((r) => r[0] >= g10Day(820)).concat(R);
+    g10Put('JPY', 'r12', R.map((r) => [r[0], r[1]])); g10Put('JPY', 'y2', R.map((r) => [r[0], r[2]])); g10Put('JPY', 'pol', g10Table('JPY')); return 'ok'; },
+  AUD: async () => { const rba = async (tab) => { const R = g10Rows(await getText(`https://www.rba.gov.au/statistics/tables/csv/${tab}-data.csv`, { timeout: 60000 })); const ids = R.find((r) => r[0] === 'Series ID') || []; return { ids, rows: R.filter((r) => /^\d{2}-[A-Z][a-z]{2}-\d{4}$/.test(r[0])).map((r) => { const d = new Date(r[0] + ' UTC'); return [d.toISOString().slice(0, 10), r]; }).filter(([d]) => d >= g10Day(820)) }; };
+    const f1 = await rba('f1'), f2 = await rba('f2'); const col = (T, id, adj = 0) => { const j = T.ids.indexOf(id); return T.rows.map(([d, r]) => [d, r[j] !== '' && r[j] != null ? +r[j] - adj : '']); };
+    g10Put('AUD', 'pol', col(f1, 'FIRMMCRTD')); g10Put('AUD', 'r3', col(f1, 'FIRMMBAB90D', 0.20)); g10Put('AUD', 'r6', col(f1, 'FIRMMBAB180D', 0.32)); g10Put('AUD', 'y2', col(f2, 'FCMYGBAG2D')); return 'ok'; },
+  CAD: async () => { const ids = ['V39079', 'TB.CDN.90D.MID', 'TB.CDN.180D.MID', 'TB.CDN.1Y.MID', 'BD.CDN.2YR.DQ.YLD'], j = await getJSON(`https://www.bankofcanada.ca/valet/observations/${ids.join(',')}/json?start_date=${g10Day(820)}`, { timeout: 30000 });
+    const o = j.observations || []; ['pol', 'r3', 'r6', 'r12', 'y2'].forEach((k, i) => g10Put('CAD', k, o.filter((x) => x[ids[i]]?.v != null).map((x) => [x.d, x[ids[i]].v]))); return 'ok'; },
+  CHF: async () => { if (G10.day.CHF === g10Day(0) && Object.keys(G10.k.CHF?.y2 || {}).length) return 'checked today';
+    const snb = async (cube) => g10Rows(await getText(`https://data.snb.ch/api/cube/${cube}/data/csv/en`, { timeout: 180000 }), ';').filter((r) => /^\d{4}-\d{2}/.test(r[0]));
+    const by = {}; for (const r of await snb('rendoeid')) if (r[0] >= g10Day(820) && r[3] !== '') ((by[r[0]] ||= {})[r[1]] ||= {})[r[2]] = +r[3];
+    const ip = (b, m) => { const p = Object.values(b).filter((x) => isFinite(x.R1) && isFinite(x.LZ)).sort((a, c) => a.LZ - c.LZ); for (let i = 1; i < p.length; i++) if (p[i - 1].LZ <= m && m <= p[i].LZ) return p[i - 1].R1 + (p[i].R1 - p[i - 1].R1) * (m - p[i - 1].LZ) / (p[i].LZ - p[i - 1].LZ); return null; };
+    const ds = Object.keys(by).sort(); g10Put('CHF', 'r12', ds.map((d) => [d, ip(by[d], 1) ?? ''])); g10Put('CHF', 'y2', ds.map((d) => [d, ip(by[d], 2) ?? '']));
+    const pol = (await snb('snboffzisa')).filter((r) => r[1] === 'LZ' && r[2] !== ''); const daily = []; for (let d = new Date(g10Day(820)); d <= new Date(); d = new Date(+d + 864e5)) { const s = d.toISOString().slice(0, 10), w = d.getUTCDay(); if (w === 0 || w === 6) continue; let v = ''; for (const r of pol) if (r[0] <= s.slice(0, 7)) v = r[2]; daily.push([s, v]); }
+    g10Put('CHF', 'pol', daily); G10.day.CHF = g10Day(0); return `bonds to ${ds.at(-1)} (SNB publishes monthly)`; },
+  NOK: async () => { const nb = async (flow, key) => { const t = await getText(`https://data.norges-bank.no/api/data/${flow}/${key}?format=csv&startPeriod=${g10Day(820)}&locale=en`, { timeout: 30000 }); const R = g10Rows(t, ';'); const h = R[0] || [], i = h.indexOf('TIME_PERIOD'), j = h.indexOf('OBS_VALUE'); return R.slice(1).map((r) => [r[i], String(r[j] ?? '').replace(/,/g, '')]); };
+    g10Put('NOK', 'pol', await nb('IR', 'B.KPRA.SD.')); for (const [k, t] of [['r3', '3M'], ['r6', '6M'], ['r12', '12M']]) g10Put('NOK', k, await nb('GOVT_GENERIC_RATES', `B.${t}.TBIL.`));
+    const y3 = new Map(await nb('GOVT_GENERIC_RATES', 'B.3Y.GBON.')); g10Put('NOK', 'y2', Object.entries(G10.k.NOK.r12 || {}).filter(([d]) => y3.has(d)).map(([d, v]) => [d, (v + +y3.get(d)) / 2])); return 'ok'; },
+  SEK: async () => { for (const [k, id] of [['pol', 'SECBREPOEFF'], ['r3', 'SETB3MBENCH'], ['r6', 'SETB6MBENCH'], ['y2', 'SEGVB2YC']]) { const j = await getJSON(`https://api.riksbank.se/swea/v1/Observations/${id}/${g10Day(820)}/${g10Day(0)}`, { timeout: 30000 }); g10Put('SEK', k, (j || []).map((x) => [x.date, x.value])); await sleep(1500); } return 'ok'; },
+  NZD: async () => { g10Put('NZD', 'pol', g10Table('NZD')); return 'policy rate only (RBNZ blocks scripts)'; },
+};
+const G10_SRC = { USD: 'FRED + fed funds futures', EUR: 'ECB Data Portal', GBP: 'Bank of England', JPY: 'Japan MoF', AUD: 'RBA', CAD: 'Bank of Canada Valet', CHF: 'SNB data portal', NOK: 'Norges Bank', SEK: 'Riksbank SWEA', NZD: 'RBNZ (table)' };
+function unzipNames(buf) { const out = {}; let e = buf.length - 22; while (e >= 0 && buf.readUInt32LE(e) !== 0x06054b50) e--; if (e < 0) throw new Error('not a zip'); const n = buf.readUInt16LE(e + 10); let p = buf.readUInt32LE(e + 16); for (let i = 0; i < n; i++) { const nl = buf.readUInt16LE(p + 28), xl = buf.readUInt16LE(p + 30), cl = buf.readUInt16LE(p + 32); out[buf.toString('utf8', p + 46, p + 46 + nl)] = 1; p += 46 + nl + xl + cl; } return out; }
+async function unzipBuf(buf, name) { // one entry as raw bytes (unzipEntries returns text; an xlsx inside a zip needs its bytes)
+  const zlib = await import('node:zlib'); let e = buf.length - 22; while (e >= 0 && buf.readUInt32LE(e) !== 0x06054b50) e--; const n = buf.readUInt16LE(e + 10); let p = buf.readUInt32LE(e + 16);
+  for (let i = 0; i < n; i++) { const meth = buf.readUInt16LE(p + 10), csz = buf.readUInt32LE(p + 20), nl = buf.readUInt16LE(p + 28), xl = buf.readUInt16LE(p + 30), cl = buf.readUInt16LE(p + 32), off = buf.readUInt32LE(p + 42); const nm = buf.toString('utf8', p + 46, p + 46 + nl); p += 46 + nl + xl + cl;
+    if (nm !== name) continue; const ln = buf.readUInt16LE(off + 26), lx = buf.readUInt16LE(off + 28), d = buf.subarray(off + 30 + ln + lx, off + 30 + ln + lx + csz); return meth === 8 ? zlib.inflateRawSync(d) : Buffer.from(d); }
+  throw new Error('zip entry not found: ' + name); }
+function g10Pack(m, days, nd) { const ks = Object.keys(m || {}).filter((d) => d >= g10Day(days)).sort(); if (!ks.length) return null; const gaps = []; for (let i = 1; i < ks.length; i++) gaps.push(Math.round((Date.parse(ks[i]) - Date.parse(ks[i - 1])) / 864e5)); return [ks[0], gaps, ks.map((d) => Math.round(m[d] * 10 ** nd) / 10 ** nd)]; }
+function g10Emit(days = 560) {
+  const ccy = {}; for (const c of Object.keys(G10_NM)) { const k = {}; for (const kk of ['pol', 'r3', 'r6', 'r12', 'y2']) { const p = g10Pack(G10.k[c]?.[kk], days, 3); if (p) k[kk] = p; } ccy[c] = { n: G10_NM[c][0], cb: G10_NM[c][1], ins: G10_INS[c], k, meet: G10_MEET[c] }; }
+  if (G10.zq?.length) ccy.USD.zq = G10.zq;
+  const fx = {}; for (const c in G10_FX) { const p = g10Pack(G10.fx[c], days, 6); if (p) fx[c] = p; }
+  out({ t: 'g10', asof: new Date(G10.at || Date.now()).toISOString().slice(0, 19) + '+00:00', src: 'engine', ccy, fx });
+}
+function g10Save() { const cut = g10Day(800); for (const c in G10.k) for (const k in G10.k[c]) for (const d in G10.k[c][k]) if (d < cut) delete G10.k[c][k][d]; for (const c in G10.fx) for (const d in G10.fx[c]) if (d < cut) delete G10.fx[c][d]; try { fs.writeFileSync(G10F, JSON.stringify(G10)); } catch {} }
+async function g10Run() {
+  for (const c of Object.keys(G10_JOB)) { try { status('G10 rates · ' + G10_SRC[c], 'ok', await G10_JOB[c]()); } catch (e) { status('G10 rates · ' + G10_SRC[c], 'error', e.message); } }
+  let n = 0; for (const [c, [sym, sg]] of Object.entries(G10_FX)) { try { const s = await yahooDaily(sym, '2y'); const m = (G10.fx[c] ||= {}); for (const [d, v] of s) if (v > 0) { m[d] = Math.round((sg > 0 ? v : 1 / v) * 1e8) / 1e8; } n++; } catch {} await sleep(300); }
+  status('G10 crosses (Yahoo)', n ? 'ok' : 'error', `${n}/9 dollar pairs`);
+  G10.at = Date.now(); g10Save(); g10Emit();
+}
+function startG10() { if (CFG.g10 === false) return; if (G10.at) setTimeout(() => g10Emit(), 15000); setTimeout(() => g10Run().catch(() => {}), 120000); setInterval(() => g10Run().catch(() => {}), 6 * 3600e3); }
 /* ---------- BANKS (v67): US bank stress, Pau's «Monitor bancario» (Sokovia_Bancos_Datos.zip, 30 Dec 2026) ported to the engine.
    1. Balance sheets: FDIC BankFind financials (no key) for the last three quarter ends, every insured bank (INSALL = 1).
       Each bank gets a 0-100 score from five parts: liquidity, funding, capital, credit, margin (same cut-offs and weights
@@ -3437,7 +3544,7 @@ else {
     for (const l of lines) { try { const o = JSON.parse(l); if (o.t === 'news') recent.push({ ...o, tk: tokens(o.title || '') }); out({ ...o, old: true, replay: true }); } catch {} }
   } catch {}
   startHyperliquid(); startPolymarket(); startFeeds(); startTelegram(); startGdelt(); startFirms(); startAis(); startUsgs();
-  startMacro(); startNowcasts(); startPmHistory(); startMarket(); startCryptoFlow(); startChain(); startCmdty(); startBanks(); startOil(); startSwu(); startOpt();
+  startMacro(); startNowcasts(); startPmHistory(); startMarket(); startCryptoFlow(); startChain(); startCmdty(); startG10(); startBanks(); startOil(); startSwu(); startOpt();
   setTimeout(hlUniverse, 8000); setInterval(hlUniverse, 5 * 60000);
   setInterval(scan, 60000); setTimeout(scan, 25000);
   detectOllama().then(aiLoop);

@@ -454,3 +454,13 @@ Pau: «el terminal debe quedar intacto, solo que en ANALYSIS vamos a tener scann
 - **Engine.** `{t:'swu'}` → `live/swu` < 235 KB (`slimSwu`, columns packed); `swu` in `DOCX` and `build_snap.py` `EXPECT`/`keep`, 84 h (Friday close → Monday). Earnings: `startEarnings` drops caps < $20 bn before `{t:'earn'}`; keep its unfiltered rows in the engine for `swu` (no second Nasdaq poll, `earn` unchanged). Run `tools/stamp.py`, `nav_check`, the QA sweep on `#scan`.
 
 - 26 Dec (Pau: «solo candidatos aptos según el régimen»): one opt-in chip «Fits the regime» in the scanner's filter row (`SWV.fit`, localStorage `swfit`, off by default), a line under Brain's read and one in the panel. No new screen. Evidence `scan/fit` = refuted (SW1). XGBoost ranking (SW2) rejected, so nothing else is added.
+
+## (n) v69 · FX Repricing Engine, tool 1 (31 Dec 2026, Pau)
+
+| Block | Home | Why there |
+|---|---|---|
+| Central bank expectations monitor (10 G10 banks: policy, in 3M/6M/12M, priced in 6M, repricing 5D/20D, 2Y, next meeting) | **`fx/cb` CENTRAL BANKS**, new tab after DASHBOARD | It is the FX desk's first question («who is the market repricing?»). Bonds › WHAT IS PRICED stays US-only (fed funds futures, dots); the USD row here shows the same futures path in one line, so nothing is repeated in full |
+| Cross vs rate differentials (price, 2Y/3M/6M/12M spreads, policy changes, Δ 5/10/20/60, beta and repricing gap) | same tab, below the monitor | One screen for «rates moved, has the currency?». `fx/rates` CARRY & VALUE keeps the monthly OECD 10Y «fair value» and REER (long horizon); the new block is daily and short horizon |
+| FX1 result (Pau's bucket table) | `<details>` in the same tab, EVID `fx/cb` descriptive | Only promoted findings reach Brain; a rejected study is shown where its idea lives, as evidence |
+
+Later tools from Pau's plan, proposed homes (not built): macro surprise by country → `macro/eco` `surp` with a country switch (already US / EA), not a new screen; fair value per cross and time-varying sensitivities → `fx/rates`; CFTC by currency with publication dates → `fx/pos`; catalyst scenarios → Calendar rows; the 45-cross radar and the trade ticket → `fx/cb` once at least one component passes the gate.
