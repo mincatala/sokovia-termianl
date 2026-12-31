@@ -26,6 +26,8 @@ def main(argv):
         return fcpit.main(sys.argv[2:] or [str(paths.REPO.parent / "fcpit.json")])
     elif cmd == "fx1":
         from . import fx1; fx1.main(rest)
+    elif cmd == "fx2":
+        from . import fx2; fx2.main(rest)
     elif cmd == "g10":
         from . import g10; g10.main(rest)
     elif cmd == "explore":
