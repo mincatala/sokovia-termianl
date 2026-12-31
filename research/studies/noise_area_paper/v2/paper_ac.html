@@ -1,0 +1,99 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Intraday Noise-Area Momentum on a Nasdaq-100 Perpetual</title>
+<style>
+@page{size:A4;margin:18mm 19mm 18mm 19mm}
+body{font-family:'Liberation Serif','Times New Roman',serif;color:#111;font-size:10.2pt;line-height:1.36;margin:0;text-align:justify;hyphens:auto}
+.title{text-align:center;font-size:14.5pt;font-weight:bold;margin:0 0 6px;line-height:1.2}
+.auth{text-align:center;font-size:10.5pt;margin:2px 0}.aff{text-align:center;font-size:9pt;font-style:italic;margin:0 0 8px}
+.abs{margin:8px 26px 6px;font-size:9.4pt;line-height:1.32}.abs b{font-variant:small-caps;font-size:10pt}
+.kw{margin:0 26px 8px;font-size:8.8pt}
+h2{font-size:11pt;margin:10px 0 3px;font-weight:bold}h3{font-size:10.2pt;margin:6px 0 2px;font-style:italic;font-weight:normal}
+p{margin:3px 0;text-indent:1.2em}p.ni{text-indent:0}
+.eq{text-align:center;font-style:italic;margin:4px 0;font-size:10pt}.eq span{float:right;font-style:normal}
+figure{margin:6px 0 4px;page-break-inside:avoid}figure img{width:100%}
+figcaption{font-size:8.6pt;line-height:1.28;text-align:justify}figcaption b{font-weight:bold}
+table{border-collapse:collapse;width:100%;font-size:8.5pt;margin:2px 0 3px;border-top:1.4px solid #000;border-bottom:1.4px solid #000}
+th{border-bottom:.8px solid #000;font-weight:normal;font-style:italic;padding:2px 4px;text-align:right}
+td{padding:1.6px 4px;text-align:right;white-space:nowrap}td:first-child,th:first-child{text-align:left;white-space:normal}
+.tc{font-size:8.6pt;margin:7px 0 1px;page-break-after:avoid}.tn{font-size:7.9pt;line-height:1.25;margin:0 0 5px;text-align:justify}
+.ref p{text-indent:-1.6em;padding-left:1.6em;font-size:8.6pt;margin:1.5px 0}
+.disc{font-size:8pt;border-top:.6px solid #000;margin-top:8px;padding-top:3px;text-align:justify}
+ul{margin:2px 0 2px 16px;padding:0}li{margin:1px 0}
+</style></head><body>
+<div class="title">Momentum intradía de «zona de ruido» en un perpetuo del Nasdaq-100:<br>evidencia con costes reales, validación fuera de muestra y un libro de cortos</div>
+<div class="auth">Sokovia Partners · Research</div>
+<div class="aff">Documento de trabajo · 31 de diciembre de 2026</div>
+<div class="abs"><b>Resumen.</b> Replicamos la regla de momentum intradía de Zarattini, Aziz y Barbon (2024) sobre el Nasdaq-100 con datos de 1 minuto del futuro NQ (febrero de 2015 – julio de 2025) y la evaluamos con los costes actuales del perpetuo XYZ100 de Hyperliquid. La regla entra cuando el precio sale de una banda de ruido calibrada por hora y está del mismo lado que el VWAP, y siempre cierra en la sesión. Con 1.000 USD, entrada con orden límite y salida a mercado (1,8 pb por operación), una cartera de largos a 2x y cortos a medio peso obtiene un Sharpe de 1,11 (t de Newey-West = 3,97; Deflated Sharpe Ratio = 0,99 con 64 configuraciones probadas), un 10,3 % anual y una caída máxima del −10,2 %. Fuera del periodo de diseño (2024–2025) el Sharpe es 0,77, del mismo signo pero no significativo. Mostramos que el estancamiento de 2015–2017 se explica por la baja volatilidad, que reduce la ganancia bruta por operación por debajo del coste. Los cortos, sin correlación con los largos, mejoran el Sharpe en ambos subperiodos. Reoptimizar los parámetros, los filtros de régimen y la diversificación a otros mercados no aportan nada. La viabilidad depende de forma crítica de la comisión.</div>
+<div class="kw"><b>Palabras clave:</b> momentum intradía, VWAP, perpetuos, costes de transacción, Deflated Sharpe Ratio, walk-forward. &nbsp;<b>JEL:</b> G11, G12, G14, C12.</div>
+
+<h2>1. Introducción</h2>
+<p>Una literatura creciente documenta que los movimientos del mercado de renta variable dentro del día tienden a continuar cuando superan su rango habitual (Gao, Han, Li y Zhou, 2018; Baltussen, Da, Lammers y Martens, 2021). Zarattini, Aziz y Barbon (2024) proponen una regla simple sobre SPY: definir una «zona de ruido» con el movimiento medio desde la apertura y operar solo las rupturas confirmadas por el VWAP. Este trabajo aporta cuatro cosas: (i) una replicación sobre el Nasdaq-100 con datos de 1 minuto y con costes de un vehículo concreto y accesible con poco capital, el perpetuo XYZ100 de Hyperliquid; (ii) una explicación cuantitativa de su principal debilidad, los estancamientos; (iii) la evaluación de un libro de cortos simétrico; y (iv) una validación que descuenta el número de pruebas realizadas (Bailey y López de Prado, 2014).</p>
+
+<h2>2. Datos y costes</h2>
+<p>Usamos barras de 1 minuto del futuro continuo NQ en horario regular (09:30–16:00 ET), 2.656 sesiones entre el 2 ene 2015 y el 24 jul 2025, con exclusión de las sesiones cortas. Las figuras de ejemplo usan QQQ, de 1 minuto, como réplica visual. Para comprobaciones auxiliares usamos ETF de 1 minuto (2010 – ene 2026) y el S&amp;P 500 y el VIX diarios. Los costes de XYZ100 se leyeron de la API de Hyperliquid el 31 dic 2026: modo crecimiento activo y multiplicador del creador de mercado de 1,0, lo que da 0,009 % por lado en órdenes a mercado y 0,003 % en límite. El diferencial observado es de 1 punto (≈0,4 pb). El caso base suma 0,3 + 0,9 pb de comisión y 0,6 pb de diferencial y deslizamiento, en total <i>c</i> = 1,8 pb por operación completa. El escenario de estrés, todo a mercado, es de 2,4 pb. Como XYZ100 cotiza desde finales de 2025, los rendimientos usan precios de NQ.</p>
+
+<h2>3. Metodología</h2>
+<p class="ni">Sea <i>O<sub>d</sub></i> la apertura del día <i>d</i>, <i>C<sub>d−1</sub></i> el cierre previo y <i>P<sub>d,t</sub></i> el precio en el minuto <i>t</i>. El movimiento medio hasta <i>t</i> es</p>
+<div class="eq">σ<sub>d,t</sub> = (1/14) Σ<sub>i=1..14</sub> |P<sub>d−i,t</sub> / O<sub>d−i</sub> − 1|,&nbsp;&nbsp; UB<sub>d,t</sub> = max(O<sub>d</sub>, C<sub>d−1</sub>)(1 + kσ<sub>d,t</sub>),&nbsp;&nbsp; LB<sub>d,t</sub> = min(O<sub>d</sub>, C<sub>d−1</sub>)(1 − kσ<sub>d,t</sub>)<span>(1)</span></div>
+<p class="ni">con <i>k</i> = 1. En cada revisión <i>t</i> ∈ {10:00, 10:30, …, 15:30} se abre un largo si <i>P<sub>d,t</sub></i> &gt; max(UB<sub>d,t</sub>, VWAP<sub>d,t</sub>) y un corto si <i>P<sub>d,t</sub></i> &lt; min(LB<sub>d,t</sub>, VWAP<sub>d,t</sub>), ejecutando al minuto siguiente. El largo se cierra en la primera revisión con <i>P</i> ≤ VWAP, el corto con <i>P</i> ≥ VWAP, y todo se cierra a las 15:59. El peso es</p>
+<div class="eq">w<sub>d</sub> = L · min(1, 0,01 / σ̂<sup>20</sup><sub>d−1</sub>),&nbsp;&nbsp; L = 2 para largos, 1 para cortos,<span>(2)</span></div>
+<p class="ni">donde σ̂<sup>20</sup> es la desviación de los rendimientos diarios de 20 sesiones. El rendimiento neto de una operación es <i>w</i>·[<i>s</i>(<i>P</i><sub>salida</sub>/<i>P</i><sub>entrada</sub> − 1) − <i>c</i>], con <i>s</i> = ±1. La simulación de capital usa 1.000 USD, reinversión diaria, tamaño mínimo de 10 USD y 0,0001 unidades.</p>
+<p><b>Inferencia.</b> Usamos el estadístico <i>t</i> de Newey-West (5 retardos) sobre rendimientos diarios, el Probabilistic Sharpe Ratio y el Deflated Sharpe Ratio (DSR). El DSR toma como umbral el máximo esperado de <i>N</i> = 64 Sharpes nulos, con su varianza entre pruebas, y corrige por asimetría y curtosis. Hay además un walk-forward anual (rejilla 3 × 3 elegida con los tres años previos) y un bootstrap por bloques de 5 días (5.000 caminos) para las distribuciones de riqueza, caída y duración de las rachas planas.</p>
+
+<figure><img src="f_ex.png"><figcaption><b>Figura 1.</b> Decisiones del motor en cuatro sesiones (velas de 5 min de QQQ). Línea azul: VWAP. Discontinua: banda de ruido (superior en A, B y D; inferior en C). ▲ compra, ▼ venta, ■ cierre a las 15:59. A: tendencia mantenida. B: ruptura fallida cortada en el VWAP. C: corto del 26 ago 2022 (Jackson Hole). D: 9 abr 2025, dos salidas por VWAP y una tercera entrada que captura el +12 %.</figcaption></figure>
+
+<h2>4. Resultados</h2>
+<p class="tc"><b>Tabla 1.</b> Resultados simulados con 1.000 USD en XYZ100, 2015 – jul 2025.</p>
+<table><tr><th>Cartera · ejecución</th><th>c (pb)</th><th>Capital final</th><th>Anual</th><th>SR 15–25</th><th>SR 15–23</th><th>SR 24–25</th><th>Caída máx.</th></tr>
+<tr><td>Largos + cortos ½ · límite/mercado (base)</td><td>1,8</td><td>2.775</td><td>10,3 %</td><td>1,11</td><td>1,18</td><td>0,77</td><td>−10,2 %</td></tr>
+<tr><td>Solo largos · límite/mercado</td><td>1,8</td><td>2.134</td><td>7,5 %</td><td>0,96</td><td>1,02</td><td>0,71</td><td>−8,3 %</td></tr>
+<tr><td>Largos + cortos ½ · mercado/mercado</td><td>2,4</td><td>2.415</td><td>8,8 %</td><td>0,97</td><td>1,03</td><td>0,64</td><td>−12,0 %</td></tr>
+<tr><td>Largos + cortos ½ · límite/límite</td><td>1,2</td><td>3.190</td><td>11,8 %</td><td>1,26</td><td>1,33</td><td>0,90</td><td>−8,4 %</td></tr>
+<tr><td>Sin modo crecimiento (0,09 % por lado)</td><td>18,6</td><td>57</td><td>−24,1 %</td><td>−2,81</td><td>–</td><td>–</td><td>−94 %</td></tr></table>
+<p class="tn">Notas: SR = Sharpe anualizado de rendimientos diarios. 2024–25 es posterior al diseño original. Aciertos: largos 48 % (profit factor 1,34), cortos 39 % (1,17). Con los mismos datos, un CFD NAS100 con 2 pt por operación da SR 0,93 y el MNQ en IBKR 1,18.</p>
+<figure><img src="h_equity.png"><figcaption><b>Figura 2.</b> Capital y caída desde máximos con 1.000 USD en XYZ100. Zona gris: 2024 – jul 2025.</figcaption></figure>
+<p>La cartera base convierte 1.000 USD en 2.775 USD, con años de +23 % (2018), +21 % (2020) y +18 % (2022), y un único año negativo relevante (2016, −5,4 %). La estrategia gana pocas veces y mucho cada vez: los diez mejores días aportan el 32 % del resultado y sin ellos el Sharpe baja a 0,83.</p>
+
+<h2>5. Por qué se estanca y qué aporta cada pieza</h2>
+<figure><img src="h_why.png"><figcaption><b>Figura 3.</b> Izquierda: ganancia bruta media por operación frente al coste de 1,8 pb y volatilidad anual del NQ. Derecha: Sharpe al eliminar cada componente (cartera base).</figcaption></figure>
+<p>Entre abr 2016 y ene 2018 la curva pasó 1,8 años sin nuevo máximo. La causa es el régimen, no la regla. La volatilidad media fue del 14 % en 2015–17 (10 % en 2017), frente al 22 % en 2018–25. La ganancia bruta media por operación fue de 1,5 pb, por debajo del coste, y la tasa de acierto del 39 % frente al 46 %. Desde 2018 la ganancia bruta es de 8,8 pb, casi cinco veces el coste. El análisis por componentes (Figura 3, derecha) muestra que la banda de ruido es esencial: con solo el VWAP hay 7.851 operaciones y SR −0,59 en 2024–25. La salida por VWAP casi duplica el Sharpe (0,63 → 1,18) al cortar las rupturas fallidas. La condición VWAP de entrada y el peso por volatilidad mejoran sobre todo 2024–25. La revisión de las 10:00 apenas aporta.</p>
+
+<h2>6. El libro de cortos</h2>
+<p class="tc"><b>Tabla 2.</b> Contribución de los cortos (c = 1,8 pb).</p>
+<table><tr><th></th><th>SR cortos</th><th>ρ con largos</th><th>ΔSR</th><th>P(ΔSR &gt; 0)</th><th>IC 90 % ΔSR</th><th>SR 15–23 con peso 0,25 / 0,5 / 0,75 / 1</th></tr>
+<tr><td>Cortos</td><td>0,55</td><td>−0,01</td><td>+0,15</td><td>0,84</td><td>[−0,09; 0,40]</td><td>1,15 / 1,18 / 1,15 / 1,10</td></tr></table>
+<p class="tn">ΔSR e intervalo por bootstrap emparejado de bloques de 5 días (3.000 réplicas).</p>
+<p>Los cortos no están correlacionados con los largos y rinden en las fases bajistas: +35 % en 2018, +13 % en 2020 y +12 % en 2022. Mejoran el Sharpe en ambos subperiodos (1,02 → 1,18 y 0,71 → 0,77), y el resultado es poco sensible al peso. Con costes proporcionales la mejora (+0,15) es mayor que con CFD (+0,10). El coste es una caída máxima algo mayor (−10,2 % frente a −8,3 %). La mejora es consistente, pero no significativa al 90 %.</p>
+
+<h2>7. Validación y robustez</h2>
+<figure><img src="h_wfmc.png"><figcaption><b>Figura 4.</b> Izquierda: walk-forward 2018–2025 frente a la regla fija. Centro y derecha: 80 de 5.000 caminos del bootstrap por bloques a 1 y 5 años, con mediana y percentiles 5–95.</figcaption></figure>
+<p class="tc"><b>Tabla 3.</b> Significación y distribución simulada (cartera base salvo indicación).</p>
+<table><tr><th>Muestra</th><th>t (NW)</th><th>p</th><th>PSR</th><th>DSR</th><th>SR*</th><th></th><th>Horizonte</th><th>p5</th><th>Mediana</th><th>p95</th><th>P(pérdida)</th><th>Caída p95</th></tr>
+<tr><td>L + S ½, 2015–25</td><td>3,97</td><td>0,0001</td><td>1,00</td><td>0,99</td><td>0,45</td><td></td><td>1 año</td><td>967</td><td>1.103</td><td>1.264</td><td>11,2 %</td><td>−10,6 %</td></tr>
+<tr><td>Solo largos, 2015–25</td><td>3,32</td><td>0,0009</td><td>1,00</td><td>0,96</td><td>0,45</td><td></td><td>5 años</td><td>1.202</td><td>1.628</td><td>2.234</td><td>0,4 %</td><td>−16,0 %</td></tr>
+<tr><td>L + S ½, 2024–25</td><td>1,09</td><td>0,28</td><td>–</td><td>–</td><td>–</td><td></td><td colspan="6" style="text-align:left">Racha plana más larga a 5 años: mediana 1,0, p95 2,5 años</td></tr></table>
+<p class="tn">SR* = Sharpe anual que exigen 64 pruebas. Las selecciones previas de los autores originales no se pueden contar.</p>
+<p>El walk-forward empeora la regla fija (SR 1,06 frente a 1,45 en 2018–25, y −0,02 frente a 0,77 en 2024–25), aunque las nueve combinaciones de la rejilla son positivas en 2015–23 (0,81–1,24). Por eso fijamos los parámetros publicados. El coste es la variable crítica: con <i>c</i> = 0,6 / 1,2 / 1,8 / 2,4 / 3,6 / 5,0 pb, el SR es 1,41 / 1,26 / 1,11 / 0,97 / 0,68 / 0,34 (en 2024–25: 1,03 / 0,90 / 0,77 / 0,64 / 0,39 / 0,09). Un retraso de dos minutos no altera 2015–23 (1,16), pero reduce 2024–25 a 0,65. Probamos y rechazamos veinte filtros de régimen con el S&amp;P 500 y el VIX, que ayudan solo en 2016–17. También rechazamos aplicar la regla a otros mercados (S&amp;P, Dow, Russell, oro, bonos y petróleo, 2010–2026), donde no hay ventaja neta de costes, así como un stop en la banda, una entrada única diaria y un filtro de tendencia.</p>
+
+<h2>8. Limitaciones y riesgos de implementación</h2>
+<ul>
+<li><b>Coste:</b> la estrategia solo es viable con el modo crecimiento de XYZ100. Sin él la comisión se multiplica por diez y el Sharpe pasa a −2,8. El creador del mercado puede cambiarlo cada 30 días.</li>
+<li><b>Mercado HIP-3:</b> precio de oráculo, base frente al NQ, límites de interés abierto, funding horario y riesgo de protocolo.</li>
+<li><b>Decaimiento tras la publicación:</b> McLean y Pontiff (2016) estiman una caída media del 58 %. En QQQ, la cartera no marca máximo desde el 13 may 2025 (−4,6 % a 1x hasta el 20 ene 2026).</li>
+<li><b>Simulación:</b> una sola fuente de datos, ejecución al precio del minuto siguiente y llenado supuesto de las órdenes límite. Sin llenado, el coste se acerca al escenario de 2,4 pb.</li>
+<li><b>Rachas planas:</b> el 87 % de los días la curva está por debajo de un máximo anterior.</li>
+</ul>
+
+<h2>9. Conclusión</h2>
+<p>La regla de zona de ruido conserva en el Nasdaq-100 una ventaja estadísticamente robusta en 2015–2025 (DSR 0,99), compatible con los datos posteriores al diseño, aunque no demostrada en ellos. Su rendimiento depende de dos variables externas: la volatilidad, que explica los estancamientos, y la comisión, que decide si la ventaja neta existe. En Hyperliquid, con entrada límite y cortos a medio peso, el Sharpe simulado es 1,11. Proponemos operarla sin reoptimizar, con una demo para medir el coste real, vigilancia diaria del modo crecimiento y reglas de parada fijadas de antemano: caída mayor que el p95 a un año o 18 meses sin nuevo máximo.</p>
+
+<h2>Referencias</h2>
+<div class="ref">
+<p>Bailey, D. H. y López de Prado, M. (2014). The Deflated Sharpe Ratio: Correcting for selection bias, backtest overfitting and non-normality. <i>Journal of Portfolio Management</i>, 40(5), 94–107.</p>
+<p>Baltussen, G., Da, Z., Lammers, S. y Martens, M. (2021). Hedging demand and market intraday momentum. <i>Journal of Financial Economics</i>, 142(1), 377–403.</p>
+<p>Gao, L., Han, Y., Li, S. Z. y Zhou, G. (2018). Market intraday momentum. <i>Journal of Financial Economics</i>, 129(2), 394–414.</p>
+<p>McLean, R. D. y Pontiff, J. (2016). Does academic research destroy stock return predictability? <i>Journal of Finance</i>, 71(1), 5–32.</p>
+<p>Newey, W. K. y West, K. D. (1987). A simple, positive semi-definite, heteroskedasticity and autocorrelation consistent covariance matrix. <i>Econometrica</i>, 55(3), 703–708.</p>
+<p>Zarattini, C., Aziz, A. y Barbon, A. (2024). Beat the market: An effective intraday momentum strategy for S&amp;P500 ETF (SPY). <i>Swiss Finance Institute Research Paper</i> 24-97.</p>
+</div>
+<div class="disc">Aviso: resultados históricos simulados, no reales. Rentabilidades pasadas no garantizan resultados futuros. Los perpetuos son productos complejos y apalancados. Este documento describe una metodología y sus resultados. No es una recomendación de inversión ni una oferta de servicios, y los mercados se citan solo como información. <b>Not investment advice.</b> Código: Sokovia research, <i>research/studies/noise_area_paper/v2</i>.</div>
+</body></html>
