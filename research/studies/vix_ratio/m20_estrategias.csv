@@ -1,0 +1,5 @@
+Estrategia,CAGR,Vol,Sharpe,MaxDD,PeorDía,PeorSemana,Asimetría,CVaR1,Expo,S1,S2
+Corto VX siempre (VRP pura),-10.28,87.31,0.494,-99.708,-112.64,-128.608,-2.834,-25.942,99.981,0.328,0.551
+"Simon-Campasano (roll ±0,10/día)",-5.485,60.297,0.213,-99.16,-30.98,-46.24,-0.234,-17.445,50.994,0.89,-0.03
+Corto solo en contango (base>0),16.929,62.449,0.58,-83.247,-47.862,-56.292,-1.678,-18.767,76.254,0.723,0.537
+Corto si prima estimada > su mediana,7.821,52.209,0.416,-70.487,-30.98,-36.989,-1.491,-16.332,53.702,0.472,0.392
