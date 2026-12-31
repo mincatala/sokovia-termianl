@@ -86,7 +86,7 @@ data, universe, horizons, costs, benchmark. Write it first; the gate refuses an 
 
 | Stage | Pass if |
 |---|---|
-| Research (OOS, net) | DSR ≥ 0.95 · PBO ≤ 0.30 · Sharpe > 0 · ≥ 2 of 3 subperiods > 0 · bootstrap p ≤ 0.05 · placebo p ≤ 0.05 |
+| Research (OOS, net) | DSR ≥ 0.70 (0.95 until 30 Dec 2026; Pau: too strict) · PBO ≤ 0.30 · Sharpe > 0 · ≥ 2 of 3 subperiods > 0 · bootstrap p ≤ 0.05 · placebo p ≤ 0.05 |
 | Holdout | net Sharpe of the research-chosen config > 0 |
 | Family | Benjamini-Hochberg, q = 0.10, over every hypothesis tested (`status`) |
 

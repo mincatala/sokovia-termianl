@@ -294,6 +294,7 @@ async def main():
         if gap0 is not None:
             days = min(30, max(2, (now_utc().replace(tzinfo=None) - pd.Timestamp(gap0)).days + 2))
             M1.load_hl_candles(cur, "1h", days, M1.HL_COINS)
+            M1.load_hl_candles(cur, "5m", min(days, 15), ["xyz:CL"])   # the retail book's exits are rebuilt on 5m bars
             M1.load_hl_funding(cur)
             M5.catch_up(cur, pd.Timestamp(gap0))
     except Exception as e:
@@ -311,6 +312,7 @@ async def main():
         if time.time() - last_tick[0] > 600:     # woke from sleep: same catch-up as at start
             try:
                 M1.load_hl_candles(cur, "1h", 2 + int((time.time() - last_tick[0]) // 86400), M1.HL_COINS)
+                M1.load_hl_candles(cur, "5m", min(15, 1 + int((time.time() - last_tick[0]) // 86400)), ["xyz:CL"])
                 M5.catch_up(cur, pd.Timestamp(now_utc().replace(tzinfo=None)) - pd.Timedelta(seconds=time.time() - last_tick[0]))
             except Exception as e:
                 update_state(errors={"catch_up": f"{now_utc():%Y-%m-%d %H:%M} {e}"[:200]})

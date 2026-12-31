@@ -1,0 +1,8 @@
+id = "H55_ema20_pullback_up"
+title = "Pullback to the 20-day EMA in uptrends only, with a filter (7 commodity futures)"
+hypothesis = """UP trend as in H54. Low <= EMA20 < close -> long at the next open, exit at the close of day 10, 11 bp, sizing as
+H54. Filters fixed before looking: F0 none; F1 rising long trend (SMA200 above its value 20 days earlier); F2 quiet
+pullback (that day's volume below its 20-day average); F3 = F1 and F2. The filter is chosen on 2001-2024; holdout once."""
+rationale = "Thread scan H53: +32 bp net in uptrends (5/7 markets), -77 bp in downtrends; up-only chosen after seeing it (Pau)."
+split = "research 2001-2024 (seen without filters), holdout 2025-01-01..2026-12-30 once"
+registered = "2026-12-30"

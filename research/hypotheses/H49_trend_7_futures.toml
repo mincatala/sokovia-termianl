@@ -1,0 +1,15 @@
+id = "H49_trend_7_futures"
+title = "Time-series trend on seven commodity futures (CL BZ HO RB NG GC HG), equal risk"
+hypothesis = """Each Friday close, position = sign of the market's return over L days (L = 20, 60, 120, 250, or the average of
+the four signs), size = 10 % annual vol target / the market's 60-day realised vol, capped at 3x, held from the next
+day's close (one-day lag). Equal weight across markets, net of 11 bp per unit of turnover. Earns a positive Sharpe that
+equal-risk buy-and-hold of the same markets does not explain."""
+rationale = """Moskowitz-Ooi-Pedersen 2012 and Hurst-Ooi-Pedersen: trend in commodities over a century; payer = slow
+information diffusion and hedgers' demand. Thread scan 30 Dec: CL 20d momentum +23 bp net per 5-day trade, t 1.46."""
+data = ["Yahoo continuous daily futures; returns on contract-roll window days set to 0 (roll jumps are not returns)"]
+configs = "5 (L in 20, 60, 120, 250, avg)"
+split = "discovery 2001-2015, confirmation 2016-2024, holdout 2025-01-01..2026-12-30 run once on the config chosen on 2001-2024 (CL 20/60d was glanced at over 2000-2026 in the scan)"
+placebo = "random sign per market per week, same sizing, 500 runs"
+costs = "11 bp per unit turnover; 25 bp sensitivity"
+decision = "docs/RESEARCH.md gate (DSR >= 0.70)"
+registered = "2026-12-30"
