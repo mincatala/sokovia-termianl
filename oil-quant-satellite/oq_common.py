@@ -123,3 +123,82 @@ def read_state():
         return json.loads(STATE_PATH.read_text(encoding="utf-8"))
     except Exception:
         return {}
+
+
+# ------------------------------------------------------------------ New York session (v1.2, Pau 26 Dec: trade only the NY session)
+# Written without zoneinfo: Windows Python has no time-zone database unless the tzdata package is installed.
+SESSION_OPEN = (9, 0)       # ET: NYMEX crude day session opens; the bot's first entry
+SESSION_LAST = (14, 0)      # ET: no new entry from here on
+SESSION_END = (15, 0)       # ET: everything flat (NYMEX settles 14:28-14:30; 15:00 keeps the exit on a whole 1h bar)
+FREEZE_AT = (8, 55)         # ET: retrain and freeze the day's bias, after the overnight session and before the open
+
+
+def _nth(year, month, weekday, n):
+    """n-th weekday (Mon=0) of a month; n=-1 = the last one."""
+    if n > 0:
+        d = dt.date(year, month, 1)
+        d += dt.timedelta(days=(weekday - d.weekday()) % 7)
+        return d + dt.timedelta(weeks=n - 1)
+    d = dt.date(year + (month == 12), month % 12 + 1, 1) - dt.timedelta(days=1)
+    return d - dt.timedelta(days=(d.weekday() - weekday) % 7)
+
+
+def et_offset(t_utc):
+    """Hours from UTC to New York at a UTC moment: -4 in daylight time (2nd Sunday of March 2:00 to 1st Sunday of
+    November 2:00 local), otherwise -5."""
+    t = t_utc.replace(tzinfo=None)
+    y = t.year
+    start = dt.datetime.combine(_nth(y, 3, 6, 2), dt.time(7))    # 2:00 EST = 07:00 UTC
+    end = dt.datetime.combine(_nth(y, 11, 6, 1), dt.time(6))     # 2:00 EDT = 06:00 UTC
+    return -4 if start <= t < end else -5
+
+
+def ny_now(t_utc=None):
+    t = (t_utc or now_utc()).replace(tzinfo=None)
+    return t + dt.timedelta(hours=et_offset(t))
+
+
+def et_to_utc(day, hm):
+    """Naive UTC datetime of a New York wall-clock time on a given date."""
+    local = dt.datetime.combine(day, dt.time(*hm))
+    guess = local + dt.timedelta(hours=5)
+    return local - dt.timedelta(hours=et_offset(guess))
+
+
+def _easter(y):
+    a, b, c = y % 19, y // 100, y % 100
+    d, e = b // 4, b % 4
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = c // 4, c % 4
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    mo = (h + l - 7 * m + 114) // 31
+    return dt.date(y, mo, (h + l - 7 * m + 114) % 31 + 1)
+
+
+def _observed(d):
+    return d - dt.timedelta(days=1) if d.weekday() == 5 else d + dt.timedelta(days=1) if d.weekday() == 6 else d
+
+
+def us_holidays(y):
+    """Days without a regular NYMEX crude settlement (CME closed or no settlement on the US holiday)."""
+    return {_observed(dt.date(y, 1, 1)), _nth(y, 1, 0, 3), _nth(y, 2, 0, 3), _easter(y) - dt.timedelta(days=2),
+            _nth(y, 5, 0, -1), _observed(dt.date(y, 6, 19)), _observed(dt.date(y, 7, 4)), _nth(y, 9, 0, 1),
+            _nth(y, 11, 3, 4), _observed(dt.date(y, 12, 25))}
+
+
+def trading_day(d):
+    return d.weekday() < 5 and d not in us_holidays(d.year)
+
+
+def session_day(t_utc=None):
+    """The New York date of a UTC moment (the day a session trade belongs to)."""
+    return ny_now(t_utc).date()
+
+
+def in_session(t_utc=None, last=SESSION_LAST):
+    """True between the NY open and `last` (ET) on a trading day."""
+    n = ny_now(t_utc)
+    return trading_day(n.date()) and dt.time(*SESSION_OPEN) <= n.time() < dt.time(*last)

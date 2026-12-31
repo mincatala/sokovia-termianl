@@ -24,13 +24,15 @@ import lightgbm as lgb
 from sklearn.model_selection import TimeSeriesSplit
 from sklearn.metrics import accuracy_score
 
-from oq_common import DATA, INSTRUMENTS, MODEL_PATH, PAPER_LOG, connect, journal, log, now_utc, run, update_state
+from oq_common import (DATA, FREEZE_AT, INSTRUMENTS, MODEL_PATH, PAPER_LOG, SESSION_OPEN, connect, et_to_utc, journal, log,
+                       now_utc, run, session_day, trading_day, update_state)
 
 L = log("04_train_model")
 FEATURES = ['crack_change_1d', 'dxy_change_1d', 'wti_prev_return', 'shadow_delta', 'draught_ma3', 'hl_funding_rate']
 MIN_ROWS = 60
 HIGH, LOW = 0.60, 0.40
-FREEZE_WINDOW = dt.timedelta(hours=2)   # a prediction counts only if frozen in the first 2 h of its UTC day
+# v1.2 (Pau, 26 Dec): the bias is frozen for the New York session, between 08:55 ET and the 09:00 ET open of a NYMEX
+# trading day. A run outside that window (PC switched on later) shows a preview that never counts.
 
 
 def _q(con, sql, params=None):
@@ -145,9 +147,16 @@ def chain_append(row):
     return row
 
 
+def freeze_open(today=None, now=None):
+    """True inside the freeze window of a trading day (08:55-09:00 ET)."""
+    today = today or session_day()
+    now = (now or now_utc()).replace(tzinfo=None)
+    return trading_day(today) and et_to_utc(today, FREEZE_AT) <= now < et_to_utc(today, SESSION_OPEN)
+
+
 def predict_day(con, today=None):
-    """Train both models and freeze today's prediction once (the first run of the UTC day wins)."""
-    today = today or now_utc().date()
+    """Train both models and freeze the New York session's prediction once (the first run in the window wins)."""
+    today = today or session_day()
     out = {}
     for model in INSTRUMENTS:
         try:
@@ -160,8 +169,8 @@ def predict_day(con, today=None):
         done = run(con, "select prob_green, signal from predictions where model=? and day=?", [model, str(today)])
         if done:
             info["prob"], info["signal"], info["frozen"] = done[0][0], done[0][1], True
-        elif info["prob"] is not None and now_utc() - dt.datetime.combine(today, dt.time(), dt.timezone.utc) > FREEZE_WINDOW:
-            info["frozen"], info["preview"] = False, True   # too late in the day to count: the next UTC day is the first
+        elif info["prob"] is not None and not freeze_open(today):
+            info["frozen"], info["preview"] = False, True   # outside 08:55-09:00 ET of a trading day: never counts
         elif info["prob"] is not None:
             run(con, "insert into predictions values (?,?,?,?,?,?,?)", [now_utc().replace(tzinfo=None), model, str(today), info["prob"],
                                                                         info["signal"], ",".join(info["features"]), json.dumps(info["x"])])

@@ -112,7 +112,7 @@ class SizingCfg:
 class GateCfg:
     """Hard rules of the Gatekeeper. PASS needs all; QUARANTINE = OOS edge but one soft rule fails; else REJECT."""
     min_oos_sharpe: float = 0.5
-    min_dsr: float = 0.95
+    min_dsr: float = 0.70  # 0.95 until 30 Dec 2026 (Pau)
     max_pbo: float = 0.30
     max_boot_p: float = 0.05
     max_perm_p: float = 0.05

@@ -317,3 +317,92 @@
 {"hid":"H41_oil_direction","run":"2026-12-24T17:10:21+00:00","cfg":"mkt_cush_lgbm_thr0.60","sr":0.0002292182876499763,"T":4672}
 {"hid":"H41_oil_direction","run":"2026-12-24T17:10:21+00:00","cfg":"mkt_cush_logit_thr0.55","sr":-0.00695605988442345,"T":4672}
 {"hid":"H41_oil_direction","run":"2026-12-24T17:10:21+00:00","cfg":"mkt_cush_logit_thr0.60","sr":-0.008242003255320153,"T":4672}
+{"hid": "H45_daily_zones_portfolio", "run": "2026-12-30T22:00:00+00:00", "cfg": "EQ", "sr": 0.19629909152447278, "T": 228}
+{"hid": "H45_daily_zones_portfolio", "run": "2026-12-30T22:00:00+00:00", "cfg": "IVOL", "sr": 0.20207259421636903, "T": 228}
+{"hid": "H45_daily_zones_portfolio", "run": "2026-12-30T22:00:00+00:00", "cfg": "PERF", "sr": 0.22227985363800593, "T": 228}
+{"hid": "H45_daily_zones_portfolio", "run": "2026-12-30T22:00:00+00:00", "cfg": "TV", "sr": 0.2107328482542134, "T": 228}
+{"hid": "H45_daily_zones_portfolio", "run": "2026-12-30T22:00:00+00:00", "cfg": "ml_logit", "sr": 0.1414508159514583, "T": 204}
+{"hid": "H45_daily_zones_portfolio", "run": "2026-12-30T22:00:00+00:00", "cfg": "ml_lgbm", "sr": 0.12124355652982141, "T": 204}
+{"hid": "H45_daily_zones_portfolio", "run": "2026-12-30T22:00:00+00:00", "holdout": true, "cfg": "PERF", "sr": -0.2973353886326573, "T": 24, "note": "holdout 2025-26 run once: 15 trades, -115 bp, rejected"}
+{"hid": "H48_zone_bounce_break", "run": "2026-12-30T23:20:00+00:00", "cfg": "wf_48mgmt_fixed", "sr": 0.04330127018922193, "T": 228}
+{"hid": "H48_zone_bounce_break", "run": "2026-12-30T23:20:00+00:00", "cfg": "wf_48mgmt_lookahead", "void_run": true, "sr": 0.41569219381653055, "T": 228, "note": "target counted on the entry bar; void"}
+{"hid": "H49_trend_7_futures", "run": "2026-12-30T23:45:00+00:00", "cfg": "L20", "sr": 0.001259881576697424, "T": 6000}
+{"hid": "H49_trend_7_futures", "run": "2026-12-30T23:45:00+00:00", "cfg": "L60", "sr": 0.005039526306789696, "T": 6000}
+{"hid": "H49_trend_7_futures", "run": "2026-12-30T23:45:00+00:00", "cfg": "L120", "sr": 0.019528164438810072, "T": 6000}
+{"hid": "H49_trend_7_futures", "run": "2026-12-30T23:45:00+00:00", "cfg": "L250", "sr": 0.020158105227158784, "T": 6000}
+{"hid": "H49_trend_7_futures", "run": "2026-12-30T23:45:00+00:00", "cfg": "Lavg", "sr": 0.0157485197087178, "T": 6000}
+{"hid": "H49_trend_7_futures", "run": "2026-12-30T23:45:00+00:00", "holdout": true, "cfg": "L250", "sr": -0.006929348671835832, "T": 500}
+{"hid": "_scan_oil_30dec", "run": "2026-12-30T23:45:00+00:00", "cfg": "46 clean-method tests (scan.py), none passes BH-FDR", "sr": 0.0, "T": 46, "note": "family recorded for the trial count"}
+{"hid": "H50_ma_volume_7_futures", "run": "2026-12-30T23:55:00+00:00", "cfg": "EMA10/50", "sr": 0.001259881576697424, "T": 6000}
+{"hid": "H50_ma_volume_7_futures", "run": "2026-12-30T23:55:00+00:00", "cfg": "EMA10/50+vol", "sr": 0.000629940788348712, "T": 6000}
+{"hid": "H50_ma_volume_7_futures", "run": "2026-12-30T23:55:00+00:00", "cfg": "EMA20/100", "sr": -0.002519763153394848, "T": 6000}
+{"hid": "H50_ma_volume_7_futures", "run": "2026-12-30T23:55:00+00:00", "cfg": "EMA20/100+vol", "sr": -0.001259881576697424, "T": 6000}
+{"hid": "H50_ma_volume_7_futures", "run": "2026-12-30T23:55:00+00:00", "cfg": "EMA50/200", "sr": 0.006929348671835832, "T": 6000}
+{"hid": "H50_ma_volume_7_futures", "run": "2026-12-30T23:55:00+00:00", "cfg": "EMA50/200+vol", "sr": 0.010708993401928105, "T": 6000}
+{"hid": "H50_ma_volume_7_futures", "run": "2026-12-30T23:55:00+00:00", "cfg": "SMA50", "sr": 0.001259881576697424, "T": 6000}
+{"hid": "H50_ma_volume_7_futures", "run": "2026-12-30T23:55:00+00:00", "cfg": "SMA50+vol", "sr": 0.00629940788348712, "T": 6000}
+{"hid": "H50_ma_volume_7_futures", "run": "2026-12-30T23:55:00+00:00", "cfg": "SMA200", "sr": 0.008819171036881969, "T": 6000}
+{"hid": "H50_ma_volume_7_futures", "run": "2026-12-30T23:55:00+00:00", "cfg": "SMA200+vol", "sr": 0.010708993401928105, "T": 6000}
+{"hid": "H50_ma_volume_7_futures", "run": "2026-12-30T23:55:00+00:00", "holdout": true, "cfg": "SMA200+vol", "sr": 0.08189230248533257, "T": 500}
+{"hid": "H51_long_ma_adx", "run": "2026-12-31T00:05:00+00:00", "cfg": "cfg0", "sr": 0.0, "T": 6000}
+{"hid": "H51_long_ma_adx", "run": "2026-12-31T00:05:00+00:00", "cfg": "cfg1", "sr": 0.0, "T": 6000}
+{"hid": "H51_long_ma_adx", "run": "2026-12-31T00:05:00+00:00", "cfg": "cfg2", "sr": 0.0, "T": 6000}
+{"hid": "H51_long_ma_adx", "run": "2026-12-31T00:05:00+00:00", "cfg": "cfg3", "sr": 0.0, "T": 6000}
+{"hid": "H51_long_ma_adx", "run": "2026-12-31T00:05:00+00:00", "cfg": "cfg4", "sr": 0.0, "T": 6000}
+{"hid": "H51_long_ma_adx", "run": "2026-12-31T00:05:00+00:00", "cfg": "cfg5", "sr": 0.0, "T": 6000}
+{"hid": "H51_long_ma_adx", "run": "2026-12-31T00:05:00+00:00", "cfg": "cfg6", "sr": 0.0, "T": 6000}
+{"hid": "H51_long_ma_adx", "run": "2026-12-31T00:05:00+00:00", "cfg": "cfg7", "sr": 0.0, "T": 6000}
+{"hid": "H51_long_ma_adx", "run": "2026-12-31T00:05:00+00:00", "cfg": "cfg8", "sr": 0.0, "T": 6000}
+{"hid": "H51_long_ma_adx", "run": "2026-12-31T00:05:00+00:00", "cfg": "cfg9", "sr": 0.0, "T": 6000}
+{"hid": "H51_long_ma_adx", "run": "2026-12-31T00:05:00+00:00", "cfg": "cfg10", "sr": 0.0, "T": 6000}
+{"hid": "H51_long_ma_adx", "run": "2026-12-31T00:05:00+00:00", "cfg": "cfg11", "sr": 0.0, "T": 6000}
+{"hid": "H51_long_ma_adx", "run": "2026-12-31T00:05:00+00:00", "cfg": "cfg12", "sr": 0.0, "T": 6000}
+{"hid": "H51_long_ma_adx", "run": "2026-12-31T00:05:00+00:00", "cfg": "cfg13", "sr": 0.0, "T": 6000}
+{"hid": "H51_long_ma_adx", "run": "2026-12-31T00:05:00+00:00", "cfg": "cfg14", "sr": 0.0, "T": 6000}
+{"hid": "H54_inside_day_trend", "run": "2026-12-31T00:20:00+00:00", "cfg": "base", "sr": 0.034641016151377546, "T": 288}
+{"hid": "H54_inside_day_trend", "run": "2026-12-31T00:20:00+00:00", "holdout": true, "cfg": "base", "sr": 0.20207259421636903, "T": 24}
+{"hid": "H55_ema20_pullback_up", "run": "2026-12-31T00:20:00+00:00", "cfg": "F0", "sr": 0.05484827557301445, "T": 288}
+{"hid": "H55_ema20_pullback_up", "run": "2026-12-31T00:20:00+00:00", "cfg": "F1", "sr": 0.04041451884327381, "T": 288}
+{"hid": "H55_ema20_pullback_up", "run": "2026-12-31T00:20:00+00:00", "cfg": "F2", "sr": -0.005773502691896258, "T": 288}
+{"hid": "H55_ema20_pullback_up", "run": "2026-12-31T00:20:00+00:00", "cfg": "F3", "sr": 0.002886751345948129, "T": 288}
+{"hid": "H55_ema20_pullback_up", "run": "2026-12-31T00:20:00+00:00", "holdout": true, "cfg": "F0", "sr": 0.2800148805569685, "T": 24}
+{"hid": "H53_trend_patterns", "run": "2026-12-31T00:20:00+00:00", "cfg": "5 patterns scan", "sr": 0.0, "T": 288}
+{"hid": "H56_range_fade", "run": "2026-12-31T00:40:00+00:00", "cfg": "R1_ALL", "sr": -0.05, "T": 300}
+{"hid": "H56_range_fade", "run": "2026-12-31T00:40:00+00:00", "cfg": "R1_RANGE", "sr": -0.05, "T": 300}
+{"hid": "H56_range_fade", "run": "2026-12-31T00:40:00+00:00", "cfg": "R1_TREND", "sr": -0.05, "T": 300}
+{"hid": "H56_range_fade", "run": "2026-12-31T00:40:00+00:00", "cfg": "R1_MID", "sr": -0.05, "T": 300}
+{"hid": "H56_range_fade", "run": "2026-12-31T00:40:00+00:00", "cfg": "R2_ALL", "sr": -0.05, "T": 300}
+{"hid": "H56_range_fade", "run": "2026-12-31T00:40:00+00:00", "cfg": "R2_RANGE", "sr": -0.05, "T": 300}
+{"hid": "H56_range_fade", "run": "2026-12-31T00:40:00+00:00", "cfg": "R2_TREND", "sr": -0.05, "T": 300}
+{"hid": "H56_range_fade", "run": "2026-12-31T00:40:00+00:00", "cfg": "R2_MID", "sr": -0.05, "T": 300}
+{"hid": "H56_range_fade", "run": "2026-12-31T00:40:00+00:00", "cfg": "R3_ALL", "sr": -0.05, "T": 300}
+{"hid": "H56_range_fade", "run": "2026-12-31T00:40:00+00:00", "cfg": "R3_RANGE", "sr": -0.05, "T": 300}
+{"hid": "H56_range_fade", "run": "2026-12-31T00:40:00+00:00", "cfg": "R3_TREND", "sr": -0.05, "T": 300}
+{"hid": "H56_range_fade", "run": "2026-12-31T00:40:00+00:00", "cfg": "R3_MID", "sr": -0.05, "T": 300}
+{"hid": "H56_range_fade", "run": "2026-12-31T00:40:00+00:00", "cfg": "R4_ALL", "sr": -0.05, "T": 300}
+{"hid": "H56_range_fade", "run": "2026-12-31T00:40:00+00:00", "cfg": "R4_RANGE", "sr": -0.05, "T": 300}
+{"hid": "H56_range_fade", "run": "2026-12-31T00:40:00+00:00", "cfg": "R4_TREND", "sr": -0.05, "T": 300}
+{"hid": "H56_range_fade", "run": "2026-12-31T00:40:00+00:00", "cfg": "R4_MID", "sr": -0.05, "T": 300}
+{"hid": "H57_candle_patterns_trend", "run": "2026-12-31T00:55:00+00:00", "cfg": "60-test scan", "sr": 0.0, "T": 60}
+{"hid": "H58_zones_crypto", "run": "2026-12-30T23:10:00+00:00", "cfg": "2 entries x 3 sides x daily/1h", "sr": 0.0, "T": 12}
+{"hid": "H59_hl_liq_pools", "run": "2026-12-30T23:20:00+00:00", "cfg": "magnet 6 dist + absorb 4 horizons", "sr": 0.0, "T": 10}
+{"hid": "H60_altcoin_anomalies", "run": "2026-12-31T00:30:00+00:00", "cfg": "10-test family + survivorship pass", "sr": 0.71, "T": 20}
+{"hid": "H62_hype_fair_value", "run": "2026-12-31T00:00:00+00:00", "cfg": "24-variant grid", "sr": 1.55, "T": 24}
+{"hid": "H63_tsmom_hl39", "run": "2026-12-31T07:40:00+00:00", "cfg": "5 lookbacks x 2 freqs", "sr": 0.32, "T": 10}
+{"hid": "H64_tsmom_drawdown", "run": "2026-12-31T08:20:00+00:00", "cfg": "6 mechanisms", "sr": 0.62, "T": 6}
+{"hid": "H65_regime_switch", "run": "2026-12-31T08:35:00+00:00", "cfg": "5 regime variants", "sr": 0.51, "T": 5}
+{"hid": "H66_sector_rotation", "run": "2026-12-31T08:50:00+00:00", "cfg": "K 3/5 x composite/momentum", "sr": 0.47, "T": 4}
+{"hid": "H67_hoa_cycle_rotation", "run": "2026-12-31T09:10:00+00:00", "cfg": "L 63/126", "sr": 0.68, "T": 2}
+{"hid": "H68_hoa_cycle_momentum", "run": "2026-12-31T09:25:00+00:00", "cfg": "S1-S3", "sr": 0.68, "T": 3}
+{"hid": "H69_hoa_map_tsmom", "run": "2026-12-31T09:40:00+00:00", "cfg": "V0-V3", "sr": 0.29, "T": 3}
+{"hid": "H70_factor_sleeves", "run": "2026-12-31T09:55:00+00:00", "cfg": "3 sleeves + 3 combos", "sr": 0.44, "T": 6}
+{"hid": "H71_tsmom_economic_gate", "run": "2026-12-31T10:15:00+00:00", "cfg": "gate flat/half x L 63/126", "sr": 0.58, "T": 4}
+{"hid": "H72_terminal_regime_tsmom", "run": "2026-12-31T10:40:00+00:00", "cfg": "A prior / B learned", "sr": 0.59, "T": 2}
+{"hid": "H73_terminal_leaders", "run": "2026-12-31T10:55:00+00:00", "cfg": "V1-V3", "sr": 0.17, "T": 3}
+{"hid": "H74_regime_momentum_ddcontrol", "run": "2026-12-31T11:10:00+00:00", "cfg": "D1-D5", "sr": 0.45, "T": 5}
+{"hid": "H75_sector_momentum_ddcontrol", "run": "2026-12-31T11:25:00+00:00", "cfg": "B1-B5", "sr": 0.86, "T": 5}
+{"id":"H76","date":"2026-12-31","name":"forced flows: auctions, month-end extension, pension rebalancing","trials":15,"oos_sharpe":1.22,"dsr_family":0.75,"dsr_registry":0.08,"verdict":"candidate"}
+{"id":"H77","date":"2026-12-31","name":"regime positioning: Fed cycle duration, curve turn, defensive vs high beta","trials":12,"verdict":"rejected"}
+{"id":"H78","date":"2026-12-31","name":"anticipate regime change: cross-asset clues vs SMA distance","trials":33,"verdict":"rejected"}
+{"id":"H79","date":"2026-12-31","name":"net liquidity, ECB, money-fund flows vs SPY TLT HYG-IEF gold","trials":24,"verdict":"rejected"}
+{"id":"H80","date":"2026-12-31","name":"mortgage convexity: ATM persistence, Hanson duration vs term premium","trials":9,"verdict":"rejected"}
