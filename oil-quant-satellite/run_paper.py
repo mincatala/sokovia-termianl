@@ -25,7 +25,7 @@ from oq_common import (FREEZE_AT, SESSION_END, SESSION_OPEN, connect, et_to_utc,
                        in_session, session_day, update_state)
 
 L = log("run_paper")
-M1, M2, M3, M4, M5 = (importlib.import_module(n) for n in ("01_market_data", "02_ais_collector", "03_satellite_sar", "04_train_model", "05_hyperliquid_bot"))
+M1, M2, M3, M4, M5, M6 = (importlib.import_module(n) for n in ("01_market_data", "02_ais_collector", "03_satellite_sar", "04_train_model", "05_hyperliquid_bot", "06_oil_books"))
 VERSION = "1.2"
 
 
@@ -333,6 +333,10 @@ async def main():
             M5.tick_v3(cur, mids)
         except Exception as e:
             update_state(errors={"retail": f"{now_utc():%Y-%m-%d %H:%M} {e}"[:200]})
+        try:   # 1 Jan 2027: paper books «oil-drift» (short drift ×1.5, $10 filter, vol sizing) and «oil-spread» (Brent-WTI reversion)
+            M6.tick(cur, mids, f)
+        except Exception as e:
+            update_state(errors={"books": f"{now_utc():%Y-%m-%d %H:%M} {e}"[:200]})
         update_state(live={k: v for k, v in mids.items()}, heartbeat=now_utc().isoformat(timespec="seconds"))
 
     def light():
