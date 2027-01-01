@@ -279,3 +279,21 @@ at 1 h, t -12 to -17; beyond a 2x ratio the next 6 h go toward the bigger side o
 about 4 bp an hour, below a 14 bp round trip, and was found after looking: a contrarian version would be a new
 hypothesis on data newer than this run. Reading the heatmap as «price is pulled to the biggest cluster» is not
 supported; it describes where forced orders sit, not where price goes next.
+
+## Quant desk (1 Jan 2027, Pau: «aplica el reel», Puko Charts' 15 repos)
+
+`research/sokoresearch/desk.py`, `pip install -r research/requirements-desk.txt`. Four of the fifteen libraries fill
+steps the lab did by hand; the gate stays the only judge of an edge, and every desk run is booked in the trial registry.
+
+| Step (§0) | Command | Library | First result (Yahoo, 1 Jan 2027) |
+|---|---|---|---|
+| 1 relationships | `desk factor` | Alphalens Reloaded | 25 sector/country ETFs: 12-1 momentum 1-day IC t 2.3 / 3.7 in both samples but gone at 5 and 21 days; 5-day reversal holds at 1 day (t 3.7 / 2.1). Leads only, not hypotheses yet. |
+| 2 model | `desk vol` | ARCH | SPY 5- and 22-day variance: HAR + VIX beats HAR, GARCH-t, GJR-t and EGARCH-t (5 days −21 % QLIKE vs HAR, DM p < 0.001; best GARCH GJR-t −12 %). F1 confirmed, no change to the terminal. |
+| risk | `desk alloc` | PyPortfolioOpt (min variance, Ledoit-Wolf), Riskfolio-Lib (HRP, risk parity, min CVaR) | 14 ETFs 2008 on: every risk-based method lowers vol and drawdown (min variance 2.4 % vol, −4.6 % max DD vs 1/N 9.1 %, −28.5 %) with higher Sharpe, but none beats 1/N on return: no edge. |
+| report | `desk tear <HID or csv> [col]` | QuantStats | HTML tear sheet vs SPY; the gate now saves each run's out-of-sample net series as `findings/<HID>_oos.csv`. |
+
+Not taken, and why: Lean, Freqtrade and hftbacktest repeat `bt.py` and `edgelab` (and hftbacktest needs tick/queue
+data the lab does not have); CCXT would only re-wrap the Binance/Bybit/OKX/Hyperliquid calls the engine already makes;
+OpenBB repeats the engine's sources; FinGPT and RD-Agent are LLM research loops (SOKO uses Groq; the edge board and
+the gate do this job); QuantLib prices derivatives the terminal does not hold. PyPortfolioOpt 1.6's `HRPOpt` breaks on
+SciPy ≥ 1.15, so HRP comes from Riskfolio. Not investment advice.

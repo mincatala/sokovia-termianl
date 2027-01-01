@@ -113,6 +113,8 @@ def evaluate(hid, results, ppy, placebo_fn=None, holdout_days=365, n_folds=5, ho
     else:
         status = "rejected"
     r["status"], r["why"] = status, why
+    paths.FINDINGS.mkdir(parents=True, exist_ok=True)  # out-of-sample net series for `desk tear <hid>` (QuantStats)
+    oos.rename("oos_net").to_csv(paths.FINDINGS / f"{hid}_oos.csv")
     _write(hid, hyp, _clean(r))
     return r
 

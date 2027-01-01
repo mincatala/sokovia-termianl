@@ -1,0 +1,7 @@
+# Optional: the quant desk (python -m sokoresearch desk ...). Tested 1 Jan 2027 on Python 3.13.
+alphalens-reloaded>=0.5
+arch>=7.0
+PyPortfolioOpt>=1.5
+riskfolio-lib>=6.0
+quantstats>=0.0.64
+statsmodels>=0.14

@@ -7,6 +7,7 @@
   test <hypothesis id>    run a registered hypothesis through the gate
   status                  every hypothesis, its last result and the family FDR
   sql "<query>"           DuckDB over raw_* and hist_* views
+  desk factor|vol|alloc|tear <HID|csv>   Alphalens, ARCH, PyPortfolioOpt/Riskfolio and QuantStats on the lab's data (desk.py)
   signals freeze|score|show   live register of the signals that passed the gate (signals.py)
 """
 import json
@@ -45,6 +46,8 @@ def main(argv):
     elif cmd == "status":
         from . import gate
         for r in gate.status(): print(json.dumps(r))
+    elif cmd == "desk":
+        from . import desk; return desk.main(rest)
     elif cmd == "signals":
         from . import signals; signals.main(rest)
     elif cmd == "sql":
