@@ -2086,24 +2086,28 @@ function startSwu() {
    Source, first that works: Alpaca (Pau's keys), Tradier (his token), Cboe's free 15-min delayed chain (no key).
    Replaces the stock scanner. Pau's own Tradier brokerage token (Sources › tradierKey, saved only in config.json on this PC)
    is the only key that calls Tradier; the page shares the result as live/opt, so other readers never call Tradier themselves.
-   Gentle on the API (Pau: a ban is a real risk): one request at a time, ≥ OPT_GAP ms apart (≤ 60/min against Tradier's 120),
+   Gentle on the API (Pau: a ban is a real risk): one request at a time, ≥ OPT_GAP_T ms apart for Tradier (≤ 80/min against its 120),
    backs off on X-Ratelimit-Available and 429, stops on 401/403. Two scans per US weekday: ~14:00 New York (partial volume,
    PC on in the afternoon in Madrid) and after 16:15 (final volume), plus at most one manual scan every 30 min.
    Per stock (top optN by dollar volume of the Nasdaq universe + optExtra): expirations 30-400 days (≤ OPT_EXP, monthlies
-   first), chain with greeks (ORATS through Tradier). A contract is flagged when it is far out of the money (≥ 7 % away and
+   first) plus ≤ OPT_LTX LEAPS up to 800 days, chain with greeks (ORATS through Tradier). A contract is flagged when it is far out of the money (≥ 7 % away and
    |delta| ≤ 0.25), traded ≥ 200 contracts and ≥ US$50k premium, and its volume is at least its open interest (Tradier's OI is
    the prior day's, so volume above it is new positioning or churn). Side from the last trade against bid/ask (last trade only:
    a hint, not the aggressor of every print). The next scan on a later session checks the open interest of yesterday's flags
    (≥ 50 % of the volume added = opened, ≤ 10 % = closed or day trade). History in ~/.terminal-geomacro/opt/days/<day>.json;
    REC_T 'opt' records every flag point in time for the research gate. Descriptive: no options-flow signal has passed it. */
 const OPT_GAP = 1000, OPT_DTE0 = 30, OPT_DTE1 = 400, OPT_EXP = 7, OPT_N = 250;
+// v70 structural read (Pau, House of Arbitrage «Open Interest & Volume Analysis» + «Volatility Discovery»): the long-dated chain
+// (≥ OPT_LT0 days) says how money is positioned, not only what traded today. Up to OPT_LTX more expiries past OPT_DTE1 (LEAPS,
+// ≤ OPT_LT1 days) are read too. Tradier at OPT_GAP_T (≤ 80 a minute; research tradier_cap keeps ≤ 30, Tradier allows 120).
+const OPT_LT0 = 90, OPT_LT1 = 800, OPT_LTX = 3, OPT_GAP_T = 750;
 const OPT_FALLBACK = 'AAPL MSFT NVDA AMZN GOOGL META TSLA AVGO AMD NFLX JPM BAC WFC GS MS C XOM CVX COP OXY SLB LLY UNH JNJ PFE MRK ABBV BMY GILD AMGN MRNA BA LMT RTX NOC GD CAT DE GE HON UPS FDX DIS NKE SBUX MCD WMT COST TGT HD LOW INTC MU QCOM ARM AMAT LRCX TSM ASML PLTR COIN MSTR SNOW CRM ORCL ADBE NOW SHOP UBER ABNB PYPL SQ SOFI RIVN F GM BABA PDD NIO SMCI DELL HPQ IBM CSCO T VZ KO PEP PM MO CVS WBA X CLF FCX NEM AAL DAL UAL CCL'.split(' ');
 const OPT = { dir: path.join(DIR, 'opt'), busy: false, at: 0, d: null, last: 0, used: 0, pause: 0, calls: 0, err: null };
 const optArr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
 async function tradier(p, body) {
   if (!CFG.tradierKey) throw new Error('no Tradier token');
   for (let a = 0; a < 4; a++) {
-    const w = Math.max(OPT.last + OPT_GAP - Date.now(), OPT.pause - Date.now(), 0); if (w) await sleep(w);
+    const w = Math.max(OPT.last + OPT_GAP_T - Date.now(), OPT.pause - Date.now(), 0); if (w) await sleep(w);
     OPT.last = Date.now(); OPT.calls++;
     let r;
     try { r = await nfetch('https://api.tradier.com/' + (p.startsWith('beta/') ? '' : 'v1/') + p, { method: body ? 'POST' : 'GET', body, headers: { Authorization: 'Bearer ' + CFG.tradierKey, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) }, signal: AbortSignal.timeout(20000) }); }
@@ -2144,7 +2148,7 @@ async function alpaca(u) {
   throw new Error('Alpaca kept refusing (429/5xx)');
 }
 async function optAlpaca(sym, asof) {
-  const d0 = new Date(Date.parse(asof + 'T00:00:00Z') + OPT_DTE0 * 864e5).toISOString().slice(0, 10), d1 = new Date(Date.parse(asof + 'T00:00:00Z') + OPT_DTE1 * 864e5).toISOString().slice(0, 10);
+  const d0 = new Date(Date.parse(asof + 'T00:00:00Z') + OPT_DTE0 * 864e5).toISOString().slice(0, 10), d1 = new Date(Date.parse(asof + 'T00:00:00Z') + OPT_LT1 * 864e5).toISOString().slice(0, 10);
   const C = new Map(); let tok = null, n = 0;
   do {
     const j = await alpaca(`${alpTrade()}/v2/options/contracts?underlying_symbols=${encodeURIComponent(sym)}&expiration_date_gte=${d0}&expiration_date_lte=${d1}&status=active&limit=10000${tok ? '&page_token=' + encodeURIComponent(tok) : ''}`);
@@ -2182,10 +2186,14 @@ async function optCboe(sym) {
 const optThirdFri = (d) => { const x = new Date(d + 'T12:00:00Z'), w = x.getUTCDay(), day = x.getUTCDate(); return w === 5 && day >= 15 && day <= 21; };
 function optPickExp(dates, today) {
   const t0 = Date.parse(today + 'T00:00:00Z');
-  const L = dates.map((d) => ({ d, dte: Math.round((Date.parse(d + 'T00:00:00Z') - t0) / 864e5) })).filter((x) => x.dte >= OPT_DTE0 && x.dte <= OPT_DTE1);
-  if (L.length <= OPT_EXP) return L;
-  const m = L.filter((x) => optThirdFri(x.d)), o = L.filter((x) => !optThirdFri(x.d));
-  return [...m, ...o].slice(0, OPT_EXP).sort((a, b) => a.dte - b.dte);
+  const A = dates.map((d) => ({ d, dte: Math.round((Date.parse(d + 'T00:00:00Z') - t0) / 864e5) }));
+  const L = A.filter((x) => x.dte >= OPT_DTE0 && x.dte <= OPT_DTE1);
+  // long-dated beyond OPT_DTE1: January LEAPS first (third Friday), then the furthest, at most OPT_LTX
+  const X = A.filter((x) => x.dte > OPT_DTE1 && x.dte <= OPT_LT1), xj = X.filter((x) => optThirdFri(x.d) && x.d.slice(5, 7) === '01'), xo = X.filter((x) => !xj.includes(x)).reverse();
+  const lx = [...xj, ...xo].slice(0, OPT_LTX);
+  let P = L;
+  if (L.length > OPT_EXP) { const m = L.filter((x) => optThirdFri(x.d)), o = L.filter((x) => !optThirdFri(x.d)); P = [...m, ...o].slice(0, OPT_EXP); }
+  return [...P, ...lx].sort((a, b) => a.dte - b.dte);
 }
 const med = (a) => { const s = a.filter((x) => x > 0).sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
 function optDays() { try { return fs.readdirSync(path.join(OPT.dir, 'days')).filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f)).sort(); } catch { return []; } }
@@ -2209,9 +2217,64 @@ async function optEarn() {
   }
   if (ok) { OPT.eDay = today; OPT.eTo = last; }
 }
+// ---- structural read of the long-dated chain (≥ OPT_LT0 days) ----
+// Per stock: delta-weighted open interest of out-of-the-money calls vs puts (who holds upside vs downside exposure), the far
+// upside tail (calls ≥ 25 % OTM vs puts ≥ 25 % OTM), the 25-delta risk reversal (call IV − put IV; Xing, Zhang & Zhao 2010:
+// steep put skew precedes weak returns), the call − put IV spread at the same strikes near the money (Cremers & Weinbaum 2010),
+// and how far-call open interest grew against puts over the last 5 / 20 scanned sessions (same expiries only).
+function optLtAdd(LT, sk, atm, x, o, call, K, S0, oi, dl, mny) {
+  const iv = o.greeks?.mid_iv != null ? +o.greeks.mid_iv : null;
+  if (dl != null && iv > 0 && iv < 5) (call ? sk.c : sk.p).push([Math.abs(dl), iv]);
+  if (iv > 0 && iv < 5 && K >= 0.9 * S0 && K <= 1.1 * S0) { const a = atm.get(K) || {}; a[call ? 'c' : 'p'] = iv; a[call ? 'oc' : 'op'] = oi; atm.set(K, a); }
+  if (!(mny > 0) || !oi) return;
+  const E = LT.e[x.d] || (LT.e[x.d] = [0, 0]), dn = oi * Math.abs(dl ?? (mny > 0.25 ? 0.1 : 0.3)) * 100 * S0;
+  if (call) { LT.coi += oi; LT.cdn += dn; E[0] += oi; if (mny >= 0.25) LT.up += oi; if (mny >= 0.1) LT.kc.push({ k: K, e: x.d, oi, dl: dl == null ? null : Math.round(dl * 100) / 100, m: Math.round(mny * 1000) / 10 }); }
+  else { LT.poi += oi; LT.pdn += dn; E[1] += oi; if (mny >= 0.25) LT.dn += oi; if (mny >= 0.1) LT.kp.push({ k: K, e: x.d, oi, dl: dl == null ? null : Math.round(dl * 100) / 100, m: Math.round(mny * 1000) / 10 }); }
+}
+function optIv25(L) { // IV at |delta| 0.25 by linear interpolation between the two nearest deltas
+  const a = L.filter((p) => p[0] > 0.02 && p[0] < 0.98).sort((x, y) => x[0] - y[0]);
+  for (let i = 1; i < a.length; i++) if (a[i - 1][0] <= 0.25 && a[i][0] >= 0.25) { const [d0, v0] = a[i - 1], [d1, v1] = a[i]; return d1 > d0 ? v0 + (v1 - v0) * (0.25 - d0) / (d1 - d0) : v0; }
+  return null;
+}
+function optLtExp(LT, sk, atm, x) {
+  const c = optIv25(sk.c), p = optIv25(sk.p);
+  if (c != null && p != null) LT.rr.push([c - p, Math.sqrt(x.dte)]);
+  for (const a of atm.values()) if (a.c != null && a.p != null) { const w = (a.oc || 0) + (a.op || 0) + 1; LT.cw[0] += (a.c - a.p) * w; LT.cw[1] += w; }
+}
+function optLtRow(s, S0, q, LT, local) {
+  const r2 = (v, k = 2) => (v == null || !isFinite(v) ? null : Math.round(v * 10 ** k) / 10 ** k);
+  const rw = LT.rr.reduce((a, r) => a + r[1], 0), lf = local.filter((f) => f.dte >= OPT_LT0);
+  const fl = lf.reduce((a, f) => a + (f.cp === 'C' ? (f.sd === 'sell' ? -1 : 1) : (f.sd === 'sell' ? 1 : -1)) * f.prem * (f.sd === 'mid' ? 0.5 : 1), 0);
+  LT.kc.sort((a, b) => b.oi - a.oi); LT.kp.sort((a, b) => b.oi - a.oi);
+  return { s, px: r2(S0), ch: q?.change_percentage != null ? r2(+q.change_percentage) : null, ne: LT.ne, coi: LT.coi, poi: LT.poi, cdn: Math.round(LT.cdn), pdn: Math.round(LT.pdn),
+    nd: LT.cdn + LT.pdn ? r2((LT.cdn - LT.pdn) / (LT.cdn + LT.pdn), 3) : null, ut: r2(Math.log((LT.up + 50) / (LT.dn + 50)), 3), up: LT.up, dnp: LT.dn,
+    rr: rw ? r2(LT.rr.reduce((a, r) => a + r[0] * r[1], 0) / rw * 100, 2) : null, cw: LT.cw[1] ? r2(LT.cw[0] / LT.cw[1] * 100, 2) : null,
+    fl: Math.round(fl), kc: LT.kc.slice(0, 6), kp: LT.kp.slice(0, 3), e: LT.e };
+}
+function optStDays() { try { return fs.readdirSync(path.join(OPT.dir, 'struct')).filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f)).sort(); } catch { return []; } }
+function optLtScore(L, asof, meta, rows) {
+  // history: yesterday's and older files of OI by expiry, so growth compares the same contracts' expiries
+  const files = optStDays().filter((f) => f.slice(0, 10) < asof), rd = (f) => { try { return JSON.parse(fs.readFileSync(path.join(OPT.dir, 'struct', f), 'utf8')); } catch { return null; } };
+  const H5 = files.length ? rd(files[Math.max(0, files.length - 5)]) : null, H20 = files.length >= 10 ? rd(files[Math.max(0, files.length - 20)]) : null;
+  const gOf = (r, H) => { const h = H?.[r.s]; if (!h) return null; let c1 = 0, c0 = 0, p1 = 0, p0 = 0, k = 0; for (const [e, v] of Object.entries(r.e)) if (h[e]) { c1 += v[0]; p1 += v[1]; c0 += h[e][0]; p0 += h[e][1]; k++; } return k ? Math.round((Math.log((c1 + 100) / (c0 + 100)) - Math.log((p1 + 100) / (p0 + 100))) * 1000) / 1000 : null; };
+  for (const r of L) { r.g5 = gOf(r, H5); r.g20 = gOf(r, H20); }
+  try { fs.mkdirSync(path.join(OPT.dir, 'struct'), { recursive: true }); fs.writeFileSync(path.join(OPT.dir, 'struct', asof + '.json'), JSON.stringify(Object.fromEntries(L.map((r) => [r.s, r.e])))); } catch {}
+  for (const f of optStDays().slice(0, -120)) try { fs.unlinkSync(path.join(OPT.dir, 'struct', f)); } catch {}
+  // cross-sectional percentile of each part among stocks with a real long-dated book (≥ 1,000 contracts open, ≥ 2 expiries)
+  const E = L.filter((r) => r.coi + r.poi >= 1000 && r.ne >= 2), K = ['nd', 'ut', 'rr', 'cw', 'g5', 'g20', 'fl'];
+  const pct = {}; for (const k of K) { const v = E.filter((r) => r[k] != null).map((r) => r[k]).sort((a, b) => a - b); pct[k] = v.length >= Math.max(10, E.length / 2) ? v : null; }
+  const P = (k, x) => { const v = pct[k]; if (!v || x == null) return null; let lo = 0, hi = 0; for (const y of v) { if (y < x) lo++; if (y <= x) hi++; } return (lo + hi) / 2 / v.length; };
+  const fm = new Map(rows.map((r) => [r.s, r]));
+  const out = E.map((r) => { const p = {}; let a = 0, n = 0; for (const k of K) { const v = P(k, r[k]); if (v != null) { p[k] = Math.round(v * 100); a += v; n++; } }
+    const u = meta.get(r.s) || {}, f = fm.get(r.s);
+    return { ...r, e: undefined, n: u.n || '', sec: u.sec || '', mc: u.mc ?? null, er: f?.er ?? (SW.earn.get(r.s) || []).filter((x) => x.d >= asof).sort((x, y) => (x.d < y.d ? -1 : 1))[0]?.d ?? null, p, sc: n >= 3 ? Math.round(a / n * 100) : null };
+  }).filter((r) => r.sc != null).sort((a, b) => b.sc - a.sc);
+  return { rows: out, gd: [H5 ? files[Math.max(0, files.length - 5)].slice(0, 10) : null, H20 ? files[Math.max(0, files.length - 20)].slice(0, 10) : null], k: K.filter((k) => pct[k]) };
+}
 async function optScan(why) {
   if (OPT.busy) return;
-  const src = CFG.alpacaKey && CFG.alpacaSecret && !OPT.aBad ? 'alpaca' : CFG.tradierKey && !OPT.tBad ? 'tradier' : 'cboe';
+  const okT = CFG.tradierKey && !OPT.tBad, okA = CFG.alpacaKey && CFG.alpacaSecret && !OPT.aBad, want = String(CFG.optSrc || '').toLowerCase();
+  const src = want === 'alpaca' && okA ? 'alpaca' : want === 'cboe' ? 'cboe' : okT ? 'tradier' : okA ? 'alpaca' : 'cboe';
   OPT.busy = true; const t0 = Date.now(), c0 = OPT.calls, e = etNow(), asof = e.d, final = !e.wk || e.hm >= 16 * 60 + 15 || e.hm < 9 * 60 + 30;
   try {
     const N = Math.max(20, Math.min(600, +CFG.optN || OPT_N));
@@ -2233,7 +2296,7 @@ async function optScan(why) {
     const days = optDays(), prevF = days.filter((f) => f.slice(0, 10) < asof).pop(), prev = prevF ? optReadDay(prevF) : null;
     const hist = days.filter((f) => f.slice(0, 10) < asof).slice(-20).map(optReadDay).filter(Boolean);
     const prevMap = new Map((prev?.flag || []).map((f) => [f.o, f]));
-    const flags = [], base = {}, sum = [], conf = []; let bad = 0, done = 0;
+    const flags = [], base = {}, sum = [], conf = [], ltAll = []; let bad = 0, done = 0;
     for (const s of syms) {
       let q = Q.get(s); if (src !== 'cboe' && !q) { bad++; continue; }
       const ts = s.replace('-', '.');
@@ -2244,9 +2307,11 @@ async function optScan(why) {
         else { const c = await optCboe(ts); q = c.q; byE = c.byE; E = optPickExp([...byE.keys()].sort(), asof); }
         const S0 = +q.last; if (!(S0 > 0)) throw new Error('no price');
         let cv = 0, pv = 0, far = 0, cp = 0, pp = 0; const local = [];
+        const LT = { e: {}, cdn: 0, pdn: 0, coi: 0, poi: 0, up: 0, dn: 0, rr: [], cw: [0, 0], kc: [], kp: [], ne: 0 };
         for (const x of E) {
           const ch = byE ? byE.get(x.d) : optArr((await tradier(`markets/options/chains?symbol=${encodeURIComponent(ts)}&expiration=${x.d}&greeks=true`))?.options?.option);
-          const farVols = [];
+          const farVols = [], lt = x.dte >= OPT_LT0, sk = { c: [], p: [] }, atm = new Map();
+          if (lt) LT.ne++;
           for (const o of ch) {
             const v = +o.volume || 0, oi = +o.open_interest || 0, K = +o.strike, call = o.option_type === 'call';
             if (call) cv += v; else pv += v;
@@ -2254,6 +2319,7 @@ async function optScan(why) {
             if (call) cp += v * px * 100; else pp += v * px * 100;
             if (prevMap.has(o.symbol)) { const p = prevMap.get(o.symbol); conf.push({ o: o.symbol, s, d: prev.asof, v: p.v, oi0: p.oi, oi1: oi, add: oi - p.oi, r: p.v ? Math.round((oi - p.oi) / p.v * 100) / 100 : null, sd: p.sd, cp: p.cp, k: p.k, e: p.e, prem: p.prem }); }
             const mny = call ? K / S0 - 1 : 1 - K / S0, dl = o.greeks?.delta != null ? +o.greeks.delta : null;
+            if (lt) optLtAdd(LT, sk, atm, x, o, call, K, S0, oi, dl, mny);
             if (!(mny >= 0.07) || (dl != null && Math.abs(dl) > 0.25)) continue;
             if (v > 0) farVols.push(v);
             far += v;
@@ -2263,7 +2329,9 @@ async function optScan(why) {
             local.push({ o: o.symbol, s, cp: call ? 'C' : 'P', k: K, e: x.d, dte: x.dte, v, oi, px: Math.round(px * 100) / 100, bid, ask, prem: Math.round(prem), mny: Math.round(mny * 1000) / 10, dl: dl == null ? null : Math.round(dl * 1000) / 1000, iv: o.greeks?.mid_iv != null ? Math.round(o.greeks.mid_iv * 1000) / 10 : null, sd, vo: Math.round(v / Math.max(oi, 1) * 10) / 10 });
           }
           const m = med(farVols); for (const f of local) if (f.e === x.d && f.rel == null) f.rel = m ? Math.round(f.v / m * 10) / 10 : null;
+          if (lt) optLtExp(LT, sk, atm, x);
         }
+        if (LT.ne) ltAll.push(optLtRow(s, S0, q, LT, local));
         const hb = hist.map((h) => h.base?.[s]).filter((x) => x != null), hm = hb.length >= 5 ? med(hb) : 0;
         base[s] = far;
         for (const f of local) {
@@ -2297,7 +2365,8 @@ async function optScan(why) {
     try { await optEarn(); } catch {}
     for (const r of rows) if (!r.er) { const a = (SW.earn.get(r.s) || []).filter((x) => x.d >= asof).sort((x, y) => (x.d < y.d ? -1 : 1)); if (a[0]) r.er = a[0].d; }
     conf.sort((a, b) => (b.prem || 0) - (a.prem || 0));
-    const d = { asof, at: Date.now(), final, why, n: done, bad, req: OPT.calls - c0, secs: Math.round((Date.now() - t0) / 1000), rule: { dte: [OPT_DTE0, OPT_DTE1], mny: 7, dl: 0.25, v: 200, prem: 5e4 }, rows, conf: conf.slice(0, 200), sum, eTo: OPT.eTo || null, src: src === 'alpaca' ? 'Alpaca (OPRA indicative)' : src === 'tradier' ? 'Tradier' : 'Cboe (15-min delayed)' };
+    const st = optLtScore(ltAll, asof, meta, rows);
+    const d = { asof, at: Date.now(), final, why, n: done, bad, req: OPT.calls - c0, secs: Math.round((Date.now() - t0) / 1000), rule: { dte: [OPT_DTE0, OPT_LT1], mny: 7, dl: 0.25, v: 200, prem: 5e4 }, rows, conf: conf.slice(0, 200), sum, st, lt: { dte: [OPT_LT0, OPT_LT1], n: ltAll.length, gd: st.gd }, eTo: OPT.eTo || null, src: src === 'alpaca' ? 'Alpaca (OPRA indicative)' : src === 'tradier' ? 'Tradier' : 'Cboe (15-min delayed)' };
     try { fs.mkdirSync(path.join(OPT.dir, 'days'), { recursive: true }); } catch {}
     const iv = {}; for (const f of flags) if (f.iv != null) iv[f.o] = f.iv;
     try { fs.writeFileSync(path.join(OPT.dir, 'days', asof + '.json'), JSON.stringify({ asof, at: d.at, final, flag: flags.map(({ o, s, cp, k, e, v, oi, sd, prem }) => ({ o, s, cp, k, e, v, oi, sd, prem })), iv, base })); } catch {}
@@ -2313,12 +2382,13 @@ function startOpt() {
   try { fs.mkdirSync(path.join(OPT.dir, 'days'), { recursive: true }); } catch {}
   try { const d = JSON.parse(fs.readFileSync(path.join(OPT.dir, 'last.json'), 'utf8')); if (d?.rows) { OPT.d = d; OPT.at = d.at; out({ t: 'opt', ...d, cached: true }); } } catch {}
   const next = () => (OPT.d ? 'last scan ' + OPT.d.asof : 'first scan at ' + (CFG.optRunET || '14:00') + ' New York');
-  if (CFG.alpacaKey && CFG.alpacaSecret) setTimeout(() => alpaca(`${ALP_DATA}/v2/stocks/snapshots?symbols=SPY&feed=iex`).then(() => status('Options chains', 'ok', 'Alpaca keys ✓ · ' + next()))
-    .catch((e) => { if (e.fatal) OPT.aBad = true; status('Options chains', e.fatal ? 'error' : 'error', (e.fatal ? 'Alpaca keys rejected · falls back to ' + (CFG.tradierKey ? 'Tradier' : 'Cboe') + ' · ' : e.message + ' · ') + next()); }), 15000);
-  else if (!CFG.tradierKey) status('Options chains', 'ok', 'Cboe (15-min delayed, no key) · ' + next());
-  // one request at start so a bad Tradier token shows in Sources at once; Cboe takes over when it is rejected
-  else setTimeout(() => tradier('markets/clock').then((j) => status('Options chains', 'ok', `Tradier token ✓ · market ${j?.clock?.state || '?'} · ` + next()))
-    .catch((e) => { if (e.fatal) OPT.tBad = true; status('Options chains', e.fatal ? 'ok' : 'error', (e.fatal ? 'Tradier token rejected · using Cboe (15-min delayed) · ' : e.message + ' · ') + next()); }), 20000);
+  // one request at start so a bad key shows in Sources at once; Tradier first (Pau, 1 Jan 2027), then Alpaca, then Cboe
+  const alpChk = () => setTimeout(() => alpaca(`${ALP_DATA}/v2/stocks/snapshots?symbols=SPY&feed=iex`).then(() => status('Options chains', 'ok', 'Alpaca keys ✓ · ' + next()))
+    .catch((e) => { if (e.fatal) OPT.aBad = true; status('Options chains', 'error', (e.fatal ? 'Alpaca keys rejected · falls back to Cboe · ' : e.message + ' · ') + next()); }), 15000);
+  if (CFG.tradierKey && String(CFG.optSrc || '').toLowerCase() !== 'alpaca') setTimeout(() => tradier('markets/clock').then((j) => status('Options chains', 'ok', `Tradier token ✓ · market ${j?.clock?.state || '?'} · ` + next()))
+    .catch((e) => { if (e.fatal) { OPT.tBad = true; if (CFG.alpacaKey && CFG.alpacaSecret) return alpChk(); } status('Options chains', e.fatal ? 'ok' : 'error', (e.fatal ? 'Tradier token rejected · using ' + (CFG.alpacaKey && CFG.alpacaSecret ? 'Alpaca' : 'Cboe (15-min delayed)') + ' · ' : e.message + ' · ') + next()); }), 20000);
+  else if (CFG.alpacaKey && CFG.alpacaSecret) alpChk();
+  else status('Options chains', 'ok', 'Cboe (15-min delayed, no key) · ' + next());
   const [h0, m0] = String(CFG.optRunET || '14:00').split(':').map(Number), mid = (h0 || 14) * 60 + (m0 || 0);
   const due = () => { if (OPT.busy) return null; const e = etNow(); if (!e.wk) return null; const d = OPT.d, age = Date.now() - OPT.at;
     if (e.hm >= 16 * 60 + 15 && (!d || d.asof < e.d || !d.final) && age > 20 * 60000) return 'close';

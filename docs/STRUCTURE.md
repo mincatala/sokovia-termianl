@@ -474,3 +474,6 @@ Home: `sect/banks`, a tab of Sectors (banks are a sector; the index is the secto
 | FX1 result (Pau's bucket table) | `<details>` in the same tab, EVID `fx/cb` descriptive | Only promoted findings reach Brain; a rejected study is shown where its idea lives, as evidence |
 
 Later tools from Pau's plan, proposed homes (not built): macro surprise by country → `macro/eco` `surp` with a country switch (already US / EA), not a new screen; fair value per cross and time-varying sensitivities → `fx/rates`; CFTC by currency with publication dates → `fx/pos`; catalyst scenarios → Calendar rows; the 45-cross radar and the trade ticket → `fx/cb` once at least one component passes the gate.
+
+## (p) v70 · OPTIONS › STRUCTURAL (1 Jan 2027, Pau)
+No new view: the options screen (`scan`) gets two tabs of the same chains, STRUCTURAL (default, long-dated positioning ranked most to least bullish) and TODAY'S FLOW (the v65 flags). Evidence `scan/lt` untested. BANKS keeps reading the flow part (`bkOpt`).

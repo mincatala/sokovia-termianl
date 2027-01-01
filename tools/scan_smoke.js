@@ -11,7 +11,7 @@ const fail = [], ok = (c, m) => { if (!c) fail.push(m); };
 // ---------- 1) engine in a sandbox ----------
 const src = fs.readFileSync(path.join(root, 'collector.mjs'), 'utf8');
 // the real code, with the 1 s gap shortened to 50 ms so the test runs in seconds
-const blk = src.slice(src.indexOf('const OPT_GAP'), src.indexOf('function startOpt')).replace(/^const OPT_GAP = \d+/, 'const OPT_GAP = 50');
+const blk = src.slice(src.indexOf('const OPT_GAP'), src.indexOf('function startOpt')).replace(/^const OPT_GAP = \d+/, 'const OPT_GAP = 50').replace(/OPT_GAP_T = \d+/, 'OPT_GAP_T = 50');
 ok(blk.length > 2000, 'optScan block found in collector.mjs');
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const SYMS = Array.from({ length: 30 }, (_, i) => 'T' + String(i).padStart(2, '0'));
@@ -28,6 +28,8 @@ function chain(s, e) {
     if (s === 'T03' && t === 'call' && e === '2027-03-19' && Math.abs(k - 1.25) < 0.01) { if (day === 0) { o.volume = 4000; o.open_interest = 300; o.last = ask; } else { o.volume = 50; o.open_interest = 3900; } }
     if (s === 'T07' && t === 'put' && e === '2027-06-18' && Math.abs(k - 0.8) < 0.01) { o.volume = day ? 20 : 2500; o.open_interest = day ? 700 : 600; o.last = ask; }
     if (s === 'T11' && t === 'call' && e === '2027-04-16' && Math.abs(k - 1.15) < 0.01) { o.volume = day ? 10 : 6000; o.open_interest = 1000; o.last = bid; }
+    // T05: a structural bull book, far calls held on the long expiries (≥ 90 days), dearer calls, and more of them on day 2
+    if (s === 'T05' && e >= '2027-04-16') { if (t === 'call' && otm >= 0.1) { o.open_interest = (day ? 30000 : 20000) + Math.round(rnd() * 100); o.greeks.mid_iv = 0.55; } if (t === 'call' && Math.abs(otm) < 0.11) o.greeks.mid_iv = 0.5; if (t === 'put') o.greeks.mid_iv = 0.3; }
     if (s === 'T12' && t === 'call' && e === '2027-03-19' && Math.abs(k - 1.05) < 0.01) { o.volume = 9000; o.open_interest = 100; } // near the money: never a flag
     L.push(o);
   }
@@ -60,11 +62,16 @@ const run = new Function(...Object.keys(env), blk + '\nreturn { optScan, OPT };'
   ok(!R.has('T12'), 'near-the-money volume is not a flag');
   ok(R.get('T07')?.er === '2027-02-04' && R.get('T03')?.er === '2027-05-01', 'catalyst dates from the Tradier calendar, then Nasdaq');
   ok(d0.rows.every((r) => r.top.every((f) => f.dte >= 30 && f.mny >= 7 && f.v >= f.oi && f.prem >= 5e4)), 'every flag follows the rule');
-  ok(calls === d0.req && calls < 30 * 9, 'requests counted, ≤ 7 expiries per stock (' + calls + ')');
-  const gaps = tms.slice(1).map((t, i) => t - tms[i]); ok(Math.min(...gaps) >= 48 && /^const OPT_GAP = 1000,/m.test(src), 'requests spaced by OPT_GAP (1 s in the engine) (min gap ' + Math.min(...gaps) + ' ms)');
+  ok(calls === d0.req && calls < 30 * 12, 'requests counted, ≤ 7 + 3 LEAPS expiries per stock (' + calls + ')');
+  ok(d0.rows.some((r) => r.top.some((f) => f.e === '2028-06-16')) || d0.st.rows.some((r) => r.kc.some((k) => k.e >= '2028-01-21')), 'LEAPS expiries read');
+  const gaps = tms.slice(1).map((t, i) => t - tms[i]); ok(Math.min(...gaps) >= 48 && /^const OPT_GAP = 1000,/m.test(src) && /OPT_GAP_T = 750/.test(src), 'requests spaced by OPT_GAP (1 s; Tradier 750 ms in the engine) (min gap ' + Math.min(...gaps) + ' ms)');
   ok(fs.existsSync(path.join(tmp, 'opt', 'days', '2026-12-29.json')), 'day file written');
+  ok(d0.st?.rows?.[0]?.s === 'T05' && d0.st.rows[0].sc >= 70, 'structural: T05 the most bullish long-dated book (' + d0.st?.rows?.slice(0, 3).map((r) => r.s + ' ' + r.sc).join(', ') + ')');
+  ok(d0.st.rows[0].nd > 0 && d0.st.rows[0].cw > 0 && d0.st.rows[0].rr > 0 && d0.st.rows[0].kc[0].m >= 10, 'structural: T05 parts (calls vs puts, call − put IV, skew, largest far call)');
+  ok(d0.st.rows.every((r) => r.g5 == null) && fs.existsSync(path.join(tmp, 'opt', 'struct', '2026-12-29.json')), 'structural: no build on the first scan, OI by expiry saved');
   day = 1; await run.optScan('close');
   const d1 = outs.filter((m) => m.t === 'opt').pop(), C = new Map((d1.conf || []).map((c) => [c.s, c]));
+  const t5 = d1.st.rows.find((r) => r.s === 'T05'); ok(t5?.g5 > 0.3 && t5.p.g5 >= 90, 'structural day 2: T05 far-call OI built (' + t5?.g5 + ')');
   ok(C.get('T03')?.r >= 0.5 && C.get('T07')?.r <= 0.1, 'day 2: T03 opened (OI +3,600 on 4,000), T07 closed or day trade');
   // the same detector on Cboe's delayed chain (no token): one request per stock, every expiry in one answer
   const cb = []; let cbCalls = 0;
@@ -114,6 +121,16 @@ const run = new Function(...Object.keys(env), blk + '\nreturn { optScan, OPT };'
   await p.goto('http://localhost:8799/index.html#scan'); await p.waitForTimeout(2500);
   ok(/Options positioning/.test(await p.locator('#op-head').innerText()), 'empty state before data');
   await p.evaluate((m) => __term.handle(m), { ...big, t: 'opt' }); await p.waitForTimeout(500);
+  ok(/STRUCTURAL/.test(await p.locator('#op-tabs').innerText()) && /Most bullish now/.test(await p.locator('#op-head').innerText()), 'structural tab by default');
+  ok(await p.locator('#op-tb tbody tr').first().getAttribute('data-ops') === 'T05', 'structural table: T05 first');
+  ok(!/NaN|undefined|Infinity/.test(await p.locator('#v-scan').innerText()), 'structural screen shows NaN/undefined');
+  await p.locator('#op-tb tbody tr').first().click(); await p.waitForTimeout(300);
+  ok(/Bullish score/.test(await p.locator('#op-pan').innerText()) && await p.locator('#op-pan tbody tr').count() >= 4, 'structural panel with its parts and strikes');
+  await p.screenshot({ path: path.join(out, 'options-structural.png'), fullPage: true });
+  await p.locator('#op-list [data-oplf="bull"]').click(); await p.waitForTimeout(200);
+  ok(await p.locator('#op-tb tbody tr').count() === big.st.rows.filter((r) => r.sc >= 70).length, 'structural filter score ≥ 70');
+  await p.locator('#op-tb th[data-oplk="cw"]').click(); await p.waitForTimeout(200);
+  await p.locator('#op-pan [data-opx]').click(); await p.locator('#op-tabs [data-optab="flow"]').click(); await p.waitForTimeout(300);
   const hd = await p.locator('#op-head').innerText();
   ok(/Companies flagged/.test(hd) && /Without a known catalyst/.test(hd), 'tiles and the no-catalyst read');
   ok(!/NaN|undefined|Infinity/.test(await p.locator('#v-scan').innerText()), 'screen shows NaN/undefined');
