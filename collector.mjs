@@ -2271,6 +2271,51 @@ function optLtScore(L, asof, meta, rows) {
   }).filter((r) => r.sc != null).sort((a, b) => b.sc - a.sc);
   return { rows: out, gd: [H5 ? files[Math.max(0, files.length - 5)].slice(0, 10) : null, H20 ? files[Math.max(0, files.length - 20)].slice(0, 10) : null], k: K.filter((k) => pct[k]) };
 }
+// ---- RANKING RECORD (v71, Pau: rank the most bullish and follow them) ----
+// ~/.terminal-geomacro/opt/rank.ndjson, append only with a SHA-256 chain, never rewritten:
+//   day  once per New York date: the top 20 of the structural score with price, and SPY (first scan of the day wins, so the
+//        price is the one known when the ranking was made; at = time of the scan, fin = final or partial volume)
+//   in   a stock enters: top 20, score ≥ 70, not in the top 20 of the 10 previous recorded days; score, parts, price, SPY,
+//        the three largest far calls (strike, expiry, open interest, % from price) and the next earnings known that day
+//   mark its return and SPY's at the first scan ≥ 20, 60, 120 and 250 US business days after entry (the test, frozen once)
+// Pau: the aim is the next big swings, trends of months. So each entry also keeps its best and worst price seen at a scan
+// since entry (opt/rank_path.json, derived, rebuilt from scans) and how many recorded days it stayed in the top 20.
+// The follow-up table (d.trk) is recomputed from it on every scan with today's prices.
+const RANK_F = () => path.join(OPT.dir, 'rank.ndjson'), RANK_N = 20, RANK_MIN = 70, RANK_GAP = 10, RANK_H = [20, 60, 120, 250], RANK_X = new Set(['SPY', 'QQQ', 'IWM', 'KRE', 'KBE', 'XLF']);
+function rankRead() { try { return fs.readFileSync(RANK_F(), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } }
+function rankAdd(L, rec) {
+  const prev = L.length ? L[L.length - 1].h : '', body = { ...rec, n: L.length, tk: Date.now(), prev };
+  const h = createHash('sha256').update(prev + JSON.stringify(body)).digest('hex');
+  try { fs.appendFileSync(RANK_F(), JSON.stringify({ ...body, h }) + '\n'); L.push({ ...body, h }); } catch (e) { status('Options chains', 'error', 'ranking record: ' + e.message); }
+}
+const bdays = (a, b) => { let n = 0; const d = new Date(a + 'T12:00:00Z'), e = new Date(b + 'T12:00:00Z'); while (d < e) { d.setUTCDate(d.getUTCDate() + 1); const w = d.getUTCDay(); if (w > 0 && w < 6) n++; } return n; };
+function optRank(st, sum, asof, final, spy0) {
+  const L = rankRead(), px = new Map(sum.map((r) => [r[0], r[1]])), spy = spy0 > 0 ? +spy0 : null, r4 = (v) => (v == null ? null : Math.round(v * 1e4) / 1e4);
+  const R = (st?.rows || []).filter((r) => !RANK_X.has(r.s)), top = R.slice(0, RANK_N);
+  if (top.length && !L.some((x) => x.k === 'day' && x.day === asof)) {
+    const days = L.filter((x) => x.k === 'day').slice(-RANK_GAP), seen = new Set(days.flatMap((x) => x.top.map((t) => t[0])));
+    rankAdd(L, { k: 'day', day: asof, at: Date.now(), fin: !!final, spy, top: top.map((r) => [r.s, r.sc, r.px]) });
+    top.forEach((r, i) => { if (r.sc >= RANK_MIN && !seen.has(r.s)) rankAdd(L, { k: 'in', day: asof, s: r.s, rank: i + 1, sc: r.sc, p: r.p, px: r.px, spy, nm: r.n || '', sec: r.sec || '', kc: (r.kc || []).slice(0, 3).map((k) => [k.k, k.e, k.oi, k.m]), er: r.er || null }); });
+  }
+  // marks: frozen returns at 20 / 60 / 120 business days
+  const ins = L.filter((x) => x.k === 'in'), marks = L.filter((x) => x.k === 'mark'), has = new Set(marks.map((m) => m.ref + '|' + m.hz));
+  for (const e of ins) for (const hz of RANK_H) { const p1 = px.get(e.s); if (has.has(e.h + '|' + hz) || p1 == null || !e.px || bdays(e.day, asof) < hz) continue;
+    const r = p1 / e.px - 1, rs = spy && e.spy ? spy / e.spy - 1 : null; rankAdd(L, { k: 'mark', ref: e.h, s: e.s, hz, day: asof, px: p1, spy, r: r4(r), rs: r4(rs), ex: rs == null ? null : r4(r - rs) }); has.add(e.h + '|' + hz); }
+  const M = new Map(); for (const m of L.filter((x) => x.k === 'mark')) M.set(m.ref + '|' + m.hz, m);
+  let PTH = {}; try { PTH = JSON.parse(fs.readFileSync(path.join(OPT.dir, 'rank_path.json'), 'utf8')); } catch {}
+  for (const e of ins) { const p1 = px.get(e.s), k = e.h.slice(0, 16), q = PTH[k] || (PTH[k] = { hi: e.px, hd: e.day, lo: e.px, ld: e.day }); if (p1 == null) continue; if (p1 > q.hi) { q.hi = p1; q.hd = asof; } if (p1 < q.lo) { q.lo = p1; q.ld = asof; } }
+  try { fs.writeFileSync(path.join(OPT.dir, 'rank_path.json'), JSON.stringify(PTH)); } catch {}
+  const DL = L.filter((x) => x.k === 'day');
+  const now = new Map(R.map((r, i) => [r.s, { sc: r.sc, rk: i + 1 }]));
+  const rows = ins.slice(-300).map((e) => { const p1 = px.get(e.s), r = p1 != null && e.px ? p1 / e.px - 1 : null, rs = spy && e.spy ? spy / e.spy - 1 : null;
+    return { s: e.s, nm: e.nm, sec: e.sec, day: e.day, rank: e.rank, sc: e.sc, px0: e.px, px: p1 ?? null, r: r4(r), rs: r4(rs), ex: r == null || rs == null ? null : r4(r - rs), bd: bdays(e.day, asof), kc: e.kc, er: e.er, now: now.get(e.s) || null,
+      m: Object.fromEntries(RANK_H.map((hz) => [hz, M.get(e.h + '|' + hz)?.ex ?? null])), h: e.h.slice(0, 12),
+      mx: PTH[e.h.slice(0, 16)] && e.px ? r4(PTH[e.h.slice(0, 16)].hi / e.px - 1) : null, mxd: PTH[e.h.slice(0, 16)]?.hd || null, dd: PTH[e.h.slice(0, 16)] && e.px ? r4(PTH[e.h.slice(0, 16)].lo / e.px - 1) : null,
+      ind: DL.filter((x) => x.day >= e.day && x.top.some((t) => t[0] === e.s)).length, nd: DL.filter((x) => x.day >= e.day).length }; }).reverse();
+  const agg = RANK_H.map((hz) => { const v = rows.map((x) => x.m[hz]).filter((x) => x != null); return { hz, n: v.length, ex: v.length ? r4(v.reduce((a, b) => a + b, 0) / v.length) : null, hit: v.length ? Math.round(v.filter((x) => x > 0).length / v.length * 100) : null }; });
+  const days = DL, old = rows.filter((x) => x.bd >= 60), big = { n: old.length, b50: old.filter((x) => x.mx >= 0.5).length, b25: old.filter((x) => x.mx >= 0.25).length, all50: rows.filter((x) => x.mx >= 0.5).length };
+  return { rows, agg, big, days: days.length, since: days[0]?.day || null, last: days.slice(-1)[0] ? { day: days.slice(-1)[0].day, top: days.slice(-1)[0].top } : null, n: L.length, head: L.length ? L[L.length - 1].h.slice(0, 12) : null };
+}
 async function optScan(why) {
   if (OPT.busy) return;
   const okT = CFG.tradierKey && !OPT.tBad, okA = CFG.alpacaKey && CFG.alpacaSecret && !OPT.aBad, want = String(CFG.optSrc || '').toLowerCase();
@@ -2285,12 +2330,13 @@ async function optScan(why) {
     const syms = [...new Set([...extra, ...(SW.univ ? SW.univ.slice(0, N).map((u) => u.s) : OPT_FALLBACK)])].slice(0, N + extra.length);
     // underlying quotes, 150 per request (Tradier only; Cboe's chain carries its own underlying)
     const Q = new Map();
-    if (src === 'alpaca') for (let i = 0; i < syms.length; i += 100) {
-      const j = await alpaca(`${ALP_DATA}/v2/stocks/snapshots?symbols=${encodeURIComponent(syms.slice(i, i + 100).map((s) => s.replace('-', '.')).join(','))}&feed=iex`);
+    const qs = syms.includes('SPY') ? syms : [...syms, 'SPY']; // SPY = benchmark price for the ranking record (optRank)
+    if (src === 'alpaca') for (let i = 0; i < qs.length; i += 100) {
+      const j = await alpaca(`${ALP_DATA}/v2/stocks/snapshots?symbols=${encodeURIComponent(qs.slice(i, i + 100).map((s) => s.replace('-', '.')).join(','))}&feed=iex`);
       for (const [k, v] of Object.entries(j || {})) { const last = +(v?.latestTrade?.p || v?.dailyBar?.c || 0), pc = +(v?.prevDailyBar?.c || 0); if (last > 0) Q.set(k.replace('.', '-'), { last, change_percentage: pc ? (last / pc - 1) * 100 : null, average_volume: null, description: '' }); }
     }
-    for (let i = 0; src === 'tradier' && i < syms.length; i += 150) {
-      const j = await tradier('markets/quotes', 'symbols=' + encodeURIComponent(syms.slice(i, i + 150).map((s) => s.replace('-', '.')).join(',')) + '&greeks=false');
+    for (let i = 0; src === 'tradier' && i < qs.length; i += 150) {
+      const j = await tradier('markets/quotes', 'symbols=' + encodeURIComponent(qs.slice(i, i + 150).map((s) => s.replace('-', '.')).join(',')) + '&greeks=false');
       for (const q of optArr(j?.quotes?.quote)) if (q?.symbol && q.last > 0) Q.set(String(q.symbol).replace('.', '-'), q);
     }
     const days = optDays(), prevF = days.filter((f) => f.slice(0, 10) < asof).pop(), prev = prevF ? optReadDay(prevF) : null;
@@ -2366,7 +2412,8 @@ async function optScan(why) {
     for (const r of rows) if (!r.er) { const a = (SW.earn.get(r.s) || []).filter((x) => x.d >= asof).sort((x, y) => (x.d < y.d ? -1 : 1)); if (a[0]) r.er = a[0].d; }
     conf.sort((a, b) => (b.prem || 0) - (a.prem || 0));
     const st = optLtScore(ltAll, asof, meta, rows);
-    const d = { asof, at: Date.now(), final, why, n: done, bad, req: OPT.calls - c0, secs: Math.round((Date.now() - t0) / 1000), rule: { dte: [OPT_DTE0, OPT_LT1], mny: 7, dl: 0.25, v: 200, prem: 5e4 }, rows, conf: conf.slice(0, 200), sum, st, lt: { dte: [OPT_LT0, OPT_LT1], n: ltAll.length, gd: st.gd }, eTo: OPT.eTo || null, src: src === 'alpaca' ? 'Alpaca (OPRA indicative)' : src === 'tradier' ? 'Tradier' : 'Cboe (15-min delayed)' };
+    const trk = optRank(st, sum, asof, final, Q.get('SPY')?.last ?? sum.find((r) => r[0] === 'SPY')?.[1] ?? null);
+    const d = { asof, at: Date.now(), final, why, n: done, bad, req: OPT.calls - c0, secs: Math.round((Date.now() - t0) / 1000), rule: { dte: [OPT_DTE0, OPT_LT1], mny: 7, dl: 0.25, v: 200, prem: 5e4 }, rows, conf: conf.slice(0, 200), sum, st, trk, lt: { dte: [OPT_LT0, OPT_LT1], n: ltAll.length, gd: st.gd }, eTo: OPT.eTo || null, src: src === 'alpaca' ? 'Alpaca (OPRA indicative)' : src === 'tradier' ? 'Tradier' : 'Cboe (15-min delayed)' };
     try { fs.mkdirSync(path.join(OPT.dir, 'days'), { recursive: true }); } catch {}
     const iv = {}; for (const f of flags) if (f.iv != null) iv[f.o] = f.iv;
     try { fs.writeFileSync(path.join(OPT.dir, 'days', asof + '.json'), JSON.stringify({ asof, at: d.at, final, flag: flags.map(({ o, s, cp, k, e, v, oi, sd, prem }) => ({ o, s, cp, k, e, v, oi, sd, prem })), iv, base })); } catch {}

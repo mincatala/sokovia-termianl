@@ -15,7 +15,7 @@ const blk = src.slice(src.indexOf('const OPT_GAP'), src.indexOf('function startO
 ok(blk.length > 2000, 'optScan block found in collector.mjs');
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const SYMS = Array.from({ length: 30 }, (_, i) => 'T' + String(i).padStart(2, '0'));
-const PX = Object.fromEntries(SYMS.map((s, i) => [s, 50 + i * 10]));
+const PX = Object.fromEntries(SYMS.map((s, i) => [s, 50 + i * 10])); PX.SPY = 600;
 const EXP = ['2027-01-08', '2027-01-15', '2027-02-19', '2027-03-19', '2027-04-16', '2027-06-18', '2027-09-17', '2027-12-17', '2028-01-21', '2028-06-16'];
 let day = 0, calls = 0; const tms = [];
 function chain(s, e) {
@@ -47,7 +47,7 @@ const mockFetch = async (u, o) => {
 };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'opt-'));
 const outs = [], sts = [];
-const env = { getJSON: async () => { throw new Error('no getJSON'); }, CFG: { tradierKey: 'test-token', optN: 30, optBanks: false }, BK: { list: [] }, DIR: tmp, path, fs, sleep: (ms) => new Promise((r) => setTimeout(r, ms)), nfetch: mockFetch, status: (a, b, c) => sts.push([a, b, c]), out: (m) => outs.push(m),
+const env = { createHash: require('crypto').createHash, getJSON: async () => { throw new Error('no getJSON'); }, CFG: { tradierKey: 'test-token', optN: 30, optBanks: false }, BK: { list: [] }, DIR: tmp, path, fs, sleep: (ms) => new Promise((r) => setTimeout(r, ms)), nfetch: mockFetch, status: (a, b, c) => sts.push([a, b, c]), out: (m) => outs.push(m),
   SW: { univ: SYMS.map((s) => ({ s, n: 'Company ' + s, sec: 'Technology', mc: 12.3 })), earn: new Map([['T03', [{ d: '2027-05-01' }]]]) }, etNow: () => ({ d: day ? '2026-12-30' : '2026-12-29', hm: 16 * 60 + 30, wk: true }) };
 const run = new Function(...Object.keys(env), blk + '\nreturn { optScan, OPT };')(...Object.values(env));
 (async () => {
@@ -69,8 +69,16 @@ const run = new Function(...Object.keys(env), blk + '\nreturn { optScan, OPT };'
   ok(d0.st?.rows?.[0]?.s === 'T05' && d0.st.rows[0].sc >= 70, 'structural: T05 the most bullish long-dated book (' + d0.st?.rows?.slice(0, 3).map((r) => r.s + ' ' + r.sc).join(', ') + ')');
   ok(d0.st.rows[0].nd > 0 && d0.st.rows[0].cw > 0 && d0.st.rows[0].rr > 0 && d0.st.rows[0].kc[0].m >= 10, 'structural: T05 parts (calls vs puts, call − put IV, skew, largest far call)');
   ok(d0.st.rows.every((r) => r.g5 == null) && fs.existsSync(path.join(tmp, 'opt', 'struct', '2026-12-29.json')), 'structural: no build on the first scan, OI by expiry saved');
+  const k0 = d0.trk; ok(k0?.days === 1 && k0.rows.some((r) => r.s === 'T05' && r.px0 === 100 && r.rank === 1) && !k0.rows.some((r) => r.s === 'SPY'), 'ranking record: day 1 frozen, T05 entered at 100, SPY only the benchmark');
+  ok(fs.existsSync(path.join(tmp, 'opt', 'rank.ndjson')), 'rank.ndjson written');
+  PX.T05 = 110; PX.SPY = 606;
   day = 1; await run.optScan('close');
   const d1 = outs.filter((m) => m.t === 'opt').pop(), C = new Map((d1.conf || []).map((c) => [c.s, c]));
+  const k1 = d1.trk, e5 = k1?.rows.find((r) => r.s === 'T05');
+  ok(k1.days === 2 && e5 && Math.abs(e5.r - 0.1) < 1e-3 && Math.abs(e5.ex - 0.09) < 1e-3 && k1.rows.filter((r) => r.s === 'T05').length === 1, 'ranking record day 2: T05 +10 %, SPY +1 %, +9 % vs SPY, not entered twice');
+  { const L = fs.readFileSync(path.join(tmp, 'opt', 'rank.ndjson'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)); const H = require('crypto').createHash;
+    ok(L.every((x, i) => x.prev === (i ? L[i - 1].h : '') && x.h === H('sha256').update(x.prev + JSON.stringify((({ h, ...b }) => b)(x))).digest('hex')), 'rank.ndjson hash chain holds'); }
+  await run.optScan('close'); ok(outs.filter((m) => m.t === 'opt').pop().trk.days === 2, 'a second scan the same day does not refreeze the ranking');
   const t5 = d1.st.rows.find((r) => r.s === 'T05'); ok(t5?.g5 > 0.3 && t5.p.g5 >= 90, 'structural day 2: T05 far-call OI built (' + t5?.g5 + ')');
   ok(C.get('T03')?.r >= 0.5 && C.get('T07')?.r <= 0.1, 'day 2: T03 opened (OI +3,600 on 4,000), T07 closed or day trade');
   // the same detector on Cboe's delayed chain (no token): one request per stock, every expiry in one answer
@@ -126,7 +134,9 @@ const run = new Function(...Object.keys(env), blk + '\nreturn { optScan, OPT };'
   ok(!/NaN|undefined|Infinity/.test(await p.locator('#v-scan').innerText()), 'structural screen shows NaN/undefined');
   await p.locator('#op-tb tbody tr').first().click(); await p.waitForTimeout(300);
   ok(/Bullish score/.test(await p.locator('#op-pan').innerText()) && await p.locator('#op-pan tbody tr').count() >= 4, 'structural panel with its parts and strikes');
+  ok(/ranking record/i.test(await p.locator('#op-conf').innerText()) && /T05/.test(await p.locator('#op-conf').innerText()), 'ranking record table on the structural tab');
   await p.screenshot({ path: path.join(out, 'options-structural.png'), fullPage: true });
+  await p.locator('#op-conf').screenshot({ path: path.join(out, 'options-record.png') });
   await p.locator('#op-list [data-oplf="bull"]').click(); await p.waitForTimeout(200);
   ok(await p.locator('#op-tb tbody tr').count() === big.st.rows.filter((r) => r.sc >= 70).length, 'structural filter score ≥ 70');
   await p.locator('#op-tb th[data-oplk="cw"]').click(); await p.waitForTimeout(200);
