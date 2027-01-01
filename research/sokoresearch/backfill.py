@@ -252,7 +252,7 @@ def _text(url, ua=UA, tries=6):
 def _curl(url, tries=5):
     """FRED, ALFRED and EIA refuse urllib (and custom user agents) from some networks but answer curl."""
     for a in range(tries):
-        r = subprocess.run(["curl", "-sfL", "--max-time", "240", url], capture_output=True, text=True)
+        r = subprocess.run(["curl", "-sfL", "--max-time", "240", url], capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode == 0 and r.stdout.strip():
             return r.stdout
         time.sleep(10 * (a + 1))
@@ -596,7 +596,7 @@ def _pm_family(e):
 
 
 def _curl_json(url):
-    r = subprocess.run(["curl", "-sf", "--compressed", "--max-time", "60", url], capture_output=True, text=True)
+    r = subprocess.run(["curl", "-sf", "--compressed", "--max-time", "60", url], capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode:
         raise RuntimeError(f"curl {r.returncode}: {url[:120]}")
     return json.loads(r.stdout)
