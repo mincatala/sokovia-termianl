@@ -108,14 +108,24 @@ st = M5.tick_v3(con, {"xyz:CL": 80.4})
 tr = con.execute("select side, size_bbl, sl, entry from paper_trades where mode='v3-retail'").fetchall()
 check("retail enters long on the VWAP pullback with the trend", len(tr) == 1 and tr[0][0] == "LONG")
 check("retail risk = 0.5 % of 200 USDC at the stop", tr and abs((tr[0][3] - tr[0][2]) * tr[0][1] - 1.0) < 0.01)
+x = con.execute("select entry, sl, tp, atr from paper_trades where mode='v3-retail'").fetchone()
+check("retail stop and target = 0.18 x daily ATR (excursions)", abs(x[0] - x[1] - 0.18 * x[3]) < 1e-6 and abs(x[2] - x[0] - 0.18 * x[3]) < 1e-6)
 M5.tick_v3(con, {"xyz:CL": 80.4})
 check("one retail trade a day", con.execute("select count(*) from paper_trades where mode='v3-retail'").fetchone()[0] == 1)
 CLOCK[0] = dt.datetime(2026, 12, 28, 20, 0, tzinfo=dt.timezone.utc)
-M5.tick(con, {"xyz:CL": 81.0, "xyz:BRENTOIL": 88.0})
+M5.tick(con, {"xyz:CL": 80.42, "xyz:BRENTOIL": 88.0})
 check("retail flat at 15:00 ET", con.execute("select reason from paper_trades where mode='v3-retail'").fetchone()[0] == "session end")
 CLOCK[0] = dt.datetime(2026, 12, 30, 15, 30, tzinfo=dt.timezone.utc)      # Wednesday 10:30 ET: EIA hour
 st = M5.tick_v3(con, {"xyz:CL": 80.4})
 check("no retail entry in the EIA hour", st.get("why") == "EIA hour")
+
+# a stop jumped over fills at the price seen (market order), not at the stop level; catch-up on 5m bars does the same
+class _T: pass
+t = _T(); t.side, t.sl, t.tp, t.day, t.entry_t = "LONG", 79.9, 80.2, "2026-12-28", pd.Timestamp("2026-12-28 15:01")
+bars = pd.DataFrame({"t": [pd.Timestamp("2026-12-28 15:00"), pd.Timestamp("2026-12-28 15:05")], "open": [80.0, 79.7],
+                     "high": [80.1, 79.8], "low": [79.95, 79.6], "close": [80.0, 79.7]})
+x = M5._walk(t, bars, pd.Timedelta(minutes=5))
+check("catch-up: 5m bar opening past the stop fills at its open", x and x[2] == "stop" and abs(x[1] - 79.7) < 1e-9)
 
 # forward record: a v1.2 prediction is scored on its session (open of the 09:00 ET bar → close of the 14:00 ET bar)
 RP = importlib.import_module("run_paper")

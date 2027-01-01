@@ -1,0 +1,26 @@
+id = "FX2_fx_brain"
+title = "FX brain: one composite G10 currency score (carry, rate repricing, trend, value, positioning) traded as crosses with stop and target"
+hypothesis = """Each currency of USD, EUR, GBP, JPY, CHF, CAD, AUD, NOK and SEK gets a cross-sectional rank on five
+features known at day t: policy rate (carry), 20-session change of its 2-year yield (repricing), 126-session
+return of its equal-weighted index over volatility (trend), BIS real effective rate against its own 10-year mean,
+negative (value, published 75 days after the month starts), and CFTC non-commercial net / open interest z over
+3 years, negative (positioning, at its release time; USD, NOK, SEK have none). The composite is the mean of the
+selected ranks. Every 5 sessions, long the top currency against the bottom one at the next H.10 fix, with a
+stop and a target in units of the cross's 20-session volatility and a 20-session time limit, up to 4 trades open,
+each sized to the same risk. Net of costs and carry it earns a positive return out of sample.
+Configurations: composites ALL5 / RATES (carry+repricing) / MACRO (carry+repricing+value) / NOCOT (all but
+positioning) × exits stop 1σ target 1.5σ / stop 1σ target 2σ / time only."""
+rationale = """Pau, 31 Dec 2026: «un brain a forex que recomani operacions amb target … abans hauríem de fer un
+backtest». The single features were rejected one by one (H9 carry, FX1 repricing, H6 CFTC contrarian, H7 trend);
+the multi-factor literature (Asness-Moskowitz-Pedersen 2013 value and momentum everywhere; Menkhoff et al. 2012;
+Kroencke-Schindler-Schrimpf 2014 currency style) says their combination diversifies, because value and momentum
+are negatively correlated and carry crashes are partly offset by value. Payers: hedgers and reserve managers who
+trade for non-return reasons, and crowded carry that unwinds."""
+data = ["hist g10_rates (policy and 2y)", "hist g10_fx (FRED H.10 noon New York)", "FRED BIS REER RB**BIS monthly", "hist cftc_legacy (non-commercial net, release time tk)"]
+universe = ["USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NOK", "SEK"]
+bar = "1d (H.10 noon New York); signal on day t, entry at t+1 fix, stops and targets checked at each fix"
+horizons_bars = [20]
+costs = "3 bp a side on every cross (G10 interbank plus slippage on non-USD crosses), carry = policy-rate differential"
+benchmark = "zero (long-short cross, carry included)"
+decision = "docs/RESEARCH.md gate (DSR 0.70, PBO 0.30, bootstrap, placebo shuffled scores, 365-day holdout). Only if it passes does the FX scenario register get built."
+registered = "2026-12-31"

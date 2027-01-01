@@ -3,7 +3,7 @@ Override with the SOKO_DB environment variable. The database never goes into the
 import os
 from pathlib import Path
 
-ENGINE = Path(os.environ.get("SOKO_ENGINE") or Path.home() / ".terminal-geomacro")  # collector.mjs folder
+ENGINE = Path(os.environ.get("SOKO_ENGINE") or os.environ.get("SOKO_ENG") or Path.home() / ".terminal-geomacro")  # collector.mjs folder
 DB = Path(os.environ.get("SOKO_DB") or ENGINE / "db")
 RAW = DB / "raw"      # written by collector.mjs, append only
 PQ = DB / "pq"        # compacted Parquet, one file per type and UTC day

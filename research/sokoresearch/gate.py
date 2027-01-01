@@ -5,7 +5,7 @@ logged as a trial in registry/trials.ndjson (in the repo, so the count survives 
 accident). The gate then decides, with fixed thresholds:
 
   research stage (walk-forward out-of-sample, net of costs)
-    DSR >= 0.95 with every trial counted · PBO <= 0.30 · OOS Sharpe > 0 · >= 2 of 3 subperiods > 0
+    DSR >= 0.70 with every trial counted (0.95 until 30 Dec 2026, Pau) · PBO <= 0.30 · OOS Sharpe > 0 · >= 2 of 3 subperiods > 0
     · stationary-bootstrap p <= 0.05 · placebo (shifted signal) p <= 0.05 when the test defines one
   holdout stage (the last 365 days, opened once per hypothesis and only after the research stage passes)
     net Sharpe of the config chosen on the research sample > 0
@@ -24,7 +24,7 @@ import pandas as pd
 from . import bt, paths, stats
 
 DRY = False  # set by signals.py
-TH = {"dsr": 0.95, "pbo": 0.30, "boot_p": 0.05, "placebo_p": 0.05, "subperiods_pos": 2, "fdr_q": 0.10}
+TH = {"dsr": 0.70, "pbo": 0.30, "boot_p": 0.05, "placebo_p": 0.05, "subperiods_pos": 2, "fdr_q": 0.10}
 
 
 def load_hypothesis(hid):

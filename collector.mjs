@@ -53,6 +53,7 @@ const REC_T = {
   mkt: [6 * 3600e3, () => '', (o) => o],
   macro: [0, () => '', (o) => (o.cached ? null : o)],
   fchist: [0, () => '', (o) => o],
+  g10: [6 * 3600e3, () => '', (o) => ({ asof: o.asof, zq: o.ccy?.USD?.zq, last: Object.fromEntries(Object.entries(o.ccy || {}).map(([c, x]) => [c, Object.fromEntries(Object.entries(x.k || {}).map(([k, p]) => [k, [p[0], p[1].reduce((a, b) => a + b, 0), p[2].at(-1)]]))])), fx: Object.fromEntries(Object.entries(o.fx || {}).map(([c, p]) => [c, p[2].at(-1)])) })],
 };
 const REC = { buf: {}, last: {}, hash: {}, bytes: 0 };
 const hashOf = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36) + s.length; };
@@ -2478,7 +2479,7 @@ async function llmChat(c) {
 
 /* ---------- CRIPTO: flujo por exchange (CVD), liquidaciones agregadas, muros del libro y carteras buenas de Hyperliquid ---------- */
 const CF_COINS = ['BTC', 'ETH', 'SOL'];
-const CF = { m: {}, liq: {}, liqv: {}, walls: {}, hm: {}, big: {}, hloi: {}, sel: 'BTC' };   // liqv[coin][venue] = Map(minute -> [longUSD, shortUSD, long px·usd, short px·usd]); hloi[coin] = [[minute, oiUSD]] Hyperliquid, own 1-minute record
+const CF = { m: {}, liq: {}, liqv: {}, walls: {}, hm: {}, big: {}, hloi: {}, xoi: {}, hlml: {}, sel: 'BTC' };   // liqv[coin][venue] = Map(minute -> [longUSD, shortUSD, long px·usd, short px·usd]); hloi[coin] = [[minute, oiUSD]] Hyperliquid, own 1-minute record
    // hm[coin] = [[minute, mid, [[px, bidUSD, askUSD]...]]] book heatmap, 24 h; big[coin] = large liquidations with price   // m[coin][venue] = Map(minuto -> [compraUSD, ventaUSD]); liq[coin] = Map(minuto -> [largosUSD, cortosUSD])
 const cfMin = (t) => Math.floor(t / 60000) * 60000;
 function cfAdd(coin, venue, t, usd, buy) {
@@ -2488,7 +2489,7 @@ function cfAdd(coin, venue, t, usd, buy) {
 function cfLiq(coin, t, usd, longLiq, px, venue) { if (!CF_COINS.includes(coin) || !(usd > 0)) return; const k = cfMin(t);
   for (const v of [(CF.liq[coin] ||= new Map()), ((CF.liqv[coin] ||= {})[venue || '?'] ||= new Map())]) { const a = v.get(k) || [0, 0, 0, 0]; a[longLiq ? 0 : 1] += usd; if (px > 0) a[longLiq ? 2 : 3] += usd * px; v.set(k, a); }
   if (usd >= 50000 && px > 0) { const b = (CF.big[coin] ||= []); b.push([t, Math.round(usd), +px, longLiq ? 1 : 0, venue || '']); if (b.length > 400) b.splice(0, b.length - 400); } }
-function cfPrune() { const lim = Date.now() - 3 * 864e5; for (const c in CF.m) for (const v in CF.m[c]) for (const k of CF.m[c][v].keys()) if (k < lim) CF.m[c][v].delete(k); for (const c in CF.liq) for (const k of CF.liq[c].keys()) if (k < lim) CF.liq[c].delete(k); for (const c in CF.liqv) for (const v in CF.liqv[c]) for (const k of CF.liqv[c][v].keys()) if (k < lim) CF.liqv[c][v].delete(k); for (const c in CF.hloi) { const h = CF.hloi[c]; while (h.length && h[0][0] < lim) h.shift(); } const lh = Date.now() - 864e5; for (const c in CF.hm) { const h = CF.hm[c]; while (h.length && h[0][0] < lh) h.shift(); } }
+function cfPrune() { const lim = Date.now() - 3 * 864e5; for (const c in CF.m) for (const v in CF.m[c]) for (const k of CF.m[c][v].keys()) if (k < lim) CF.m[c][v].delete(k); for (const c in CF.liq) for (const k of CF.liq[c].keys()) if (k < lim) CF.liq[c].delete(k); for (const c in CF.liqv) for (const v in CF.liqv[c]) for (const k of CF.liqv[c][v].keys()) if (k < lim) CF.liqv[c][v].delete(k); const l7 = Date.now() - 7 * 864e5; for (const c in CF.hloi) { const h = CF.hloi[c]; while (h.length && h[0][0] < l7) h.shift(); } for (const v in CF.xoi) for (const c in CF.xoi[v]) { const h = CF.xoi[v][c]; while (h.length && h[0][0] < l7) h.shift(); } const lh = Date.now() - 864e5; for (const c in CF.hm) { const h = CF.hm[c]; while (h.length && h[0][0] < lh) h.shift(); } }
 function wsKeep(name, url, onopen, onmsg, ping) {
   if (typeof WebSocket === 'undefined') return;
   let ws, alive = 0, pt = null, wait = 5000;
@@ -2526,19 +2527,36 @@ function startCryptoFlow() {
       else if (ch === 'liquidation-orders') for (const d of x.data) { if (!/-USDT-SWAP$/.test(d.instId || '')) continue; const c = d.instId.split('-')[0]; if (!CF_COINS.includes(c)) continue;
         for (const l of d.details || []) cfLiq(c, +l.ts, +l.bkPx * +l.sz * okxCt(d.instId), l.posSide === 'long' || (l.posSide !== 'short' && l.side === 'sell'), +l.bkPx, 'OKX'); } }, 'ping'));
   // Hyperliquid open interest: no public history, so the engine keeps its own 1-minute record
-  setInterval(hlOiSample, 60000); setTimeout(hlOiSample, 3000);
+  oiRecLoad(); setInterval(hlOiSample, 60000); setTimeout(hlOiSample, 3000); setInterval(oiRecSave, 600000);
   setInterval(cfEmit, 5000); setInterval(cfPrune, 600000); setInterval(cfWallsAll, 20000); setTimeout(cfWallsAll, 4000);
 }
 const OKXCT = { 'BTC-USDT-SWAP': 0.01, 'ETH-USDT-SWAP': 0.1, 'SOL-USDT-SWAP': 1 };
 const okxCt = (id) => OKXCT[id] || 1;
 async function okxCtVal() { try { const j = await getJSON('https://www.okx.com/api/v5/public/instruments?instType=SWAP'); for (const r of j.data || []) if (r.ctVal && /-USDT-SWAP$/.test(r.instId)) OKXCT[r.instId] = +r.ctVal; status('OKX', 'ok', Object.keys(OKXCT).length + ' perpetuals'); } catch (e) { status('OKX', 'error', 'instruments ' + e.message); } }
 async function hlOiSample() {
-  try { const [meta, ctx] = await hl({ type: 'metaAndAssetCtxs' }); const mk = cfMin(Date.now()); const want = new Set([...CF_COINS, CF.sel, ...(OIH.want || [])]);
-    meta.universe.forEach((u, i) => { if (!want.has(u.name) || !ctx[i]) return; const h = (CF.hloi[u.name] ||= []); const v = Math.round(+ctx[i].openInterest * +ctx[i].markPx); if (!(v > 0)) return; if (h.length && h[h.length - 1][0] === mk) h[h.length - 1][1] = v; else h.push([mk, v]); });
+  try { const [meta, ctx] = await hl({ type: 'metaAndAssetCtxs' }); const mk = cfMin(Date.now()); const want = new Set([...CF_COINS, CF.sel, ...(OIH.want || [])]), px = {};
+    meta.universe.forEach((u, i) => { if (!want.has(u.name) || !ctx[i]) return; px[u.name] = +ctx[i].markPx; if (u.maxLeverage) CF.hlml[u.name] = +u.maxLeverage; const h = (CF.hloi[u.name] ||= []); const v = Math.round(+ctx[i].openInterest * +ctx[i].markPx); if (!(v > 0)) return; if (h.length && h[h.length - 1][0] === mk) h[h.length - 1][1] = v; else h.push([mk, v]); });
+    xoiSample(mk, px);
   } catch {}
 }
+// v69: venues without a public open-interest history (Bitget, Coinbase International, Deribit): the engine keeps its own 1-minute record, like Hyperliquid's,
+// saved to oirec.json every 10 minutes so a restart keeps the last 7 days. Values in USD: coins × Hyperliquid mark (Bitget, Coinbase), USD contracts (Deribit inverse).
+const XOI_ERR = {};
+function xoiPush(v, c, mk, x) { if (!(x > 0)) return; const h = ((CF.xoi[v] ||= {})[c] ||= []); x = Math.round(x); if (h.length && h[h.length - 1][0] === mk) h[h.length - 1][1] = x; else h.push([mk, x]); }
+async function xoiSample(mk, px) {
+  const coins = Object.keys(px), jobs = [];
+  for (const c of coins) {
+    jobs.push(['Bitget', async () => { const j = await getJSON(`https://api.bitget.com/api/v2/mix/market/open-interest?symbol=${c}USDT&productType=usdt-futures`); const r = j?.data?.openInterestList?.[0]; if (!r) throw new Error(j?.msg || 'no data'); xoiPush('Bitget', c, mk, +r.size * px[c]); }]);
+    jobs.push(['Coinbase', async () => { const j = await getJSON(`https://api.international.coinbase.com/api/v1/instruments/${c}-PERP`); const oi = +j?.open_interest, m = +j?.quote?.mark_price || px[c]; if (!(oi > 0)) throw new Error('no data'); xoiPush('Coinbase', c, mk, oi * m); }]);
+  }
+  for (const c of coins.filter((c) => c === 'BTC' || c === 'ETH')) jobs.push(['Deribit', async () => { const j = await getJSON(`https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency=${c}&kind=future`); const a = j?.result; if (!Array.isArray(a)) throw new Error('no data'); xoiPush('Deribit', c, mk, a.reduce((s, r) => s + (+r.open_interest || 0), 0)); }]);
+  await Promise.all(jobs.map(async ([v, f]) => { try { await f(); delete XOI_ERR[v]; } catch (e) { XOI_ERR[v] = String(e.message || e).slice(0, 80); } }));
+}
+function oiRecSave() { try { fs.writeFileSync(path.join(DIR, 'oirec.json'), JSON.stringify({ at: Date.now(), hl: CF.hloi, x: CF.xoi })); } catch {} }
+function oiRecLoad() { try { const j = JSON.parse(fs.readFileSync(path.join(DIR, 'oirec.json'), 'utf8')); const lim = Date.now() - 7 * 864e5, ok = (a) => Array.isArray(a) ? a.filter((r) => Array.isArray(r) && r[0] > lim && r[1] > 0) : [];
+  for (const c in j.hl || {}) CF.hloi[c] = ok(j.hl[c]); for (const v in j.x || {}) for (const c in j.x[v] || {}) (CF.xoi[v] ||= {})[c] = ok(j.x[v][c]); } catch {} }
 // v51: open-interest history by exchange for the Charts liquidation heatmap. {cmd:'oih',coin,interval,rid} → {t:'oih',…}
-// Binance (30 days max, 500 rows), Bybit (200 per page), OKX (5m/1H/1D, 100 per page), Hyperliquid (own record). Cached 60 s.
+// Binance (30 days max, 500 rows), Bybit (200 per page), OKX (5m/1H/1D, 100 per page), Gate (100 per page, 5 pages); Hyperliquid, Bitget, Coinbase International and Deribit (own record). Cached 60 s.
 const OIH = { c: new Map(), want: new Set() };
 const OIH_P = (iv) => { const m = { '1m': 3e5, '3m': 3e5, '5m': 3e5, '15m': 9e5, '30m': 18e5, '1h': 36e5, '2h': 36e5, '4h': 144e5, '8h': 144e5, '12h': 144e5 }; return m[iv] || 864e5; };
 async function oiHist(c) {
@@ -2554,10 +2572,24 @@ async function oiHist(c) {
       // Bybit reports OI in coins: value it at the Hyperliquid candle close of the same time when we have it, else at the latest mark
       const px = (await hlPxAt(coin, rows.map((r) => +r.timestamp))); return rows.map((r) => [+r.timestamp, Math.round(+r.openInterest * (px.get(+r.timestamp) || px.last || 0))]).filter((r) => r[1] > 0); }],
     ['OKX', async () => { let rows = [], end = ''; for (let pg = 0; pg < 5; pg++) { const j = await getJSON(`https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-history?instId=${coin}-USDT-SWAP&period=${oP}&limit=100${end ? '&end=' + end : ''}`); if (j.code !== '0') throw new Error(j.msg || 'error ' + j.code); const d = j.data || []; if (!d.length) break; rows = rows.concat(d); end = d[d.length - 1][0]; if (d.length < 100) break; await sleep(250); } return rows.map((r) => [+r[0], Math.round(+r[3])]); }],
+    ['Gate', async () => { const gP = { 3e5: '5m', 9e5: '15m', 18e5: '30m', 36e5: '1h', 144e5: '4h', 864e5: '1d' }[p]; let rows = []; const now = Math.floor(Date.now() / 1000);
+      for (let pg = 4; pg >= 0; pg--) { const j = await getJSON(`https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract=${coin}_USDT&interval=${gP}&limit=100&from=${now - (pg + 1) * 100 * p / 1000}`); if (!Array.isArray(j)) throw new Error(j?.message || j?.label || 'no data'); rows = rows.concat(j); }
+      return rows.map((r) => [+r.time * 1000, Math.round(+r.open_interest_usd)]); }],
   ];
+  // v69: who opened the new positions. Taker buy/sell volume (Binance, history) and the share of accounts long (Binance, Bybit, OKX), used by the page
+  // to tilt the leverage of each side; the venue maximum leverage (Hyperliquid meta) caps the tiers.
+  const side = { taker: {}, lsr: {} };
+  const sj = [
+    async () => { const j = await getJSON(`https://fapi.binance.com/futures/data/takerlongshortRatio?symbol=${coin}USDT&period=${bP}&limit=500`); if (Array.isArray(j)) side.taker.Binance = j.map((r) => [+r.timestamp, Math.round(+r.buyVol), Math.round(+r.sellVol)]); },
+    async () => { const j = await getJSON(`https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol=${coin}USDT&period=${bP}&limit=500`); if (Array.isArray(j)) side.lsr.Binance = j.map((r) => [+r.timestamp, +(+r.longAccount).toFixed(4)]); },
+    async () => { const j = await getJSON(`https://api.bybit.com/v5/market/account-ratio?category=linear&symbol=${coin}USDT&period=${yP}&limit=500`); if (Array.isArray(j?.result?.list)) side.lsr.Bybit = j.result.list.map((r) => [+r.timestamp, +(+r.buyRatio).toFixed(4)]).reverse(); },
+    async () => { const j = await getJSON(`https://www.okx.com/api/v5/rubik/stat/contracts/long-short-account-ratio-contract?instId=${coin}-USDT-SWAP&period=${oP}&limit=100`); if (Array.isArray(j?.data)) side.lsr.OKX = j.data.map((r) => [+r[0], +(+r[1] / (1 + +r[1])).toFixed(4)]).reverse(); },
+  ];
+  await Promise.all(sj.map((f) => f().catch(() => {})));
   await Promise.all(jobs.map(async ([v, f]) => { try { const r = await f(); const m = new Map(); r.forEach(([t, x]) => { if (t > 0 && x > 0) m.set(t, x); }); if (m.size) venues[v] = [...m.entries()].sort((a, b) => a[0] - b[0]); else err[v] = 'no data'; } catch (e) { err[v] = String(e.message || e).slice(0, 80); } }));
   const h = CF.hloi[coin]; if (h?.length) { const b = new Map(); for (const [t, x] of h) b.set(Math.floor(t / p) * p, x); venues.Hyperliquid = p <= 6e4 ? h.slice() : [...b.entries()]; } else err.Hyperliquid = 'recording since the engine started';
-  const m = { t: 'oih', coin, interval: iv, p, venues, err }; OIH.c.set(key, { at: Date.now(), m }); out({ ...m, rid: c.rid });
+  for (const v of ['Bitget', 'Coinbase', 'Deribit']) { const x = CF.xoi[v]?.[coin]; if (x?.length > 1) { const b = new Map(); for (const [t, y] of x) b.set(Math.floor(t / p) * p, y); venues[v] = p <= 6e4 ? x.slice() : [...b.entries()]; } else if (v !== 'Deribit' || coin === 'BTC' || coin === 'ETH') err[v] = XOI_ERR[v] || 'recording since the engine started'; }
+  const m = { t: 'oih', coin, interval: iv, p, venues, err, taker: side.taker, lsr: side.lsr, maxlev: CF.hlml[coin] ? { Hyperliquid: CF.hlml[coin] } : {} }; OIH.c.set(key, { at: Date.now(), m }); out({ ...m, rid: c.rid });
   status('OI by exchange', Object.keys(venues).length ? 'ok' : 'error', coin + ' ' + iv + ': ' + (Object.keys(venues).join(', ') || Object.values(err).join(' · ')));
 }
 // closes of the Hyperliquid 5-minute/1-hour candles to value Bybit's OI (given in coins)
@@ -2836,6 +2868,112 @@ function startCmdty() {
   job('inv', 6 * 3600e3, 'EIA inventories', eiaLoad);
   job('cot', 12 * 3600e3, 'CFTC commodities (disaggregated)', ccotLoad);
 }
+/* ---------- G10 RATES (v69): FX Repricing Engine, tool 1 (Pau, 31 Dec 2026). Per G10 currency: policy rate, market rates at
+   3/6/12 months and the 2-year yield, straight from each central bank or debt office (free, no key), plus 9 dollar
+   crosses from Yahoo and the fed funds futures path. Same sources and rules as research/sokoresearch/g10.py.
+   History kept in g10.json next to the engine (last 800 days); the BoE OIS archive and MoF history are downloaded only
+   when that file lacks them, the SNB bond file (6.7 MB, updated monthly) at most once a day.
+   Sent as {t:'g10'}, shared by the page as live/g10. "g10": false in config.json turns it off. ---------- */
+const G10F = path.join(DIR, 'g10.json');
+let G10 = { at: 0, k: {}, fx: {}, zq: [], day: {} }; try { G10 = { ...G10, ...JSON.parse(fs.readFileSync(G10F, 'utf8')) }; } catch {}
+const G10_INS = {
+  USD: { pol: 'Fed funds target (mid)', r3: 'T-bill 3M', r6: 'T-bill 6M', r12: 'Treasury 1Y', y2: 'Treasury 2Y', fut: 'Fed funds futures (CBOT)' },
+  EUR: { pol: 'ECB deposit rate', r3: 'AAA govt curve 3M', r6: 'AAA govt curve 6M', r12: 'AAA govt curve 1Y', y2: 'AAA govt curve 2Y' },
+  GBP: { pol: 'Bank Rate', r3: 'SONIA OIS 3M', r6: 'SONIA OIS 6M', r12: 'SONIA OIS 1Y', y2: 'SONIA OIS 2Y' },
+  JPY: { pol: 'BoJ policy rate', r12: 'JGB 1Y', y2: 'JGB 2Y' },
+  AUD: { pol: 'RBA cash rate target', r3: 'OIS 3M (bank bills − 20 bp since 2023)', r6: 'OIS 6M (bank bills − 32 bp since 2023)', y2: 'ACGB 2Y' },
+  CAD: { pol: 'BoC target overnight', r3: 'T-bill 3M', r6: 'T-bill 6M', r12: 'T-bill 1Y', y2: 'GoC 2Y benchmark' },
+  CHF: { pol: 'SNB policy rate', r12: 'Confederation 1Y', y2: 'Confederation 2Y' },
+  NOK: { pol: 'Norges Bank key rate', r3: 'T-bill 3M', r6: 'T-bill 6M', r12: 'T-bill 12M', y2: 'Govt 2Y (12M bill / 3Y bond mean)' },
+  SEK: { pol: 'Riksbank policy rate', r3: 'T-bill 3M', r6: 'T-bill 6M', y2: 'Govt bond 2Y' },
+  NZD: { pol: 'RBNZ OCR' },
+};
+const G10_NM = { USD: ['US dollar', 'Fed'], EUR: ['Euro', 'ECB'], GBP: ['British pound', 'BoE'], JPY: ['Japanese yen', 'BoJ'], CHF: ['Swiss franc', 'SNB'], CAD: ['Canadian dollar', 'BoC'], AUD: ['Australian dollar', 'RBA'], NZD: ['New Zealand dollar', 'RBNZ'], NOK: ['Norwegian krone', 'Norges Bank'], SEK: ['Swedish krona', 'Riksbank'] };
+// policy rates with no free daily feed (decision date → rate), checked against the banks' statements
+const G10_POL = { JPY: [['2025-01-24', 0.5], ['2025-12-19', 0.75], ['2026-06-16', 1.0], ['2026-09-18', 1.25], ['2026-12-18', 1.5]],
+  NZD: [['2025-10-08', 2.5], ['2025-11-26', 2.25], ['2026-07-08', 2.5], ['2026-09-02', 2.75], ['2026-12-09', 3.0]] };
+// 2027 decision days: Fed (federalreserve.gov), BoC (bankofcanada.ca), Norges Bank (norges-bank.no); the rest macrosetup.com / interestratedecision.com, 31 Dec 2026
+const G10_MEET = {
+  USD: ['2027-01-27', '2027-03-17', '2027-04-28', '2027-06-09', '2027-07-28', '2027-09-15', '2027-11-17'],
+  EUR: ['2027-02-04', '2027-03-18', '2027-04-29', '2027-06-10', '2027-07-22', '2027-09-09', '2027-10-28', '2027-12-16'],
+  GBP: ['2027-02-04', '2027-03-18', '2027-04-29', '2027-06-17', '2027-07-29', '2027-09-16', '2027-11-04', '2027-12-16'],
+  JPY: ['2027-01-22', '2027-03-18', '2027-04-28', '2027-06-11', '2027-07-22', '2027-09-22', '2027-10-29', '2027-12-17'],
+  CHF: ['2027-03-18', '2027-06-24', '2027-09-23', '2027-12-16'],
+  CAD: ['2027-01-27', '2027-03-03', '2027-04-28', '2027-06-02', '2027-07-21', '2027-09-08', '2027-10-27', '2027-12-08'],
+  AUD: ['2027-02-09', '2027-03-23', '2027-05-04', '2027-06-22', '2027-08-10', '2027-09-28', '2027-11-02', '2027-12-14'],
+  NZD: ['2027-02-10', '2027-03-17', '2027-05-05', '2027-06-16', '2027-08-04', '2027-09-15', '2027-10-27', '2027-12-08'],
+  NOK: ['2027-01-21', '2027-03-18', '2027-05-05', '2027-06-17', '2027-08-19', '2027-09-23', '2027-11-04', '2027-12-16'],
+  SEK: ['2027-02-03', '2027-03-24', '2027-05-05', '2027-06-22', '2027-08-18', '2027-09-22', '2027-11-03', '2027-12-15'],
+};
+const G10_FX = { EUR: ['EURUSD=X', 1], GBP: ['GBPUSD=X', 1], AUD: ['AUDUSD=X', 1], NZD: ['NZDUSD=X', 1], JPY: ['JPY=X', -1], CHF: ['CHF=X', -1], CAD: ['CAD=X', -1], NOK: ['NOK=X', -1], SEK: ['SEK=X', -1] };
+// rows as arrays (quote-aware; sep ',' or ';'): csvRows gives objects keyed by the first line, which these files do not have
+function g10Rows(t, sep = ',') { const out = []; let row = [], f = '', q = false; t = t.replace(/^\uFEFF/, '');
+  for (let i = 0; i < t.length; i++) { const c = t[i]; if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === sep) { row.push(f); f = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(f); out.push(row); row = []; f = ''; } else f += c; }
+  if (f || row.length) { row.push(f); out.push(row); } return out; }
+const g10Day = (d) => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
+const g10Put = (c, k, pairs) => { const m = ((G10.k[c] ||= {})[k] ||= {}); let n = 0; for (const [d, v] of pairs) { const x = +v; if (d && isFinite(x) && String(v).trim() !== '') { m[d] = Math.round(x * 1e4) / 1e4; n++; } } return n; };
+const g10Table = (c) => { const t = G10_POL[c], out = []; for (let d = new Date(t[0][0]); d <= new Date(); d = new Date(+d + 864e5)) { const s = d.toISOString().slice(0, 10), w = d.getUTCDay(); if (w === 0 || w === 6) continue; let v = null; for (const [dd, r] of t) if (dd <= s) v = r; out.push([s, v]); } return out; };
+async function g10Fred(id) { const t = await fredText(id, g10Day(820)); return t.split('\n').slice(1).map((l) => l.split(',')).filter((r) => r[1] && r[1] !== '.'); }
+async function g10Ecb(key) { const t = await getText(`https://data-api.ecb.europa.eu/service/data/${key}?format=csvdata&startPeriod=${g10Day(820)}`, { timeout: 30000 }); return csvRows(t).map((r) => [r.TIME_PERIOD, r.OBS_VALUE]); }
+const G10_JOB = {
+  USD: async () => { const up = await g10Fred('DFEDTARU'), lo = new Map((await g10Fred('DFEDTARL')).map((r) => [r[0], +r[1]])); g10Put('USD', 'pol', up.filter((r) => lo.has(r[0])).map((r) => [r[0], (+r[1] + lo.get(r[0])) / 2]));
+    for (const [k, id] of [['r3', 'DGS3MO'], ['r6', 'DGS6MO'], ['r12', 'DGS1'], ['y2', 'DGS2']]) { g10Put('USD', k, await g10Fred(id)); await sleep(400); }
+    const code = 'FGHJKMNQUVXZ', t = new Date(), zq = []; for (let k = 0; k < 13; k++) { const y = t.getUTCFullYear() + Math.floor((t.getUTCMonth() + k) / 12), m = (t.getUTCMonth() + k) % 12; try { zq.push([`${y}-${String(m + 1).padStart(2, '0')}`, Math.round((100 - await yahooLast(`ZQ${code[m]}${String(y).slice(2)}.CBT`)) * 1e4) / 1e4]); } catch {} }
+    if (zq.length > 6) G10.zq = zq; return `y2 ${up.length ? 'ok' : '—'} · futures ${zq.length} months`; },
+  EUR: async () => { g10Put('EUR', 'pol', await g10Ecb('FM/D.U2.EUR.4F.KR.DFR.LEV')); for (const [k, t] of [['r3', '3M'], ['r6', '6M'], ['r12', '1Y'], ['y2', '2Y']]) g10Put('EUR', k, await g10Ecb(`YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_${t}`)); return 'ok'; },
+  GBP: async () => { const t = await getText(`https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&Datefrom=01/Jan/${new Date().getUTCFullYear() - 2}&Dateto=now&SeriesCodes=IUDBEDR&CSVF=TN&UsingCodes=Y&VPD=Y&VFD=N`, { timeout: 30000 });
+    g10Put('GBP', 'pol', t.split('\n').slice(1).map((l) => l.split(',')).filter((r) => r[1]).map((r) => { const d = new Date(r[0] + ' UTC'); return [isNaN(d) ? null : d.toISOString().slice(0, 10), r[1]]; }));
+    const have = Object.keys(G10.k.GBP?.y2 || {}).sort()[0];
+    const urls = ['https://www.bankofengland.co.uk/-/media/boe/files/statistics/yield-curves/latest-yield-curve-data.zip']; if (!have || have > g10Day(500)) urls.unshift('https://www.bankofengland.co.uk/-/media/boe/files/statistics/yield-curves/oisddata.zip');
+    let n = 0; for (const u of urls) { const zb = Buffer.from(await (await req(u, { timeout: 180000 })).arrayBuffer()); const names = Object.keys(unzipNames(zb)).filter((f) => /^ois.*(present|current)/i.test(f));
+      for (const f of names) { const xb = await unzipBuf(zb, f); const rows = await xlsxSheet(xb, '3. spot, short end', ['A', 'D', 'G', 'M', 'Y']); const hd = rows.find((r) => Math.abs(r.D - 0.25) < 1e-6 && Math.abs(r.G - 0.5) < 1e-6 && Math.abs(r.M - 1) < 1e-6 && Math.abs(r.Y - 2) < 1e-6); if (!hd) throw new Error('BoE OIS layout changed');
+        for (const r of rows) if (r.A > 30000) { const d = xlDate(r.A); n += g10Put('GBP', 'r3', [[d, r.D]]) + g10Put('GBP', 'r6', [[d, r.G]]) + g10Put('GBP', 'r12', [[d, r.M]]) + g10Put('GBP', 'y2', [[d, r.Y]]); } } }
+    return `OIS ${n / 4 | 0} days (BoE publishes the curve about two weeks late)`; },
+  JPY: async () => { const pick = (t) => t.split('\n').filter((l) => /^\d{4}\//.test(l)).map((l) => l.split(',')).map((r) => { const [y, m, d] = r[0].split('/'); return [`${y}-${m.padStart(2, '0')}-${d.trim().padStart(2, '0')}`, r[1], r[2]]; });
+    let R = pick(await getText('https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/jgbcme.csv', { timeout: 30000 }));
+    if (Object.keys(G10.k.JPY?.y2 || {}).length < 300) R = pick(await getText('https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/historical/jgbcme_all.csv', { timeout: 120000 })).filter((r) => r[0] >= g10Day(820)).concat(R);
+    g10Put('JPY', 'r12', R.map((r) => [r[0], r[1]])); g10Put('JPY', 'y2', R.map((r) => [r[0], r[2]])); g10Put('JPY', 'pol', g10Table('JPY')); return 'ok'; },
+  AUD: async () => { const rba = async (tab) => { const R = g10Rows(await getText(`https://www.rba.gov.au/statistics/tables/csv/${tab}-data.csv`, { timeout: 60000 })); const ids = R.find((r) => r[0] === 'Series ID') || []; return { ids, rows: R.filter((r) => /^\d{2}-[A-Z][a-z]{2}-\d{4}$/.test(r[0])).map((r) => { const d = new Date(r[0] + ' UTC'); return [d.toISOString().slice(0, 10), r]; }).filter(([d]) => d >= g10Day(820)) }; };
+    const f1 = await rba('f1'), f2 = await rba('f2'); const col = (T, id, adj = 0) => { const j = T.ids.indexOf(id); return T.rows.map(([d, r]) => [d, r[j] !== '' && r[j] != null ? +r[j] - adj : '']); };
+    g10Put('AUD', 'pol', col(f1, 'FIRMMCRTD')); g10Put('AUD', 'r3', col(f1, 'FIRMMBAB90D', 0.20)); g10Put('AUD', 'r6', col(f1, 'FIRMMBAB180D', 0.32)); g10Put('AUD', 'y2', col(f2, 'FCMYGBAG2D')); return 'ok'; },
+  CAD: async () => { const ids = ['V39079', 'TB.CDN.90D.MID', 'TB.CDN.180D.MID', 'TB.CDN.1Y.MID', 'BD.CDN.2YR.DQ.YLD'], j = await getJSON(`https://www.bankofcanada.ca/valet/observations/${ids.join(',')}/json?start_date=${g10Day(820)}`, { timeout: 30000 });
+    const o = j.observations || []; ['pol', 'r3', 'r6', 'r12', 'y2'].forEach((k, i) => g10Put('CAD', k, o.filter((x) => x[ids[i]]?.v != null).map((x) => [x.d, x[ids[i]].v]))); return 'ok'; },
+  CHF: async () => { if (G10.day.CHF === g10Day(0) && Object.keys(G10.k.CHF?.y2 || {}).length) return 'checked today';
+    const snb = async (cube) => g10Rows(await getText(`https://data.snb.ch/api/cube/${cube}/data/csv/en`, { timeout: 180000 }), ';').filter((r) => /^\d{4}-\d{2}/.test(r[0]));
+    const by = {}; for (const r of await snb('rendoeid')) if (r[0] >= g10Day(820) && r[3] !== '') ((by[r[0]] ||= {})[r[1]] ||= {})[r[2]] = +r[3];
+    const ip = (b, m) => { const p = Object.values(b).filter((x) => isFinite(x.R1) && isFinite(x.LZ)).sort((a, c) => a.LZ - c.LZ); for (let i = 1; i < p.length; i++) if (p[i - 1].LZ <= m && m <= p[i].LZ) return p[i - 1].R1 + (p[i].R1 - p[i - 1].R1) * (m - p[i - 1].LZ) / (p[i].LZ - p[i - 1].LZ); return null; };
+    const ds = Object.keys(by).sort(); g10Put('CHF', 'r12', ds.map((d) => [d, ip(by[d], 1) ?? ''])); g10Put('CHF', 'y2', ds.map((d) => [d, ip(by[d], 2) ?? '']));
+    const pol = (await snb('snboffzisa')).filter((r) => r[1] === 'LZ' && r[2] !== ''); const daily = []; for (let d = new Date(g10Day(820)); d <= new Date(); d = new Date(+d + 864e5)) { const s = d.toISOString().slice(0, 10), w = d.getUTCDay(); if (w === 0 || w === 6) continue; let v = ''; for (const r of pol) if (r[0] <= s.slice(0, 7)) v = r[2]; daily.push([s, v]); }
+    g10Put('CHF', 'pol', daily); G10.day.CHF = g10Day(0); return `bonds to ${ds.at(-1)} (SNB publishes monthly)`; },
+  NOK: async () => { const nb = async (flow, key) => { const t = await getText(`https://data.norges-bank.no/api/data/${flow}/${key}?format=csv&startPeriod=${g10Day(820)}&locale=en`, { timeout: 30000 }); const R = g10Rows(t, ';'); const h = R[0] || [], i = h.indexOf('TIME_PERIOD'), j = h.indexOf('OBS_VALUE'); return R.slice(1).map((r) => [r[i], String(r[j] ?? '').replace(/,/g, '')]); };
+    g10Put('NOK', 'pol', await nb('IR', 'B.KPRA.SD.')); for (const [k, t] of [['r3', '3M'], ['r6', '6M'], ['r12', '12M']]) g10Put('NOK', k, await nb('GOVT_GENERIC_RATES', `B.${t}.TBIL.`));
+    const y3 = new Map(await nb('GOVT_GENERIC_RATES', 'B.3Y.GBON.')); g10Put('NOK', 'y2', Object.entries(G10.k.NOK.r12 || {}).filter(([d]) => y3.has(d)).map(([d, v]) => [d, (v + +y3.get(d)) / 2])); return 'ok'; },
+  SEK: async () => { for (const [k, id] of [['pol', 'SECBREPOEFF'], ['r3', 'SETB3MBENCH'], ['r6', 'SETB6MBENCH'], ['y2', 'SEGVB2YC']]) { const j = await getJSON(`https://api.riksbank.se/swea/v1/Observations/${id}/${g10Day(820)}/${g10Day(0)}`, { timeout: 30000 }); g10Put('SEK', k, (j || []).map((x) => [x.date, x.value])); await sleep(1500); } return 'ok'; },
+  NZD: async () => { g10Put('NZD', 'pol', g10Table('NZD')); return 'policy rate only (RBNZ blocks scripts)'; },
+};
+const G10_SRC = { USD: 'FRED + fed funds futures', EUR: 'ECB Data Portal', GBP: 'Bank of England', JPY: 'Japan MoF', AUD: 'RBA', CAD: 'Bank of Canada Valet', CHF: 'SNB data portal', NOK: 'Norges Bank', SEK: 'Riksbank SWEA', NZD: 'RBNZ (table)' };
+function unzipNames(buf) { const out = {}; let e = buf.length - 22; while (e >= 0 && buf.readUInt32LE(e) !== 0x06054b50) e--; if (e < 0) throw new Error('not a zip'); const n = buf.readUInt16LE(e + 10); let p = buf.readUInt32LE(e + 16); for (let i = 0; i < n; i++) { const nl = buf.readUInt16LE(p + 28), xl = buf.readUInt16LE(p + 30), cl = buf.readUInt16LE(p + 32); out[buf.toString('utf8', p + 46, p + 46 + nl)] = 1; p += 46 + nl + xl + cl; } return out; }
+async function unzipBuf(buf, name) { // one entry as raw bytes (unzipEntries returns text; an xlsx inside a zip needs its bytes)
+  const zlib = await import('node:zlib'); let e = buf.length - 22; while (e >= 0 && buf.readUInt32LE(e) !== 0x06054b50) e--; const n = buf.readUInt16LE(e + 10); let p = buf.readUInt32LE(e + 16);
+  for (let i = 0; i < n; i++) { const meth = buf.readUInt16LE(p + 10), csz = buf.readUInt32LE(p + 20), nl = buf.readUInt16LE(p + 28), xl = buf.readUInt16LE(p + 30), cl = buf.readUInt16LE(p + 32), off = buf.readUInt32LE(p + 42); const nm = buf.toString('utf8', p + 46, p + 46 + nl); p += 46 + nl + xl + cl;
+    if (nm !== name) continue; const ln = buf.readUInt16LE(off + 26), lx = buf.readUInt16LE(off + 28), d = buf.subarray(off + 30 + ln + lx, off + 30 + ln + lx + csz); return meth === 8 ? zlib.inflateRawSync(d) : Buffer.from(d); }
+  throw new Error('zip entry not found: ' + name); }
+function g10Pack(m, days, nd) { const ks = Object.keys(m || {}).filter((d) => d >= g10Day(days)).sort(); if (!ks.length) return null; const gaps = []; for (let i = 1; i < ks.length; i++) gaps.push(Math.round((Date.parse(ks[i]) - Date.parse(ks[i - 1])) / 864e5)); return [ks[0], gaps, ks.map((d) => Math.round(m[d] * 10 ** nd) / 10 ** nd)]; }
+function g10Emit(days = 560) {
+  const ccy = {}; for (const c of Object.keys(G10_NM)) { const k = {}; for (const kk of ['pol', 'r3', 'r6', 'r12', 'y2']) { const p = g10Pack(G10.k[c]?.[kk], days, 3); if (p) k[kk] = p; } ccy[c] = { n: G10_NM[c][0], cb: G10_NM[c][1], ins: G10_INS[c], k, meet: G10_MEET[c] }; }
+  if (G10.zq?.length) ccy.USD.zq = G10.zq;
+  const fx = {}; for (const c in G10_FX) { const p = g10Pack(G10.fx[c], days, 6); if (p) fx[c] = p; }
+  out({ t: 'g10', asof: new Date(G10.at || Date.now()).toISOString().slice(0, 19) + '+00:00', src: 'engine', ccy, fx });
+}
+function g10Save() { const cut = g10Day(800); for (const c in G10.k) for (const k in G10.k[c]) for (const d in G10.k[c][k]) if (d < cut) delete G10.k[c][k][d]; for (const c in G10.fx) for (const d in G10.fx[c]) if (d < cut) delete G10.fx[c][d]; try { fs.writeFileSync(G10F, JSON.stringify(G10)); } catch {} }
+async function g10Run() {
+  for (const c of Object.keys(G10_JOB)) { try { status('G10 rates · ' + G10_SRC[c], 'ok', await G10_JOB[c]()); } catch (e) { status('G10 rates · ' + G10_SRC[c], 'error', e.message); } }
+  let n = 0; for (const [c, [sym, sg]] of Object.entries(G10_FX)) { try { const s = await yahooDaily(sym, '2y'); const m = (G10.fx[c] ||= {}); for (const [d, v] of s) if (v > 0) { m[d] = Math.round((sg > 0 ? v : 1 / v) * 1e8) / 1e8; } n++; } catch {} await sleep(300); }
+  status('G10 crosses (Yahoo)', n ? 'ok' : 'error', `${n}/9 dollar pairs`);
+  G10.at = Date.now(); g10Save(); g10Emit();
+}
+function startG10() { if (CFG.g10 === false) return; if (G10.at) setTimeout(() => g10Emit(), 15000); setTimeout(() => g10Run().catch(() => {}), 120000); setInterval(() => g10Run().catch(() => {}), 6 * 3600e3); }
 /* ---------- BANKS (v67): US bank stress, Pau's «Monitor bancario» (Sokovia_Bancos_Datos.zip, 30 Dec 2026) ported to the engine.
    1. Balance sheets: FDIC BankFind financials (no key) for the last three quarter ends, every insured bank (INSALL = 1).
       Each bank gets a 0-100 score from five parts: liquidity, funding, capital, credit, margin (same cut-offs and weights
@@ -3406,7 +3544,7 @@ else {
     for (const l of lines) { try { const o = JSON.parse(l); if (o.t === 'news') recent.push({ ...o, tk: tokens(o.title || '') }); out({ ...o, old: true, replay: true }); } catch {} }
   } catch {}
   startHyperliquid(); startPolymarket(); startFeeds(); startTelegram(); startGdelt(); startFirms(); startAis(); startUsgs();
-  startMacro(); startNowcasts(); startPmHistory(); startMarket(); startCryptoFlow(); startChain(); startCmdty(); startBanks(); startOil(); startSwu(); startOpt();
+  startMacro(); startNowcasts(); startPmHistory(); startMarket(); startCryptoFlow(); startChain(); startCmdty(); startG10(); startBanks(); startOil(); startSwu(); startOpt();
   setTimeout(hlUniverse, 8000); setInterval(hlUniverse, 5 * 60000);
   setInterval(scan, 60000); setTimeout(scan, 25000);
   detectOllama().then(aiLoop);

@@ -1,0 +1,17 @@
+id = "H48_zone_bounce_break"
+title = "Daily zones of the oil chart: take the bounce, and when a zone fails trade the break (7 futures)"
+hypothesis = """Same zones as H45 (oilZones on daily bars of CL BZ HO RB NG GC HG, official roll windows). Two legs, both sides:
+BOUNCE = first retest at the near edge, stop far edge +/-0.25 ATR; BREAK = a zone closed through becomes the opposite
+zone, its first retest from the other side within 20 bars is traded at the broken edge, stop far edge +/-0.25 ATR.
+Target 0.5 ATR, out after 6 days, 11 bp round trip, 1 % risk per trade. Net positive and not explained by random
+zones with the same rules."""
+rationale = """Thread 30 Dec: bounce alone failed 2025-26 (trending heating oil); the break leg is trend continuation and
+offsets it. Exploration 2001-2024 Sharpe 1.2-1.3 in both halves, placebo p 0.00; 2025-26 already seen (Sharpe 0.42).
+Management 0.25/0.5/6 came from the H46 adaptive grid. Not a clean test: chosen after ~60 looks."""
+data = ["Yahoo continuous daily futures CL=F BZ=F HO=F RB=F NG=F GC=F HG=F"]
+walk_forward = "Each January the management (4 stops x 4 targets x 3 horizons) with the best expanding Sharpe of past trades is used for the year; OOS 2006-2024."
+forward = "Frozen 30 Dec 2026 (frozen spec hash in findings/H48_zone_bounce_break.md). Scored on 2027+ data only; no changes before 20 new trades."
+costs = "11 bp round trip; 25 bp sensitivity"
+trials = "about 60 looks in the 30 Dec thread (H44-H48)"
+decision = "docs/RESEARCH.md gate thresholds (DSR >= 0.70 since 30 Dec)"
+registered = "2026-12-30"

@@ -455,6 +455,7 @@ Pau: «el terminal debe quedar intacto, solo que en ANALYSIS vamos a tener scann
 
 - 26 Dec (Pau: «solo candidatos aptos según el régimen»): one opt-in chip «Fits the regime» in the scanner's filter row (`SWV.fit`, localStorage `swfit`, off by default), a line under Brain's read and one in the panel. No new screen. Evidence `scan/fit` = refuted (SW1). XGBoost ranking (SW2) rejected, so nothing else is added.
 
+<<<<<<< HEAD
 ## (n) 30 Dec · Brain › HEDGE TEAM (v66, Pau)
 - Placement by the owner: a Brain tab right after NETWORK (`hedge`), because the desk reads NETWORK. No new view, no new menu group; mnemonics HEDGE, DESK, AGENTS, TEAM.
 - Link, don't repeat: the desk reuses NETWORK (`BRN_E`, `brCorr`, `brRules`), REGIME (`S.xh` by `rgAt`), Machines' CTA signal (`ctaSig`), Moves & causes (`causes`) and the options scanner (`S.opt`, watch only, links to `#scan`). It shows only its own output: views, the paper book, the scoreboard and the record.
@@ -465,3 +466,14 @@ Pau: «el terminal debe quedar intacto, solo que en ANALYSIS vamos a tener scann
 Home: `sect/banks`, a tab of Sectors (banks are a sector; the index is the sector's stress read). No new view. Nothing duplicated: Macro › liq keeps plumbing (repo, TGA, net liquidity) and the BANKS funding table only repeats the few lines the index uses. Commands BANKS, BANK, BANCOS, KRE, FDIC, BSTRESS, SVB; search entry «Bank stress index and map of listed banks».
 
 (o) v68 · Sectors › BANKS deeper: no new screen. CRE × 10-year is a third mode of the existing map/matrix; presets and columns live in the same toolbar and table; H.8 deposits and bank options are one two-column row between the index and the map, inside BANKS. Options stay owned by ANALYSIS › Options; BANKS only reads `S.opt` and links there.
+=======
+## (n) v69 · FX Repricing Engine, tool 1 (31 Dec 2026, Pau)
+
+| Block | Home | Why there |
+|---|---|---|
+| Central bank expectations monitor (10 G10 banks: policy, in 3M/6M/12M, priced in 6M, repricing 5D/20D, 2Y, next meeting) | **`fx/cb` CENTRAL BANKS**, new tab after DASHBOARD | It is the FX desk's first question («who is the market repricing?»). Bonds › WHAT IS PRICED stays US-only (fed funds futures, dots); the USD row here shows the same futures path in one line, so nothing is repeated in full |
+| Cross vs rate differentials (price, 2Y/3M/6M/12M spreads, policy changes, Δ 5/10/20/60, beta and repricing gap) | same tab, below the monitor | One screen for «rates moved, has the currency?». `fx/rates` CARRY & VALUE keeps the monthly OECD 10Y «fair value» and REER (long horizon); the new block is daily and short horizon |
+| FX1 result (Pau's bucket table) | `<details>` in the same tab, EVID `fx/cb` descriptive | Only promoted findings reach Brain; a rejected study is shown where its idea lives, as evidence |
+
+Later tools from Pau's plan, proposed homes (not built): macro surprise by country → `macro/eco` `surp` with a country switch (already US / EA), not a new screen; fair value per cross and time-varying sensitivities → `fx/rates`; CFTC by currency with publication dates → `fx/pos`; catalyst scenarios → Calendar rows; the 45-cross radar and the trade ticket → `fx/cb` once at least one component passes the gate.
+>>>>>>> origin/main

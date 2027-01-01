@@ -1,0 +1,47 @@
+{
+ "all": {
+  "sharpe": 0.23,
+  "ret_ann_%": 1.04,
+  "max_dd_%": -19.5,
+  "trades": 221,
+  "hit_%": 55.7,
+  "avg_R": 0.07,
+  "by_exit": {
+   "horizon": 201,
+   "stop": 14,
+   "target": 6
+  }
+ },
+ "2001-2013": {
+  "sharpe": 0.41,
+  "ret_ann_%": 1.47,
+  "max_dd_%": -7.1,
+  "trades": 68,
+  "hit_%": 60.3,
+  "avg_R": 0.13,
+  "by_exit": {
+   "horizon": 62,
+   "stop": 4,
+   "target": 2
+  }
+ },
+ "2014-2026": {
+  "sharpe": 0.1,
+  "ret_ann_%": 0.58,
+  "max_dd_%": -19.5,
+  "trades": 146,
+  "hit_%": 52.7,
+  "avg_R": 0.03,
+  "by_exit": {
+   "horizon": 132,
+   "stop": 10,
+   "target": 4
+  }
+ },
+ "2026-2026H2": {
+  "sharpe": 1.14,
+  "ret_ann_%": 1.65,
+  "max_dd_%": -0.5,
+  "trades": 0
+ }
+}

@@ -1,0 +1,437 @@
+ind_id;pais;ff_moneda;ff_titulo;grupo;dir;unidad;transform;fuente_oficial;serie_motor;calc_motor;impacto_tipico;n_hist;nota
+AU_CURRENT_ACCOUNT;AU;AUD;Current Account;comercio;1;B;nivel;Australian Bureau of Statistics;;;Medium;73;regla+ff
+AU_GOODS_TRADE_BALANCE;AU;AUD;Goods Trade Balance;comercio;1;B;nivel;Australian Bureau of Statistics;;;High;220;regla+ff
+AU_NAB_BUSINESS_CONFIDENCE;AU;AUD;NAB Business Confidence;confianza;1;;nivel;National Australia Bank Limited;;;Medium;0;regla+ff
+AU_COMPANY_OPERATING_PROFITS_QQ;AU;AUD;Company Operating Profits q/q;crecimiento;1;%;qq;Australian Bureau of Statistics;;;Low;73;regla+ff
+AU_CONSTRUCTION_WORK_DONE_QQ;AU;AUD;Construction Work Done q/q;crecimiento;1;%;qq;Australian Bureau of Statistics;;;Medium;73;regla+ff
+AU_GDP_QQ;AU;AUD;GDP q/q;crecimiento;1;%;qq;Australian Bureau of Statistics;;;High;73;regla+ff
+AU_PRIVATE_CAPITAL_EXPENDITURE_QQ;AU;AUD;Private Capital Expenditure q/q;crecimiento;1;%;qq;Australian Bureau of Statistics;;;High;73;regla+ff
+AU_PRIVATE_SECTOR_CREDIT_MM;AU;AUD;Private Sector Credit m/m;crecimiento;1;%;mm;Reserve Bank of Australia;;;Low;219;regla+ff
+AU_RETAIL_SALES_MM;AU;AUD;Retail Sales m/m;crecimiento;1;%;mm;Australian Bureau of Statistics;;;High;220;regla+ff
+AU_EMPLOYMENT_CHANGE;AU;AUD;Employment Change;empleo;1;K;cambio;Australian Bureau of Statistics;;;High;219;regla+ff
+AU_UNEMPLOYMENT_RATE;AU;AUD;Unemployment Rate;empleo;-1;%;nivel;Australian Bureau of Statistics;;;High;219;regla+ff
+AU_CPI_QQ;AU;AUD;CPI q/q;inflacion;1;%;qq;Australian Bureau of Statistics;;;High;73;regla+ff
+AU_CPI_YY;AU;AUD;CPI y/y;inflacion;1;%;yy;Australian Bureau of Statistics;;;High;30;regla+ff
+AU_IMPORT_PRICES_QQ;AU;AUD;Import Prices q/q;inflacion;1;%;qq;Australian Bureau of Statistics;;;Low;73;regla+ff
+AU_PPI_QQ;AU;AUD;PPI q/q;inflacion;1;%;qq;Australian Bureau of Statistics;;;High;73;regla+ff
+AU_TRIMMED_MEAN_CPI_QQ;AU;AUD;Trimmed Mean CPI q/q;inflacion;1;%;qq;Reserve Bank of Australia;;;Medium;73;regla+ff
+AU_WAGE_PRICE_INDEX_QQ;AU;AUD;Wage Price Index q/q;inflacion;1;%;qq;Australian Bureau of Statistics;;;Medium;73;regla+ff
+AU_ANNUAL_BUDGET_RELEASE;AU;AUD;Annual Budget Release;otro;0;;nivel;Australia Treasury;;;High;0;regla+ff
+AU_BANK_HOLIDAY;AU;AUD;Bank Holiday;otro;0;;nivel;;;;Holiday;0;regla+ff
+AU_MONETARY_POLICY_MEETING_MINUTES;AU;AUD;Monetary Policy Meeting Minutes;otro;0;;nivel;Reserve Bank of Australia;;;High;0;regla+ff
+AU_PARLIAMENTARY_ELECTIONS;AU;AUD;Parliamentary Elections;otro;0;;nivel;Parliament of Australia;;;High;0;regla+ff
+AU_RBA_GOV_BULLOCK_SPEAKS;AU;AUD;RBA Gov Bullock Speaks;otro;0;;nivel;Reserve Bank of Australia;;;High;0;regla+ff
+AU_RBA_GOV_LOWE_SPEAKS;AU;AUD;RBA Gov Lowe Speaks;otro;0;;nivel;Reserve Bank of Australia;;;High;0;regla+ff
+AU_RBA_MONETARY_POLICY_STATEMENT;AU;AUD;RBA Monetary Policy Statement;otro;0;;nivel;Reserve Bank of Australia;;;High;0;regla+ff
+AU_RBA_PRESS_CONFERENCE;AU;AUD;RBA Press Conference;otro;0;;nivel;Reserve Bank of Australia;;;Medium;0;regla+ff
+AU_RBA_RATE_STATEMENT;AU;AUD;RBA Rate Statement;otro;0;%;nivel;Reserve Bank of Australia;;;High;0;regla+ff
+AU_CASH_RATE;AU;AUD;Cash Rate;politica;1;%;nivel;Reserve Bank of Australia;;;High;197;regla+ff
+AU_BUILDING_APPROVALS_MM;AU;AUD;Building Approvals m/m;vivienda;1;%;mm;Australian Bureau of Statistics;;;High;220;regla+ff
+AU_HOME_LOANS_MM;AU;AUD;Home Loans m/m;vivienda;1;%;mm;Australian Bureau of Statistics;;;Medium;155;regla+ff
+AU_HPI_QQ;AU;AUD;HPI q/q;vivienda;1;%;qq;Australian Bureau of Statistics;;;Medium;61;regla+ff
+BE_NBB_BUSINESS_CLIMATE;BE;EUR;Belgian NBB Business Climate;confianza;1;;nivel;National Bank of Belgium;;;Low;219;regla+ff
+CA_CURRENT_ACCOUNT;CA;CAD;Current Account;comercio;1;B;nivel;Statistics Canada;;;Medium;73;regla+ff
+CA_FOREIGN_SECURITIES_PURCHASES;CA;CAD;Foreign Securities Purchases;comercio;1;B;nivel;Statistics Canada;;;Medium;219;regla+ff
+CA_TRADE_BALANCE;CA;CAD;Trade Balance;comercio;1;B;nivel;Statistics Canada;;;High;220;regla+ff
+CA_IVEY_PMI;CA;CAD;Ivey PMI;confianza;1;;nivel;Richard Ivey School of Business;;;High;219;regla+ff
+CA_CAPACITY_UTILIZATION_RATE;CA;CAD;Capacity Utilization Rate;crecimiento;1;%;nivel;Statistics Canada;;;Low;73;regla+ff
+CA_CORE_RETAIL_SALES_MM;CA;CAD;Core Retail Sales m/m;crecimiento;1;%;mm;Statistics Canada;;;High;219;regla+ff
+CA_GDP_MM;CA;CAD;GDP m/m;crecimiento;1;%;mm;Statistics Canada;;;High;219;regla+ff
+CA_LABOR_PRODUCTIVITY_QQ;CA;CAD;Labor Productivity q/q;crecimiento;1;%;qq;Statistics Canada;;;Medium;73;revisar: FF dice menor=bueno
+CA_MANUFACTURING_SALES_MM;CA;CAD;Manufacturing Sales m/m;crecimiento;1;%;mm;Statistics Canada;;;Medium;219;regla+ff
+CA_RETAIL_SALES_MM;CA;CAD;Retail Sales m/m;crecimiento;1;%;mm;Statistics Canada;;;Medium;219;regla+ff
+CA_WHOLESALE_SALES_MM;CA;CAD;Wholesale Sales m/m;crecimiento;1;%;mm;Statistics Canada;;;Medium;219;regla+ff
+CA_EMPLOYMENT_CHANGE;CA;CAD;Employment Change;empleo;1;K;cambio;Statistics Canada;;;High;220;regla+ff
+CA_UNEMPLOYMENT_RATE;CA;CAD;Unemployment Rate;empleo;-1;%;nivel;Statistics Canada;;;High;220;regla+ff
+CA_COMMON_CPI_YY;CA;CAD;Common CPI y/y;inflacion;1;%;yy;Statistics Canada;;;Medium;77;regla+ff
+CA_CORE_CPI_MM;CA;CAD;Core CPI m/m;inflacion;1;%;mm;Statistics Canada;;;High;123;regla+ff
+CA_CPI_MM;CA;CAD;CPI m/m;inflacion;1;%;mm;Statistics Canada;;;Medium;219;regla+ff
+CA_IPPI_MM;CA;CAD;IPPI m/m;inflacion;1;%;mm;Statistics Canada;;;Low;220;regla+ff
+CA_MEDIAN_CPI_YY;CA;CAD;Median CPI y/y;inflacion;1;%;yy;Statistics Canada;;;Medium;77;regla+ff
+CA_RMPI_MM;CA;CAD;RMPI m/m;inflacion;1;%;mm;Statistics Canada;;;Medium;220;regla+ff
+CA_TRIMMED_CPI_YY;CA;CAD;Trimmed CPI y/y;inflacion;1;%;yy;Statistics Canada;;;Medium;77;regla+ff
+CA_BANK_HOLIDAY;CA;CAD;Bank Holiday;otro;0;;nivel;;;;Holiday;0;regla+ff
+CA_BOC_BUSINESS_OUTLOOK_SURVEY;CA;CAD;BOC Business Outlook Survey;otro;0;;nivel;Bank of Canada;;;High;0;regla+ff
+CA_BOC_GOV_MACKLEM_SPEAKS;CA;CAD;BOC Gov Macklem Speaks;otro;0;;nivel;Bank of Canada;;;High;0;regla+ff
+CA_BOC_MONETARY_POLICY_REPORT;CA;CAD;BOC Monetary Policy Report;otro;0;;nivel;Bank of Canada;;;High;0;regla+ff
+CA_BOC_PRESS_CONFERENCE;CA;CAD;BOC Press Conference;otro;0;;nivel;Bank of Canada;;;High;0;regla+ff
+CA_BOC_RATE_STATEMENT;CA;CAD;BOC Rate Statement;otro;0;%;nivel;Bank of Canada;;;High;0;regla+ff
+CA_BOC_SUMMARY_OF_DELIBERATIONS;CA;CAD;BOC Summary of Deliberations;otro;0;;nivel;Bank of Canada;;;Low;0;regla+ff
+CA_OVERNIGHT_RATE;CA;CAD;Overnight Rate;politica;1;%;nivel;Bank of Canada;;;High;146;regla+ff
+CA_BUILDING_PERMITS_MM;CA;CAD;Building Permits m/m;vivienda;1;%;mm;Statistics Canada;;;High;219;regla+ff
+CA_HOUSING_STARTS;CA;CAD;Housing Starts;vivienda;1;K;nivel;CMHC;;;Low;219;regla+ff
+CA_NHPI_MM;CA;CAD;NHPI m/m;vivienda;1;%;mm;Statistics Canada;;;Medium;219;regla+ff
+CH_TRADE_BALANCE;CH;CHF;Trade Balance;comercio;1;B;nivel;Federal Statistical Office;;;Low;219;regla+ff
+CH_KOF_ECONOMIC_BAROMETER;CH;CHF;KOF Economic Barometer;confianza;1;;nivel;KOF Economic Research Agency;;;Medium;219;regla+ff
+CH_MANUFACTURING_PMI;CH;CHF;Manufacturing PMI;confianza;1;;nivel;Procure;;;Low;220;regla+ff
+CH_SECO_CONSUMER_CLIMATE;CH;CHF;SECO Consumer Climate;confianza;1;;nivel;SECO;;;Low;82;regla+ff
+CH_UBS_ECONOMIC_EXPECTATIONS;CH;CHF;UBS Economic Expectations;confianza;1;;nivel;UBS AG;;;Low;0;regla+ff
+CH_GDP_QQ;CH;CHF;GDP q/q;crecimiento;1;%;qq;Federal Statistical Office;;;Medium;73;regla+ff
+CH_RETAIL_SALES_YY;CH;CHF;Retail Sales y/y;crecimiento;1;%;yy;Federal Statistical Office;;;Low;220;regla+ff
+CH_UNEMPLOYMENT_RATE;CH;CHF;Unemployment Rate;empleo;-1;%;nivel;SECO;;;Low;220;regla+ff
+CH_CPI_MM;CH;CHF;CPI m/m;inflacion;1;%;mm;Federal Statistical Office;;;High;220;regla+ff
+CH_PPI_MM;CH;CHF;PPI m/m;inflacion;1;%;mm;Federal Statistical Office;;;Medium;219;regla+ff
+CH_BANK_HOLIDAY;CH;CHF;Bank Holiday;otro;0;;nivel;;;;Holiday;0;regla+ff
+CH_FOREIGN_CURRENCY_RESERVES;CH;CHF;Foreign Currency Reserves;otro;0;B;nivel;Swiss National Bank;;;Low;0;regla+ff
+CH_GOV_BOARD_MEMBER_MAECHLER_SPEAKS;CH;CHF;Gov Board Member Maechler Speaks;otro;0;;nivel;Swiss National Bank;;;Medium;0;regla+ff
+CH_GOV_BOARD_MEMBER_ZURBRUGG_SPEAKS;CH;CHF;Gov Board Member Zurbrugg Speaks;otro;0;;nivel;Swiss National Bank;;;Medium;0;regla+ff
+CH_SNB_CHAIRMAN_JORDAN_SPEAKS;CH;CHF;SNB Chairman Jordan Speaks;otro;0;;nivel;Swiss National Bank;;;High;0;regla+ff
+CH_SNB_CHAIRMAN_SCHLEGEL_SPEAKS;CH;CHF;SNB Chairman Schlegel Speaks;otro;0;;nivel;Swiss National Bank;;;High;0;regla+ff
+CH_SNB_MONETARY_POLICY_ASSESSMENT;CH;CHF;SNB Monetary Policy Assessment;otro;0;;nivel;Swiss National Bank;;;High;0;regla+ff
+CH_SNB_PRESS_CONFERENCE;CH;CHF;SNB Press Conference;otro;0;;nivel;Swiss National Bank;;;High;0;regla+ff
+CH_LIBOR_RATE;CH;CHF;Libor Rate;politica;1;%;nivel;Swiss National Bank;;;High;49;regla+ff
+CH_SNB_POLICY_RATE;CH;CHF;SNB Policy Rate;politica;1;%;nivel;Swiss National Bank;;;High;23;regla+ff
+CN_FOREIGN_DIRECT_INVESTMENT_YTDY;CN;CNY;Foreign Direct Investment ytd/y;comercio;1;%;yy;National Bureau of Statistics of China;;;Low;0;regla+ff
+CN_TRADE_BALANCE;CN;CNY;Trade Balance;comercio;1;B;nivel;CGAC;;;Low;114;regla+ff
+CN_USD_DENOMINATED_TRADE_BALANCE;CN;CNY;USD-Denominated Trade Balance;comercio;1;B;nivel;CGAC;;;Low;212;regla+ff
+CN_CAIXIN_MANUFACTURING_PMI;CN;CNY;Caixin Manufacturing PMI;confianza;1;;nivel;S&P Global;;;Medium;150;regla+ff
+CN_CAIXIN_SERVICES_PMI;CN;CNY;Caixin Services PMI;confianza;1;;nivel;S&P Global;;;Low;120;regla+ff
+CN_CB_LEADING_INDEX_MM;CN;CNY;CB Leading Index m/m;confianza;1;%;mm;The Conference Board Inc.;;;Low;0;regla+ff
+CN_MANUFACTURING_PMI;CN;CNY;Manufacturing PMI;confianza;1;;nivel;CFLP;;;High;186;regla+ff
+CN_NON_MANUFACTURING_PMI;CN;CNY;Non-Manufacturing PMI;confianza;1;;nivel;CFLP;;;Low;85;regla+ff
+CN_FIXED_ASSET_INVESTMENT_YTDY;CN;CNY;Fixed Asset Investment ytd/y;crecimiento;1;%;yy;National Bureau of Statistics of China;;;Medium;200;regla+ff
+CN_GDP_QY;CN;CNY;GDP q/y;crecimiento;1;%;yy;National Bureau of Statistics of China;;;High;73;regla+ff
+CN_INDUSTRIAL_PRODUCTION_YY;CN;CNY;Industrial Production y/y;crecimiento;1;%;yy;National Bureau of Statistics of China;;;High;200;regla+ff
+CN_M2_MONEY_SUPPLY_YY;CN;CNY;M2 Money Supply y/y;crecimiento;1;%;yy;People's Bank of China;;;Low;219;regla+ff
+CN_NEW_LOANS;CN;CNY;New Loans;crecimiento;1;B;nivel;People's Bank of China;;;Medium;177;regla+ff
+CN_RETAIL_SALES_YY;CN;CNY;Retail Sales y/y;crecimiento;1;%;yy;National Bureau of Statistics of China;;;Low;200;regla+ff
+CN_UNEMPLOYMENT_RATE;CN;CNY;Unemployment Rate;empleo;-1;%;nivel;National Bureau of Statistics of China;;;Low;54;regla+ff
+CN_CPI_YY;CN;CNY;CPI y/y;inflacion;1;%;yy;National Bureau of Statistics of China;;;Medium;219;regla+ff
+CN_PPI_YY;CN;CNY;PPI y/y;inflacion;1;%;yy;National Bureau of Statistics of China;;;Medium;219;regla+ff
+CN_BANK_HOLIDAY;CN;CNY;Bank Holiday;otro;0;;nivel;;;;Holiday;0;regla+ff
+CN_1_Y_LOAN_PRIME_RATE;CN;CNY;1-y Loan Prime Rate;politica;1;%;nivel;People's Bank of China;;;Medium;67;regla+ff
+CN_5_Y_LOAN_PRIME_RATE;CN;CNY;5-y Loan Prime Rate;politica;1;%;nivel;People's Bank of China;;;Medium;67;regla+ff
+DE_TRADE_BALANCE;DE;EUR;German Trade Balance;comercio;1;B;nivel;Destatis;;;Low;220;regla+ff
+DE_FINAL_MANUFACTURING_PMI;DE;EUR;German Final Manufacturing PMI;confianza;1;;nivel;S&P Global;;;Low;204;regla+ff
+DE_FINAL_SERVICES_PMI;DE;EUR;German Final Services PMI;confianza;1;;nivel;S&P Global;;;Low;205;regla+ff
+DE_FLASH_MANUFACTURING_PMI;DE;EUR;German Flash Manufacturing PMI;confianza;1;;nivel;S&P Global;;;High;205;regla+ff
+DE_FLASH_SERVICES_PMI;DE;EUR;German Flash Services PMI;confianza;1;;nivel;S&P Global;;;Medium;205;regla+ff
+DE_GFK_CONSUMER_CLIMATE;DE;EUR;German GfK Consumer Climate;confianza;1;;nivel;NIQ;;;Low;219;regla+ff
+DE_IFO_BUSINESS_CLIMATE;DE;EUR;German ifo Business Climate;confianza;1;;nivel;ifo Institute;;;High;219;regla+ff
+DE_ZEW_ECONOMIC_SENTIMENT;DE;EUR;German ZEW Economic Sentiment;confianza;1;;nivel;ZEW;;;High;219;regla+ff
+DE_FACTORY_ORDERS_MM;DE;EUR;German Factory Orders m/m;crecimiento;1;%;mm;Destatis;;;Medium;220;regla+ff
+DE_FINAL_GDP_QQ;DE;EUR;German Final GDP q/q;crecimiento;1;%;qq;Destatis;;;Low;73;regla+ff
+DE_INDUSTRIAL_PRODUCTION_MM;DE;EUR;German Industrial Production m/m;crecimiento;1;%;mm;Destatis;;;Low;220;regla+ff
+DE_PRELIM_GDP_QQ;DE;EUR;German Prelim GDP q/q;crecimiento;1;%;qq;Destatis;;;High;73;regla+ff
+DE_RETAIL_SALES_MM;DE;EUR;German Retail Sales m/m;crecimiento;1;%;mm;Destatis;;;Medium;216;regla+ff
+DE_UNEMPLOYMENT_CHANGE;DE;EUR;German Unemployment Change;empleo;-1;K;cambio;Federal Employment Agency;;;Medium;220;regla+ff
+DE_FINAL_CPI_MM;DE;EUR;German Final CPI m/m;inflacion;1;%;mm;Destatis;;;Low;219;regla+ff
+DE_IMPORT_PRICES_MM;DE;EUR;German Import Prices m/m;inflacion;1;%;mm;Destatis;;;Low;219;regla+ff
+DE_PPI_MM;DE;EUR;German PPI m/m;inflacion;1;%;mm;Destatis;;;Low;219;regla+ff
+DE_PRELIM_CPI_MM;DE;EUR;German Prelim CPI m/m;inflacion;1;%;mm;Destatis;;;Medium;219;regla+ff
+DE_WPI_MM;DE;EUR;German WPI m/m;inflacion;1;%;mm;Destatis;;;Low;219;regla+ff
+DE_BANK_HOLIDAY;DE;EUR;German Bank Holiday;otro;0;;nivel;;;;Holiday;0;regla+ff
+DE_BUBA_MONTHLY_REPORT;DE;EUR;German Buba Monthly Report;otro;0;;nivel;Bundesbank;;;Low;0;regla+ff
+DE_FEDERAL_ELECTIONS;DE;EUR;German Federal Elections;otro;0;;nivel;German Bundestag;;;High;0;regla+ff
+EA_CURRENT_ACCOUNT;EA;EUR;Current Account;comercio;1;B;nivel;European Central Bank;;;Low;218;regla+ff
+EA_TRADE_BALANCE;EA;EUR;Trade Balance;comercio;1;B;nivel;Eurostat;;;Low;219;regla+ff
+EA_CONSUMER_CONFIDENCE;EA;EUR;Consumer Confidence;confianza;1;;nivel;Eurostat;;;Low;220;regla+ff
+EA_FINAL_MANUFACTURING_PMI;EA;EUR;Final Manufacturing PMI;confianza;1;;nivel;S&P Global;;;Low;220;regla+ff
+EA_FINAL_SERVICES_PMI;EA;EUR;Final Services PMI;confianza;1;;nivel;S&P Global;;;Low;220;regla+ff
+EA_FLASH_MANUFACTURING_PMI;EA;EUR;Flash Manufacturing PMI;confianza;1;;nivel;S&P Global;;;Medium;214;regla+ff
+EA_FLASH_SERVICES_PMI;EA;EUR;Flash Services PMI;confianza;1;;nivel;S&P Global;;;Medium;214;regla+ff
+EA_SENTIX_INVESTOR_CONFIDENCE;EA;EUR;Sentix Investor Confidence;confianza;1;;nivel;Sentix;;;Low;220;regla+ff
+EA_ZEW_ECONOMIC_SENTIMENT;EA;EUR;ZEW Economic Sentiment;confianza;1;;nivel;ZEW;;;Medium;219;regla+ff
+EA_FLASH_GDP_QQ;EA;EUR;Flash GDP q/q;crecimiento;1;%;qq;Eurostat;EA_GDP;m;Medium;73;regla+ff
+EA_INDUSTRIAL_PRODUCTION_MM;EA;EUR;Industrial Production m/m;crecimiento;1;%;mm;Eurostat;EA_IP;mm;Low;219;regla+ff
+EA_M3_MONEY_SUPPLY_YY;EA;EUR;M3 Money Supply y/y;crecimiento;1;%;yy;European Central Bank;EA_M3;m;Medium;219;regla+ff
+EA_PRELIM_FLASH_GDP_QQ;EA;EUR;Prelim Flash GDP q/q;crecimiento;1;%;qq;Eurostat;EA_GDP;m;Low;36;regla+ff
+EA_PRIVATE_LOANS_YY;EA;EUR;Private Loans y/y;crecimiento;1;%;yy;European Central Bank;;;Low;219;regla+ff
+EA_RETAIL_SALES_MM;EA;EUR;Retail Sales m/m;crecimiento;1;%;mm;Eurostat;;;Low;220;regla+ff
+EA_REVISED_GDP_QQ;EA;EUR;Revised GDP q/q;crecimiento;1;%;qq;Eurostat;EA_GDP;m;Low;73;regla+ff
+EA_FINAL_EMPLOYMENT_CHANGE_QQ;EA;EUR;Final Employment Change q/q;empleo;1;%;qq;Eurostat;;;Low;59;regla+ff
+EA_FLASH_EMPLOYMENT_CHANGE_QQ;EA;EUR;Flash Employment Change q/q;empleo;1;%;qq;Eurostat;;;Low;25;regla+ff
+EA_UNEMPLOYMENT_RATE;EA;EUR;Unemployment Rate;empleo;-1;%;nivel;Eurostat;EA_UNR;m;Low;220;regla+ff
+EA_CORE_CPI_FLASH_ESTIMATE_YY;EA;EUR;Core CPI Flash Estimate y/y;inflacion;1;%;yy;Eurostat;EA_HICPX;m;Medium;131;regla+ff
+EA_CPI_FLASH_ESTIMATE_YY;EA;EUR;CPI Flash Estimate y/y;inflacion;1;%;yy;Eurostat;EA_HICP;m;Medium;220;regla+ff
+EA_FINAL_CORE_CPI_YY;EA;EUR;Final Core CPI y/y;inflacion;1;%;yy;Eurostat;EA_HICPX;m;Low;219;regla+ff
+EA_FINAL_CPI_YY;EA;EUR;Final CPI y/y;inflacion;1;%;yy;Eurostat;EA_HICP;m;Medium;219;regla+ff
+EA_PPI_MM;EA;EUR;PPI m/m;inflacion;1;%;mm;Eurostat;;;Low;220;regla+ff
+EA_DUTCH_PARLIAMENTARY_ELECTION;EA;EUR;Dutch Parliamentary Election;otro;0;;nivel;Dutch House of Representatives;;;Medium;0;regla+ff
+EA_ECB_FINANCIAL_STABILITY_REVIEW;EA;EUR;ECB Financial Stability Review;otro;0;;nivel;European Central Bank;;;Low;0;regla+ff
+EA_ECB_MONETARY_POLICY_MEETING_ACCOUNTS;EA;EUR;ECB Monetary Policy Meeting Accounts;otro;0;;nivel;European Central Bank;;;Low;0;regla+ff
+EA_ECB_PRESIDENT_LAGARDE_SPEAKS;EA;EUR;ECB President Lagarde Speaks;otro;0;;nivel;European Central Bank;;;Medium;0;regla+ff
+EA_ECB_PRESS_CONFERENCE;EA;EUR;ECB Press Conference;otro;0;;nivel;European Central Bank;;;High;0;regla+ff
+EA_EUROPEAN_PARLIAMENTARY_ELECTIONS;EA;EUR;European Parliamentary Elections;otro;0;;nivel;European Parliament;;;Low;0;regla+ff
+EA_EURO_SUMMIT;EA;EUR;Euro Summit;otro;0;;nivel;European Council;;;High;0;regla+ff
+EA_EU_ECONOMIC_FORECASTS;EA;EUR;EU Economic Forecasts;otro;0;;nivel;European Commission;;;Medium;0;regla+ff
+EA_EU_ECONOMIC_SUMMIT;EA;EUR;EU Economic Summit;otro;0;;nivel;European Council;;;Medium;0;regla+ff
+EA_GREEK_PARLIAMENTARY_ELECTION;EA;EUR;Greek Parliamentary Election;otro;0;;nivel;Hellenic Parliament;;;High;0;regla+ff
+EA_GREEK_PRESIDENTIAL_ELECTIONS;EA;EUR;Greek Presidential Elections;otro;0;;nivel;Greek Presidency;;;Low;0;regla+ff
+EA_MONETARY_POLICY_STATEMENT;EA;EUR;Monetary Policy Statement;otro;0;;nivel;European Central Bank;;;High;0;regla+ff
+EA_DEPOSIT_FACILITY_RATE;EA;EUR;Deposit Facility Rate;politica;1;%;nivel;European Central Bank;;;;0;regla+ff
+EA_MAIN_REFINANCING_RATE;EA;EUR;Main Refinancing Rate;politica;1;%;nivel;European Central Bank;;;High;178;regla+ff
+ES_MANUFACTURING_PMI;ES;EUR;Spanish Manufacturing PMI;confianza;1;;nivel;S&P Global;;;Low;150;regla+ff
+ES_SERVICES_PMI;ES;EUR;Spanish Services PMI;confianza;1;;nivel;S&P Global;;;Low;150;regla+ff
+ES_FLASH_GDP_QQ;ES;EUR;Spanish Flash GDP q/q;crecimiento;1;%;qq;National Statistics Institute;;;Medium;73;regla+ff
+ES_UNEMPLOYMENT_CHANGE;ES;EUR;Spanish Unemployment Change;empleo;-1;K;cambio;Ministry of Employment;;;Low;150;regla+ff
+ES_UNEMPLOYMENT_RATE;ES;EUR;Spanish Unemployment Rate;empleo;-1;%;nivel;National Statistics Institute;;;Medium;73;regla+ff
+ES_FLASH_CPI_YY;ES;EUR;Spanish Flash CPI y/y;inflacion;1;%;yy;National Statistics Institute;;;Low;167;regla+ff
+ES_PARLIAMENTARY_ELECTION;ES;EUR;Spanish Parliamentary Election;otro;0;;nivel;Congress of Deputies of Spain;;;Medium;0;regla+ff
+FR_TRADE_BALANCE;FR;EUR;French Trade Balance;comercio;1;B;nivel;Ministry for the Economy and Finance;;;Low;219;regla+ff
+FR_FINAL_MANUFACTURING_PMI;FR;EUR;French Final Manufacturing PMI;confianza;1;;nivel;S&P Global;;;Low;204;regla+ff
+FR_FINAL_SERVICES_PMI;FR;EUR;French Final Services PMI;confianza;1;;nivel;S&P Global;;;Low;205;regla+ff
+FR_FLASH_MANUFACTURING_PMI;FR;EUR;French Flash Manufacturing PMI;confianza;1;;nivel;S&P Global;;;Medium;205;regla+ff
+FR_FLASH_SERVICES_PMI;FR;EUR;French Flash Services PMI;confianza;1;;nivel;S&P Global;;;Medium;205;regla+ff
+FR_CONSUMER_SPENDING_MM;FR;EUR;French Consumer Spending m/m;crecimiento;1;%;mm;INSEE;;;Low;219;regla+ff
+FR_FLASH_GDP_QQ;FR;EUR;French Flash GDP q/q;crecimiento;1;%;qq;INSEE;;;Low;37;regla+ff
+FR_INDUSTRIAL_PRODUCTION_MM;FR;EUR;French Industrial Production m/m;crecimiento;1;%;mm;INSEE;;;Low;220;regla+ff
+FR_PRELIM_GDP_QQ;FR;EUR;French Prelim GDP q/q;crecimiento;1;%;qq;INSEE;;;Low;73;regla+ff
+FR_FINAL_PRIVATE_PAYROLLS_QQ;FR;EUR;French Final Private Payrolls q/q;empleo;1;%;qq;INSEE;;;Low;73;regla+ff
+FR_PRELIM_PRIVATE_PAYROLLS_QQ;FR;EUR;French Prelim Private Payrolls q/q;empleo;1;%;qq;INSEE;;;Low;73;regla+ff
+FR_FINAL_CPI_MM;FR;EUR;French Final CPI m/m;inflacion;1;%;mm;INSEE;;;Low;219;regla+ff
+FR_PRELIM_CPI_MM;FR;EUR;French Prelim CPI m/m;inflacion;1;%;mm;INSEE;;;Low;111;regla+ff
+FR_BANK_HOLIDAY;FR;EUR;French Bank Holiday;otro;0;;nivel;;;;Holiday;0;regla+ff
+FR_PARLIAMENTARY_ELECTIONS;FR;EUR;French Parliamentary Elections;otro;0;;nivel;French National Assembly;;;High;0;regla+ff
+FR_PRESIDENTIAL_ELECTION;FR;EUR;French Presidential Election;otro;0;;nivel;Elysee;;;High;0;regla+ff
+GB_CURRENT_ACCOUNT;GB;GBP;Current Account;comercio;1;B;nivel;Office for National Statistics;;;High;73;regla+ff
+GB_GOODS_TRADE_BALANCE;GB;GBP;Goods Trade Balance;comercio;1;B;nivel;Office for National Statistics;;;Medium;219;regla+ff
+GB_CBI_INDUSTRIAL_ORDER_EXPECTATIONS;GB;GBP;CBI Industrial Order Expectations;confianza;1;;nivel;Confederation of British Industry;;;Low;219;regla+ff
+GB_CBI_REALIZED_SALES;GB;GBP;CBI Realized Sales;confianza;1;;nivel;Confederation of British Industry;;;Low;219;regla+ff
+GB_CONSTRUCTION_PMI;GB;GBP;Construction PMI;confianza;1;;nivel;S&P Global;;;High;220;regla+ff
+GB_FINAL_MANUFACTURING_PMI;GB;GBP;Final Manufacturing PMI;confianza;1;;nivel;S&P Global;;;High;221;regla+ff
+GB_FINAL_SERVICES_PMI;GB;GBP;Final Services PMI;confianza;1;;nivel;S&P Global;;;High;221;regla+ff
+GB_FLASH_MANUFACTURING_PMI;GB;GBP;Flash Manufacturing PMI;confianza;1;;nivel;S&P Global;;;High;65;regla+ff
+GB_FLASH_SERVICES_PMI;GB;GBP;Flash Services PMI;confianza;1;;nivel;S&P Global;;;High;65;regla+ff
+GB_GFK_CONSUMER_CONFIDENCE;GB;GBP;GfK Consumer Confidence;confianza;1;;nivel;NIQ;;;Low;222;regla+ff
+GB_BRC_RETAIL_SALES_MONITOR_YY;GB;GBP;BRC Retail Sales Monitor y/y;crecimiento;1;%;yy;British Retail Consortium;;;Low;83;regla+ff
+GB_FINAL_GDP_QQ;GB;GBP;Final GDP q/q;crecimiento;1;%;qq;Office for National Statistics;;;Medium;73;regla+ff
+GB_GDP_MM;GB;GBP;GDP m/m;crecimiento;1;%;mm;Office for National Statistics;;;High;80;regla+ff
+GB_HIGH_STREET_LENDING;GB;GBP;High Street Lending;crecimiento;1;K;nivel;UK Finance;;;Medium;137;regla+ff
+GB_INDEX_OF_SERVICES_3M3M;GB;GBP;Index of Services 3m/3m;crecimiento;1;%;3m3m;Office for National Statistics;;;Low;219;regla+ff
+GB_INDUSTRIAL_PRODUCTION_MM;GB;GBP;Industrial Production m/m;crecimiento;1;%;mm;Office for National Statistics;;;Low;219;regla+ff
+GB_M4_MONEY_SUPPLY_MM;GB;GBP;M4 Money Supply m/m;crecimiento;1;%;mm;Bank of England;;;Low;219;regla+ff
+GB_MANUFACTURING_PRODUCTION_MM;GB;GBP;Manufacturing Production m/m;crecimiento;1;%;mm;Office for National Statistics;;;High;219;regla+ff
+GB_NET_LENDING_TO_INDIVIDUALS_MM;GB;GBP;Net Lending to Individuals m/m;crecimiento;1;B;mm;Bank of England;;;Medium;220;regla+ff
+GB_PRELIM_BUSINESS_INVESTMENT_QQ;GB;GBP;Prelim Business Investment q/q;crecimiento;1;%;qq;Office for National Statistics;;;Medium;71;regla+ff
+GB_PRELIM_GDP_QQ;GB;GBP;Prelim GDP q/q;crecimiento;1;%;qq;Office for National Statistics;;;High;73;regla+ff
+GB_RETAIL_SALES_MM;GB;GBP;Retail Sales m/m;crecimiento;1;%;mm;Office for National Statistics;;;High;219;regla+ff
+GB_REVISED_BUSINESS_INVESTMENT_QQ;GB;GBP;Revised Business Investment q/q;crecimiento;1;%;qq;Office for National Statistics;;;Low;73;regla+ff
+GB_SECOND_ESTIMATE_GDP_QQ;GB;GBP;Second Estimate GDP q/q;crecimiento;1;%;qq;Office for National Statistics;;;High;46;regla+ff
+GB_CLAIMANT_COUNT_CHANGE;GB;GBP;Claimant Count Change;empleo;-1;K;cambio;Office for National Statistics;;;High;219;regla+ff
+GB_UNEMPLOYMENT_RATE;GB;GBP;Unemployment Rate;empleo;-1;%;nivel;Office for National Statistics;;;Low;219;regla+ff
+GB_AVERAGE_EARNINGS_INDEX_3MY;GB;GBP;Average Earnings Index 3m/y;inflacion;1;%;yy;Office for National Statistics;;;Medium;219;regla+ff
+GB_CORE_CPI_YY;GB;GBP;Core CPI y/y;inflacion;1;%;yy;Office for National Statistics;;;Low;219;regla+ff
+GB_CPI_YY;GB;GBP;CPI y/y;inflacion;1;%;yy;Office for National Statistics;;;High;219;regla+ff
+GB_PPI_INPUT_MM;GB;GBP;PPI Input m/m;inflacion;1;%;mm;Office for National Statistics;;;Medium;217;regla+ff
+GB_PPI_OUTPUT_MM;GB;GBP;PPI Output m/m;inflacion;1;%;mm;Office for National Statistics;;;Low;217;regla+ff
+GB_RPI_YY;GB;GBP;RPI y/y;inflacion;1;%;yy;Office for National Statistics;;;Medium;219;regla+ff
+GB_ANNUAL_BUDGET_RELEASE;GB;GBP;Annual Budget Release;otro;0;;nivel;HM Treasury;;;High;0;regla+ff
+GB_AUTUMN_FORECAST_STATEMENT;GB;GBP;Autumn Forecast Statement;otro;0;;nivel;HM Treasury;;;Medium;0;regla+ff
+GB_BANK_HOLIDAY;GB;GBP;Bank Holiday;otro;0;;nivel;;;;Holiday;0;regla+ff
+GB_BOE_GOV_BAILEY_SPEAKS;GB;GBP;BOE Gov Bailey Speaks;otro;0;;nivel;Bank of England;;;High;0;regla+ff
+GB_BOE_INFLATION_LETTER;GB;GBP;BOE Inflation Letter;otro;0;;nivel;Bank of England;;;Medium;0;regla+ff
+GB_BOE_MONETARY_POLICY_REPORT;GB;GBP;BOE Monetary Policy Report;otro;0;;nivel;Bank of England;;;High;0;regla+ff
+GB_GOVT_CONFIDENCE_VOTE;GB;GBP;Govt Confidence Vote;otro;0;;nivel;UK Parliament;;;High;0;regla+ff
+GB_MONETARY_POLICY_REPORT_HEARINGS;GB;GBP;Monetary Policy Report Hearings;otro;0;;nivel;UK Parliament;;;High;0;regla+ff
+GB_MONETARY_POLICY_SUMMARY;GB;GBP;Monetary Policy Summary;otro;0;;nivel;Bank of England;;;High;0;regla+ff
+GB_MPC_ASSET_PURCHASE_FACILITY_VOTES;GB;GBP;MPC Asset Purchase Facility Votes;otro;0;;nivel;Bank of England;;;High;134;regla+ff
+GB_MPC_MEMBER_BROADBENT_SPEAKS;GB;GBP;MPC Member Broadbent Speaks;otro;0;;nivel;Bank of England;;;Medium;0;regla+ff
+GB_MPC_MEMBER_MANN_SPEAKS;GB;GBP;MPC Member Mann Speaks;otro;0;;nivel;Bank of England;;;Low;0;regla+ff
+GB_MPC_MEMBER_PILL_SPEAKS;GB;GBP;MPC Member Pill Speaks;otro;0;;nivel;Bank of England;;;Low;0;regla+ff
+GB_MPC_MEMBER_SAUNDERS_SPEAKS;GB;GBP;MPC Member Saunders Speaks;otro;0;;nivel;Bank of England;;;Medium;0;regla+ff
+GB_MPC_MEMBER_TENREYRO_SPEAKS;GB;GBP;MPC Member Tenreyro Speaks;otro;0;;nivel;Bank of England;;;Low;0;regla+ff
+GB_MPC_OFFICIAL_BANK_RATE_VOTES;GB;GBP;MPC Official Bank Rate Votes;otro;0;;nivel;Bank of England;;;High;185;regla+ff
+GB_PARLIAMENTARY_ELECTIONS;GB;GBP;Parliamentary Elections;otro;0;;nivel;UK Parliament;;;High;0;regla+ff
+GB_PUBLIC_SECTOR_NET_BORROWING;GB;GBP;Public Sector Net Borrowing;otro;0;B;nivel;Office for National Statistics;;;Medium;219;regla+ff
+GB_ASSET_PURCHASE_FACILITY;GB;GBP;Asset Purchase Facility;politica;1;B;nivel;Bank of England;;;High;133;regla+ff
+GB_OFFICIAL_BANK_RATE;GB;GBP;Official Bank Rate;politica;1;%;nivel;Bank of England;;;High;184;regla+ff
+GB_CONSTRUCTION_OUTPUT_MM;GB;GBP;Construction Output m/m;vivienda;1;%;mm;Office for National Statistics;;;Low;140;regla+ff
+GB_HALIFAX_HPI_MM;GB;GBP;Halifax HPI m/m;vivienda;1;%;mm;Halifax Bank of Scotland;;;Low;220;regla+ff
+GB_HOUSING_EQUITY_WITHDRAWAL_QQ;GB;GBP;Housing Equity Withdrawal q/q;vivienda;1;B;qq;Bank of England;;;Low;73;regla+ff
+GB_HPI_YY;GB;GBP;HPI y/y;vivienda;1;%;yy;UK Government;;;Low;105;regla+ff
+GB_MORTGAGE_APPROVALS;GB;GBP;Mortgage Approvals;vivienda;1;K;nivel;Bank of England;;;Low;220;regla+ff
+GB_NATIONWIDE_HPI_MM;GB;GBP;Nationwide HPI m/m;vivienda;1;%;mm;Nationwide Building Society;;;Low;219;regla+ff
+GB_ONS_HPI_YY;GB;GBP;ONS HPI y/y;vivienda;1;%;yy;Office for National Statistics;;;Low;113;regla+ff
+GB_RICS_HOUSE_PRICE_BALANCE;GB;GBP;RICS House Price Balance;vivienda;1;%;nivel;RICS;;;Low;219;regla+ff
+IT_TRADE_BALANCE;IT;EUR;Italian Trade Balance;comercio;1;B;nivel;Istat;;;Low;219;regla+ff
+IT_MANUFACTURING_PMI;IT;EUR;Italian Manufacturing PMI;confianza;1;;nivel;S&P Global;;;Low;220;regla+ff
+IT_SERVICES_PMI;IT;EUR;Italian Services PMI;confianza;1;;nivel;S&P Global;;;Low;220;regla+ff
+IT_INDUSTRIAL_PRODUCTION_MM;IT;EUR;Italian Industrial Production m/m;crecimiento;1;%;mm;Istat;;;Low;219;regla+ff
+IT_PRELIM_GDP_QQ;IT;EUR;Italian Prelim GDP q/q;crecimiento;1;%;qq;Istat;;;Low;72;regla+ff
+IT_RETAIL_SALES_MM;IT;EUR;Italian Retail Sales m/m;crecimiento;1;%;mm;Istat;;;Low;220;regla+ff
+IT_MONTHLY_UNEMPLOYMENT_RATE;IT;EUR;Italian Monthly Unemployment Rate;empleo;-1;%;nivel;Istat;;;Low;185;regla+ff
+IT_QUARTERLY_UNEMPLOYMENT_RATE;IT;EUR;Italian Quarterly Unemployment Rate;empleo;-1;%;nivel;Istat;;;Low;73;regla+ff
+IT_PRELIM_CPI_MM;IT;EUR;Italian Prelim CPI m/m;inflacion;1;%;mm;Istat;;;Low;219;regla+ff
+IT_BANK_HOLIDAY;IT;EUR;Italian Bank Holiday;otro;0;;nivel;;;;Holiday;0;regla+ff
+IT_PARLIAMENTARY_ELECTION;IT;EUR;Italian Parliamentary Election;otro;0;;nivel;Chamber of Deputies;;;High;0;regla+ff
+JP_CURRENT_ACCOUNT;JP;JPY;Current Account;comercio;1;T;nivel;Ministry of Finance;;;Low;219;regla+ff
+JP_TRADE_BALANCE;JP;JPY;Trade Balance;comercio;1;T;nivel;Ministry of Finance;;;Low;219;regla+ff
+JP_BSI_MANUFACTURING_INDEX;JP;JPY;BSI Manufacturing Index;confianza;1;;nivel;Ministry of Finance;;;Medium;73;regla+ff
+JP_CONSUMER_CONFIDENCE;JP;JPY;Consumer Confidence;confianza;1;;nivel;Cabinet Office;;;Low;218;regla+ff
+JP_ECONOMY_WATCHERS_SENTIMENT;JP;JPY;Economy Watchers Sentiment;confianza;1;;nivel;Cabinet Office;;;Low;219;regla+ff
+JP_FINAL_MANUFACTURING_PMI;JP;JPY;Final Manufacturing PMI;confianza;1;;nivel;S&P Global;;;Low;131;regla+ff
+JP_FLASH_MANUFACTURING_PMI;JP;JPY;Flash Manufacturing PMI;confianza;1;;nivel;S&P Global;;;Low;129;regla+ff
+JP_LEADING_INDICATORS;JP;JPY;Leading Indicators;confianza;1;%;nivel;Cabinet Office;;;Low;220;regla+ff
+JP_TANKAN_MANUFACTURING_INDEX;JP;JPY;Tankan Manufacturing Index;confianza;1;;nivel;Bank of Japan;;;Low;73;regla+ff
+JP_TANKAN_NON_MANUFACTURING_INDEX;JP;JPY;Tankan Non-Manufacturing Index;confianza;1;;nivel;Bank of Japan;;;Medium;73;regla+ff
+JP_ALL_INDUSTRIES_ACTIVITY_MM;JP;JPY;All Industries Activity m/m;crecimiento;1;%;mm;METI;;;Low;165;regla+ff
+JP_BANK_LENDING_YY;JP;JPY;Bank Lending y/y;crecimiento;1;%;yy;Bank of Japan;;;Low;102;regla+ff
+JP_CAPITAL_SPENDING_QY;JP;JPY;Capital Spending q/y;crecimiento;1;%;yy;Ministry of Finance;;;Low;73;regla+ff
+JP_CORE_MACHINERY_ORDERS_MM;JP;JPY;Core Machinery Orders m/m;crecimiento;1;%;mm;Cabinet Office;;;Low;219;regla+ff
+JP_FINAL_GDP_QQ;JP;JPY;Final GDP q/q;crecimiento;1;%;qq;Cabinet Office;;;Medium;73;regla+ff
+JP_HOUSEHOLD_SPENDING_YY;JP;JPY;Household Spending y/y;crecimiento;1;%;yy;Statistics Bureau;;;Low;219;regla+ff
+JP_M2_MONEY_STOCK_YY;JP;JPY;M2 Money Stock y/y;crecimiento;1;%;yy;Bank of Japan;;;Low;219;regla+ff
+JP_MONETARY_BASE_YY;JP;JPY;Monetary Base y/y;crecimiento;1;%;yy;Bank of Japan;;;Low;220;regla+ff
+JP_PRELIM_GDP_QQ;JP;JPY;Prelim GDP q/q;crecimiento;1;%;qq;Cabinet Office;;;High;73;regla+ff
+JP_PRELIM_INDUSTRIAL_PRODUCTION_MM;JP;JPY;Prelim Industrial Production m/m;crecimiento;1;%;mm;METI;;;Low;219;regla+ff
+JP_RETAIL_SALES_YY;JP;JPY;Retail Sales y/y;crecimiento;1;%;yy;METI;;;Medium;219;regla+ff
+JP_REVISED_INDUSTRIAL_PRODUCTION_MM;JP;JPY;Revised Industrial Production m/m;crecimiento;1;%;mm;METI;;;Low;219;regla+ff
+JP_TERTIARY_INDUSTRY_ACTIVITY_MM;JP;JPY;Tertiary Industry Activity m/m;crecimiento;1;%;mm;METI;;;Low;219;regla+ff
+JP_UNEMPLOYMENT_RATE;JP;JPY;Unemployment Rate;empleo;-1;%;nivel;Statistics Bureau;;;Low;219;regla+ff
+JP_AVERAGE_CASH_EARNINGS_YY;JP;JPY;Average Cash Earnings y/y;inflacion;1;%;yy;Ministry of Health, Labour and Welfare;;;Low;219;regla+ff
+JP_BOJ_CORE_CPI_YY;JP;JPY;BOJ Core CPI y/y;inflacion;1;%;yy;Bank of Japan;;;Low;112;regla+ff
+JP_FINAL_GDP_PRICE_INDEX_YY;JP;JPY;Final GDP Price Index y/y;inflacion;1;%;yy;Cabinet Office;;;Low;73;regla+ff
+JP_NATIONAL_CORE_CPI_YY;JP;JPY;National Core CPI y/y;inflacion;1;%;yy;Statistics Bureau;;;Low;219;regla+ff
+JP_PPI_YY;JP;JPY;PPI y/y;inflacion;1;%;yy;Bank of Japan;;;Low;219;regla+ff
+JP_PRELIM_GDP_PRICE_INDEX_YY;JP;JPY;Prelim GDP Price Index y/y;inflacion;1;%;yy;Cabinet Office;;;Low;73;regla+ff
+JP_SPPI_YY;JP;JPY;SPPI y/y;inflacion;1;%;yy;Bank of Japan;;;Low;219;regla+ff
+JP_TOKYO_CORE_CPI_YY;JP;JPY;Tokyo Core CPI y/y;inflacion;1;%;yy;Statistics Bureau;;;Medium;219;regla+ff
+JP_BANK_HOLIDAY;JP;JPY;Bank Holiday;otro;0;;nivel;;;;Holiday;0;regla+ff
+JP_BOJ_GOV_KURODA_SPEAKS;JP;JPY;BOJ Gov Kuroda Speaks;otro;0;;nivel;Bank of Japan;;;High;0;regla+ff
+JP_BOJ_GOV_UEDA_SPEAKS;JP;JPY;BOJ Gov Ueda Speaks;otro;0;;nivel;Bank of Japan;;;High;0;regla+ff
+JP_BOJ_OUTLOOK_REPORT;JP;JPY;BOJ Outlook Report;otro;0;;nivel;Bank of Japan;;;High;0;regla+ff
+JP_BOJ_PRESS_CONFERENCE;JP;JPY;BOJ Press Conference;otro;0;;nivel;Bank of Japan;;;High;0;regla+ff
+JP_BOJ_SUMMARY_OF_OPINIONS;JP;JPY;BOJ Summary of Opinions;otro;0;;nivel;Bank of Japan;;;Low;0;regla+ff
+JP_LOWER_HOUSE_ELECTIONS;JP;JPY;Lower House Elections;otro;0;;nivel;Diet;;;High;0;regla+ff
+JP_MONETARY_POLICY_MEETING_MINUTES;JP;JPY;Monetary Policy Meeting Minutes;otro;0;;nivel;Bank of Japan;;;Medium;0;regla+ff
+JP_MONETARY_POLICY_STATEMENT;JP;JPY;Monetary Policy Statement;otro;0;;nivel;Bank of Japan;;;High;0;regla+ff
+JP_UPPER_HOUSE_ELECTIONS;JP;JPY;Upper House Elections;otro;0;;nivel;House of Councillors;;;High;0;regla+ff
+JP_BOJ_POLICY_RATE;JP;JPY;BOJ Policy Rate;politica;1;%;nivel;Bank of Japan;;;Low;70;regla+ff
+JP_HOUSING_STARTS_YY;JP;JPY;Housing Starts y/y;vivienda;1;%;yy;MLIT;;;Low;219;regla+ff
+NZ_CURRENT_ACCOUNT;NZ;NZD;Current Account;comercio;1;B;nivel;Statistics New Zealand;;;High;73;regla+ff
+NZ_OVERSEAS_TRADE_INDEX_QQ;NZ;NZD;Overseas Trade Index q/q;comercio;1;%;qq;Statistics New Zealand;;;Low;73;regla+ff
+NZ_TRADE_BALANCE;NZ;NZD;Trade Balance;comercio;1;M;nivel;Statistics New Zealand;;;Low;219;regla+ff
+NZ_ANZ_BUSINESS_CONFIDENCE;NZ;NZD;ANZ Business Confidence;confianza;1;;nivel;ANZ;;;High;0;regla+ff
+NZ_NZIER_BUSINESS_CONFIDENCE;NZ;NZD;NZIER Business Confidence;confianza;1;;nivel;NZIER;;;High;0;regla+ff
+NZ_CORE_RETAIL_SALES_QQ;NZ;NZD;Core Retail Sales q/q;crecimiento;1;%;qq;Statistics New Zealand;;;Low;56;regla+ff
+NZ_CREDIT_CARD_SPENDING_YY;NZ;NZD;Credit Card Spending y/y;crecimiento;1;%;yy;Reserve Bank of New Zealand;;;Low;0;regla+ff
+NZ_GDP_QQ;NZ;NZD;GDP q/q;crecimiento;1;%;qq;Statistics New Zealand;;;High;73;regla+ff
+NZ_RETAIL_SALES_QQ;NZ;NZD;Retail Sales q/q;crecimiento;1;%;qq;Statistics New Zealand;;;High;73;regla+ff
+NZ_EMPLOYMENT_CHANGE_QQ;NZ;NZD;Employment Change q/q;empleo;1;%;qq;Statistics New Zealand;;;High;73;regla+ff
+NZ_UNEMPLOYMENT_RATE;NZ;NZD;Unemployment Rate;empleo;-1;%;nivel;Statistics New Zealand;;;High;73;regla+ff
+NZ_CPI_QQ;NZ;NZD;CPI q/q;inflacion;1;%;qq;Statistics New Zealand;;;High;73;regla+ff
+NZ_INFLATION_EXPECTATIONS_QQ;NZ;NZD;Inflation Expectations q/q;inflacion;1;%;qq;Reserve Bank of New Zealand;;;High;0;regla+ff
+NZ_LABOR_COST_INDEX_QQ;NZ;NZD;Labor Cost Index q/q;inflacion;1;%;qq;Statistics New Zealand;;;Low;73;regla+ff
+NZ_PPI_INPUT_QQ;NZ;NZD;PPI Input q/q;inflacion;1;%;qq;Statistics New Zealand;;;High;73;regla+ff
+NZ_PPI_OUTPUT_QQ;NZ;NZD;PPI Output q/q;inflacion;1;%;qq;Statistics New Zealand;;;Low;73;regla+ff
+NZ_ANNUAL_BUDGET_RELEASE;NZ;NZD;Annual Budget Release;otro;0;;nivel;Treasury New Zealand;;;High;0;regla+ff
+NZ_BANK_HOLIDAY;NZ;NZD;Bank Holiday;otro;0;;nivel;;;;Holiday;0;regla+ff
+NZ_PARLIAMENTARY_ELECTIONS;NZ;NZD;Parliamentary Elections;otro;0;;nivel;New Zealand Parliament;;;High;0;regla+ff
+NZ_RBNZ_FINANCIAL_STABILITY_REPORT;NZ;NZD;RBNZ Financial Stability Report;otro;0;;nivel;Reserve Bank of New Zealand;;;High;0;regla+ff
+NZ_RBNZ_GOV_ORR_SPEAKS;NZ;NZD;RBNZ Gov Orr Speaks;otro;0;;nivel;Reserve Bank of New Zealand;;;High;0;regla+ff
+NZ_RBNZ_MONETARY_POLICY_STATEMENT;NZ;NZD;RBNZ Monetary Policy Statement;otro;0;;nivel;Reserve Bank of New Zealand;;;Medium;0;regla+ff
+NZ_RBNZ_PRESS_CONFERENCE;NZ;NZD;RBNZ Press Conference;otro;0;;nivel;Reserve Bank of New Zealand;;;High;0;regla+ff
+NZ_RBNZ_RATE_STATEMENT;NZ;NZD;RBNZ Rate Statement;otro;0;%;nivel;Reserve Bank of New Zealand;;;High;0;regla+ff
+NZ_RBNZ_STATEMENT_OF_INTENT;NZ;NZD;RBNZ Statement of Intent;otro;0;;nivel;Reserve Bank of New Zealand;;;Medium;0;regla+ff
+NZ_OFFICIAL_CASH_RATE;NZ;NZD;Official Cash Rate;politica;1;%;nivel;Reserve Bank of New Zealand;;;High;135;regla+ff
+US_CURRENT_ACCOUNT;US;USD;Current Account;comercio;1;B;nivel;Bureau of Economic Analysis;;;Medium;73;regla+ff
+US_GOODS_TRADE_BALANCE;US;USD;Goods Trade Balance;comercio;1;B;nivel;Census Bureau;;;Low;112;regla+ff
+US_TIC_LONG_TERM_PURCHASES;US;USD;TIC Long-Term Purchases;comercio;1;B;nivel;US Department of the Treasury;;;Low;219;regla+ff
+US_TRADE_BALANCE;US;USD;Trade Balance;comercio;1;B;nivel;Bureau of Economic Analysis;;;High;220;regla+ff
+US_CB_CONSUMER_CONFIDENCE;US;USD;CB Consumer Confidence;confianza;1;;nivel;The Conference Board Inc.;;;High;219;regla+ff
+US_CB_LEADING_INDEX_MM;US;USD;CB Leading Index m/m;confianza;1;%;mm;The Conference Board Inc.;;;Low;219;regla+ff
+US_CHICAGO_PMI;US;USD;Chicago PMI;confianza;1;;nivel;ISM-Chicago, Inc;;;Medium;219;regla+ff
+US_EMPIRE_STATE_MANUFACTURING_INDEX;US;USD;Empire State Manufacturing Index;confianza;1;;nivel;Federal Reserve Bank of New York;GACDISA066MSFRBNY;m;Medium;219;regla+ff
+US_FINAL_MANUFACTURING_PMI;US;USD;Final Manufacturing PMI;confianza;1;;nivel;S&P Global;;;Low;154;regla+ff
+US_FINAL_SERVICES_PMI;US;USD;Final Services PMI;confianza;1;;nivel;S&P Global;;;Low;137;regla+ff
+US_FLASH_MANUFACTURING_PMI;US;USD;Flash Manufacturing PMI;confianza;1;;nivel;S&P Global;;;Medium;154;regla+ff
+US_FLASH_SERVICES_PMI;US;USD;Flash Services PMI;confianza;1;;nivel;S&P Global;;;Low;136;regla+ff
+US_ISM_MANUFACTURING_PMI;US;USD;ISM Manufacturing PMI;confianza;1;;nivel;Institute for Supply Management;;;High;220;regla+ff
+US_ISM_SERVICES_PMI;US;USD;ISM Services PMI;confianza;1;;nivel;Institute for Supply Management;;;High;220;regla+ff
+US_NAHB_HOUSING_MARKET_INDEX;US;USD;NAHB Housing Market Index;confianza;1;;nivel;NAHB;;;Low;219;regla+ff
+US_NFIB_SMALL_BUSINESS_INDEX;US;USD;NFIB Small Business Index;confianza;1;;nivel;NFIB;;;Low;179;regla+ff
+US_PHILLY_FED_MANUFACTURING_INDEX;US;USD;Philly Fed Manufacturing Index;confianza;1;;nivel;Federal Reserve Bank of Philadelphia;GACDFSA066MSFRBPHI;m;Medium;219;regla+ff
+US_PRELIM_UOM_CONSUMER_SENTIMENT;US;USD;Prelim UoM Consumer Sentiment;confianza;1;;nivel;University of Michigan;UMCSENT;m;High;219;regla+ff
+US_RCM_TIPP_ECONOMIC_OPTIMISM;US;USD;RCM/TIPP Economic Optimism;confianza;1;;nivel;RealClearMarkets;;;Low;220;regla+ff
+US_REVISED_UOM_CONSUMER_SENTIMENT;US;USD;Revised UoM Consumer Sentiment;confianza;1;;nivel;University of Michigan;UMCSENT;m;Medium;219;regla+ff
+US_RICHMOND_MANUFACTURING_INDEX;US;USD;Richmond Manufacturing Index;confianza;1;;nivel;Federal Reserve Bank of Richmond;;;Low;219;regla+ff
+US_ADVANCE_GDP_QQ;US;USD;Advance GDP q/q;crecimiento;1;%;qq_saar;Bureau of Economic Analysis;A191RL1Q225SBEA;m;High;73;regla+ff
+US_BUSINESS_INVENTORIES_MM;US;USD;Business Inventories m/m;crecimiento;0;%;mm;Census Bureau;;;Low;219;regla+ff
+US_CAPACITY_UTILIZATION_RATE;US;USD;Capacity Utilization Rate;crecimiento;1;%;nivel;Federal Reserve;;;Medium;219;regla+ff
+US_CONSUMER_CREDIT_MM;US;USD;Consumer Credit m/m;crecimiento;1;B;mm;Federal Reserve;;;Low;220;regla+ff
+US_CORE_DURABLE_GOODS_ORDERS_MM;US;USD;Core Durable Goods Orders m/m;crecimiento;1;%;mm;Census Bureau;;;High;219;regla+ff
+US_CORE_RETAIL_SALES_MM;US;USD;Core Retail Sales m/m;crecimiento;1;%;mm;Census Bureau;RSXFS;mm;High;219;regla+ff
+US_DURABLE_GOODS_ORDERS_MM;US;USD;Durable Goods Orders m/m;crecimiento;1;%;mm;Census Bureau;DGORDER;mm;Medium;219;regla+ff
+US_FACTORY_ORDERS_MM;US;USD;Factory Orders m/m;crecimiento;1;%;mm;Census Bureau;;;Medium;220;regla+ff
+US_FINAL_GDP_QQ;US;USD;Final GDP q/q;crecimiento;1;%;qq_saar;Bureau of Economic Analysis;A191RL1Q225SBEA;m;Medium;73;regla+ff
+US_FINAL_WHOLESALE_INVENTORIES_MM;US;USD;Final Wholesale Inventories m/m;crecimiento;0;%;mm;Census Bureau;;;Low;219;regla+ff
+US_INDUSTRIAL_PRODUCTION_MM;US;USD;Industrial Production m/m;crecimiento;1;%;mm;Federal Reserve;INDPRO;mm;Medium;219;regla+ff
+US_PERSONAL_INCOME_MM;US;USD;Personal Income m/m;crecimiento;1;%;mm;Bureau of Economic Analysis;;;Low;219;regla+ff
+US_PERSONAL_SPENDING_MM;US;USD;Personal Spending m/m;crecimiento;1;%;mm;Bureau of Economic Analysis;;;Medium;219;regla+ff
+US_PRELIM_GDP_QQ;US;USD;Prelim GDP q/q;crecimiento;1;%;qq_saar;Bureau of Economic Analysis;A191RL1Q225SBEA;m;High;72;regla+ff
+US_PRELIM_NONFARM_PRODUCTIVITY_QQ;US;USD;Prelim Nonfarm Productivity q/q;crecimiento;1;%;qq;Bureau of Labor Statistics;;;Medium;72;revisar: FF dice menor=bueno
+US_PRELIM_WHOLESALE_INVENTORIES_MM;US;USD;Prelim Wholesale Inventories m/m;crecimiento;0;%;mm;Census Bureau;;;Low;101;regla+ff
+US_RETAIL_SALES_MM;US;USD;Retail Sales m/m;crecimiento;1;%;mm;Census Bureau;RSAFS;mm;High;219;regla+ff
+US_REVISED_NONFARM_PRODUCTIVITY_QQ;US;USD;Revised Nonfarm Productivity q/q;crecimiento;1;%;qq;Bureau of Labor Statistics;;;Medium;73;revisar: FF dice menor=bueno
+US_TOTAL_VEHICLE_SALES;US;USD;Total Vehicle Sales;crecimiento;1;M;nivel;Autodata Corp.;;;Low;148;regla+ff
+US_WARDS_TOTAL_VEHICLE_SALES;US;USD;Wards Total Vehicle Sales;crecimiento;1;M;nivel;Wards Auto;;;Low;112;regla+ff
+US_ADP_NON_FARM_EMPLOYMENT_CHANGE;US;USD;ADP Non-Farm Employment Change;empleo;1;K;cambio;Automatic Data Processing, Inc.;;;High;218;regla+ff
+US_ADP_WEEKLY_EMPLOYMENT_CHANGE;US;USD;ADP Weekly Employment Change;empleo;1;K;cambio;ADP Research Institute;;;;0;regla+ff
+US_JOLTS_JOB_OPENINGS;US;USD;JOLTS Job Openings;empleo;1;M;nivel;Bureau of Labor Statistics;JTSJOL;m;Low;155;regla+ff
+US_NON_FARM_EMPLOYMENT_CHANGE;US;USD;Non-Farm Employment Change;empleo;1;K;cambio;Bureau of Labor Statistics;PAYEMS;m;High;220;regla+ff
+US_UNEMPLOYMENT_CLAIMS;US;USD;Unemployment Claims;empleo;-1;K;cambio;Department of Labor;ICSA;rc;High;953;regla+ff
+US_UNEMPLOYMENT_RATE;US;USD;Unemployment Rate;empleo;-1;%;nivel;Bureau of Labor Statistics;UNRATE;m;High;220;regla+ff
+US_ADVANCE_GDP_PRICE_INDEX_QQ;US;USD;Advance GDP Price Index q/q;inflacion;1;%;qq;Bureau of Economic Analysis;;;Medium;73;regla+ff
+US_AVERAGE_HOURLY_EARNINGS_MM;US;USD;Average Hourly Earnings m/m;inflacion;1;%;mm;Bureau of Labor Statistics;CES0500000003;mm;High;220;regla+ff
+US_CORE_CPI_MM;US;USD;Core CPI m/m;inflacion;1;%;mm;Bureau of Labor Statistics;CPILFESL;mm;High;219;regla+ff
+US_CORE_CPI_YY;US;USD;Core CPI y/y;inflacion;1;%;yy;Bureau of Labor Statistics;;;;0;regla+ff
+US_CORE_PCE_PRICE_INDEX_MM;US;USD;Core PCE Price Index m/m;inflacion;1;%;mm;Bureau of Economic Analysis;PCEPILFE;mm;Medium;219;regla+ff
+US_CORE_PCE_PRICE_INDEX_YY;US;USD;Core PCE Price Index y/y;inflacion;1;%;yy;Bureau of Economic Analysis;;;;0;regla+ff
+US_CORE_PPI_MM;US;USD;Core PPI m/m;inflacion;1;%;mm;Bureau of Labor Statistics;PPICOR;mm;Medium;219;regla+ff
+US_CPI_MM;US;USD;CPI m/m;inflacion;1;%;mm;Bureau of Labor Statistics;CPIAUCSL;mm;High;219;regla+ff
+US_CPI_YY;US;USD;CPI y/y;inflacion;1;%;yy;Bureau of Labor Statistics;;;High;219;regla+ff
+US_EMPLOYMENT_COST_INDEX_QQ;US;USD;Employment Cost Index q/q;inflacion;1;%;qq;Bureau of Labor Statistics;;;Medium;73;regla+ff
+US_FINAL_GDP_PRICE_INDEX_QQ;US;USD;Final GDP Price Index q/q;inflacion;1;%;qq;Bureau of Economic Analysis;;;Low;73;regla+ff
+US_IMPORT_PRICES_MM;US;USD;Import Prices m/m;inflacion;1;%;mm;Bureau of Labor Statistics;;;Medium;219;regla+ff
+US_ISM_MANUFACTURING_PRICES;US;USD;ISM Manufacturing Prices;inflacion;1;;nivel;Institute for Supply Management;;;Low;220;regla+ff
+US_ISM_SERVICES_PRICES;US;USD;ISM Services Prices;inflacion;1;;nivel;Institute for Supply Management;;;;0;regla+ff
+US_PCE_PRICE_INDEX_MM;US;USD;PCE Price Index m/m;inflacion;1;%;mm;Bureau of Economic Analysis;PCEPI;mm;;0;regla+ff
+US_PCE_PRICE_INDEX_YY;US;USD;PCE Price Index y/y;inflacion;1;%;yy;Bureau of Economic Analysis;;;;0;regla+ff
+US_PPI_MM;US;USD;PPI m/m;inflacion;1;%;mm;Bureau of Labor Statistics;PPIFIS;mm;High;219;regla+ff
+US_PRELIM_GDP_PRICE_INDEX_QQ;US;USD;Prelim GDP Price Index q/q;inflacion;1;%;qq;Bureau of Economic Analysis;;;Low;72;regla+ff
+US_PRELIM_UNIT_LABOR_COSTS_QQ;US;USD;Prelim Unit Labor Costs q/q;inflacion;1;%;qq;Bureau of Labor Statistics;;;Medium;72;regla+ff
+US_PRELIM_UOM_INFLATION_EXPECTATIONS;US;USD;Prelim UoM Inflation Expectations;inflacion;1;%;nivel;University of Michigan;;;Low;0;regla+ff
+US_REVISED_UNIT_LABOR_COSTS_QQ;US;USD;Revised Unit Labor Costs q/q;inflacion;1;%;qq;Bureau of Labor Statistics;;;Low;73;regla+ff
+US_10_Y_BOND_AUCTION;US;USD;10-y Bond Auction;otro;0;;nivel;Treasury Direct;;;Medium;0;regla+ff
+US_30_Y_BOND_AUCTION;US;USD;30-y Bond Auction;otro;0;;nivel;Treasury Direct;;;Low;0;regla+ff
+US_API_WEEKLY_STATISTICAL_BULLETIN;US;USD;API Weekly Statistical Bulletin;otro;0;;nivel;API;;;Low;0;regla+ff
+US_BANK_HOLIDAY;US;USD;Bank Holiday;otro;0;;nivel;;;;Holiday;0;regla+ff
+US_CONGRESSIONAL_ELECTIONS;US;USD;Congressional Elections;otro;0;;nivel;;;;High;0;regla+ff
+US_CRUDE_OIL_INVENTORIES;US;USD;Crude Oil Inventories;otro;0;M;nivel;Energy Information Administration;;;Medium;952;regla+ff
+US_FEDERAL_BUDGET_BALANCE;US;USD;Federal Budget Balance;otro;0;B;nivel;US Department of the Treasury;;;Low;219;regla+ff
+US_FED_ANNOUNCEMENT;US;USD;Fed Announcement;otro;0;;nivel;Federal Reserve;;;High;0;regla+ff
+US_FED_CHAIR_POWELL_SPEAKS;US;USD;Fed Chair Powell Speaks;otro;0;;nivel;Federal Reserve;;;High;0;regla+ff
+US_FED_CHAIR_POWELL_TESTIFIES;US;USD;Fed Chair Powell Testifies;otro;0;;nivel;Federal Reserve;;;High;0;regla+ff
+US_FOMC_ECONOMIC_PROJECTIONS;US;USD;FOMC Economic Projections;otro;0;;nivel;Federal Reserve;;;High;0;regla+ff
+US_FOMC_MEETING_MINUTES;US;USD;FOMC Meeting Minutes;otro;0;;nivel;Federal Reserve;;;High;0;regla+ff
+US_FOMC_MEMBER_BARKIN_SPEAKS;US;USD;FOMC Member Barkin Speaks;otro;0;;nivel;Federal Reserve Bank of Richmond;;;Low;0;regla+ff
+US_FOMC_MEMBER_BOSTIC_SPEAKS;US;USD;FOMC Member Bostic Speaks;otro;0;;nivel;Federal Reserve Bank of Atlanta;;;Low;0;regla+ff
+US_FOMC_MEMBER_BRAINARD_SPEAKS;US;USD;FOMC Member Brainard Speaks;otro;0;;nivel;Federal Reserve;;;Medium;0;regla+ff
+US_FOMC_MEMBER_BULLARD_SPEAKS;US;USD;FOMC Member Bullard Speaks;otro;0;;nivel;Federal Reserve Bank of St. Louis;;;Medium;0;regla+ff
+US_FOMC_MEMBER_COLLINS_SPEAKS;US;USD;FOMC Member Collins Speaks;otro;0;;nivel;Federal Reserve;;;Low;0;regla+ff
+US_FOMC_MEMBER_DALY_SPEAKS;US;USD;FOMC Member Daly Speaks;otro;0;;nivel;Federal Reserve Bank of San Francisco;;;Low;0;regla+ff
+US_FOMC_MEMBER_GEORGE_SPEAKS;US;USD;FOMC Member George Speaks;otro;0;;nivel;Federal Reserve Bank of Kansas City;;;Medium;0;regla+ff
+US_FOMC_MEMBER_GOOLSBEE_SPEAKS;US;USD;FOMC Member Goolsbee Speaks;otro;0;;nivel;Federal Reserve Bank of Chicago;;;Low;0;regla+ff
+US_FOMC_MEMBER_HARKER_SPEAKS;US;USD;FOMC Member Harker Speaks;otro;0;;nivel;Federal Reserve Bank of Philadelphia;;;Medium;0;regla+ff
+US_FOMC_MEMBER_KUGLER_SPEAKS;US;USD;FOMC Member Kugler Speaks;otro;0;;nivel;Federal Reserve;;;Low;0;regla+ff
+US_FOMC_MEMBER_MESTER_SPEAKS;US;USD;FOMC Member Mester Speaks;otro;0;;nivel;Federal Reserve Bank of Cleveland;;;Medium;0;regla+ff
+US_FOMC_MEMBER_WALLER_SPEAKS;US;USD;FOMC Member Waller Speaks;otro;0;;nivel;Federal Reserve;;;Medium;0;regla+ff
+US_FOMC_MEMBER_WILLIAMS_SPEAKS;US;USD;FOMC Member Williams Speaks;otro;0;;nivel;Federal Reserve Bank of New York;;;Low;0;regla+ff
+US_FOMC_PRESS_CONFERENCE;US;USD;FOMC Press Conference;otro;0;;nivel;Federal Reserve;;;High;0;regla+ff
+US_FOMC_STATEMENT;US;USD;FOMC Statement;otro;0;;nivel;Federal Reserve;;;High;0;regla+ff
+US_NATURAL_GAS_STORAGE;US;USD;Natural Gas Storage;otro;0;B;nivel;Energy Information Administration;;;Low;952;regla+ff
+US_PRESIDENTIAL_ELECTION;US;USD;Presidential Election;otro;0;;nivel;White House;;;High;0;regla+ff
+US_PRESIDENT_BIDEN_SPEAKS;US;USD;President Biden Speaks;otro;0;;nivel;White House;;;Low;0;regla+ff
+US_PRESIDENT_TRUMP_SPEAKS;US;USD;President Trump Speaks;otro;0;;nivel;White House;;;High;0;regla+ff
+US_TREASURY_CURRENCY_REPORT;US;USD;Treasury Currency Report;otro;0;;nivel;US Department of the Treasury;;;Medium;0;regla+ff
+US_TREASURY_SEC_YELLEN_SPEAKS;US;USD;Treasury Sec Yellen Speaks;otro;0;;nivel;US Department of the Treasury;;;Medium;0;regla+ff
+US_FEDERAL_FUNDS_RATE;US;USD;Federal Funds Rate;politica;1;%;nivel;Federal Reserve;;;High;145;regla+ff
+US_BUILDING_PERMITS;US;USD;Building Permits;vivienda;1;M;nivel;Census Bureau;PERMIT;m;High;219;regla+ff
+US_CONSTRUCTION_SPENDING_MM;US;USD;Construction Spending m/m;vivienda;1;%;mm;Census Bureau;;;Low;220;regla+ff
+US_EXISTING_HOME_SALES;US;USD;Existing Home Sales;vivienda;1;M;nivel;National Association of Realtors;EXHOSLUSM495S;m;High;219;regla+ff
+US_HOUSING_STARTS;US;USD;Housing Starts;vivienda;1;M;nivel;Census Bureau;HOUST;m;Medium;219;regla+ff
+US_HPI_MM;US;USD;HPI m/m;vivienda;1;%;mm;FHFA;;;Low;205;regla+ff
+US_NEW_HOME_SALES;US;USD;New Home Sales;vivienda;1;K;nivel;Census Bureau;HSN1F;m;High;219;regla+ff
+US_PENDING_HOME_SALES_MM;US;USD;Pending Home Sales m/m;vivienda;1;%;mm;National Association of Realtors;;;High;220;regla+ff
+US_SANDP_CS_COMPOSITE_20_HPI_YY;US;USD;S&P/CS Composite-20 HPI y/y;vivienda;1;%;yy;Standard & Poor's;;;Low;219;regla+ff
