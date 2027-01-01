@@ -795,3 +795,6 @@
 {"hid":"FX2_fx_brain","run":"2026-12-31T12:11:18+00:00","cfg":"NOCOT_s1t15","sr":-0.015609790021733001,"T":6737}
 {"hid":"FX2_fx_brain","run":"2026-12-31T12:11:18+00:00","cfg":"NOCOT_s1t2","sr":-0.014921976083661444,"T":6737}
 {"hid":"FX2_fx_brain","run":"2026-12-31T12:11:18+00:00","cfg":"NOCOT_time","sr":-0.012165626790736031,"T":6737}
+{"hid": "_desk_factor", "run": "2027-01-01T15:07:30+00:00", "n": 12, "note": "Alphalens, 4 factors x 3 horizons, 25 ETFs"}
+{"hid": "_desk_alloc", "run": "2027-01-01T15:09:07+00:00", "n": 5, "note": "6 allocation methods vs 1/N, 14 ETFs monthly"}
+{"hid": "_desk_vol", "run": "2027-01-01T15:10:44+00:00", "n": 8, "note": "arch GARCH/GJR/EGARCH-t vs HAR, HAR+VIX; SPY 5d/22d"}
