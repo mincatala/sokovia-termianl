@@ -1,0 +1,105 @@
+SOKOVIA DATOS · qué hay en esta carpeta
+=======================================
+
+Esta carpeta es una COPIA para abrir en Excel de la base de datos de Sokovia. Los datos de verdad están en
+C:\Users\Pau\.terminal-geomacro\db\ (grabaciones del motor en db\raw y tablas en db\tablas\*.parquet).
+La mantiene sola el programa tools\autorun\daily.py con dos tareas de Windows:
+  · «Sokovia Diario»  a las 07:00: lo rehace todo (históricos, tablas, calidad, este espejo).
+  · «Sokovia Estado» cada hora: lo ligero (Polymarket, Yahoo, GEX, Tesoro, calendario y sorpresas) y ESTADO.html.
+Las carpetas 1 a 9 y los ficheros LEEME.txt, CATALOGO.csv, MANIFEST.csv y ESTADO.html los escribe el programa.
+Si se borran, se vuelven a crear. TUS cosas (Models\, zips, notebooks, PDFs, páginas propias) NO se tocan nunca.
+
+Empieza por aquí
+----------------
+  ESTADO.html     si el motor está grabando, qué se actualizó, huecos y errores de calidad, pasadas de Tradier.
+  CATALOGO.csv    una fila por CSV: qué es, país, clase, fuente, frecuencia, filas, columnas, desde, hasta, último tk.
+  MANIFEST.csv    ruta, tamaño, huella sha256 y filas de cada CSV (para comprobar que nada se ha corrompido).
+
+Carpetas
+--------
+  1 Historico\                Descargas históricas largas (FRED, Yahoo, CFTC desde 1986, EIA, GEX desde 2011,
+                              Binance, Hyperliquid, Coin Metrics, stablecoins, ETF). Un CSV por fuente. Cada día.
+  2 Grabacion diaria\<tipo>\  Lo que grabó el motor, un CSV por día. Desde el 1 ene 2027 solo los tipos que ya eran
+                              tablas: ctx (Hyperliquid por mercado, cada 5 min), hluniv (todo Hyperliquid, cada hora)
+                              y cflow (liquidaciones). Los demás tipos eran una celda con un JSON entero, ilegible:
+                              lo antiguo se queda, pero ya no crece; su contenido legible está en las carpetas 3-8.
+  3 Macro por pais\<PAÍS>\    Un país por carpeta (US, EA, DE, FR, IT, ES, GB, JP, CA, AU, NZ, CH, NO, SE, CN…):
+                              calendario, sorpresas, indice_sorpresas, forecasts, series_oficiales y vintages (BLS, BEA,
+                              BCE, Eurostat), banco_central (tipo oficial, 3/6/12 meses, 2 años y forwards), macro_obs y
+                              macro_series (las 207 series del panel macro del terminal). US\banco_central\ además:
+                              dot plot de la Fed y futuros de fed funds. _diccionario\indicadores.csv traduce cada
+                              título de ForexFactory a un indicador, país, grupo y dirección.
+  4 Forecasts y sorpresas\    Todo junto, todos los países: calendario_todos, sorpresas_todas, indice_sorpresas,
+                              forecasts_todos (Sokovia, consenso, futuros de fed funds, forwards G10, nowcasts),
+                              nowcasts (GDPNow, NY Fed, puente Sokovia), modelos_sokovia. En Sokovia\: la previsión de
+                              cada modelo, su ruta fuera de muestra (fchist_oos), el valor congelado antes de cada dato
+                              (fclog) y el régimen.
+  5 Mercados\<clase>\         Renta variable · Bonos y tipos · FX · Materias primas · Cripto · Volatilidad: cierres
+                              diarios de Yahoo, cotizaciones cada 15 min, mensuales largos, Hyperliquid, Tesoro
+                              (liquidez, subastas). clasificacion_simbolos.csv dice la clase y el país de cada símbolo.
+  6 Opciones\Tradier\         Fotos propias de la cadena de opciones (ver «Tradier» abajo): resumen_diario,
+                              superficie_iv, flow, gex_strike y cadenas\<SUBYACENTE>\<día>.csv (últimas 20 sesiones).
+              Escaner\        El escáner de flujo inusual del motor (flags, confirmaciones con el OI nuevo, resumen).
+  7 Posicionamiento y flujos\ CFTC (futuros financieros), ETF de cripto, GEX (resumen y por strike), ETFs apalancados,
+                              stablecoins y on-chain, liquidaciones por minuto.
+  8 Prediccion\               Polymarket: precio (probabilidad), volumen y liquidez cada 15 min, y la ficha de cada mercado.
+  9 Calidad\                  huecos.csv: ratos sin grabar de cada tipo y la causa probable (motor_apagado si no grabó
+                              nada, fuente_caida si los demás sí, sin_cambios en los tipos que solo se graban al cambiar).
+                              controles.csv: por tabla, duplicados, tk vacío o en el futuro, filas frente a ayer (una
+                              tabla que encoge es un error) y si está al día; y la búsqueda de claves (debe decir OK).
+
+Formato
+-------
+  · Separador «;» y coma decimal, UTF-8: se abren con doble clic en Excel en español.
+  · Horas: «hora_madrid» (o <columna>_madrid) es la hora de Madrid como texto AAAA-MM-DD HH:MM, para leer.
+    «tk_utc» (o <columna>_utc) es la misma hora en UTC con milisegundos: es la que cuenta para backtests.
+  · Excel no abre más de 1.048.576 filas: una tabla más grande sale en un CSV por año (<nombre>_<AAAA>.csv). flow y
+    gex_strike de Tradier solo llevan las últimas 20 sesiones. Lo completo siempre está en el Parquet.
+  · Si tienes un CSV abierto en Excel cuando toca actualizarlo, la versión nueva se guarda como <nombre>_nuevo.csv y
+    ESTADO.html lo dice. Cierra el Excel: en la pasada siguiente se pone en su sitio y el _nuevo desaparece.
+  · No edites estos CSV: se sobrescriben. Copia el que quieras a tu carpeta para trabajar con él.
+
+Point-in-time (lo importante para backtests)
+--------------------------------------------
+  · tk = el momento (UTC) en que el motor SUPO ese valor por primera vez. Las tablas son registros de cambios: hay una
+    fila nueva solo cuando un valor cambia, así que una revisión aparece como otra fila con un tk posterior y nada se
+    pierde. Para saber qué se sabía el día D, quédate con las filas de tk <= D y, por clave, la última.
+  · Calendario y sorpresas: tk_consenso es la primera vez que se vio el consenso, siempre antes de tk_actual (el dato).
+    La sorpresa = dato (primera publicación) − consenso previo; su σ sale solo de las 60 sorpresas anteriores del
+    mismo indicador (mínimo 12; si no, sigma_ok = 0 y no entra en el índice).
+  · El histórico de consenso 2007 - 7 abr 2025 es una copia pública del calendario de ForexFactory: no tiene la hora a
+    la que se capturó, así que tk = hora de publicación (tk_aprox = 1).
+  · HUECO DE CONSENSO: del 8 abr 2025 al 23 dic 2026 no hay consenso guardado. Está vacío a propósito: no se inventa.
+    El consenso en vivo se graba desde el 23 dic 2026.
+  · Filas con tk vacío (p. ej. la ruta fuera de muestra con datos revisados) no son point-in-time: no las uses para
+    decidir qué se sabía en una fecha. Un tk en el futuro marcado tk_aprox = 1 es el final del día: más tarde que la
+    verdad, nunca antes.
+  · Los datos revisados de FRED/ALFRED y los primeros datos están separados (vintages, es_primer_dato).
+
+Tradier (opciones): qué da y qué no
+-----------------------------------
+  Sí: la cadena ACTUAL completa de cada subyacente con bid/ask, último, volumen, open interest y greeks + IV (ORATS),
+  y velas diarias e intradía de los contratos que siguen vivos.
+  No: ningún histórico de contratos vencidos, ni histórico de IV, greeks u open interest, ni el lado real de cada
+  operación (agresor). Por eso el programa guarda sus propias fotos de la cadena: el histórico empieza el 1 ene 2027
+  y crece cada sesión (cierre 15:00 y 16:00 ET; a las 08:45 ET una foto para el OI nuevo, que Tradier publica del día
+  anterior). El «flow» sale de volumen frente a OI y del último precio frente a bid/ask en la foto: es una estimación.
+  El backfill de contratos vivos de SPY y QQQ solo tiene contratos que no han vencido (sesgo de supervivencia,
+  columna solo_vivos). Comparte el límite de Tradier con el escáner del motor (máx. 30 + 60 peticiones/minuto).
+
+Usarlo en Python
+----------------
+  Mejor leer el Parquet que los CSV (es lo completo y con los tipos correctos):
+
+    import duckdb
+    db = r"C:\Users\Pau\.terminal-geomacro\db\tablas"
+    con = duckdb.connect()
+    sql = rf"SELECT pais, fecha, grupo, indice FROM '{db}\macro_pais\_global\indice_sorpresas.parquet' WHERE grupo = 'total'"
+    print(con.sql(sql).df().tail())
+
+  Cualquier tabla: '{db}\<nombre>.parquet' (los nombres están en la columna «nombre» de CATALOGO.csv; las
+  partes por clase o país en db\tablas\_partes\ y las de macro por país en db\tablas\macro_pais\<PAÍS>\).
+  Desde la carpeta research del repo: python -m sokoresearch sql "SELECT ..." o python -m sokoresearch datos
+  (rehace a mano las tablas, la calidad y este espejo).
+
+Not investment advice.
