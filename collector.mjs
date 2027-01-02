@@ -2086,24 +2086,28 @@ function startSwu() {
    Source, first that works: Alpaca (Pau's keys), Tradier (his token), Cboe's free 15-min delayed chain (no key).
    Replaces the stock scanner. Pau's own Tradier brokerage token (Sources › tradierKey, saved only in config.json on this PC)
    is the only key that calls Tradier; the page shares the result as live/opt, so other readers never call Tradier themselves.
-   Gentle on the API (Pau: a ban is a real risk): one request at a time, ≥ OPT_GAP ms apart (≤ 60/min against Tradier's 120),
+   Gentle on the API (Pau: a ban is a real risk): one request at a time, ≥ OPT_GAP_T ms apart for Tradier (≤ 80/min against its 120),
    backs off on X-Ratelimit-Available and 429, stops on 401/403. Two scans per US weekday: ~14:00 New York (partial volume,
    PC on in the afternoon in Madrid) and after 16:15 (final volume), plus at most one manual scan every 30 min.
    Per stock (top optN by dollar volume of the Nasdaq universe + optExtra): expirations 30-400 days (≤ OPT_EXP, monthlies
-   first), chain with greeks (ORATS through Tradier). A contract is flagged when it is far out of the money (≥ 7 % away and
+   first) plus ≤ OPT_LTX LEAPS up to 800 days, chain with greeks (ORATS through Tradier). A contract is flagged when it is far out of the money (≥ 7 % away and
    |delta| ≤ 0.25), traded ≥ 200 contracts and ≥ US$50k premium, and its volume is at least its open interest (Tradier's OI is
    the prior day's, so volume above it is new positioning or churn). Side from the last trade against bid/ask (last trade only:
    a hint, not the aggressor of every print). The next scan on a later session checks the open interest of yesterday's flags
    (≥ 50 % of the volume added = opened, ≤ 10 % = closed or day trade). History in ~/.terminal-geomacro/opt/days/<day>.json;
    REC_T 'opt' records every flag point in time for the research gate. Descriptive: no options-flow signal has passed it. */
 const OPT_GAP = 1000, OPT_DTE0 = 30, OPT_DTE1 = 400, OPT_EXP = 7, OPT_N = 250;
+// v70 structural read (Pau, House of Arbitrage «Open Interest & Volume Analysis» + «Volatility Discovery»): the long-dated chain
+// (≥ OPT_LT0 days) says how money is positioned, not only what traded today. Up to OPT_LTX more expiries past OPT_DTE1 (LEAPS,
+// ≤ OPT_LT1 days) are read too. Tradier at OPT_GAP_T (≤ 80 a minute; research tradier_cap keeps ≤ 30, Tradier allows 120).
+const OPT_LT0 = 90, OPT_LT1 = 800, OPT_LTX = 3, OPT_GAP_T = 750;
 const OPT_FALLBACK = 'AAPL MSFT NVDA AMZN GOOGL META TSLA AVGO AMD NFLX JPM BAC WFC GS MS C XOM CVX COP OXY SLB LLY UNH JNJ PFE MRK ABBV BMY GILD AMGN MRNA BA LMT RTX NOC GD CAT DE GE HON UPS FDX DIS NKE SBUX MCD WMT COST TGT HD LOW INTC MU QCOM ARM AMAT LRCX TSM ASML PLTR COIN MSTR SNOW CRM ORCL ADBE NOW SHOP UBER ABNB PYPL SQ SOFI RIVN F GM BABA PDD NIO SMCI DELL HPQ IBM CSCO T VZ KO PEP PM MO CVS WBA X CLF FCX NEM AAL DAL UAL CCL'.split(' ');
 const OPT = { dir: path.join(DIR, 'opt'), busy: false, at: 0, d: null, last: 0, used: 0, pause: 0, calls: 0, err: null };
 const optArr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
 async function tradier(p, body) {
   if (!CFG.tradierKey) throw new Error('no Tradier token');
   for (let a = 0; a < 4; a++) {
-    const w = Math.max(OPT.last + OPT_GAP - Date.now(), OPT.pause - Date.now(), 0); if (w) await sleep(w);
+    const w = Math.max(OPT.last + OPT_GAP_T - Date.now(), OPT.pause - Date.now(), 0); if (w) await sleep(w);
     OPT.last = Date.now(); OPT.calls++;
     let r;
     try { r = await nfetch('https://api.tradier.com/' + (p.startsWith('beta/') ? '' : 'v1/') + p, { method: body ? 'POST' : 'GET', body, headers: { Authorization: 'Bearer ' + CFG.tradierKey, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) }, signal: AbortSignal.timeout(20000) }); }
@@ -2144,7 +2148,7 @@ async function alpaca(u) {
   throw new Error('Alpaca kept refusing (429/5xx)');
 }
 async function optAlpaca(sym, asof) {
-  const d0 = new Date(Date.parse(asof + 'T00:00:00Z') + OPT_DTE0 * 864e5).toISOString().slice(0, 10), d1 = new Date(Date.parse(asof + 'T00:00:00Z') + OPT_DTE1 * 864e5).toISOString().slice(0, 10);
+  const d0 = new Date(Date.parse(asof + 'T00:00:00Z') + OPT_DTE0 * 864e5).toISOString().slice(0, 10), d1 = new Date(Date.parse(asof + 'T00:00:00Z') + OPT_LT1 * 864e5).toISOString().slice(0, 10);
   const C = new Map(); let tok = null, n = 0;
   do {
     const j = await alpaca(`${alpTrade()}/v2/options/contracts?underlying_symbols=${encodeURIComponent(sym)}&expiration_date_gte=${d0}&expiration_date_lte=${d1}&status=active&limit=10000${tok ? '&page_token=' + encodeURIComponent(tok) : ''}`);
@@ -2182,10 +2186,14 @@ async function optCboe(sym) {
 const optThirdFri = (d) => { const x = new Date(d + 'T12:00:00Z'), w = x.getUTCDay(), day = x.getUTCDate(); return w === 5 && day >= 15 && day <= 21; };
 function optPickExp(dates, today) {
   const t0 = Date.parse(today + 'T00:00:00Z');
-  const L = dates.map((d) => ({ d, dte: Math.round((Date.parse(d + 'T00:00:00Z') - t0) / 864e5) })).filter((x) => x.dte >= OPT_DTE0 && x.dte <= OPT_DTE1);
-  if (L.length <= OPT_EXP) return L;
-  const m = L.filter((x) => optThirdFri(x.d)), o = L.filter((x) => !optThirdFri(x.d));
-  return [...m, ...o].slice(0, OPT_EXP).sort((a, b) => a.dte - b.dte);
+  const A = dates.map((d) => ({ d, dte: Math.round((Date.parse(d + 'T00:00:00Z') - t0) / 864e5) }));
+  const L = A.filter((x) => x.dte >= OPT_DTE0 && x.dte <= OPT_DTE1);
+  // long-dated beyond OPT_DTE1: January LEAPS first (third Friday), then the furthest, at most OPT_LTX
+  const X = A.filter((x) => x.dte > OPT_DTE1 && x.dte <= OPT_LT1), xj = X.filter((x) => optThirdFri(x.d) && x.d.slice(5, 7) === '01'), xo = X.filter((x) => !xj.includes(x)).reverse();
+  const lx = [...xj, ...xo].slice(0, OPT_LTX);
+  let P = L;
+  if (L.length > OPT_EXP) { const m = L.filter((x) => optThirdFri(x.d)), o = L.filter((x) => !optThirdFri(x.d)); P = [...m, ...o].slice(0, OPT_EXP); }
+  return [...P, ...lx].sort((a, b) => a.dte - b.dte);
 }
 const med = (a) => { const s = a.filter((x) => x > 0).sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
 function optDays() { try { return fs.readdirSync(path.join(OPT.dir, 'days')).filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f)).sort(); } catch { return []; } }
@@ -2209,9 +2217,109 @@ async function optEarn() {
   }
   if (ok) { OPT.eDay = today; OPT.eTo = last; }
 }
+// ---- structural read of the long-dated chain (≥ OPT_LT0 days) ----
+// Per stock: delta-weighted open interest of out-of-the-money calls vs puts (who holds upside vs downside exposure), the far
+// upside tail (calls ≥ 25 % OTM vs puts ≥ 25 % OTM), the 25-delta risk reversal (call IV − put IV; Xing, Zhang & Zhao 2010:
+// steep put skew precedes weak returns), the call − put IV spread at the same strikes near the money (Cremers & Weinbaum 2010),
+// and how far-call open interest grew against puts over the last 5 / 20 scanned sessions (same expiries only).
+function optLtAdd(LT, sk, atm, x, o, call, K, S0, oi, dl, mny) {
+  const iv = o.greeks?.mid_iv != null ? +o.greeks.mid_iv : null;
+  if (dl != null && iv > 0 && iv < 5) (call ? sk.c : sk.p).push([Math.abs(dl), iv]);
+  if (iv > 0 && iv < 5 && K >= 0.9 * S0 && K <= 1.1 * S0) { const a = atm.get(K) || {}; a[call ? 'c' : 'p'] = iv; a[call ? 'oc' : 'op'] = oi; atm.set(K, a); }
+  if (!(mny > 0) || !oi) return;
+  const E = LT.e[x.d] || (LT.e[x.d] = [0, 0]), dn = oi * Math.abs(dl ?? (mny > 0.25 ? 0.1 : 0.3)) * 100 * S0;
+  if (call) { LT.coi += oi; LT.cdn += dn; E[0] += oi; if (mny >= 0.25) LT.up += oi; if (mny >= 0.1) LT.kc.push({ k: K, e: x.d, oi, dl: dl == null ? null : Math.round(dl * 100) / 100, m: Math.round(mny * 1000) / 10 }); }
+  else { LT.poi += oi; LT.pdn += dn; E[1] += oi; if (mny >= 0.25) LT.dn += oi; if (mny >= 0.1) LT.kp.push({ k: K, e: x.d, oi, dl: dl == null ? null : Math.round(dl * 100) / 100, m: Math.round(mny * 1000) / 10 }); }
+}
+function optIv25(L) { // IV at |delta| 0.25 by linear interpolation between the two nearest deltas
+  const a = L.filter((p) => p[0] > 0.02 && p[0] < 0.98).sort((x, y) => x[0] - y[0]);
+  for (let i = 1; i < a.length; i++) if (a[i - 1][0] <= 0.25 && a[i][0] >= 0.25) { const [d0, v0] = a[i - 1], [d1, v1] = a[i]; return d1 > d0 ? v0 + (v1 - v0) * (0.25 - d0) / (d1 - d0) : v0; }
+  return null;
+}
+function optLtExp(LT, sk, atm, x) {
+  const c = optIv25(sk.c), p = optIv25(sk.p);
+  if (c != null && p != null) LT.rr.push([c - p, Math.sqrt(x.dte)]);
+  for (const a of atm.values()) if (a.c != null && a.p != null) { const w = (a.oc || 0) + (a.op || 0) + 1; LT.cw[0] += (a.c - a.p) * w; LT.cw[1] += w; }
+}
+function optLtRow(s, S0, q, LT, local) {
+  const r2 = (v, k = 2) => (v == null || !isFinite(v) ? null : Math.round(v * 10 ** k) / 10 ** k);
+  const rw = LT.rr.reduce((a, r) => a + r[1], 0), lf = local.filter((f) => f.dte >= OPT_LT0);
+  const fl = lf.reduce((a, f) => a + (f.cp === 'C' ? (f.sd === 'sell' ? -1 : 1) : (f.sd === 'sell' ? 1 : -1)) * f.prem * (f.sd === 'mid' ? 0.5 : 1), 0);
+  LT.kc.sort((a, b) => b.oi - a.oi); LT.kp.sort((a, b) => b.oi - a.oi);
+  return { s, px: r2(S0), ch: q?.change_percentage != null ? r2(+q.change_percentage) : null, ne: LT.ne, coi: LT.coi, poi: LT.poi, cdn: Math.round(LT.cdn), pdn: Math.round(LT.pdn),
+    nd: LT.cdn + LT.pdn ? r2((LT.cdn - LT.pdn) / (LT.cdn + LT.pdn), 3) : null, ut: r2(Math.log((LT.up + 50) / (LT.dn + 50)), 3), up: LT.up, dnp: LT.dn,
+    rr: rw ? r2(LT.rr.reduce((a, r) => a + r[0] * r[1], 0) / rw * 100, 2) : null, cw: LT.cw[1] ? r2(LT.cw[0] / LT.cw[1] * 100, 2) : null,
+    fl: Math.round(fl), kc: LT.kc.slice(0, 6), kp: LT.kp.slice(0, 3), e: LT.e };
+}
+function optStDays() { try { return fs.readdirSync(path.join(OPT.dir, 'struct')).filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f)).sort(); } catch { return []; } }
+function optLtScore(L, asof, meta, rows) {
+  // history: yesterday's and older files of OI by expiry, so growth compares the same contracts' expiries
+  const files = optStDays().filter((f) => f.slice(0, 10) < asof), rd = (f) => { try { return JSON.parse(fs.readFileSync(path.join(OPT.dir, 'struct', f), 'utf8')); } catch { return null; } };
+  const H5 = files.length ? rd(files[Math.max(0, files.length - 5)]) : null, H20 = files.length >= 10 ? rd(files[Math.max(0, files.length - 20)]) : null;
+  const gOf = (r, H) => { const h = H?.[r.s]; if (!h) return null; let c1 = 0, c0 = 0, p1 = 0, p0 = 0, k = 0; for (const [e, v] of Object.entries(r.e)) if (h[e]) { c1 += v[0]; p1 += v[1]; c0 += h[e][0]; p0 += h[e][1]; k++; } return k ? Math.round((Math.log((c1 + 100) / (c0 + 100)) - Math.log((p1 + 100) / (p0 + 100))) * 1000) / 1000 : null; };
+  for (const r of L) { r.g5 = gOf(r, H5); r.g20 = gOf(r, H20); }
+  try { fs.mkdirSync(path.join(OPT.dir, 'struct'), { recursive: true }); fs.writeFileSync(path.join(OPT.dir, 'struct', asof + '.json'), JSON.stringify(Object.fromEntries(L.map((r) => [r.s, r.e])))); } catch {}
+  for (const f of optStDays().slice(0, -120)) try { fs.unlinkSync(path.join(OPT.dir, 'struct', f)); } catch {}
+  // cross-sectional percentile of each part among stocks with a real long-dated book (≥ 1,000 contracts open, ≥ 2 expiries)
+  const E = L.filter((r) => r.coi + r.poi >= 1000 && r.ne >= 2), K = ['nd', 'ut', 'rr', 'cw', 'g5', 'g20', 'fl'];
+  const pct = {}; for (const k of K) { const v = E.filter((r) => r[k] != null).map((r) => r[k]).sort((a, b) => a - b); pct[k] = v.length >= Math.max(10, E.length / 2) ? v : null; }
+  const P = (k, x) => { const v = pct[k]; if (!v || x == null) return null; let lo = 0, hi = 0; for (const y of v) { if (y < x) lo++; if (y <= x) hi++; } return (lo + hi) / 2 / v.length; };
+  const fm = new Map(rows.map((r) => [r.s, r]));
+  const out = E.map((r) => { const p = {}; let a = 0, n = 0; for (const k of K) { const v = P(k, r[k]); if (v != null) { p[k] = Math.round(v * 100); a += v; n++; } }
+    const u = meta.get(r.s) || {}, f = fm.get(r.s);
+    return { ...r, e: undefined, n: u.n || '', sec: u.sec || '', mc: u.mc ?? null, er: f?.er ?? (SW.earn.get(r.s) || []).filter((x) => x.d >= asof).sort((x, y) => (x.d < y.d ? -1 : 1))[0]?.d ?? null, p, sc: n >= 3 ? Math.round(a / n * 100) : null };
+  }).filter((r) => r.sc != null).sort((a, b) => b.sc - a.sc);
+  return { rows: out, gd: [H5 ? files[Math.max(0, files.length - 5)].slice(0, 10) : null, H20 ? files[Math.max(0, files.length - 20)].slice(0, 10) : null], k: K.filter((k) => pct[k]) };
+}
+// ---- RANKING RECORD (v71, Pau: rank the most bullish and follow them) ----
+// ~/.terminal-geomacro/opt/rank.ndjson, append only with a SHA-256 chain, never rewritten:
+//   day  once per New York date: the top 20 of the structural score with price, and SPY (first scan of the day wins, so the
+//        price is the one known when the ranking was made; at = time of the scan, fin = final or partial volume)
+//   in   a stock enters: top 20, score ≥ 70, not in the top 20 of the 10 previous recorded days; score, parts, price, SPY,
+//        the three largest far calls (strike, expiry, open interest, % from price) and the next earnings known that day
+//   mark its return and SPY's at the first scan ≥ 20, 60, 120 and 250 US business days after entry (the test, frozen once)
+// Pau: the aim is the next big swings, trends of months. So each entry also keeps its best and worst price seen at a scan
+// since entry (opt/rank_path.json, derived, rebuilt from scans) and how many recorded days it stayed in the top 20.
+// The follow-up table (d.trk) is recomputed from it on every scan with today's prices.
+const RANK_F = () => path.join(OPT.dir, 'rank.ndjson'), RANK_N = 20, RANK_MIN = 70, RANK_GAP = 10, RANK_H = [20, 60, 120, 250], RANK_X = new Set(['SPY', 'QQQ', 'IWM', 'KRE', 'KBE', 'XLF']);
+function rankRead() { try { return fs.readFileSync(RANK_F(), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } }
+function rankAdd(L, rec) {
+  const prev = L.length ? L[L.length - 1].h : '', body = { ...rec, n: L.length, tk: Date.now(), prev };
+  const h = createHash('sha256').update(prev + JSON.stringify(body)).digest('hex');
+  try { fs.appendFileSync(RANK_F(), JSON.stringify({ ...body, h }) + '\n'); L.push({ ...body, h }); } catch (e) { status('Options chains', 'error', 'ranking record: ' + e.message); }
+}
+const bdays = (a, b) => { let n = 0; const d = new Date(a + 'T12:00:00Z'), e = new Date(b + 'T12:00:00Z'); while (d < e) { d.setUTCDate(d.getUTCDate() + 1); const w = d.getUTCDay(); if (w > 0 && w < 6) n++; } return n; };
+function optRank(st, sum, asof, final, spy0) {
+  const L = rankRead(), px = new Map(sum.map((r) => [r[0], r[1]])), spy = spy0 > 0 ? +spy0 : null, r4 = (v) => (v == null ? null : Math.round(v * 1e4) / 1e4);
+  const R = (st?.rows || []).filter((r) => !RANK_X.has(r.s)), top = R.slice(0, RANK_N);
+  if (top.length && !L.some((x) => x.k === 'day' && x.day === asof)) {
+    const days = L.filter((x) => x.k === 'day').slice(-RANK_GAP), seen = new Set(days.flatMap((x) => x.top.map((t) => t[0])));
+    rankAdd(L, { k: 'day', day: asof, at: Date.now(), fin: !!final, spy, top: top.map((r) => [r.s, r.sc, r.px]) });
+    top.forEach((r, i) => { if (r.sc >= RANK_MIN && !seen.has(r.s)) rankAdd(L, { k: 'in', day: asof, s: r.s, rank: i + 1, sc: r.sc, p: r.p, px: r.px, spy, nm: r.n || '', sec: r.sec || '', kc: (r.kc || []).slice(0, 3).map((k) => [k.k, k.e, k.oi, k.m]), er: r.er || null }); });
+  }
+  // marks: frozen returns at 20 / 60 / 120 business days
+  const ins = L.filter((x) => x.k === 'in'), marks = L.filter((x) => x.k === 'mark'), has = new Set(marks.map((m) => m.ref + '|' + m.hz));
+  for (const e of ins) for (const hz of RANK_H) { const p1 = px.get(e.s); if (has.has(e.h + '|' + hz) || p1 == null || !e.px || bdays(e.day, asof) < hz) continue;
+    const r = p1 / e.px - 1, rs = spy && e.spy ? spy / e.spy - 1 : null; rankAdd(L, { k: 'mark', ref: e.h, s: e.s, hz, day: asof, px: p1, spy, r: r4(r), rs: r4(rs), ex: rs == null ? null : r4(r - rs) }); has.add(e.h + '|' + hz); }
+  const M = new Map(); for (const m of L.filter((x) => x.k === 'mark')) M.set(m.ref + '|' + m.hz, m);
+  let PTH = {}; try { PTH = JSON.parse(fs.readFileSync(path.join(OPT.dir, 'rank_path.json'), 'utf8')); } catch {}
+  for (const e of ins) { const p1 = px.get(e.s), k = e.h.slice(0, 16), q = PTH[k] || (PTH[k] = { hi: e.px, hd: e.day, lo: e.px, ld: e.day }); if (p1 == null) continue; if (p1 > q.hi) { q.hi = p1; q.hd = asof; } if (p1 < q.lo) { q.lo = p1; q.ld = asof; } }
+  try { fs.writeFileSync(path.join(OPT.dir, 'rank_path.json'), JSON.stringify(PTH)); } catch {}
+  const DL = L.filter((x) => x.k === 'day');
+  const now = new Map(R.map((r, i) => [r.s, { sc: r.sc, rk: i + 1 }]));
+  const rows = ins.slice(-300).map((e) => { const p1 = px.get(e.s), r = p1 != null && e.px ? p1 / e.px - 1 : null, rs = spy && e.spy ? spy / e.spy - 1 : null;
+    return { s: e.s, nm: e.nm, sec: e.sec, day: e.day, rank: e.rank, sc: e.sc, px0: e.px, px: p1 ?? null, r: r4(r), rs: r4(rs), ex: r == null || rs == null ? null : r4(r - rs), bd: bdays(e.day, asof), kc: e.kc, er: e.er, now: now.get(e.s) || null,
+      m: Object.fromEntries(RANK_H.map((hz) => [hz, M.get(e.h + '|' + hz)?.ex ?? null])), h: e.h.slice(0, 12),
+      mx: PTH[e.h.slice(0, 16)] && e.px ? r4(PTH[e.h.slice(0, 16)].hi / e.px - 1) : null, mxd: PTH[e.h.slice(0, 16)]?.hd || null, dd: PTH[e.h.slice(0, 16)] && e.px ? r4(PTH[e.h.slice(0, 16)].lo / e.px - 1) : null,
+      ind: DL.filter((x) => x.day >= e.day && x.top.some((t) => t[0] === e.s)).length, nd: DL.filter((x) => x.day >= e.day).length }; }).reverse();
+  const agg = RANK_H.map((hz) => { const v = rows.map((x) => x.m[hz]).filter((x) => x != null); return { hz, n: v.length, ex: v.length ? r4(v.reduce((a, b) => a + b, 0) / v.length) : null, hit: v.length ? Math.round(v.filter((x) => x > 0).length / v.length * 100) : null }; });
+  const days = DL, old = rows.filter((x) => x.bd >= 60), big = { n: old.length, b50: old.filter((x) => x.mx >= 0.5).length, b25: old.filter((x) => x.mx >= 0.25).length, all50: rows.filter((x) => x.mx >= 0.5).length };
+  return { rows, agg, big, days: days.length, since: days[0]?.day || null, last: days.slice(-1)[0] ? { day: days.slice(-1)[0].day, top: days.slice(-1)[0].top } : null, n: L.length, head: L.length ? L[L.length - 1].h.slice(0, 12) : null };
+}
 async function optScan(why) {
   if (OPT.busy) return;
-  const src = CFG.alpacaKey && CFG.alpacaSecret && !OPT.aBad ? 'alpaca' : CFG.tradierKey && !OPT.tBad ? 'tradier' : 'cboe';
+  const okT = CFG.tradierKey && !OPT.tBad, okA = CFG.alpacaKey && CFG.alpacaSecret && !OPT.aBad, want = String(CFG.optSrc || '').toLowerCase();
+  const src = want === 'alpaca' && okA ? 'alpaca' : want === 'cboe' ? 'cboe' : okT ? 'tradier' : okA ? 'alpaca' : 'cboe';
   OPT.busy = true; const t0 = Date.now(), c0 = OPT.calls, e = etNow(), asof = e.d, final = !e.wk || e.hm >= 16 * 60 + 15 || e.hm < 9 * 60 + 30;
   try {
     const N = Math.max(20, Math.min(600, +CFG.optN || OPT_N));
@@ -2222,18 +2330,19 @@ async function optScan(why) {
     const syms = [...new Set([...extra, ...(SW.univ ? SW.univ.slice(0, N).map((u) => u.s) : OPT_FALLBACK)])].slice(0, N + extra.length);
     // underlying quotes, 150 per request (Tradier only; Cboe's chain carries its own underlying)
     const Q = new Map();
-    if (src === 'alpaca') for (let i = 0; i < syms.length; i += 100) {
-      const j = await alpaca(`${ALP_DATA}/v2/stocks/snapshots?symbols=${encodeURIComponent(syms.slice(i, i + 100).map((s) => s.replace('-', '.')).join(','))}&feed=iex`);
+    const qs = syms.includes('SPY') ? syms : [...syms, 'SPY']; // SPY = benchmark price for the ranking record (optRank)
+    if (src === 'alpaca') for (let i = 0; i < qs.length; i += 100) {
+      const j = await alpaca(`${ALP_DATA}/v2/stocks/snapshots?symbols=${encodeURIComponent(qs.slice(i, i + 100).map((s) => s.replace('-', '.')).join(','))}&feed=iex`);
       for (const [k, v] of Object.entries(j || {})) { const last = +(v?.latestTrade?.p || v?.dailyBar?.c || 0), pc = +(v?.prevDailyBar?.c || 0); if (last > 0) Q.set(k.replace('.', '-'), { last, change_percentage: pc ? (last / pc - 1) * 100 : null, average_volume: null, description: '' }); }
     }
-    for (let i = 0; src === 'tradier' && i < syms.length; i += 150) {
-      const j = await tradier('markets/quotes', 'symbols=' + encodeURIComponent(syms.slice(i, i + 150).map((s) => s.replace('-', '.')).join(',')) + '&greeks=false');
+    for (let i = 0; src === 'tradier' && i < qs.length; i += 150) {
+      const j = await tradier('markets/quotes', 'symbols=' + encodeURIComponent(qs.slice(i, i + 150).map((s) => s.replace('-', '.')).join(',')) + '&greeks=false');
       for (const q of optArr(j?.quotes?.quote)) if (q?.symbol && q.last > 0) Q.set(String(q.symbol).replace('.', '-'), q);
     }
     const days = optDays(), prevF = days.filter((f) => f.slice(0, 10) < asof).pop(), prev = prevF ? optReadDay(prevF) : null;
     const hist = days.filter((f) => f.slice(0, 10) < asof).slice(-20).map(optReadDay).filter(Boolean);
     const prevMap = new Map((prev?.flag || []).map((f) => [f.o, f]));
-    const flags = [], base = {}, sum = [], conf = []; let bad = 0, done = 0;
+    const flags = [], base = {}, sum = [], conf = [], ltAll = []; let bad = 0, done = 0;
     for (const s of syms) {
       let q = Q.get(s); if (src !== 'cboe' && !q) { bad++; continue; }
       const ts = s.replace('-', '.');
@@ -2244,9 +2353,11 @@ async function optScan(why) {
         else { const c = await optCboe(ts); q = c.q; byE = c.byE; E = optPickExp([...byE.keys()].sort(), asof); }
         const S0 = +q.last; if (!(S0 > 0)) throw new Error('no price');
         let cv = 0, pv = 0, far = 0, cp = 0, pp = 0; const local = [];
+        const LT = { e: {}, cdn: 0, pdn: 0, coi: 0, poi: 0, up: 0, dn: 0, rr: [], cw: [0, 0], kc: [], kp: [], ne: 0 };
         for (const x of E) {
           const ch = byE ? byE.get(x.d) : optArr((await tradier(`markets/options/chains?symbol=${encodeURIComponent(ts)}&expiration=${x.d}&greeks=true`))?.options?.option);
-          const farVols = [];
+          const farVols = [], lt = x.dte >= OPT_LT0, sk = { c: [], p: [] }, atm = new Map();
+          if (lt) LT.ne++;
           for (const o of ch) {
             const v = +o.volume || 0, oi = +o.open_interest || 0, K = +o.strike, call = o.option_type === 'call';
             if (call) cv += v; else pv += v;
@@ -2254,6 +2365,7 @@ async function optScan(why) {
             if (call) cp += v * px * 100; else pp += v * px * 100;
             if (prevMap.has(o.symbol)) { const p = prevMap.get(o.symbol); conf.push({ o: o.symbol, s, d: prev.asof, v: p.v, oi0: p.oi, oi1: oi, add: oi - p.oi, r: p.v ? Math.round((oi - p.oi) / p.v * 100) / 100 : null, sd: p.sd, cp: p.cp, k: p.k, e: p.e, prem: p.prem }); }
             const mny = call ? K / S0 - 1 : 1 - K / S0, dl = o.greeks?.delta != null ? +o.greeks.delta : null;
+            if (lt) optLtAdd(LT, sk, atm, x, o, call, K, S0, oi, dl, mny);
             if (!(mny >= 0.07) || (dl != null && Math.abs(dl) > 0.25)) continue;
             if (v > 0) farVols.push(v);
             far += v;
@@ -2263,7 +2375,9 @@ async function optScan(why) {
             local.push({ o: o.symbol, s, cp: call ? 'C' : 'P', k: K, e: x.d, dte: x.dte, v, oi, px: Math.round(px * 100) / 100, bid, ask, prem: Math.round(prem), mny: Math.round(mny * 1000) / 10, dl: dl == null ? null : Math.round(dl * 1000) / 1000, iv: o.greeks?.mid_iv != null ? Math.round(o.greeks.mid_iv * 1000) / 10 : null, sd, vo: Math.round(v / Math.max(oi, 1) * 10) / 10 });
           }
           const m = med(farVols); for (const f of local) if (f.e === x.d && f.rel == null) f.rel = m ? Math.round(f.v / m * 10) / 10 : null;
+          if (lt) optLtExp(LT, sk, atm, x);
         }
+        if (LT.ne) ltAll.push(optLtRow(s, S0, q, LT, local));
         const hb = hist.map((h) => h.base?.[s]).filter((x) => x != null), hm = hb.length >= 5 ? med(hb) : 0;
         base[s] = far;
         for (const f of local) {
@@ -2297,7 +2411,9 @@ async function optScan(why) {
     try { await optEarn(); } catch {}
     for (const r of rows) if (!r.er) { const a = (SW.earn.get(r.s) || []).filter((x) => x.d >= asof).sort((x, y) => (x.d < y.d ? -1 : 1)); if (a[0]) r.er = a[0].d; }
     conf.sort((a, b) => (b.prem || 0) - (a.prem || 0));
-    const d = { asof, at: Date.now(), final, why, n: done, bad, req: OPT.calls - c0, secs: Math.round((Date.now() - t0) / 1000), rule: { dte: [OPT_DTE0, OPT_DTE1], mny: 7, dl: 0.25, v: 200, prem: 5e4 }, rows, conf: conf.slice(0, 200), sum, eTo: OPT.eTo || null, src: src === 'alpaca' ? 'Alpaca (OPRA indicative)' : src === 'tradier' ? 'Tradier' : 'Cboe (15-min delayed)' };
+    const st = optLtScore(ltAll, asof, meta, rows);
+    const trk = optRank(st, sum, asof, final, Q.get('SPY')?.last ?? sum.find((r) => r[0] === 'SPY')?.[1] ?? null);
+    const d = { asof, at: Date.now(), final, why, n: done, bad, req: OPT.calls - c0, secs: Math.round((Date.now() - t0) / 1000), rule: { dte: [OPT_DTE0, OPT_LT1], mny: 7, dl: 0.25, v: 200, prem: 5e4 }, rows, conf: conf.slice(0, 200), sum, st, trk, lt: { dte: [OPT_LT0, OPT_LT1], n: ltAll.length, gd: st.gd }, eTo: OPT.eTo || null, src: src === 'alpaca' ? 'Alpaca (OPRA indicative)' : src === 'tradier' ? 'Tradier' : 'Cboe (15-min delayed)' };
     try { fs.mkdirSync(path.join(OPT.dir, 'days'), { recursive: true }); } catch {}
     const iv = {}; for (const f of flags) if (f.iv != null) iv[f.o] = f.iv;
     try { fs.writeFileSync(path.join(OPT.dir, 'days', asof + '.json'), JSON.stringify({ asof, at: d.at, final, flag: flags.map(({ o, s, cp, k, e, v, oi, sd, prem }) => ({ o, s, cp, k, e, v, oi, sd, prem })), iv, base })); } catch {}
@@ -2313,12 +2429,13 @@ function startOpt() {
   try { fs.mkdirSync(path.join(OPT.dir, 'days'), { recursive: true }); } catch {}
   try { const d = JSON.parse(fs.readFileSync(path.join(OPT.dir, 'last.json'), 'utf8')); if (d?.rows) { OPT.d = d; OPT.at = d.at; out({ t: 'opt', ...d, cached: true }); } } catch {}
   const next = () => (OPT.d ? 'last scan ' + OPT.d.asof : 'first scan at ' + (CFG.optRunET || '14:00') + ' New York');
-  if (CFG.alpacaKey && CFG.alpacaSecret) setTimeout(() => alpaca(`${ALP_DATA}/v2/stocks/snapshots?symbols=SPY&feed=iex`).then(() => status('Options chains', 'ok', 'Alpaca keys ✓ · ' + next()))
-    .catch((e) => { if (e.fatal) OPT.aBad = true; status('Options chains', e.fatal ? 'error' : 'error', (e.fatal ? 'Alpaca keys rejected · falls back to ' + (CFG.tradierKey ? 'Tradier' : 'Cboe') + ' · ' : e.message + ' · ') + next()); }), 15000);
-  else if (!CFG.tradierKey) status('Options chains', 'ok', 'Cboe (15-min delayed, no key) · ' + next());
-  // one request at start so a bad Tradier token shows in Sources at once; Cboe takes over when it is rejected
-  else setTimeout(() => tradier('markets/clock').then((j) => status('Options chains', 'ok', `Tradier token ✓ · market ${j?.clock?.state || '?'} · ` + next()))
-    .catch((e) => { if (e.fatal) OPT.tBad = true; status('Options chains', e.fatal ? 'ok' : 'error', (e.fatal ? 'Tradier token rejected · using Cboe (15-min delayed) · ' : e.message + ' · ') + next()); }), 20000);
+  // one request at start so a bad key shows in Sources at once; Tradier first (Pau, 1 Jan 2027), then Alpaca, then Cboe
+  const alpChk = () => setTimeout(() => alpaca(`${ALP_DATA}/v2/stocks/snapshots?symbols=SPY&feed=iex`).then(() => status('Options chains', 'ok', 'Alpaca keys ✓ · ' + next()))
+    .catch((e) => { if (e.fatal) OPT.aBad = true; status('Options chains', 'error', (e.fatal ? 'Alpaca keys rejected · falls back to Cboe · ' : e.message + ' · ') + next()); }), 15000);
+  if (CFG.tradierKey && String(CFG.optSrc || '').toLowerCase() !== 'alpaca') setTimeout(() => tradier('markets/clock').then((j) => status('Options chains', 'ok', `Tradier token ✓ · market ${j?.clock?.state || '?'} · ` + next()))
+    .catch((e) => { if (e.fatal) { OPT.tBad = true; if (CFG.alpacaKey && CFG.alpacaSecret) return alpChk(); } status('Options chains', e.fatal ? 'ok' : 'error', (e.fatal ? 'Tradier token rejected · using ' + (CFG.alpacaKey && CFG.alpacaSecret ? 'Alpaca' : 'Cboe (15-min delayed)') + ' · ' : e.message + ' · ') + next()); }), 20000);
+  else if (CFG.alpacaKey && CFG.alpacaSecret) alpChk();
+  else status('Options chains', 'ok', 'Cboe (15-min delayed, no key) · ' + next());
   const [h0, m0] = String(CFG.optRunET || '14:00').split(':').map(Number), mid = (h0 || 14) * 60 + (m0 || 0);
   const due = () => { if (OPT.busy) return null; const e = etNow(); if (!e.wk) return null; const d = OPT.d, age = Date.now() - OPT.at;
     if (e.hm >= 16 * 60 + 15 && (!d || d.asof < e.d || !d.final) && age > 20 * 60000) return 'close';
@@ -2479,7 +2596,7 @@ async function llmChat(c) {
 
 /* ---------- CRIPTO: flujo por exchange (CVD), liquidaciones agregadas, muros del libro y carteras buenas de Hyperliquid ---------- */
 const CF_COINS = ['BTC', 'ETH', 'SOL'];
-const CF = { m: {}, liq: {}, liqv: {}, walls: {}, hm: {}, big: {}, hloi: {}, sel: 'BTC' };   // liqv[coin][venue] = Map(minute -> [longUSD, shortUSD, long px·usd, short px·usd]); hloi[coin] = [[minute, oiUSD]] Hyperliquid, own 1-minute record
+const CF = { m: {}, liq: {}, liqv: {}, walls: {}, hm: {}, big: {}, hloi: {}, xoi: {}, hlml: {}, sel: 'BTC' };   // liqv[coin][venue] = Map(minute -> [longUSD, shortUSD, long px·usd, short px·usd]); hloi[coin] = [[minute, oiUSD]] Hyperliquid, own 1-minute record
    // hm[coin] = [[minute, mid, [[px, bidUSD, askUSD]...]]] book heatmap, 24 h; big[coin] = large liquidations with price   // m[coin][venue] = Map(minuto -> [compraUSD, ventaUSD]); liq[coin] = Map(minuto -> [largosUSD, cortosUSD])
 const cfMin = (t) => Math.floor(t / 60000) * 60000;
 function cfAdd(coin, venue, t, usd, buy) {
@@ -2489,7 +2606,7 @@ function cfAdd(coin, venue, t, usd, buy) {
 function cfLiq(coin, t, usd, longLiq, px, venue) { if (!CF_COINS.includes(coin) || !(usd > 0)) return; const k = cfMin(t);
   for (const v of [(CF.liq[coin] ||= new Map()), ((CF.liqv[coin] ||= {})[venue || '?'] ||= new Map())]) { const a = v.get(k) || [0, 0, 0, 0]; a[longLiq ? 0 : 1] += usd; if (px > 0) a[longLiq ? 2 : 3] += usd * px; v.set(k, a); }
   if (usd >= 50000 && px > 0) { const b = (CF.big[coin] ||= []); b.push([t, Math.round(usd), +px, longLiq ? 1 : 0, venue || '']); if (b.length > 400) b.splice(0, b.length - 400); } }
-function cfPrune() { const lim = Date.now() - 3 * 864e5; for (const c in CF.m) for (const v in CF.m[c]) for (const k of CF.m[c][v].keys()) if (k < lim) CF.m[c][v].delete(k); for (const c in CF.liq) for (const k of CF.liq[c].keys()) if (k < lim) CF.liq[c].delete(k); for (const c in CF.liqv) for (const v in CF.liqv[c]) for (const k of CF.liqv[c][v].keys()) if (k < lim) CF.liqv[c][v].delete(k); for (const c in CF.hloi) { const h = CF.hloi[c]; while (h.length && h[0][0] < lim) h.shift(); } const lh = Date.now() - 864e5; for (const c in CF.hm) { const h = CF.hm[c]; while (h.length && h[0][0] < lh) h.shift(); } }
+function cfPrune() { const lim = Date.now() - 3 * 864e5; for (const c in CF.m) for (const v in CF.m[c]) for (const k of CF.m[c][v].keys()) if (k < lim) CF.m[c][v].delete(k); for (const c in CF.liq) for (const k of CF.liq[c].keys()) if (k < lim) CF.liq[c].delete(k); for (const c in CF.liqv) for (const v in CF.liqv[c]) for (const k of CF.liqv[c][v].keys()) if (k < lim) CF.liqv[c][v].delete(k); const l7 = Date.now() - 7 * 864e5; for (const c in CF.hloi) { const h = CF.hloi[c]; while (h.length && h[0][0] < l7) h.shift(); } for (const v in CF.xoi) for (const c in CF.xoi[v]) { const h = CF.xoi[v][c]; while (h.length && h[0][0] < l7) h.shift(); } const lh = Date.now() - 864e5; for (const c in CF.hm) { const h = CF.hm[c]; while (h.length && h[0][0] < lh) h.shift(); } }
 function wsKeep(name, url, onopen, onmsg, ping) {
   if (typeof WebSocket === 'undefined') return;
   let ws, alive = 0, pt = null, wait = 5000;
@@ -2527,19 +2644,36 @@ function startCryptoFlow() {
       else if (ch === 'liquidation-orders') for (const d of x.data) { if (!/-USDT-SWAP$/.test(d.instId || '')) continue; const c = d.instId.split('-')[0]; if (!CF_COINS.includes(c)) continue;
         for (const l of d.details || []) cfLiq(c, +l.ts, +l.bkPx * +l.sz * okxCt(d.instId), l.posSide === 'long' || (l.posSide !== 'short' && l.side === 'sell'), +l.bkPx, 'OKX'); } }, 'ping'));
   // Hyperliquid open interest: no public history, so the engine keeps its own 1-minute record
-  setInterval(hlOiSample, 60000); setTimeout(hlOiSample, 3000);
+  oiRecLoad(); setInterval(hlOiSample, 60000); setTimeout(hlOiSample, 3000); setInterval(oiRecSave, 600000);
   setInterval(cfEmit, 5000); setInterval(cfPrune, 600000); setInterval(cfWallsAll, 20000); setTimeout(cfWallsAll, 4000);
 }
 const OKXCT = { 'BTC-USDT-SWAP': 0.01, 'ETH-USDT-SWAP': 0.1, 'SOL-USDT-SWAP': 1 };
 const okxCt = (id) => OKXCT[id] || 1;
 async function okxCtVal() { try { const j = await getJSON('https://www.okx.com/api/v5/public/instruments?instType=SWAP'); for (const r of j.data || []) if (r.ctVal && /-USDT-SWAP$/.test(r.instId)) OKXCT[r.instId] = +r.ctVal; status('OKX', 'ok', Object.keys(OKXCT).length + ' perpetuals'); } catch (e) { status('OKX', 'error', 'instruments ' + e.message); } }
 async function hlOiSample() {
-  try { const [meta, ctx] = await hl({ type: 'metaAndAssetCtxs' }); const mk = cfMin(Date.now()); const want = new Set([...CF_COINS, CF.sel, ...(OIH.want || [])]);
-    meta.universe.forEach((u, i) => { if (!want.has(u.name) || !ctx[i]) return; const h = (CF.hloi[u.name] ||= []); const v = Math.round(+ctx[i].openInterest * +ctx[i].markPx); if (!(v > 0)) return; if (h.length && h[h.length - 1][0] === mk) h[h.length - 1][1] = v; else h.push([mk, v]); });
+  try { const [meta, ctx] = await hl({ type: 'metaAndAssetCtxs' }); const mk = cfMin(Date.now()); const want = new Set([...CF_COINS, CF.sel, ...(OIH.want || [])]), px = {};
+    meta.universe.forEach((u, i) => { if (!want.has(u.name) || !ctx[i]) return; px[u.name] = +ctx[i].markPx; if (u.maxLeverage) CF.hlml[u.name] = +u.maxLeverage; const h = (CF.hloi[u.name] ||= []); const v = Math.round(+ctx[i].openInterest * +ctx[i].markPx); if (!(v > 0)) return; if (h.length && h[h.length - 1][0] === mk) h[h.length - 1][1] = v; else h.push([mk, v]); });
+    xoiSample(mk, px);
   } catch {}
 }
+// v69: venues without a public open-interest history (Bitget, Coinbase International, Deribit): the engine keeps its own 1-minute record, like Hyperliquid's,
+// saved to oirec.json every 10 minutes so a restart keeps the last 7 days. Values in USD: coins × Hyperliquid mark (Bitget, Coinbase), USD contracts (Deribit inverse).
+const XOI_ERR = {};
+function xoiPush(v, c, mk, x) { if (!(x > 0)) return; const h = ((CF.xoi[v] ||= {})[c] ||= []); x = Math.round(x); if (h.length && h[h.length - 1][0] === mk) h[h.length - 1][1] = x; else h.push([mk, x]); }
+async function xoiSample(mk, px) {
+  const coins = Object.keys(px), jobs = [];
+  for (const c of coins) {
+    jobs.push(['Bitget', async () => { const j = await getJSON(`https://api.bitget.com/api/v2/mix/market/open-interest?symbol=${c}USDT&productType=usdt-futures`); const r = j?.data?.openInterestList?.[0]; if (!r) throw new Error(j?.msg || 'no data'); xoiPush('Bitget', c, mk, +r.size * px[c]); }]);
+    jobs.push(['Coinbase', async () => { const j = await getJSON(`https://api.international.coinbase.com/api/v1/instruments/${c}-PERP`); const oi = +j?.open_interest, m = +j?.quote?.mark_price || px[c]; if (!(oi > 0)) throw new Error('no data'); xoiPush('Coinbase', c, mk, oi * m); }]);
+  }
+  for (const c of coins.filter((c) => c === 'BTC' || c === 'ETH')) jobs.push(['Deribit', async () => { const j = await getJSON(`https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency=${c}&kind=future`); const a = j?.result; if (!Array.isArray(a)) throw new Error('no data'); xoiPush('Deribit', c, mk, a.reduce((s, r) => s + (+r.open_interest || 0), 0)); }]);
+  await Promise.all(jobs.map(async ([v, f]) => { try { await f(); delete XOI_ERR[v]; } catch (e) { XOI_ERR[v] = String(e.message || e).slice(0, 80); } }));
+}
+function oiRecSave() { try { fs.writeFileSync(path.join(DIR, 'oirec.json'), JSON.stringify({ at: Date.now(), hl: CF.hloi, x: CF.xoi })); } catch {} }
+function oiRecLoad() { try { const j = JSON.parse(fs.readFileSync(path.join(DIR, 'oirec.json'), 'utf8')); const lim = Date.now() - 7 * 864e5, ok = (a) => Array.isArray(a) ? a.filter((r) => Array.isArray(r) && r[0] > lim && r[1] > 0) : [];
+  for (const c in j.hl || {}) CF.hloi[c] = ok(j.hl[c]); for (const v in j.x || {}) for (const c in j.x[v] || {}) (CF.xoi[v] ||= {})[c] = ok(j.x[v][c]); } catch {} }
 // v51: open-interest history by exchange for the Charts liquidation heatmap. {cmd:'oih',coin,interval,rid} → {t:'oih',…}
-// Binance (30 days max, 500 rows), Bybit (200 per page), OKX (5m/1H/1D, 100 per page), Hyperliquid (own record). Cached 60 s.
+// Binance (30 days max, 500 rows), Bybit (200 per page), OKX (5m/1H/1D, 100 per page), Gate (100 per page, 5 pages); Hyperliquid, Bitget, Coinbase International and Deribit (own record). Cached 60 s.
 const OIH = { c: new Map(), want: new Set() };
 const OIH_P = (iv) => { const m = { '1m': 3e5, '3m': 3e5, '5m': 3e5, '15m': 9e5, '30m': 18e5, '1h': 36e5, '2h': 36e5, '4h': 144e5, '8h': 144e5, '12h': 144e5 }; return m[iv] || 864e5; };
 async function oiHist(c) {
@@ -2555,10 +2689,24 @@ async function oiHist(c) {
       // Bybit reports OI in coins: value it at the Hyperliquid candle close of the same time when we have it, else at the latest mark
       const px = (await hlPxAt(coin, rows.map((r) => +r.timestamp))); return rows.map((r) => [+r.timestamp, Math.round(+r.openInterest * (px.get(+r.timestamp) || px.last || 0))]).filter((r) => r[1] > 0); }],
     ['OKX', async () => { let rows = [], end = ''; for (let pg = 0; pg < 5; pg++) { const j = await getJSON(`https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-history?instId=${coin}-USDT-SWAP&period=${oP}&limit=100${end ? '&end=' + end : ''}`); if (j.code !== '0') throw new Error(j.msg || 'error ' + j.code); const d = j.data || []; if (!d.length) break; rows = rows.concat(d); end = d[d.length - 1][0]; if (d.length < 100) break; await sleep(250); } return rows.map((r) => [+r[0], Math.round(+r[3])]); }],
+    ['Gate', async () => { const gP = { 3e5: '5m', 9e5: '15m', 18e5: '30m', 36e5: '1h', 144e5: '4h', 864e5: '1d' }[p]; let rows = []; const now = Math.floor(Date.now() / 1000);
+      for (let pg = 4; pg >= 0; pg--) { const j = await getJSON(`https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract=${coin}_USDT&interval=${gP}&limit=100&from=${now - (pg + 1) * 100 * p / 1000}`); if (!Array.isArray(j)) throw new Error(j?.message || j?.label || 'no data'); rows = rows.concat(j); }
+      return rows.map((r) => [+r.time * 1000, Math.round(+r.open_interest_usd)]); }],
   ];
+  // v69: who opened the new positions. Taker buy/sell volume (Binance, history) and the share of accounts long (Binance, Bybit, OKX), used by the page
+  // to tilt the leverage of each side; the venue maximum leverage (Hyperliquid meta) caps the tiers.
+  const side = { taker: {}, lsr: {} };
+  const sj = [
+    async () => { const j = await getJSON(`https://fapi.binance.com/futures/data/takerlongshortRatio?symbol=${coin}USDT&period=${bP}&limit=500`); if (Array.isArray(j)) side.taker.Binance = j.map((r) => [+r.timestamp, Math.round(+r.buyVol), Math.round(+r.sellVol)]); },
+    async () => { const j = await getJSON(`https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol=${coin}USDT&period=${bP}&limit=500`); if (Array.isArray(j)) side.lsr.Binance = j.map((r) => [+r.timestamp, +(+r.longAccount).toFixed(4)]); },
+    async () => { const j = await getJSON(`https://api.bybit.com/v5/market/account-ratio?category=linear&symbol=${coin}USDT&period=${yP}&limit=500`); if (Array.isArray(j?.result?.list)) side.lsr.Bybit = j.result.list.map((r) => [+r.timestamp, +(+r.buyRatio).toFixed(4)]).reverse(); },
+    async () => { const j = await getJSON(`https://www.okx.com/api/v5/rubik/stat/contracts/long-short-account-ratio-contract?instId=${coin}-USDT-SWAP&period=${oP}&limit=100`); if (Array.isArray(j?.data)) side.lsr.OKX = j.data.map((r) => [+r[0], +(+r[1] / (1 + +r[1])).toFixed(4)]).reverse(); },
+  ];
+  await Promise.all(sj.map((f) => f().catch(() => {})));
   await Promise.all(jobs.map(async ([v, f]) => { try { const r = await f(); const m = new Map(); r.forEach(([t, x]) => { if (t > 0 && x > 0) m.set(t, x); }); if (m.size) venues[v] = [...m.entries()].sort((a, b) => a[0] - b[0]); else err[v] = 'no data'; } catch (e) { err[v] = String(e.message || e).slice(0, 80); } }));
   const h = CF.hloi[coin]; if (h?.length) { const b = new Map(); for (const [t, x] of h) b.set(Math.floor(t / p) * p, x); venues.Hyperliquid = p <= 6e4 ? h.slice() : [...b.entries()]; } else err.Hyperliquid = 'recording since the engine started';
-  const m = { t: 'oih', coin, interval: iv, p, venues, err }; OIH.c.set(key, { at: Date.now(), m }); out({ ...m, rid: c.rid });
+  for (const v of ['Bitget', 'Coinbase', 'Deribit']) { const x = CF.xoi[v]?.[coin]; if (x?.length > 1) { const b = new Map(); for (const [t, y] of x) b.set(Math.floor(t / p) * p, y); venues[v] = p <= 6e4 ? x.slice() : [...b.entries()]; } else if (v !== 'Deribit' || coin === 'BTC' || coin === 'ETH') err[v] = XOI_ERR[v] || 'recording since the engine started'; }
+  const m = { t: 'oih', coin, interval: iv, p, venues, err, taker: side.taker, lsr: side.lsr, maxlev: CF.hlml[coin] ? { Hyperliquid: CF.hlml[coin] } : {} }; OIH.c.set(key, { at: Date.now(), m }); out({ ...m, rid: c.rid });
   status('OI by exchange', Object.keys(venues).length ? 'ok' : 'error', coin + ' ' + iv + ': ' + (Object.keys(venues).join(', ') || Object.values(err).join(' · ')));
 }
 // closes of the Hyperliquid 5-minute/1-hour candles to value Bybit's OI (given in coins)
