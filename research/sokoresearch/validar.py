@@ -132,6 +132,92 @@ def sharpe_diff_p(a, b, mean_block=20, n=2000, seed=0):
     return float(((ds >= obs).sum() + 1) / (n + 1))
 
 
+def wf_table(M, baseline, min_years=2):
+    """Year by year: what the walk-forward holds (best past Sharpe, expanding) and how it and the baseline did."""
+    years = sorted(set(M.index.year))
+    rows = {}
+    for y in years[min_years:]:
+        past, now = M[M.index.year < y], M[M.index.year == y]
+        sr = past.mean() / past.std(ddof=1).replace(0, np.nan)
+        k = sr.idxmax()
+        rows[y] = {"tria": k, "Sharpe passat de la triada": sr[k] * math.sqrt(PPY),
+                   "Sharpe any (triada)": stats.sharpe_ann(now[k], PPY), "Sharpe any (base)": stats.sharpe_ann(now[baseline], PPY),
+                   "rendiment any % (triada)": now[k].sum() * 100, "rendiment any % (base)": now[baseline].sum() * 100}
+    return pd.DataFrame(rows).T
+
+
+def _paths(T, n, block, rng):
+    idx = np.empty((n, T), np.int64)
+    idx[:, 0] = rng.integers(T, size=n)
+    for t in range(1, T):
+        jump = rng.random(n) < 1 / block
+        idx[:, t] = np.where(jump, rng.integers(T, size=n), (idx[:, t - 1] + 1) % T)
+    return idx
+
+
+def montecarlo(series, n=5000, block=20, seed=0, horizon=None):
+    """Stationary block bootstrap (mean block 20 days, keeps volatility clusters) of each daily series in
+    `series` (dict name → returns): percentiles of CAGR, Sharpe, max drawdown and longest time under water over a
+    path as long as the sample (or `horizon` days), plus the probability of losing money over it."""
+    out = {}
+    for name, r in series.items():
+        x = np.asarray(pd.Series(r).dropna(), float)
+        T = horizon or len(x)
+        rng = np.random.default_rng(seed)
+        P = x[_paths(len(x), n, block, rng)[:, :T]]
+        eq = np.cumprod(1 + P, axis=1)
+        dd = eq / np.maximum.accumulate(eq, axis=1) - 1
+        under = dd < 0
+        longest = np.zeros(n, int)
+        run = np.zeros(n, int)
+        for t in range(T):
+            run = np.where(under[:, t], run + 1, 0)
+            longest = np.maximum(longest, run)
+        cagr = eq[:, -1] ** (PPY / T) - 1
+        sd = P.std(1, ddof=1)
+        sh = np.where(sd > 0, P.mean(1) / np.where(sd > 0, sd, 1) * math.sqrt(PPY), 0)
+        q = lambda a: np.percentile(a, [5, 50, 95])
+        out[name] = {"CAGR % p5": q(cagr)[0] * 100, "CAGR % p50": q(cagr)[1] * 100, "CAGR % p95": q(cagr)[2] * 100,
+                     "Sharpe p5": q(sh)[0], "Sharpe p50": q(sh)[1], "Sharpe p95": q(sh)[2],
+                     "caiguda màx. % p50": np.percentile(dd.min(1), 50) * 100,
+                     "caiguda màx. % p5 (dolent)": np.percentile(dd.min(1), 5) * 100,
+                     "caiguda màx. % p1 (molt dolent)": np.percentile(dd.min(1), 1) * 100,
+                     "dies sota màxims p50": float(np.percentile(longest, 50)), "dies sota màxims p95": float(np.percentile(longest, 95)),
+                     "P(perdre diners) %": float((eq[:, -1] < 1).mean() * 100),
+                     "P(Sharpe < 0,5) %": float((sh < .5).mean() * 100)}
+    return pd.DataFrame(out)
+
+
+def _tab(df, first=""):
+    import html as H
+    h = f"<tr><th>{H.escape(first)}</th>" + "".join(f"<th>{H.escape(str(c))}</th>" for c in df.columns) + "</tr>"
+    for i, row in df.iterrows():
+        h += f"<tr><td>{H.escape(str(i))}</td>" + "".join(f"<td>{H.escape(_fmt(v))}</td>" for v in row) + "</tr>"
+    return f"<table>{h}</table>"
+
+
+def std_sections(M, col, n_mc=5000, label="variants del fitxer"):
+    """Walk-forward year by year and Monte Carlo (whole sample and one year) at every vol target."""
+    r = M[col]
+    wf = wf_table(M, col)
+    S = {"As is": r}
+    for t in TARGETS:
+        S[f"vol {int(t * 100)}%"] = scaled(r, t)[0].iloc[20:]
+    mc, mc1 = montecarlo(S, n_mc), montecarlo(S, n_mc, horizon=PPY)
+    wf_txt = ("<div class=n>Cada any, amb només les dades anteriors, tria la configuració amb millor Sharpe (de les "
+              f"{M.shape[1]} {label}) i la manté tot l'any. És el que hauries obtingut triant en temps real. "
+              f"Sharpe del conjunt: {_fmt(stats.sharpe_ann(walk_forward(M)[0], PPY))} triant cada any, contra "
+              f"{_fmt(stats.sharpe_ann(r.loc[walk_forward(M)[0].index], PPY))} de «{col}» els mateixos anys. "
+              f"{int((wf['Sharpe any (triada)'] > wf['Sharpe any (base)']).sum())} de {len(wf)} anys la triada supera la base.</div>")
+    mc_txt = ("<div class=n>Bootstrap per blocs (mitjana 20 dies, conserva els períodes de volatilitat): "
+              f"{n_mc} històries alternatives construïdes amb els mateixos dies barrejats en blocs. Mesura la sort "
+              "de l'ordre dels dies, no l'overfitting: suposa que el futur s'assembla a 2020-2026.</div>")
+    return [("5 · Walk-forward any per any", wf_txt + _tab(wf, "Any")),
+            ("6 · Monte Carlo · 6 anys i 4 mesos (com la mostra)", mc_txt + _tab(mc, "")),
+            ("7 · Monte Carlo · 1 any", "<div class=n>El mateix, amb camins de 252 dies: què pot passar en un any qualsevol.</div>"
+             + _tab(mc1, ""))]
+
+
 def battery(M, chosen, prior_trials=0, holdout_days=PPY, placebo=None, baseline=None):
     """M: T×N daily returns, one column per configuration tried (chosen among them). With baseline (a column of
     M: the model as it was), the battery also asks whether the chosen change beats it, out of sample too."""
@@ -227,7 +313,7 @@ def run(path, col, unit="auto", bench=None, variants=None, prior_trials=0, out=N
     bat = battery(M, col, prior_trials, placebo=placebo_voltarget(r))
     (out / "overfit.json").write_text(json.dumps(bat, indent=1, default=str))
     lev = pd.concat([dyn_lev, fix_lev], axis=1)
-    (out / f"{name}_resum.html").write_text(resum_html(name, met, lev, bat, note=f"{r.index[0].date()} a {r.index[-1].date()} · "
+    (out / f"{name}_resum.html").write_text(resum_html(name, met, lev, bat, sections=std_sections(M, col), note=f"{r.index[0].date()} a {r.index[-1].date()} · "
         f"{len(r)} dies · {M.shape[1]} configuracions al fitxer + {prior_trials} proves anteriors comptades"), encoding="utf-8")
     if html:
         import quantstats as qs

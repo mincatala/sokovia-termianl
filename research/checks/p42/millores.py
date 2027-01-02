@@ -121,7 +121,19 @@ sec = [("3 · Quantes proves s'han fet abans?",
         + f"<div class=n>Walk-forward (cada any tria la millor amb les dades anteriors): Sharpe {validar._fmt(bat['wf_sharpe_ann'])} "
           f"contra {validar._fmt(bat['wf_baseline_same_years'])} del model actual els mateixos anys. Últims 12 mesos: "
           f"{validar._fmt(bat['holdout_sharpe_ann'])} contra {validar._fmt(bat['holdout_baseline_ann'])}. PBO {validar._fmt(bat['pbo'])}.</div>")]
-page = validar.resum_html("P42 · P31 + P41", met, pd.concat([dl, fl], axis=1), b0, sections=sec,
+std = validar.std_sections(r7, "mixA", label="cames Russell del fitxer")
+wf33 = validar.wf_table(M, "base (P31 85 % + P41)")
+std[0] = (std[0][0], std[0][1] + "<h3>Entre les %d millors possibles (secció 4)</h3>" % len(M.columns)
+          + "<div class=n>Sharpe triant cada any: %s contra %s de la base els mateixos anys. Compara el Sharpe: el rendiment de les files «vol target» va palanquejat al 10 %%.</div>" % (
+              validar._fmt(bat["wf_sharpe_ann"]), validar._fmt(bat["wf_baseline_same_years"])) + validar._tab(wf33, "Any"))
+pbo_txt = ("<div class=n><b>Què vol dir el PBO.</b> Es talla la història en 16 trossos i es fan milers de repartiments: "
+           "amb la meitat dels trossos es tria la millor configuració i es mira en quina posició queda a l'altra meitat. "
+           "El PBO és la proporció de vegades que la triada queda per sota de la mitjana a la meitat no vista. 0,64 vol dir que "
+           "en 2 de cada 3 repartiments la variant «guanyadora» acaba a la meitat dolenta: la tria entre variants és soroll. "
+           "No vol dir que l'estratègia perdi diners, sinó que escollir P41 en lloc de B60 o A12 no aporta res demostrable. "
+           "Per sota de 0,30 es considera bo; 0,50 és com triar a l'atzar.</div>")
+sec.insert(0, ("El PBO, en paraules", pbo_txt))
+page = validar.resum_html("P42 · P31 + P41", met, pd.concat([dl, fl], axis=1), b0, sections=sec + std,
                           note="Retorns diaris nets simulats del paquet P42 (2020-01-02 a 2026-04-30), benchmark RTY. "
                                "Futurs continus sense auditoria de venciments; l'històric ja s'havia fet servir per triar models.")
 (out / "P42_resum.html").write_text(page, encoding="utf-8")
