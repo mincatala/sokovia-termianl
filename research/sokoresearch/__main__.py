@@ -8,6 +8,7 @@
   status                  every hypothesis, its last result and the family FDR
   sql "<query>"           DuckDB over raw_* and hist_* views
   signals freeze|score|show   live register of the signals that passed the gate (signals.py)
+  validar <returns.csv> --col C [...]   QuantStats at 5-25 % vol targets + overfitting battery for a model (validar.py)
 
 PC database («Sokovia Datos»; engine folder $SOKO_ENG or ~/.terminal-geomacro, output $SOKO_OUT or ~/Desktop/Sokovia Datos):
   tablas [--full]         raw recordings → long tables db/tablas/*.parquet (tablas.py)
@@ -55,6 +56,8 @@ def main(argv):
         for r in gate.status(): print(json.dumps(r))
     elif cmd == "signals":
         from . import signals; signals.main(rest)
+    elif cmd == "validar":
+        from . import validar; return validar.main(rest)
     elif cmd in ("tablas", "macropais", "tradier", "calidad", "espejo", "datos"):
         return datos_cmd(cmd, rest)
     elif cmd == "sql":
